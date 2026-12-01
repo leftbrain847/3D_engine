@@ -1,4 +1,14 @@
 {
   "$comment": "The studio's preset list: file names in this folder, in menu order.",
-  "building": ["bank", "diner", "tenement", "church", "warehouse"]
+  "building": [
+    "bank",
+    "diner",
+    "tenement",
+    "church",
+    "warehouse"
+  ],
+  "town": [
+    "main_street",
+    "crossroads"
+  ]
 }

@@ -16,9 +16,12 @@
  *
  * Colours are a token from COLOR_TOKENS ('oxblood') or a hex code ('#6e1f1f'); a game maps tokens to its palette.
  *
- * Phases: 'building' is complete (phase 1). 'town' (2), 'character' (3) and 'outfit' (4) are stubs: their main fields
- * are here so saves can start, and they validate, but no generator reads them yet.
+ * Phases: 'building' (phase 1) and 'town' (phase 2) are complete. 'character' (3) and 'outfit' (4) are stubs: their
+ * main fields are here so saves can start, and they validate, but no generator reads them yet.
  */
+// town_plan.js imports this module back (a cycle): neither module reads the other's bindings at load time, only
+// inside functions, so either can be imported first.
+import { checkTown } from './town_plan.js';
 
 /** Named colours a spec can use instead of hex. Games can remap them; the studio shows them as swatches. */
 export const COLOR_TOKENS = {
@@ -39,6 +42,19 @@ export const BUILDING_LIMITS = {
 
 const INTERIOR_KINDS = ['shop', 'diner', 'bar', 'office', 'home', 'church', 'workshop']; // = INTERIOR.kinds (tested)
 const OFFICE_VARIANTS = ['bank', 'city_hall', 'precinct', 'newspaper'];
+
+/** Choices for the town's list items (town_plan.js and the studio read these; one source of truth). */
+export const TOWN_OPTIONS = {
+  road_surfaces: ['dirt', 'cobble', 'brick'],
+  walk_surfaces: ['plank', 'concrete', 'brick'],
+  uses: ['building', 'park', 'market', 'plaza', 'yard', 'water'],
+  open_uses: ['park', 'market', 'plaza', 'yard', 'water'],
+  walkable_uses: ['park', 'market', 'plaza', 'yard'], // open uses people can cross (water isn't)
+  facings: ['south', 'east', 'north', 'west'], // the way a building's front looks: south = +z, east = +x
+  road_width: { min: 1, max: 4 }, // cells, polyline roads
+  setback: { min: 0, max: 12 }, // m from the lot's front edge to the building's front wall
+  max_tags: 12,
+};
 
 // --- field helpers -------------------------------------------------------------------------------------------------
 const num = (path, label, min, max, step, def, unit = '', extra = {}) => ({ path, type: 'number', label, min, max, step, default: def, unit, ...extra });
@@ -142,24 +158,39 @@ export const SCHEMAS = {
     ],
   },
 
-  // Phase 2: a town lays out streets and lots and places building specs (by id) on them.
+  // Phase 2: a town is a grid of cells: road and sidewalk cells, lots (rects of cells) holding a building or an open
+  // use, and places (named lots the game maps to its sim places). The lists (roads, sidewalks, lots, places,
+  // buildings) are described in TOWN_LISTS; their checks are in town_plan.js (checkTown).
   town: {
-    kind: 'town', label: 'Town', version: 1, phase: 2, status: 'stub',
+    kind: 'town', label: 'Town', version: 2, phase: 2, status: 'ready',
     groups: [
       about('town'),
       {
-        id: 'layout', label: 'Layout',
+        id: 'grid', label: 'Grid',
         fields: [
-          pick('layout.pattern', 'Street pattern', ['grid', 'main_street', 'crossroads', 'river_bend'], 'grid'),
-          int('layout.blocks_x', 'Blocks east-west', 1, 12, 4),
-          int('layout.blocks_z', 'Blocks north-south', 1, 12, 3),
-          num('layout.block_size', 'Block size', 20, 120, 5, 60, 'm'),
-          num('layout.street_width', 'Street width', 6, 30, 0.5, 12, 'm'),
-          pick('layout.era', 'Era', ['1900s', '1920s', '1940s'], '1920s'),
-          num('layout.density', 'Lot density', 0, 1, 0.05, 0.7),
+          num('grid.cell', 'Cell size', 2, 8, 0.5, 3, 'm', { help: 'Every road, sidewalk and lot snaps to this grid.' }),
+          int('grid.w', 'Width', 4, 64, 24, { unit: 'cells', help: 'Cells east to west.' }),
+          int('grid.h', 'Height', 4, 64, 16, { unit: 'cells', help: 'Cells north to south.' }),
+        ],
+      },
+      {
+        id: 'streets', label: 'Streets',
+        fields: [
+          pick('street.surface', 'New road surface', ['dirt', 'cobble', 'brick'], 'dirt'),
+          pick('street.walk_surface', 'New sidewalk surface', ['plank', 'concrete', 'brick'], 'plank'),
+          num('street.curb', 'Curb height', 0, 0.3, 0.01, 0.15, 'm', { help: 'Sidewalks and lots sit this far above the road.' }),
+          pick('street.ground', 'Bare ground', ['grass', 'dirt', 'sand'], 'grass'),
         ],
       },
     ],
+    // list fields: { item fields } (documentation, the studio and town_plan.js read these)
+    lists: {
+      roads: { default: [], label: 'Roads', item: '{ id, surface, cells: [[x, z], ...] } (a cell run) or { id, surface, width, points: [[x, z], ...] } (a polyline in cells, width in cells)' },
+      sidewalks: { default: [], label: 'Sidewalks', item: '{ id, surface, cells: [[x, z], ...] }' },
+      lots: { default: [], label: 'Lots', item: '{ id, x, z, w, d (cells), use, building: <id in buildings or the library> | { inline building spec }, facing, setback (m) }' },
+      places: { default: [], label: 'Places', item: '{ id, name, lot: <lot id>, tags: [words] }' },
+      buildings: { default: {}, label: 'Buildings', item: '{ <id>: building spec } that lots refer to by id' },
+    },
   },
 
   // Phase 3: a character is a body plus an outfit spec (by id). Bodies stay whole; outfits shrink what they cover.
@@ -214,7 +245,15 @@ const BASE_KEYS = ['kind', 'version', 'extra'];
  */
 export const MIGRATIONS = {
   building: [(s) => ({ ...s })],
-  town: [(s) => ({ ...s })],
+  town: [
+    (s) => ({ ...s }),
+    // 1 -> 2: the stub's block layout becomes an empty cell grid about the same size; the old numbers stay in extra
+    (s) => {
+      const { layout, ...rest } = s; const L = layout || {};
+      const span = (n) => Math.max(4, Math.min(64, Math.round(((n || 3) * ((L.block_size || 60) + (L.street_width || 12))) / 3)));
+      return { ...rest, grid: { cell: 3, w: span(L.blocks_x), h: span(L.blocks_z) }, extra: { ...(rest.extra || {}), ...(layout ? { layout_v1: layout } : {}) } };
+    },
+  ],
   character: [(s) => ({ ...s })],
   outfit: [(s) => ({ ...s })],
 };
@@ -253,6 +292,7 @@ export function withDefaults(spec = {}) {
   const kind = spec.kind; const schema = SCHEMAS[kind]; if (!schema) return { ...spec };
   let out = { ...spec, kind, version: spec.version ?? schema.version };
   for (const f of fieldsOf(kind)) if (getPath(out, f.path) === undefined) out = setPath(out, f.path, f.default);
+  for (const [k, L] of Object.entries(schema.lists || {})) if (out[k] === undefined) out[k] = structuredClone(L.default);
   return out;
 }
 
@@ -325,6 +365,7 @@ function unknownKeys(kind, spec) {
   const walk = (o, pre) => {
     for (const k of Object.keys(o)) {
       if (!pre && BASE_KEYS.includes(k)) continue;
+      if (!pre && SCHEMAS[kind].lists?.[k]) continue; // list fields: checked by the kind's CHECKS
       if (k.startsWith('$')) continue; // "$comment" and friends
       const p = pre ? `${pre}.${k}` : k;
       if (FIELD_INDEX[kind][p]) continue;
@@ -358,13 +399,17 @@ export const CHECKS = {
     if (s.interior.variant !== 'none' && s.interior.kind !== 'office') out.push({ path: 'interior.variant', message: `The "${s.interior.variant}" variant only applies to an office interior; this one is ${s.interior.kind === 'none' ? 'set to none' : `a ${s.interior.kind}`}. Set the variant to none or the interior to office.` });
     return out;
   },
+  // town_plan.js does the work (overlaps, fit, doors, reachability, connected roads); opts.library resolves refs
+  town: (s, opts) => checkTown(s, opts),
 };
 
 /**
  * Check a spec. Returns { ok, errors: [{ path, message }] }, messages in plain words. Missing fields are fine (the
  * defaults fill them); wrong types, out-of-range values, unknown settings and combinations that can't be built are not.
+ * opts.library: { [id]: building spec } for town lots that refer to buildings outside the town's own `buildings`.
+ * Town errors can carry `cells: [[x, z], ...]` and `lot: <id>` so an editor can highlight where the problem is.
  */
-export function validate(spec) {
+export function validate(spec, opts = {}) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return { ok: false, errors: [{ path: '', message: 'A design must be a JSON object, like { "kind": "building", "id": "corner_bank" }.' }] };
   const schema = SCHEMAS[spec.kind];
   if (!schema) return { ok: false, errors: [{ path: 'kind', message: spec.kind == null ? `This design has no kind. Add "kind": one of ${KINDS.join(', ')}.` : `Kind ${show(spec.kind)} isn't one the engine knows. Use one of ${KINDS.join(', ')}.` }] };
@@ -380,6 +425,6 @@ export function validate(spec) {
     const v = getPath(spec, f.path); if (v === undefined) continue;
     const m = checkField(f, v); if (m) errors.push({ path: f.path, message: m });
   }
-  if (!errors.length && CHECKS[spec.kind]) errors.push(...CHECKS[spec.kind](withDefaults(spec)));
+  if (!errors.length && CHECKS[spec.kind]) errors.push(...CHECKS[spec.kind](withDefaults(spec), opts));
   return { ok: errors.length === 0, errors };
 }
