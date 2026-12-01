@@ -49,5 +49,11 @@ export function defaultVerbs() {
     .define('vehicle', [
       { id: 'drive', label: 'Drive', icon: 'car', range: 2, when: (a, v) => !v.driver },
       { id: 'ride', label: 'Ride along', icon: 'car', range: 2, when: (a, v) => !!v.driver && (v.seats ?? 1) > 0 },
-    ]);
+    ])
+    // furniture (interiors.js furniture kinds): seats are free unless taken
+    .define('chair', [SIT]).define('stool', [SIT]).define('bench', [SIT]).define('pew', [SIT])
+    .define('counter', [{ id: 'use', label: 'Use counter', icon: 'hand', range: 1.2 }])
+    .define('bed', [{ id: 'lie', label: 'Lie down', icon: 'bed', range: 1.2, when: (a, b) => !b.taken }])
+    .define('stairs', [{ id: 'climb', label: 'Go up', icon: 'up', range: 1.2 }]);
 }
+const SIT = { id: 'sit', label: 'Sit', icon: 'seat', range: 1.2, when: (a, s) => !s.taken };
