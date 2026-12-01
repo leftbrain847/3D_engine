@@ -47,3 +47,12 @@ test('behind orbits up and down as well as around, and stays put', () => {
   for (let i = 0; i < 200; i++) r.update(t, 1 / 30); assert.ok(r.update(t, 1 / 30).pos.y > h0 + 1.5, 'no drift back');
   r.setMode('pov'); r.dragStart(0, 0); r.dragMove(0, -CAMERA.dragPitch * 3); r.dragEnd(); assert.equal(r.pitch, CAMERA.pitchLimit[1]);
 });
+
+test('explore can rise and sink: two-finger drag or step buttons, within limits', () => {
+  const r = createRig(), t = { x: 0, y: 0, z: 0, heading: 0 }; r.setMode('explore');
+  const y0 = r.update(t, 1).pos.y;
+  r.raise(1); r.raise(1); r.snap(); assert.ok(Math.abs(r.update(t, 1).pos.y - (y0 + 2 * CAMERA.lift.step)) < 1e-6);
+  r.pinchStart(100, 500); r.pinchMove(100, 300); r.pinchEnd(); assert.ok(Math.abs(r.lift - (2 * CAMERA.lift.step + 200 * CAMERA.lift.perPx)) < 1e-6);
+  for (let i = 0; i < 99; i++) r.raise(-1); assert.equal(r.lift, CAMERA.lift.min);
+  r.setMode('behind'); r.pinchStart(100, 500); r.pinchMove(100, 0); assert.equal(r.lift, CAMERA.lift.min, 'only explore lifts');
+});
