@@ -6,6 +6,7 @@
  * - Gaits: 'walk', 'run', 'stop' (no fatigue). A cruising agent (no destination) keeps walking along its heading.
  * - Crowd avoidance: agents steer away from neighbours inside NAV.avoid.radius, so people pass around each other
  *   instead of through. Agents with `fixed: true` (standing, talking) are obstacles that don't move.
+ * - pace: a per-agent speed multiplier (an old man strolls, a clerk hurries); cfg overrides apply to everyone.
  * - Bounds: agents stay inside a rectangle the game supplies (sidewalks, a plaza, a room).
  */
 
@@ -17,8 +18,8 @@ export const NAV = {
 };
 
 /** A new agent. heading defaults to facing +z. */
-export function makeAgent({ x = 0, z = 0, heading = 0, gait = 'walk', cruise = false, fixed = false, id = null } = {}) {
-  return { id, x, z, heading, gait, cruise, fixed, dest: null, moving: false, speed: 0 };
+export function makeAgent({ x = 0, z = 0, heading = 0, gait = 'walk', cruise = false, fixed = false, id = null, pace = 1 } = {}) {
+  return { id, x, z, heading, gait, cruise, fixed, pace, dest: null, moving: false, speed: 0 };
 }
 
 /** Send an agent somewhere. gait: 'walk' | 'run'; keeps the current gait when omitted. */
@@ -72,7 +73,7 @@ export function step(agents, dt, bounds = null, cfg = NAV) {
     const target = Math.atan2(vx, vz), diff = wrapAngle(target - a.heading), maxTurn = cfg.turnRate * dt;
     a.heading = wrapAngle(a.heading + Math.max(-maxTurn, Math.min(maxTurn, diff)));
     // slow down while turning hard, so a U-turn doesn't sweep a wide arc
-    const sp = cfg.speed[a.gait] * Math.max(0.25, Math.cos(Math.min(Math.PI / 2, Math.abs(diff))));
+    const sp = cfg.speed[a.gait] * (a.pace ?? 1) * Math.max(0.25, Math.cos(Math.min(Math.PI / 2, Math.abs(diff))));
     a.x += Math.sin(a.heading) * sp * dt; a.z += Math.cos(a.heading) * sp * dt;
     if (bounds) { a.x = Math.max(bounds.minX, Math.min(bounds.maxX, a.x)); a.z = Math.max(bounds.minZ, Math.min(bounds.maxZ, a.z)); }
     a.moving = true; a.speed = sp;
