@@ -14,6 +14,9 @@ world_builder (Boomtown 1924) is the first game on it.
 | `src/ladders.js` | Climbing between levels: up a ladder onto a roof (new level and bounds) and back down, with a climb phase for animation. Pure, deterministic. |
 | `src/verbs.js` | Things with verbs: people (look, follow, talk), doors (go in, knock), ladders (climb), vehicles (drive, ride, get out), furniture (sit, use counter, lie down, go up). Menu entries carry `data` (the seat and door, the climb direction). Games add their own. |
 | `src/interiors.js` | Procedural room kits: `buildInterior(kind, spec, materials, rng)` makes a shop, diner, bar, office (bank, city hall, precinct, newspaper), home, church or workshop from simple geometry, with walkable bounds, the door, named spots for people and a few lights. Deterministic per seed; the game passes its materials. |
+| `src/specs.js` | The design format: every design is a plain-JSON spec `{ kind, id, version, name, ...fields }` (building, town, character, outfit). Schemas as plain objects (type, range or choices, default, label), `validate()` with plain-word errors, `withDefaults()`, `migrate()`. No three.js, so a server can check player saves. |
+| `src/buildings.js` | `buildBuilding(spec, materials, seed)`: a 1920s building from a spec (footprint, floors, flat/gable/hip roof, bays and window styles, storefront, cornice, awning, sign, door side and bay, wall material, interior). Real window openings, merged per material, instanced windows, phone triangle budget. Returns the group, footprint, door, sign anchor and the matching `buildInterior` call. |
+| `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). |
 | `tools/gpumem.js` | Counts WebGL texture/buffer bytes and live 2D canvas memory in a page, for memory budget tests. |
 | `tools/phone_assets.py` | Makes the pre-scaled phone copy of a glTF/texture asset folder. |
 | `tools/interiors_preview.html` | Preview of every interior kind with plain colours and an orbit camera (see Preview below). |
@@ -72,6 +75,51 @@ room.lights;                                 // fixtures; only `INTERIOR.budget[
 ```
 Room frame: floor at y = 0, centred on the origin, entrance in the +z (facade) wall. `spec.floors > 1` adds stairs. Knobs (sizes, clearances, triangle and light budgets per device and kind) live in `INTERIOR`. A spot is an approach point on the floor, reachable from the door; `seat` is where the body goes. Stage spots in a bar are `raised` (on the stage, not reachable by walking).
 
+### Buildings
+```js
+import { buildBuilding, validate, withDefaults } from './vendor/3d_engine/index.js';
+const spec = await (await fetch('designs/first_national_bank.json')).json();   // a spec saved by the studio
+const { ok, errors } = validate(spec);                // [{ path: 'facade.bays', message: '12 bays don't fit on a 6 m front ...' }]
+const b = buildBuilding(spec, { brick, stone, clapboard, stucco, glass, door, roof, trim: (hex) => tintedTrim(hex) }, lotSeed);
+b.group.position.set(lot.x, 0, lot.z); b.group.rotation.y = lot.heading; scene.add(b.group);
+b.footprint;     // { w, d, height, rect } (local; an obstacle for nav and vehicles)
+b.door;          // { side, bay, x, z, heading (faces out), width, height, outside, inside }: a 'door' thing for verbs
+b.signAnchor;    // { x, y, z, heading, w, h, text, color, board, shown }: draw the lettering there (the engine has no DOM)
+b.interior;      // { kind, spec, rotation } -> buildInterior(kind, spec, materials, seed), group turned by rotation
+b.stats;         // { tris, draws, budget, device, detail, over, windows }
+```
+Frame: footprint centred on the origin, ground at y = 0, the street front on +z. Materials are keyed by token; a slot that carries a spec colour (roof, trim, awning, awning_stripe, sign) can be a function `(hex) => Material`; anything missing is a plain colour shared between buildings. Windows are real holes with reveals and set-back panes, so an interior can show through later. Over the device's triangle budget (`BUILDING.budget`) a building drops detail: mullions, brackets and lintels first, then frames, sills and arches. Knobs (window styles, storefront, cornice, awning, sign, budgets) live in `BUILDING`; the numbers the validator shares live in `BUILDING_LIMITS` (specs.js).
+
+## Specs (the design format)
+Everything is generated from a description. A designer edits the description; saving writes the spec, never a mesh, so a game can keep player designs inside its world save and rebuild them anywhere.
+```json
+{ "kind": "building", "id": "route_diner", "version": 1, "name": "Route Diner", "seed": 1927,
+  "footprint": { "w": 10, "d": 12 }, "floors": 1, "ground_height": 4.2, "floor_height": 3.2,
+  "wall": "stucco", "trim": "red",
+  "roof": { "shape": "flat", "pitch": 30, "ridge": "across", "parapet": 0.5, "overhang": 0, "color": "tar" },
+  "facade": { "bays": 4, "side_bays": 3, "back_windows": false, "window_style": "sash", "storefront": true, "cornice": "simple",
+              "door_side": "front", "door_bay": 2, "door_width": 1.1,
+              "awning": { "on": true, "color": "red", "stripe": "white", "depth": 1.3 },
+              "sign": { "text": "EAT", "color": "red", "board": "cream" } },
+  "interior": { "kind": "diner", "variant": "none" } }
+```
+- **Fields.** `SCHEMAS[kind].groups[].fields[]`, each `{ path, type, label, default, min, max, step, unit, options, option_labels, max_length, pattern, help }`; `type` is number, int, enum, bool, color or text. The studio's form is generated from these, so a new field shows up in the designer as soon as it's in the schema. `fieldsOf(kind)` flattens them.
+- **Building fields.** About: `id`, `name`, `seed`, `notes`. Shape: `footprint.w`, `footprint.d`, `floors`, `ground_height`, `floor_height`. Walls: `wall` (brick, stone, clapboard, stucco), `trim`. Roof: `roof.shape` (flat, gable, hip), `roof.pitch`, `roof.ridge` (across, along), `roof.parapet`, `roof.overhang`, `roof.color`. Facade: `facade.bays`, `facade.side_bays`, `facade.back_windows`, `facade.window_style` (sash, arched, paired, tall, industrial), `facade.storefront`, `facade.cornice` (none, simple, bracketed). Door: `facade.door_side`, `facade.door_bay` (from 1, left to right as you face that side), `facade.door_width`. Awning: `facade.awning.on`, `.color`, `.stripe`, `.depth`. Sign: `facade.sign.text`, `.color`, `.board`. Inside: `interior.kind` (none or an interiors.js kind), `interior.variant` (office variants).
+- **Colours** are a token from `COLOR_TOKENS` (`"oxblood"`) or a hex code (`"#6e1f1f"`); a game can map tokens to its own palette.
+- **Checking.** `validate(spec)` -> `{ ok, errors: [{ path, message }] }`: types, ranges, unknown settings (with a "did you mean"), and combinations that can't be built (too many bays for the width, a door bay that isn't there, a storefront on a low ground floor). Missing fields are fine: `withDefaults(spec)` fills them. `buildBuilding` never throws on a bad spec; it clamps into range, so the preview keeps working while the errors show.
+- **Versions.** Each kind has `SCHEMAS[kind].version`. To change a format, bump it and push a step onto `MIGRATIONS[kind]` (version n to n + 1); `migrate(spec)` runs the steps. Unversioned specs are version 0. `extra: {}` holds a game's own data, and keys starting with `$` (like `"$comment"`) are ignored.
+- **Phases.** Building is phase 1 (this). The other kinds have their main fields stubbed so saves can start; they validate, but no generator reads them yet:
+  - **Town (phase 2):** `layout.pattern`, `blocks_x`, `blocks_z`, `block_size`, `street_width`, `era`, `density`. Next: a list of lots, each `{ building: <building spec id or inline spec>, lot, heading }`, and `buildTown(spec, library, materials)` placing `buildBuilding` results; the studio gets a town tab with a map view.
+  - **Character (phase 3):** `body.height`, `build`, `age`, `skin`, `hair_style`, `hair_color`, and `outfit` (an outfit spec id). Next: a body generator and a character tab.
+  - **Outfit (phase 4):** hat, top, bottom and shoe styles and colours, plus `shrink_mask`. Characters keep full bodies and clothes carry per-outfit shrink masks (the body parts a garment covers shrink under it so they don't poke through); see world_builder `tools/street/README` when it lands. Next: garment meshes and an outfit tab previewed on a character.
+
+## Studio
+```
+python3 -m http.server 8000      # from the repo root (after npm install)
+# open http://localhost:8000/tools/studio.html          (?preset=bank|diner|tenement|church|warehouse)
+```
+An author tool for J (player-facing polish comes later). Pick a preset or start from defaults, change any field (sliders, choices, colour swatches, text) and the preview rebuilds with the game's own generator; the panel lists anything wrong in plain words with a button to jump to the field. Undo/redo (also Ctrl/Cmd+Z), Load reads a spec JSON file (older versions are migrated), Save downloads `<id>.json`. The triangle count against the phone or desktop budget shows on the preview. Built for the phone: the preview on top, the form below in collapsible groups with big touch targets; on a wide screen they sit side by side. Presets are JSON in `tools/presets/` (listed in `index.json`). The page loads only its own files and three from `../node_modules`; system fonts, no inline styles. Its import map is an inline script, so a host with a strict `script-src 'self'` CSP needs the map's hash allowed.
+
 ## Run
 ```
 npm install
@@ -87,6 +135,7 @@ npm test
 npm install
 python3 -m http.server 8000     # from the repo root (ES modules don't load from file://)
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
+# open http://localhost:8000/tools/studio.html               (the design studio, see Studio above)
 ```
 
 ## Deployed
