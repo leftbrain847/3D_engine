@@ -67,3 +67,11 @@ test('flip settings reverse the drag, and the low end reaches the ground', () =>
   r.setMode('explore'); for (let i = 0; i < 10; i++) r.raise(-1); r.snap();
   assert.ok(r.update(t, 1).pos.y < 0.3, 'explore sinks to ankle height');
 });
+
+test('the vehicle camera sits further back and higher than behind', () => {
+  const a = createRig(), b = createRig(), t = { x: 0, y: 0, z: 0, heading: 0 }; b.setMode('vehicle');
+  const pa = a.update(t, 1).pos, pb = b.update(t, 1).pos;
+  assert.ok(pb.z < pa.z - 2 && pb.y > pa.y + 1, `${pb.z} ${pb.y}`);
+  assert.ok(Math.abs(pb.z + CAMERA.vehicle.dist) < 1e-6 && Math.abs(pb.y - CAMERA.vehicle.height) < 1e-6);
+  b.dragStart(0, 0); b.dragMove(0, 40); b.dragEnd(); assert.ok(b.pitch > 0, 'orbits like behind'); assert.equal(b.fov(52), 52);
+});

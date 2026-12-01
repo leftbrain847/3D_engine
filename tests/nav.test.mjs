@@ -41,3 +41,13 @@ test('pace makes one walker slower than another', () => {
   const a = makeAgent({ x: 0 }), b = makeAgent({ x: 20, pace: 0.6 }); goTo(a, 0, 100); goTo(b, 20, 100);
   run([a, b], 3); assert.ok(b.z < a.z * 0.7);
 });
+
+test('agents default to y = 0 on level 0; per-level bounds hold each level, and levels do not push each other', () => {
+  const a = makeAgent(); assert.equal(a.y, 0); assert.equal(a.level, 0);
+  const ground = { level: 0, minX: -5, maxX: 5, minZ: -5, maxZ: 5 }, roof = { level: 1, minX: -1, maxX: 1, minZ: -1, maxZ: 1, y: 6 };
+  const g = makeAgent({ x: 0, z: 0 }), r = makeAgent({ x: 0.05, z: 0, level: 1, y: 6 });
+  goTo(g, 0, 9); goTo(r, 0.05, 9); run([g, r], 10, [ground, roof]);
+  assert.equal(g.z, 5); assert.equal(r.z, 1); assert.equal(r.y, 6);
+  assert.ok(Math.abs(r.x - 0.05) < 1e-9, 'not pushed sideways by someone on another level');
+  const s = makeAgent({ x: 0, z: 0 }); s.seated = 'car1'; goTo(s, 0, 5); run([s], 2); assert.equal(s.z, 0, 'seated agents stay put');
+});
