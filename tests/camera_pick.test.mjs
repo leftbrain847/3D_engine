@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createRig, CAMERA } from '../src/camera.js';
+import { pickGround, pickColumn } from '../src/pick.js';
+
+test('behind sits back and up from the target; the drag angle is kept, not undone', () => {
+  const r = createRig(), t = { x: 0, y: 0, z: 0, heading: 0 };
+  let f = r.update(t, 1 / 30);
+  assert.ok(Math.abs(f.pos.z + CAMERA.behind.dist) < 1e-6 && Math.abs(f.pos.y - CAMERA.behind.height) < 1e-6);
+  r.dragStart(0, 0); r.dragMove(-CAMERA.dragYaw * Math.PI / 2, 0); r.dragEnd();
+  const yaw = r.yaw; for (let i = 0; i < 300; i++) f = r.update(t, 1 / 30);
+  assert.equal(r.yaw, yaw, 'no drift back to behind');
+  assert.ok(f.pos.x < -CAMERA.behind.dist * 0.9, 'swung round to the side and stayed there');
+});
+
+test('clamp keeps the camera out of walls', () => {
+  const r = createRig(), clamp = (p) => ({ ...p, x: Math.max(-1, Math.min(1, p.x)) });
+  r.dragStart(0, 0); r.dragMove(-CAMERA.dragYaw * Math.PI / 2, 0); r.dragEnd();
+  const f = r.update({ x: 0, y: 0, z: 0, heading: 0 }, 1 / 30, clamp); assert.ok(f.pos.x >= -1);
+});
+
+test('a tap finds the ground spot and the person under it', () => {
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 500); cam.position.set(0, 2, -5); cam.lookAt(0, 1, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const p = new THREE.Vector3(0, 0, 3).project(cam);
+  const g = pickGround(cam, { x: p.x, y: p.y }); assert.ok(Math.hypot(g.x, g.z - 3) < 1e-3);
+  const people = [{ id: 'a', x: 0, y: 0, z: 0 }, { id: 'b', x: 3, y: 0, z: 0 }];
+  const mid = new THREE.Vector3(0, 0.9, 0).project(cam);
+  assert.equal(pickColumn(cam, people, { x: mid.x, y: mid.y }).id, 'a');
+  assert.equal(pickColumn(cam, people, { x: 0.9, y: 0.9 }), null);
+});
