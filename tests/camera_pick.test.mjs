@@ -56,3 +56,14 @@ test('explore can rise and sink: two-finger drag or step buttons, within limits'
   for (let i = 0; i < 99; i++) r.raise(-1); assert.equal(r.lift, CAMERA.lift.min);
   r.setMode('behind'); r.pinchStart(100, 500); r.pinchMove(100, 0); assert.equal(r.lift, CAMERA.lift.min, 'only explore lifts');
 });
+
+test('flip settings reverse the drag, and the low end reaches the ground', () => {
+  const a = createRig(), b = createRig(); b.setInvert(true, true);
+  for (const r of [a, b]) { r.dragStart(0, 0); r.dragMove(50, 30); r.dragEnd(); }
+  assert.equal(a.yaw, -b.yaw); assert.equal(a.pitch, -b.pitch);
+  const r = createRig(), t = { x: 0, y: 0, z: 0, heading: 0 }, ground = (q) => ({ ...q, y: Math.max(0.15, q.y) });
+  r.dragStart(0, 0); r.dragMove(0, -CAMERA.dragPitch * 2); r.dragEnd();
+  assert.ok(r.update(t, 1, ground).pos.y <= 0.2, 'behind can come down to the ground');
+  r.setMode('explore'); for (let i = 0; i < 10; i++) r.raise(-1); r.snap();
+  assert.ok(r.update(t, 1).pos.y < 0.3, 'explore sinks to ankle height');
+});
