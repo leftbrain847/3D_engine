@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interiors preview</title>
+<!--
+  Preview of src/interiors.js with plain colour materials. ES modules don't load from file://, so serve the repo root:
+    npm install && python3 -m http.server 8000      # from the repo root
+    open http://localhost:8000/tools/interiors_preview.html
+  three comes from ../node_modules (the repo's pinned 0.160.0); nothing loads from the network.
+-->
+<style>
+  :root { --bg: #f2efe9; --panel: #ffffffd9; --ink: #222; --line: #c9c3b8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #17181a; --panel: #23252ad9; --ink: #eee; --line: #444; } }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #ui { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  #ui label { display: flex; gap: 4px; align-items: center; }
+  select, input { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+  input[type=number] { width: 4.5em; }
+  #stats { position: absolute; left: 8px; bottom: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12px; max-width: calc(100% - 32px); }
+  .k { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 3px 0 8px; vertical-align: -1px; }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="ui">
+  <label>Kind <select id="kind"></select></label>
+  <label>Variant <select id="variant"><option value="">-</option><option>bank</option><option>city_hall</option><option>precinct</option><option>newspaper</option></select></label>
+  <label>W <input id="w" type="number" value="8" min="4" step="0.5"></label>
+  <label>D <input id="d" type="number" value="10" min="4" step="0.5"></label>
+  <label>H <input id="h" type="number" value="3.4" min="2.6" step="0.1"></label>
+  <label>Floors <input id="floors" type="number" value="1" min="1" max="3"></label>
+  <label>Seed <input id="seed" type="number" value="1924"></label>
+  <label><input id="cut" type="checkbox" checked> Cutaway</label>
+  <label><input id="phone" type="checkbox" checked> Phone budget</label>
+</div>
+<div id="stats"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildInterior, INTERIOR, releaseScene } from '../src/index.js';
+
+// settings for this page
+const CFG = {
+  colors: { wall: 0xd8cdb8, floor: 0x8a6a48, ceiling: 0xeee8dc, trim: 0x5b4a3a, wood: 0x9b6b3f, metal: 0x6f7378, fabric: 0x8c3b3b, glass: 0xa8c8d8, goods: 0xffffff },
+  palette: [0xc0392b, 0x2e86c1, 0xd4ac0d, 0x239b56, 0xe67e22, 0xf4f1e8],
+  verbColors: { serve: 0xe74c3c, sit: 0x3498db, stand: 0x95a5a6, work: 0xf39c12, pray: 0x9b59b6, sleep: 0x1abc9c, drink: 0xe84393, shop: 0x27ae60 },
+  ambient: 0.9,
+};
+
+const mats = Object.fromEntries(Object.entries(CFG.colors).map(([k, c]) => [k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: k === 'metal' ? 0.5 : 0, transparent: k === 'glass', opacity: k === 'glass' ? 0.35 : 1 })]));
+mats.lamp = new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd9a0, emissiveIntensity: 2 });
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x202326);
+scene.add(new THREE.HemisphereLight(0xfff4e0, 0x404040, CFG.ambient));
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+let room = null, markers = null;
+
+const $ = (id) => document.getElementById(id);
+for (const k of INTERIOR.kinds) $('kind').append(new Option(k, k));
+const qs = new URLSearchParams(location.search);
+for (const id of ['kind', 'variant', 'w', 'd', 'h', 'floors', 'seed']) if (qs.has(id)) $(id).value = qs.get(id);
+if (qs.has('cut')) $('cut').checked = qs.get('cut') !== '0';
+
+function build(resetCam) {
+  if (room) { scene.remove(room.group); releaseScene(room.group); scene.remove(markers); }
+  const spec = { w: +$('w').value, d: +$('d').value, h: +$('h').value, floors: +$('floors').value, variant: $('variant').value || undefined, palette: CFG.palette, device: $('phone').checked ? 'phone' : 'desktop' };
+  room = buildInterior($('kind').value, spec, mats, +$('seed').value);
+  scene.add(room.group);
+  markers = new THREE.Group(); const dot = new THREE.SphereGeometry(0.09, 8, 6), arrow = new THREE.BoxGeometry(0.03, 0.03, 0.3).translate(0, 0, 0.15);
+  for (const s of room.spots) {
+    const m = new THREE.MeshBasicMaterial({ color: CFG.verbColors[s.verb] ?? 0xffffff });
+    const g = new THREE.Group(); g.add(new THREE.Mesh(dot, m), new THREE.Mesh(arrow, m)); g.position.set(s.x, s.y + 0.1, s.z); g.rotation.y = s.heading; markers.add(g);
+  }
+  const door = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  door.position.set(room.door.x, 0.2, room.door.z); door.rotation.y = room.door.heading; markers.add(door);
+  scene.add(markers);
+  cutaway();
+  if (resetCam) { const { w, d, h } = room.size; camera.position.set(w * 0.55, Math.max(w, d) * 0.95, d * 1.05); controls.target.set(0, h * 0.2, 0); }
+  const s = room.stats, verbs = {}; for (const p of room.spots) verbs[p.verb] = (verbs[p.verb] || 0) + 1;
+  $('stats').innerHTML = `${s.tris.toLocaleString()} tris / ${INTERIOR.tris[$('kind').value].toLocaleString()} budget · ${s.draws} draws · ${s.lights} lights · ${room.spots.length} spots<br>` +
+    Object.entries(verbs).map(([v, n]) => `<span class="k" style="background:#${CFG.verbColors[v].toString(16).padStart(6, '0')}"></span>${v} ${n}`).join('');
+}
+function cutaway() {
+  if (!room) return; const on = $('cut').checked;
+  room.group.getObjectByName('ceiling').visible = !on;
+  // hide the wall on the camera's side
+  const v = camera.position.clone().sub(controls.target);
+  for (const n of ['front', 'back', 'left', 'right']) room.group.getObjectByName(`wall_${n}`).visible = true;
+  if (on) room.group.getObjectByName(Math.abs(v.x) > Math.abs(v.z) ? (v.x > 0 ? 'wall_right' : 'wall_left') : (v.z > 0 ? 'wall_front' : 'wall_back')).visible = false;
+}
+for (const id of ['kind', 'variant', 'w', 'd', 'h', 'floors', 'seed', 'phone']) $(id).addEventListener('change', () => build(id === 'w' || id === 'd' || id === 'kind'));
+$('cut').addEventListener('change', cutaway);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+build(true);
+renderer.setAnimationLoop(() => { controls.update(); cutaway(); renderer.render(scene, camera); });
+window.__ready = true;
+</script>
+</body>
+</html>
