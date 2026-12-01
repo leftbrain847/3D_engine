@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Design Studio</title>
+<!--
+  The design studio: edit a spec, see the game's own generator build it. Serve the repo root (ES modules don't load
+  from file://):  python3 -m http.server 8000   then open http://localhost:8000/tools/studio.html  (?preset=bank)
+  three comes from ../node_modules (the repo's pinned 0.160.0). Nothing loads from the network; system fonts only.
+-->
+<link rel="stylesheet" href="studio.css">
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+<script type="module" src="studio.js"></script>
+</head>
+<body>
+<header class="bar">
+  <h1 class="title">Design Studio</h1>
+  <label class="pick"><span class="sr">Kind</span><select id="kind"></select></label>
+  <label class="pick"><span class="sr">Preset</span><select id="preset"></select></label>
+  <div class="tools">
+    <button id="undo" type="button" title="Undo" aria-label="Undo">&#x21B6;</button>
+    <button id="redo" type="button" title="Redo" aria-label="Redo">&#x21B7;</button>
+    <button id="load" type="button" title="Load a spec JSON file">Load</button>
+    <button id="save" type="button" class="primary" title="Download the spec as JSON">Save</button>
+    <input id="file" type="file" accept="application/json,.json" hidden>
+  </div>
+</header>
+<main class="layout">
+  <section class="view" id="view" aria-label="Preview">
+    <div class="hud">
+      <span class="chip" id="name"></span>
+      <span class="chip" id="tris"></span>
+    </div>
+    <div class="view-tools">
+      <button id="fit" type="button" title="Frame the building">Fit</button>
+      <button id="spin" type="button" title="Turn the building slowly" aria-pressed="false">Turn</button>
+    </div>
+  </section>
+  <section class="panel" id="panel" aria-label="Spec">
+    <div class="status" id="status" role="status"></div>
+    <form id="form" autocomplete="off"></form>
+    <details class="group" id="json_group">
+      <summary>Spec JSON</summary>
+      <div class="group-body">
+        <textarea id="json" readonly rows="12" spellcheck="false"></textarea>
+        <button id="copy" type="button">Copy JSON</button>
+      </div>
+    </details>
+  </section>
+</main>
+</body>
+</html>

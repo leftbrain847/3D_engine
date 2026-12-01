@@ -1,0 +1,312 @@
+// Design Studio: a form generated from the spec schema (src/specs.js), a live preview built by the game's own
+// generator (src/buildings.js). Saving writes the spec JSON, never a mesh. No inline styles: colours that come from
+// data go into a constructed stylesheet.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SCHEMAS, KINDS, COLOR_TOKENS, fieldsOf, getPath, setPath, withDefaults, newSpec, validate, migrate, colorHex } from '../src/specs.js';
+import { buildBuilding, BUILDING } from '../src/buildings.js';
+import { releaseScene } from '../src/budget.js';
+
+// settings for this page
+const CFG = {
+  presets: 'presets/', // folder with index.json and <name>.json
+  history_max: 100,
+  commit_ms: 350, // edits within this long merge into one undo step
+  seg_max: 4, // enums with up to this many options show as buttons, more as a select
+  sky: { light: 0xc9d3d8, dark: 0x2a3036 },
+  ground: 0x7d8a6a, street: 0x4a4a48, walk: 0xa9a49a,
+  sun: { color: 0xfff1da, intensity: 2.4, dir: [0.55, 1, 0.75] }, hemi: { sky: 0xf2f0ea, ground: 0x5d5648, intensity: 1.1 },
+  shadows: { phone: 1024, desktop: 2048 },
+  camera: { fov: 40, angle: 0.62, lift: 0.24, margin: 1.2 }, // angle: off the door side's normal, toward the front
+  spin_speed: 0.25, // rad/s when Turn is on
+  textures: true, // simple drawn wall textures (brick courses, clapboard lines) in place of flat colour
+  sign_font: 'bold 120px ui-serif, Georgia, "Times New Roman", serif',
+  open_groups: ['shape', 'facade'], // groups open on first visit
+  store_key: 'design_studio_v1',
+};
+
+const $ = (id) => document.getElementById(id);
+const store = { get() { try { return JSON.parse(localStorage.getItem(CFG.store_key)) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(CFG.store_key, JSON.stringify({ ...store.get(), ...v })); } catch { /* private mode */ } } };
+const sheet = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+for (const [t, hex] of Object.entries(COLOR_TOKENS)) sheet.insertRule(`.sw-${t} { background: ${hex}; }`);
+// ---------------------------------------------------------------------------------------------------------------
+// State and history
+
+const state = { kind: 'building', spec: null, history: [], future: [], last: null, timer: 0, preset: '' };
+function setSpec(spec, { commit = true, reform = false } = {}) {
+  state.spec = spec;
+  if (reform) renderForm(); else syncForm();
+  schedulePreview(); renderStatus(); renderJson();
+  if (commit) scheduleCommit();
+}
+function scheduleCommit(now = false) {
+  clearTimeout(state.timer);
+  const doIt = () => { const s = JSON.stringify(state.spec); if (s === state.last) return; if (state.last != null) { state.history.push(state.last); if (state.history.length > CFG.history_max) state.history.shift(); } state.future = []; state.last = s; renderUndo(); };
+  if (now) doIt(); else state.timer = setTimeout(doIt, CFG.commit_ms);
+}
+function resetHistory() { clearTimeout(state.timer); state.history = []; state.future = []; state.last = JSON.stringify(state.spec); renderUndo(); }
+function undo() { scheduleCommit(true); if (!state.history.length) return; state.future.push(state.last); state.last = state.history.pop(); setSpec(JSON.parse(state.last), { commit: false, reform: true }); renderUndo(); }
+function redo() { if (!state.future.length) return; state.history.push(state.last); state.last = state.future.pop(); setSpec(JSON.parse(state.last), { commit: false, reform: true }); renderUndo(); }
+function renderUndo() { $('undo').disabled = !state.history.length && JSON.stringify(state.spec) === state.last; $('redo').disabled = !state.future.length; }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Form, generated from the schema
+
+const inputs = new Map(); // path -> { field, row, set(value), err }
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); } e.append(...kids.filter((k) => k != null)); return e; };
+const idOf = (path) => `f_${path.replace(/\./g, '__')}`;
+const optLabel = (f, o) => f.option_labels?.[o] || o.replace(/_/g, ' ');
+
+function renderForm() {
+  const form = $('form'); form.replaceChildren(); inputs.clear();
+  const schema = SCHEMAS[state.kind], open = store.get().open || CFG.open_groups;
+  for (const g of schema.groups) {
+    const det = el('details', { class: 'group', id: `g_${g.id}` }); det.open = open.includes(g.id);
+    det.addEventListener('toggle', () => { const cur = new Set(store.get().open || CFG.open_groups); det.open ? cur.add(g.id) : cur.delete(g.id); store.set({ open: [...cur] }); });
+    const body = el('div', { class: 'group-body' });
+    for (const f of g.fields) body.append(fieldRow({ ...f, group: g.id }));
+    det.append(el('summary', {}, g.label), body); form.append(det);
+  }
+  syncForm();
+}
+
+function fieldRow(f) {
+  const id = idOf(f.path), row = el('div', { class: 'field' }), err = el('div', { class: 'err', hidden: true });
+  const change = (v, final = false) => { setSpec(setPath(state.spec, f.path, v)); if (final) scheduleCommit(); };
+  let set;
+  if (f.type === 'number' || f.type === 'int') {
+    const range = el('input', { type: 'range', min: f.min, max: f.max, step: f.step, 'aria-label': f.label });
+    const box = el('input', { type: 'number', id, min: f.min, max: f.max, step: f.step, inputMode: f.type === 'int' ? 'numeric' : 'decimal' });
+    range.addEventListener('input', () => { box.value = range.value; change(+range.value); });
+    box.addEventListener('input', () => { if (box.value !== '' && Number.isFinite(+box.value)) { range.value = box.value; change(+box.value); } });
+    box.addEventListener('change', () => { if (box.value === '' || !Number.isFinite(+box.value)) box.value = getPath(state.spec, f.path); });
+    row.append(el('div', { class: 'head' }, el('label', { htmlFor: id }, f.label)), el('div', { class: 'num-row' }, range, box, el('span', { class: 'unit' }, f.unit || '')));
+    set = (v) => { if (document.activeElement !== box) box.value = v; range.value = v; };
+  } else if (f.type === 'enum' && f.options.length <= CFG.seg_max) {
+    const seg = el('div', { class: 'seg', role: 'group', 'aria-label': f.label });
+    const btns = f.options.map((o) => { const b = el('button', { type: 'button', 'aria-pressed': 'false' }, optLabel(f, o)); b.addEventListener('click', () => change(o, true)); seg.append(b); return [o, b]; });
+    row.append(el('div', { class: 'head' }, el('span', { class: 'label' }, f.label)), seg);
+    set = (v) => { for (const [o, b] of btns) b.setAttribute('aria-pressed', String(o === v)); };
+  } else if (f.type === 'enum') {
+    const sel = el('select', { id }); for (const o of f.options) sel.append(new Option(optLabel(f, o), o));
+    sel.addEventListener('change', () => change(sel.value, true));
+    row.append(el('label', { htmlFor: id }, f.label), sel);
+    set = (v) => { sel.value = v; };
+  } else if (f.type === 'bool') {
+    const cb = el('input', { type: 'checkbox', id, role: 'switch' });
+    cb.addEventListener('change', () => change(cb.checked, true));
+    row.append(el('div', { class: 'toggle' }, el('label', { htmlFor: id }, f.label), cb));
+    set = (v) => { cb.checked = !!v; };
+  } else if (f.type === 'color') {
+    const wrap = el('div', { class: 'swatches', role: 'group', 'aria-label': f.label }), value = el('span', { class: 'value' });
+    const btns = Object.keys(COLOR_TOKENS).map((t) => { const b = el('button', { type: 'button', class: `sw sw-${t}`, title: t, 'aria-label': t, 'aria-pressed': 'false' }); b.addEventListener('click', () => change(t, true)); wrap.append(b); return [t, b]; });
+    const picker = el('input', { type: 'color', class: 'custom-color', title: 'Custom colour', 'aria-label': `${f.label}: custom colour` });
+    picker.addEventListener('input', () => change(picker.value)); picker.addEventListener('change', () => scheduleCommit());
+    wrap.append(picker);
+    row.append(el('div', { class: 'head' }, el('span', { class: 'label' }, f.label), value), wrap);
+    set = (v) => { for (const [t, b] of btns) b.setAttribute('aria-pressed', String(t === v)); const hex = colorHex(v); if (hex) picker.value = hex; value.textContent = COLOR_TOKENS[v] ? v : (hex || String(v)); };
+  } else {
+    const inp = el('input', { type: 'text', id, maxLength: f.max_length * 2, spellcheck: false, autocapitalize: f.pattern ? 'none' : 'sentences' });
+    inp.addEventListener('input', () => change(inp.value)); inp.addEventListener('change', () => scheduleCommit());
+    row.append(el('label', { htmlFor: id }, f.label), inp);
+    set = (v) => { if (document.activeElement !== inp) inp.value = v ?? ''; };
+  }
+  if (f.help) row.append(el('div', { class: 'help' }, f.help));
+  row.append(err);
+  inputs.set(f.path, { field: f, row, set, err });
+  return row;
+}
+function syncForm() { for (const [path, it] of inputs) it.set(getPath(state.spec, path)); }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Validation panel
+
+function renderStatus() {
+  const { ok, errors } = validate(state.spec), box = $('status');
+  for (const it of inputs.values()) { it.row.classList.remove('bad'); it.err.hidden = true; }
+  for (const g of document.querySelectorAll('.group')) g.classList.remove('has-bad');
+  if (ok) { box.className = 'status ok'; box.textContent = 'Valid spec. Save writes exactly what the preview shows.'; return; }
+  box.className = 'status bad'; box.replaceChildren(el('strong', {}, `${errors.length} thing${errors.length === 1 ? '' : 's'} to fix`));
+  const ul = el('ul');
+  for (const e of errors) {
+    const it = inputs.get(e.path), li = el('li');
+    if (it) {
+      it.row.classList.add('bad'); it.err.hidden = false; it.err.textContent = e.message;
+      $(`g_${it.field.group}`)?.classList.add('has-bad');
+      const go = el('button', { type: 'button' }, it.field.label); go.addEventListener('click', () => { const g = $(`g_${it.field.group}`); g.open = true; it.row.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      li.append(go);
+    }
+    li.append(e.message); ul.append(li);
+  }
+  box.append(ul);
+}
+function renderJson() { $('json').value = JSON.stringify(state.spec, null, 2); }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Preview
+
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const phone = matchMedia('(max-width: 820px)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 2 : 1.5));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+view.prepend(renderer.domElement);
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const scene = new THREE.Scene();
+const setSky = () => { scene.background = new THREE.Color(dark.matches ? CFG.sky.dark : CFG.sky.light); };
+setSky(); dark.addEventListener?.('change', setSky);
+scene.add(new THREE.HemisphereLight(CFG.hemi.sky, CFG.hemi.ground, CFG.hemi.intensity));
+const sun = new THREE.DirectionalLight(CFG.sun.color, CFG.sun.intensity); sun.castShadow = true;
+sun.shadow.mapSize.setScalar(phone ? CFG.shadows.phone : CFG.shadows.desktop); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+const camera = new THREE.PerspectiveCamera(CFG.camera.fov, 1, 0.1, 800);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 3; controls.maxDistance = 250;
+
+// ground: grass, a street in front, a sidewalk around the lot
+const ground = new THREE.Group(); scene.add(ground);
+const flat = (w, d, color, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: 1 })); m.position.y = y; m.receiveShadow = true; return m; };
+function layGround(w, d) {
+  ground.traverse((o) => o.geometry?.dispose?.()); ground.clear();
+  ground.add(flat(400, 400, CFG.ground, -0.02));
+  const walk = flat(w + 6, d + 6, CFG.walk, 0.0); ground.add(walk);
+  const street = flat(400, 10, CFG.street, 0.005); street.position.z = d / 2 + 3 + 5; ground.add(street);
+}
+
+// simple drawn textures for the wall tokens (1 texture = 1 m: buildings.js gives walls metre UVs)
+function wallTexture(token) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  const base = '#' + BUILDING.colors[token].toString(16).padStart(6, '0'); x.fillStyle = base; x.fillRect(0, 0, 256, 256);
+  const line = (y0, x0, x1, col, w = 2) => { x.fillStyle = col; x.fillRect(x0, y0, x1 - x0, w); };
+  if (token === 'brick') { const ch = 256 / 13, cw = 256 / 4; x.fillStyle = '#d8cbb8'; for (let r = 0; r < 13; r++) { line(Math.round(r * ch), 0, 256, '#cdbfa8'); for (let k = 0; k <= 4; k++) { const xx = Math.round(k * cw + (r % 2 ? cw / 2 : 0)) % 256; x.fillRect(xx, Math.round(r * ch), 2, Math.ceil(ch)); } } }
+  if (token === 'stone') { const ch = 256 / 3, cw = 256 / 2; for (let r = 0; r < 3; r++) { line(Math.round(r * ch), 0, 256, '#8a8476', 3); for (let k = 0; k <= 2; k++) x.fillRect(Math.round(k * cw + (r % 2 ? cw / 2 : 0)) % 256, Math.round(r * ch), 3, Math.ceil(ch)); } }
+  if (token === 'clapboard') for (let r = 0; r < 6; r++) { const y = Math.round((r + 1) * 256 / 6) - 6; x.fillStyle = '#b9b2a2'; x.fillRect(0, y, 256, 5); x.fillStyle = '#e8e2d4'; x.fillRect(0, y - 40, 256, 3); }
+  if (token === 'stucco') for (let i = 0; i < 900; i++) { const v = (i * 7919) % 65536 / 65536, u = (i * 104729) % 65536 / 65536; x.fillStyle = i % 2 ? '#c9b894' : '#e3d4b2'; x.fillRect(u * 256, v * 256, 2, 2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const materials = {};
+if (CFG.textures) for (const tok of ['brick', 'stone', 'clapboard', 'stucco']) materials[tok] = new THREE.MeshStandardMaterial({ map: wallTexture(tok), roughness: 0.9 });
+
+function signMesh(a) {
+  const ratio = a.w / a.h, cw = 1024, ch = Math.max(64, Math.round(cw / ratio));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d');
+  x.fillStyle = '#' + a.board.toString(16).padStart(6, '0'); x.fillRect(0, 0, cw, ch);
+  x.fillStyle = '#' + a.color.toString(16).padStart(6, '0'); x.textAlign = 'center'; x.textBaseline = 'middle';
+  let size = Math.floor(ch * 0.62); x.font = CFG.sign_font.replace('120px', `${size}px`);
+  while (x.measureText(a.text).width > cw * 0.9 && size > 8) { size -= 4; x.font = CFG.sign_font.replace('120px', `${size}px`); }
+  x.fillText(a.text, cw / 2, ch / 2 + size * 0.04);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(a.w * 0.98, a.h * 0.9), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }));
+  m.position.set(a.x, a.y, a.z); m.rotation.y = a.heading; m.name = 'sign_text';
+  return m;
+}
+
+let built = null, signObj = null, raf = 0, lastSize = '';
+function schedulePreview() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; rebuild(); }); }
+function rebuild() {
+  if (state.kind !== 'building') return;
+  if (built) { scene.remove(built.group); built.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  if (signObj) { scene.remove(signObj); releaseScene(signObj); signObj = null; }
+  built = buildBuilding(state.spec, materials, null, { device: phone ? 'phone' : 'desktop' });
+  scene.add(built.group);
+  if (built.signAnchor.shown) { signObj = signMesh(built.signAnchor); scene.add(signObj); }
+  const { w, d } = built.footprint, size = `${w}x${d}x${built.footprint.height.toFixed(1)}`;
+  if (size !== lastSize) { layGround(w, d); placeSun(w, d, built.footprint.height); }
+  if (!lastSize) fit(); lastSize = size;
+  const st = built.stats;
+  $('name').textContent = state.spec.name || state.spec.id;
+  $('tris').textContent = `${st.tris.toLocaleString()} / ${st.budget.toLocaleString()} tris (${st.device})${st.detail < BUILDING.detail_levels - 1 ? ` · detail ${st.detail}` : ''}`;
+  $('tris').classList.toggle('over', st.over);
+}
+function placeSun(w, d, h) {
+  const r = Math.max(w, d, h) * 0.9 + 6, [x, y, z] = CFG.sun.dir;
+  sun.position.set(x * r * 1.5, y * r * 1.5, z * r * 1.5); sun.target.position.set(0, 0, 0);
+  const cam = sun.shadow.camera; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 0.5; cam.far = r * 4; cam.updateProjectionMatrix();
+}
+function fit() {
+  if (!built) return;
+  const { w, d, height } = built.footprint, C = CFG.camera, r = Math.hypot(w, d, height) / 2;
+  const dist = (r * C.margin) / Math.sin((C.fov * Math.PI) / 360) / Math.min(1, camera.aspect * 1.1);
+  // look at the front and the door's side: a door on the left turns the view to the front-left corner
+  const side = built.door.side, a = side === 'left' ? -C.angle : side === 'back' ? Math.PI - C.angle : side === 'right' ? Math.PI / 2 - C.angle : C.angle;
+  controls.target.set(0, height * 0.42, 0);
+  camera.position.set(Math.sin(a) * dist, height * 0.42 + dist * C.lift, Math.cos(a) * dist);
+  controls.update();
+}
+function resize() {
+  const { clientWidth: w, clientHeight: h } = view; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(() => { resize(); }).observe(view);
+let spinning = false, lastT = performance.now();
+renderer.setAnimationLoop((t) => {
+  const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+  if (spinning && built) { built.group.rotation.y += CFG.spin_speed * dt; if (signObj) { signObj.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), CFG.spin_speed * dt); signObj.rotation.y += CFG.spin_speed * dt; } }
+  controls.update(); renderer.render(scene, camera);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Presets, load, save
+
+async function loadPresetList() {
+  const sel = $('preset'); sel.replaceChildren(new Option('Preset…', ''));
+  try {
+    const idx = await (await fetch(`${CFG.presets}index.json`)).json();
+    for (const n of idx[state.kind] || []) sel.append(new Option(n.replace(/_/g, ' '), n));
+  } catch { /* no presets: the form still works */ }
+}
+async function loadPreset(name) {
+  if (!name) return;
+  try {
+    const spec = await (await fetch(`${CFG.presets}${name}.json`)).json();
+    state.preset = name; lastSize = ''; setSpec(withDefaults(migrate(spec)), { reform: true }); resetHistory(); store.set({ preset: name });
+  } catch (e) { showMessage(`Couldn't load the ${name} preset: ${e.message}`); }
+}
+function showMessage(msg) { const box = $('status'); box.className = 'status bad'; box.textContent = msg; }
+
+function save() {
+  const s = state.spec, json = JSON.stringify(s, null, 2) + '\n';
+  const a = el('a', { href: `data:application/json;charset=utf-8,${encodeURIComponent(json)}`, download: `${s.id || 'design'}.json` });
+  document.body.append(a); a.click(); a.remove();
+}
+function loadFile(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    let spec; try { spec = JSON.parse(r.result); } catch (e) { showMessage(`${file.name} isn't valid JSON: ${e.message}`); return; }
+    if (!spec || typeof spec !== 'object' || !KINDS.includes(spec.kind)) { const v = validate(spec); showMessage(`${file.name}: ${v.errors[0]?.message || 'not a design spec.'}`); return; }
+    if (spec.kind !== 'building') { showMessage(`${file.name} is a ${spec.kind} design; the ${spec.kind} designer comes in phase ${SCHEMAS[spec.kind].phase}.`); return; }
+    state.kind = spec.kind; $('kind').value = spec.kind; lastSize = '';
+    scheduleCommit(true); setSpec(withDefaults(migrate(spec)), { reform: true }); scheduleCommit(true);
+    $('preset').value = '';
+  };
+  r.readAsText(file);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Wire up
+
+for (const k of KINDS) { const s = SCHEMAS[k]; const o = new Option(s.status === 'ready' ? s.label : `${s.label} (phase ${s.phase})`, k); o.disabled = s.status !== 'ready'; $('kind').append(o); }
+$('kind').addEventListener('change', () => { state.kind = $('kind').value; });
+$('preset').addEventListener('change', () => loadPreset($('preset').value));
+$('undo').addEventListener('click', undo); $('redo').addEventListener('click', redo);
+$('save').addEventListener('click', save);
+$('load').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', () => { const f = $('file').files[0]; if (f) loadFile(f); $('file').value = ''; });
+$('fit').addEventListener('click', fit);
+$('spin').addEventListener('click', () => { spinning = !spinning; $('spin').setAttribute('aria-pressed', String(spinning)); if (!spinning && built) { built.group.rotation.y = 0; rebuild(); } });
+$('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('json').value); $('copy').textContent = 'Copied'; } catch { $('json').select(); } setTimeout(() => { $('copy').textContent = 'Copy JSON'; }, 1500); });
+addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.target.matches('input[type=text], textarea')) return;
+  if (e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  if (e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+});
+
+resize();
+await loadPresetList();
+const qs = new URLSearchParams(location.search), first = qs.get('preset') || store.get().preset || 'bank';
+state.spec = newSpec('building'); renderForm();
+if ([...$('preset').options].some((o) => o.value === first)) { $('preset').value = first; await loadPreset(first); }
+else { setSpec(state.spec, { reform: true }); resetHistory(); }
+if (qs.has('open')) for (const g of qs.get('open').split(',')) { const d = $(`g_${g}`); if (d) d.open = true; }
+window.__studio = { state, validate, rebuild: () => rebuild(), get built() { return built; }, setSpec, undo, redo };
+window.__ready = true;
