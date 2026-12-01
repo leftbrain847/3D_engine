@@ -371,7 +371,7 @@ function unknownKeys(kind, spec) {
       if (FIELD_INDEX[kind][p]) continue;
       if (prefixes.has(p) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) { walk(o[k], p); continue; }
       if (prefixes.has(p)) { out.push({ path: p, message: `${p} should be a group of settings ({ ... }), but it's ${show(o[k])}.` }); continue; }
-      const near = paths.map((q) => [q, lev(p, q)]).sort((a, b) => a[1] - b[1])[0];
+      const near = [...paths, ...Object.keys(SCHEMAS[kind].lists || {})].map((q) => [q, lev(p, q)]).sort((a, b) => a[1] - b[1])[0];
       out.push({ path: p, message: `There's no setting called "${p}" in a ${SCHEMAS[kind].label.toLowerCase()} design.${near && near[1] <= 3 ? ` Did you mean "${near[0]}"?` : ''}` });
     }
   };
