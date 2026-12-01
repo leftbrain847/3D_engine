@@ -36,3 +36,8 @@ test('cruising walkers keep going, and bounds hold everyone in', () => {
   run([a], 5, { minX: -2, maxX: 2, minZ: -10, maxZ: 10 });
   assert.equal(a.x, 2); assert.ok(a.moving);
 });
+
+test('pace makes one walker slower than another', () => {
+  const a = makeAgent({ x: 0 }), b = makeAgent({ x: 20, pace: 0.6 }); goTo(a, 0, 100); goTo(b, 20, 100);
+  run([a, b], 3); assert.ok(b.z < a.z * 0.7);
+});

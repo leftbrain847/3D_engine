@@ -29,3 +29,12 @@ test('a tap finds the ground spot and the person under it', () => {
   assert.equal(pickColumn(cam, people, { x: mid.x, y: mid.y }).id, 'a');
   assert.equal(pickColumn(cam, people, { x: 0.9, y: 0.9 }), null);
 });
+
+test('pinch zoom pulls the behind camera in and out, within limits', () => {
+  const r = createRig(), t = { x: 0, y: 0, z: 0, heading: 0 };
+  const d0 = -r.update(t, 1).pos.z;
+  r.pinchStart(100); r.pinchMove(200); r.pinchEnd(); r.snap();
+  const d1 = -r.update(t, 1).pos.z; assert.ok(Math.abs(d1 - d0 / 2) < 1e-6, `${d1} vs ${d0 / 2}`);
+  r.pinchStart(100); r.pinchMove(10000); r.pinchEnd(); assert.equal(r.zoom, CAMERA.zoom.max);
+  r.setMode('pov'); assert.ok(r.fov(52) < 52);
+});
