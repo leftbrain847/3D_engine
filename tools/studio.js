@@ -18,6 +18,7 @@ const CFG = {
   sun: { color: 0xfff1da, intensity: 2.4, dir: [0.55, 1, 0.75] }, hemi: { sky: 0xf2f0ea, ground: 0x5d5648, intensity: 1.1 },
   shadows: { phone: 1024, desktop: 2048 },
   camera: { fov: 40, angle: 0.62, lift: 0.24, margin: 1.2 }, // angle: off the door side's normal, toward the front
+  refit: { grow: 1.15, shrink: 0.6 }, // reframe the camera when the building's size changes past these ratios
   spin_speed: 0.25, // rad/s when Turn is on
   textures: true, // simple drawn wall textures (brick courses, clapboard lines) in place of flat colour
   sign_font: 'bold 120px ui-serif, Georgia, "Times New Roman", serif',
@@ -201,7 +202,7 @@ function signMesh(a) {
   return m;
 }
 
-let built = null, signObj = null, raf = 0, lastSize = '';
+let built = null, signObj = null, raf = 0, lastSize = '', fitRadius = 0;
 function schedulePreview() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; rebuild(); }); }
 function rebuild() {
   if (state.kind !== 'building') return;
@@ -212,7 +213,9 @@ function rebuild() {
   if (built.signAnchor.shown) { signObj = signMesh(built.signAnchor); scene.add(signObj); }
   const { w, d } = built.footprint, size = `${w}x${d}x${built.footprint.height.toFixed(1)}`;
   if (size !== lastSize) { layGround(w, d); placeSun(w, d, built.footprint.height); }
-  if (!lastSize) fit(); lastSize = size;
+  const rad = Math.hypot(w, d, built.footprint.height); // refit when the building outgrows (or shrinks well inside) the view
+  if (!lastSize || rad > fitRadius * CFG.refit.grow || rad < fitRadius * CFG.refit.shrink) fit();
+  lastSize = size;
   const st = built.stats;
   $('name').textContent = state.spec.name || state.spec.id;
   $('tris').textContent = `${st.tris.toLocaleString()} / ${st.budget.toLocaleString()} tris (${st.device})${st.detail < BUILDING.detail_levels - 1 ? ` · detail ${st.detail}` : ''}`;
@@ -225,7 +228,7 @@ function placeSun(w, d, h) {
 }
 function fit() {
   if (!built) return;
-  const { w, d, height } = built.footprint, C = CFG.camera, r = Math.hypot(w, d, height) / 2;
+  const { w, d, height } = built.footprint, C = CFG.camera, r = Math.hypot(w, d, height) / 2; fitRadius = r * 2;
   const dist = (r * C.margin) / Math.sin((C.fov * Math.PI) / 360) / Math.min(1, camera.aspect * 1.1);
   // look at the front and the door's side: a door on the left turns the view to the front-left corner
   const side = built.door.side, a = side === 'left' ? -C.angle : side === 'back' ? Math.PI - C.angle : side === 'right' ? Math.PI / 2 - C.angle : C.angle;
