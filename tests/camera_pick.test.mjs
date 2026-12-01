@@ -38,3 +38,12 @@ test('pinch zoom pulls the behind camera in and out, within limits', () => {
   r.pinchStart(100); r.pinchMove(10000); r.pinchEnd(); assert.equal(r.zoom, CAMERA.zoom.max);
   r.setMode('pov'); assert.ok(r.fov(52) < 52);
 });
+
+test('behind orbits up and down as well as around, and stays put', () => {
+  const r = createRig(), t = { x: 0, y: 0, z: 0, heading: 0 };
+  const h0 = r.update(t, 1).pos.y;
+  r.dragStart(0, 0); r.dragMove(0, CAMERA.dragPitch * 1.2); r.dragEnd(); r.snap();
+  const top = r.update(t, 1).pos; assert.ok(top.y > h0 + 1.5, `rose to ${top.y}`); assert.ok(Math.abs(top.z) < 1.5, 'nearly overhead');
+  for (let i = 0; i < 200; i++) r.update(t, 1 / 30); assert.ok(r.update(t, 1 / 30).pos.y > h0 + 1.5, 'no drift back');
+  r.setMode('pov'); r.dragStart(0, 0); r.dragMove(0, -CAMERA.dragPitch * 3); r.dragEnd(); assert.equal(r.pitch, CAMERA.pitchLimit[1]);
+});
