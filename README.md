@@ -162,6 +162,35 @@ b.stats;         // { tris, draws, budget, device, detail, over, windows }
 ```
 Frame: footprint centred on the origin, ground at y = 0, the street front on +z. Materials are keyed by token; a slot that carries a spec colour (roof, trim, awning, awning_stripe, sign) can be a function `(hex) => Material`; anything missing is a plain colour shared between buildings. Windows are real holes with reveals and set-back panes, so an interior can show through later. Over the device's triangle budget (`BUILDING.budget`) a building drops detail: mullions, brackets and lintels first, then frames, sills and arches. Knobs (window styles, storefront, cornice, awning, sign, budgets) live in `BUILDING`; the numbers the validator shares live in `BUILDING_LIMITS` (specs.js).
 
+### Characters
+
+A character is a base model plus a spec of slider values, colours and choices; `src/character_controls.js` holds the
+default set (MakeHuman's CC0 targets as two-sided sliders from -3 to 3, so the ends go past human; bone proportions;
+hair, brow and clothing params; colours for every material slot), `src/characters.js` applies it. Nothing in either is
+tied to one game: a game passes its own control list wherever it wants a different set.
+
+```js
+import { newSpec, applyCharacter, randomCharacter, controlGroups, setTint } from './vendor/3d_engine/index.js';
+const spec = newSpec('character', { 'values.height': 1.5, 'values.b_head': 2.2, 'colors.skin': '#3a6fd8' });
+const report = applyCharacter(root, spec, { materials: { skin: [bodyMat] }, joints }); // { influences, baked, bones, lift, colors }
+```
+
+- **Shapes**: `morphWeights(spec)` gives target weights. `applyCharacter` sets `morphTargetInfluences` on meshes that
+  carry the targets, and bakes geometries that carry `userData.sparseMorphs` ({ rest, targets: Map(name -> { idx, d })})
+  on the CPU (`bakeMorphs`, `bakeGeometry`): no GPU morph textures, so a hundred targets cost nothing per frame.
+- **Bones**: `boneShapes(spec)` gives { length, girth, size } per bone; `shapeBones` folds them into the skeleton's
+  inverse binds (only that bone's vertices scale, about its own joint) and moves the children's joints, so clips that
+  only rotate bones play unchanged. `size` carries down the branch (a big hand has big fingers). `joints` moves joints
+  at rest (from a morph build). It returns `lift`, how far the feet rose, for the game's root motion. `resetBones` undoes it.
+- **Colours**: `tintable(material)` / `setTint(material, {...})` add a shader tint: recolour keeping the texture's
+  detail (`color`, `mix`), a second colour for patterns (stripes, pinstripe, checks, plaid, dots; scale and angle), hue,
+  saturation and lightness shifts, a colour gradient along height (hair tips), freckles and age spots, a radial
+  inner/outer recolour (an iris) and up to 16 soft model-space decals (blush, eye makeup, lips, nails).
+- **Specs**: the `character` and `outfit` schemas (version 2) are built from the controls, so `validate`, `clampToSchema`
+  and the studio form cover every slider. `clampCharacter`, `characterDiff` (what a save needs), `characterValues`.
+- **Randomise**: `randomCharacter(rand, { wildness, groups, from, options })` with a seeded rand: wildness 0 stays near
+  ordinary, 1 reaches the slider ends.
+
 ## Specs (the design format)
 Everything is generated from a description. A designer edits the description; saving writes the spec, never a mesh, so a game can keep player designs inside its world save and rebuild them anywhere.
 ```json

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 (2026-12-02)
+
+Characters: a slider for every facial and physical feature, from ordinary to not human at all.
+
+- **`src/character_controls.js`**: `CHARACTER` (ranges, tabs, randomise tuning) and `CHARACTER_CONTROLS`: 168 shape
+  sliders over MakeHuman's CC0 targets (-3 to 3, two-sided; one-sided head shapes and animal features 0 to 3), 15 bone
+  proportions (length, girth, size), hair, brow, horn, tail and clothing params, 20 colours and the preset choices.
+  `controlGroups`, `controlTargets`, `controlCounts`.
+- **`src/characters.js`**: `applyCharacter(root, spec, { morphIndex, bones, joints, materials, controls })`;
+  `morphWeights`, `boneShapes`, `shapeBones`/`resetBones`, `bakeMorphs`/`bakeGeometry` (sparse CPU morphs),
+  `tintable`/`setTint` (`TINT`), `randomCharacter`, `characterDefaults`, `clampCharacter`, `characterDiff`.
+- **Specs**: `character` and `outfit` move to version 2 and status ready, their fields built from the controls
+  (`values.*`, `colors.*`, `choices.*`); `migrate` brings version 1 stubs over (height, build, skin and hair colour map
+  to controls; the rest stays in `extra.character_v1`). `OUTFIT_SLOTS`.
+
 ## 0.4.0 (2026-12-01)
 
 A move stick, as in Flower: a thumb down anywhere on one side of the screen, drag to walk or run, lift to stop.
