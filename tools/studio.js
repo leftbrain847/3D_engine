@@ -222,7 +222,7 @@ function schedulePreview() {
   if (!raf) raf = requestAnimationFrame(() => { raf = 0; rebuild(); });
 }
 function clearPreview() {
-  if (built) { scene.remove(built.group); built.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); built = null; }
+  if (built) { scene.remove(built.group); built.dispose(); built = null; } // the builder frees geometries and InstancedMesh buffers
   if (signObj) { scene.remove(signObj); releaseScene(signObj); signObj = null; }
   if (town) { scene.remove(town.group); town.dispose(); town = null; }
   for (const m of townSigns) { scene.remove(m); releaseScene(m); } townSigns = [];
@@ -232,7 +232,7 @@ function rebuild() {
   if (state.kind !== 'building') return;
   if (town) clearPreview();
   ground.visible = true;
-  if (built) { scene.remove(built.group); built.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  if (built) { scene.remove(built.group); built.dispose(); }
   if (signObj) { scene.remove(signObj); releaseScene(signObj); signObj = null; }
   built = buildBuilding(state.spec, materials, null, { device: phone ? 'phone' : 'desktop' });
   scene.add(built.group);

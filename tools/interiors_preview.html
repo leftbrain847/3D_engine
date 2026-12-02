@@ -71,7 +71,7 @@ for (const id of ['kind', 'variant', 'w', 'd', 'h', 'floors', 'seed']) if (qs.ha
 if (qs.has('cut')) $('cut').checked = qs.get('cut') !== '0';
 
 function build(resetCam) {
-  if (room) { scene.remove(room.group); releaseScene(room.group); scene.remove(markers); }
+  if (room) { scene.remove(room.group); room.dispose(); scene.remove(markers); releaseScene(markers); }
   const spec = { w: +$('w').value, d: +$('d').value, h: +$('h').value, floors: +$('floors').value, variant: $('variant').value || undefined, palette: CFG.palette, device: $('phone').checked ? 'phone' : 'desktop' };
   room = buildInterior($('kind').value, spec, mats, +$('seed').value);
   scene.add(room.group);
