@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.13.0 (2026-12-02)
+
+Motion the engine owns outright: every football clip is now authored in this repo (keyed poses and gaits generated
+from speed), and nothing in the repo uses or fetches capture data.
+
+- **`src/motion_author.js`**: poses as anatomical joint angles (degrees, measured from a neutral stand) and body-space
+  targets: hips, feet (two-bone IK through the leg, the knee steered by the thigh's own front so it never bends
+  backwards), soles flat on the turf (heel up pivots on the ball), hands (IK, an elbow pole), grip, and `ground` (rest
+  the lowest body part on the turf). Keys carry forward and interpolate with a monotone cubic, so a held value holds
+  (planted feet don't drift); `flow` channels keep their speed through a key (a whip through the release); `lag`
+  delays arms and head for overlap and follow-through. `bakeClips` and `motionGltf` write a motions.gltf a game loads
+  exactly as before (int16 rotations, keys reduced within 0.25 degrees).
+- **`kits/football/motion/`**: `gait.js` (cadence, contact time, stride, heel recovery, hip bob, pelvis rotation and
+  drop, counter-rotating chest and arm swing, all from the ground speed; styles run, burst, pedal, drop, block, drive,
+  set; `shuffleCycle` for lateral shuffles) and `keys.js` (stances two- and three-point, QB under center and in the
+  shotgun, the throw, the handoff and taking it, catches chest-high, high, low and over the shoulder, juke, cut, spin,
+  stiff-arm, protect, truck, hurdle, slide, engage, swim, rip, wrap, dive, fall, getting up from the belly and the back,
+  celebrate). 41 clips, 132 KB.
+- **New actions**: `stance_qb_center`, `stance_qb_gun`, `burst`, `stiff_arm`, `protect`, `truck`, `hurdle`, `slide`,
+  `down_back`, `handoff_take`, `catch_over`, `pass_set`, `rush_swim`, `rush_rip`, `bull_rush`; `run` mixes walk, jog,
+  run and sprint (1.4, 3.2, 5.5, 8 m/s). The throw releases at 45 % (`release`), the handoff fires `exchange`.
+- **`src/motion_state.js`**: an action whose upper-body layer is a one-shot hands over to `next` when it ends (a swim
+  move, then the rush again). **`src/motion.js`**: `ik.pole` ([x, y, z]) steers the elbow.
+- **`tools/football/motions.mjs`** bakes the set (`--check` compares with the committed files); `players.py` builds
+  the body only; `bvh.py` and every capture fetch are gone. **Preview**: `view=strip` and `window.__seek` for sequences.
+- **Tests** (`tests/football_authored_motion.test.mjs`): every action has its clip, joint limits, knees and elbows bend
+  the right way in every baked frame, loops close, stance feet move at exactly the ground speed, no foot slide at sim
+  speeds (backpedal, drop, shuffles, burst, carry, drive, pass set), the release fires as the hand whips through over
+  the shoulder, lying poses rest on the turf, and the committed assets are exactly a fresh bake within 320 KB.
+
 ## 0.12.0 (2026-12-02)
 
 Football players toward broadcast realism: bodies by position, a tight jersey over pads, numbers that hold, a real
@@ -17,11 +47,9 @@ throw, football stances and blocks, sharper skin up close.
   `sheen`, `twill`: a fine knit, a grazing sheen, raised tackle-twill numbers with a shadowed edge).
 - **Skin** (`src/figures.js` `skinMaterial`): an unsharp mask at the texture's texel and procedural pores up close,
   fading out with distance (no cost far away).
-- **Motion**: the throw is now CMU 79_91 (a real overhand football throw) with a baked stride into it and the trunk
-  over the front foot; IK cocks the ball by the ear. Pose layers in the pipeline (`build_player.py` `layers`: step,
-  lower, lean, twist, bend) give the three-point and two-point stances a flat back and the head up, and blocks an
-  upright trunk; block, engage and drive keep both hands up at the chest by IK. The dive starts as the body tips and
-  is grounded each frame. Loops and blends now reach (IK) all the time; `ik.out` and `ik.width`.
+- **Motion**: an overhand throw with a stride into it, flat-backed stances, upright blocks with the hands up by IK,
+  a grounded dive; loops and blends reach (IK) all the time; `ik.out` and `ik.width`. (The clips themselves were
+  replaced in 0.13.0 by a set authored in this repo.)
 - **Preview**: `tools/football_preview.html?view=field&bcast=behind` frames the 22 in their stances with the broadcast
   camera (`src/broadcast.js`).
 
@@ -38,7 +66,8 @@ Vendor only the kits a game uses.
 
 ## 0.10.0 (2026-12-02)
 
-Football motion: a motion set from CMU motion capture and a controller a game drives from its sim each frame.
+Football motion: a motion set and a controller a game drives from its sim each frame (the clips were replaced in
+0.13.0 by a set authored in this repo).
 
 - **`src/motion_state.js`** (pure, no three.js): `createMotionState(table)`, `requestAction(st, name, params)`,
   `stepMotion(st, dt)` -> `{ samples, facing, ik, events }`. Cross-fades, one-shots that hold or hand over to `next`,
@@ -51,8 +80,7 @@ Football motion: a motion set from CMU motion capture and a controller a game dr
   carry, cut, juke, spin, throw, handoff, catches at three heights, block / engage / drive, pass rush, tackle wrap and
   dive, fall, down, get up, celebrate), labels, `footballMotionTable(meta)`; `assets/players/motions.gltf` (22 clips,
   rotations quantized to 16 bits, 230 KB plus JSON).
-- **`tools/football/players.py motions`**: the clips retargeted to the player rig (loops found, feet locked, one-shots
-  by frame range); **`tools/football_preview.html?view=motions`**: a dressed player in every action.
+- **`tools/football_preview.html?view=motions`**: a dressed player in every action.
 
 ## 0.9.0 (2026-12-02)
 
@@ -77,7 +105,7 @@ Football players: a realistic body in football gear, for 22 players and the offi
   pads, socks, cleats with studs and laces, gloves, undershirt; shoulder pads square the shoulders and the jersey hangs
   straight from them, gathered into the pants; `pads: false` for officials), the helmet (shell finishes, stripes, side decals, 2-bar, 3-bar and cage masks, chin strap,
   visor) and the officials' cap; the player body (MakeHuman, CC0) with a morph set and skin tones (`CREDITS.md`).
-- **`tools/football/`**: the asset pipeline (MPFB2 data and CMU mocap in headless Blender); **`tools/football_preview.html`**.
+- **`tools/football/`**: the asset pipeline (MPFB2 data in headless Blender); **`tools/football_preview.html`**.
 ## 0.8.0 (2026-12-02)
 
 A broadcast camera for field games. Additive: camera.js is unchanged.

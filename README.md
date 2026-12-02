@@ -260,12 +260,21 @@ setAction(player, 'catch', { target: [0, 1.6, 0.5] });                 // body s
 const { events } = player.update(dt);                                  // [{ action, event: 'release' | 'secure' | 'end' }]
 fig.root.position.set(sim.x, fig.ground, sim.z);                       // the game moves the body; facing follows heading
 ```
-Actions (`FOOTBALL_ACTIONS`, labels in `FOOTBALL_ACTION_LABELS`): idle, stance2, stance3, run, jog, sprint, backpedal,
-qb_drop, shuffle_left/right, carry, cut, juke, spin, throw, handoff, catch, catch_high, catch_low, block, block_engage,
-block_drive, pass_rush, tackle_wrap, tackle_dive, fall, down, get_up, get_up_back, celebrate. One-shots hold their last
-frame or hand over to `next`; `pass_rush` and `tackle_wrap` run the legs of one action under another's arms. The state
-machine (`src/motion_state.js`) is pure, so a server can step it; `tests/football_motion.test.mjs` checks that a planted foot
-moves under a fifth of the body's speed at 3, 6.5 and 8 m/s.
+Actions (`FOOTBALL_ACTIONS`, labels in `FOOTBALL_ACTION_LABELS`): idle; stances stance2, stance3, stance_qb_center,
+stance_qb_gun; run (walk, jog, run and sprint mixed by speed), jog, sprint, burst, backpedal, qb_drop, shuffle_left/right;
+carry and the carrier's moves juke, spin, cut, stiff_arm, protect, truck, hurdle, slide; throw (`release` event),
+handoff (`exchange`), handoff_take; catch (at the ball), catch_high, catch_low, catch_over; block, block_engage,
+block_drive, pass_set, pass_rush, rush_swim, rush_rip, bull_rush; tackle_wrap, tackle_dive, fall, down, down_back,
+get_up, get_up_back, celebrate. One-shots hold their last frame or hand over to `next`; upper-body moves (stiff_arm,
+catch_over, rush_swim, tackle_wrap, ...) ride on the run's legs. The state machine (`src/motion_state.js`) is pure, so a
+server can step it.
+
+**The clips are this repo's own work**: `kits/football/motion/keys.js` (poses keyed by hand as joint angles and
+body-space targets) and `kits/football/motion/gait.js` (gait cycles generated from the ground speed: cadence, contact
+time and stride, heel recovery, hip bob, pelvis and arm swing), posed on the rig with IK by `src/motion_author.js` and
+baked by `node tools/football/motions.mjs` into `assets/players/motions.gltf`. Change a key or a table, re-bake, commit
+the three files; `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
+feet at sim speeds, the throw's release, lying poses on the turf, and that the committed files are exactly a fresh bake.
 
 ## Specs (the design format)
 Everything is generated from a description. A designer edits the description; saving writes the spec, never a mesh, so a game can keep player designs inside its world save and rebuild them anywhere.
@@ -417,6 +426,7 @@ npm install
 npm test
 node tools/bench_nav.mjs          # ms per crowd step, 50/200/500 agents: all-pairs (v0.1) vs spatial hash
 node tools/bench_vehicles.mjs     # ms per stepVehicles, 10/40 vehicles among 200 buildings: v0.1 vs prepared obstacles
+node tools/football/motions.mjs   # re-bake the football motion set after changing kits/football/motion/ (--check: exit 1 if stale)
 ```
 `tests/ref/` holds frozen v0.1 copies of nav's step and vehicles.js: the equivalence tests and the benchmarks run against them.
 
@@ -427,7 +437,7 @@ python3 -m http.server 8000     # from the repo root (ES modules don't load from
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
 # open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
-# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions, &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind)
+# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip, &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind)
 ```
 
 ## Deployed

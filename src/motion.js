@@ -142,7 +142,7 @@ export function createMotion(figure, lib, o = {}) {
       const [u, l, e] = MOTION_RIG.arms[s].map((n) => bones[n]); if (!u || !l || !e) continue;
       const at = new THREE.Vector3(...ik.at); if (ik.hand === 'both') at.x += (s === 'left' ? 1 : -1) * (ik.width ?? 0.09); // two hands round a ball (or on a chest)
       root.localToWorld(at);
-      const po = MOTION_RIG.pole[s], pole = u.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...po).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())));
+      const po = Array.isArray(ik.pole) ? (s === 'left' || ik.hand !== 'both' ? ik.pole : [-ik.pole[0], ik.pole[1], ik.pole[2]]) : MOTION_RIG.pole[s], pole = u.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...po).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())));
       twoBoneIK(u, l, e, at, pole, ik.weight);
     }
   }

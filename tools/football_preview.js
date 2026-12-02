@@ -84,6 +84,16 @@ if (view === 'one') {
   const u = Q.get('uniform') || 'home';
   const f = add({ type: Q.get('type') || 'big', number: Number(Q.get('number') ?? 84), name: Q.get('name') || 'Okafor', skin: Q.get('skin') || 'dark', uniform: u, names: [Q.get('name') || 'Okafor'] }, 0, 0);
   if (Q.get('action')) animate(f, Q.get('action'), { speed: Number(Q.get('speed') ?? 3), heading: 0, target: Q.get('target') ? Q.get('target').split(',').map(Number) : undefined });
+} else if (view === 'strip') {
+  // one action at several moments, side by side (left to right): &action=throw&times=0,0.3,0.6&gap=1.2
+  const times = (Q.get('times') || '0,0.25,0.5,0.75,1').split(',').map(Number), gap = Number(Q.get('gap') ?? 1.1);
+  times.forEach((t, k) => {
+    const f = add({ type: Q.get('type') || 'skill', number: Number(Q.get('number') ?? 22), name: 'Okafor', skin: Q.get('skin') || 'medium', uniform: Q.get('uniform') || 'home', names: ['Okafor'] }, (k - (times.length - 1) / 2) * gap, 0, 0);
+    const m = createMotion(f, lib); const params = { speed: Number(Q.get('speed') ?? 0), heading: Number(Q.get('heading') ?? 0), target: Q.get('target') ? Q.get('target').split(',').map(Number) : undefined };
+    if (Q.get('from')) { m.setAction(Q.get('from'), params); for (let s = 0; s < Number(Q.get('fromT') ?? 0.5); s += 1 / 60) m.update(1 / 60); }
+    m.setAction(Q.get('action') || 'idle', params); for (let s = 0; s < t - 1e-6; s += 1 / 60) m.update(Math.min(1 / 60, t - s)); m.update(0);
+  });
+  dist = Number(Q.get('dist') ?? Math.max(4, times.length * gap * 1.1)); target.set(0, Number(Q.get('ty') ?? 0.95), 0);
 } else if (view === 'motions') {
   // every action, a player each, in rows of four
   const list = (Q.get('actions') || Object.keys(FOOTBALL_ACTION_LABELS).join(',')).split(',');
@@ -132,6 +142,7 @@ function step(dt) {
 }
 if (freeze != null) { for (let t = 0; t < freeze; t += 1 / 30) step(Math.min(1 / 30, freeze - t)); }
 function frame() {
+  if (window.__paused) { requestAnimationFrame(frame); return; }
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (freeze == null) step(dt);
   if (window.__shot) { const s = window.__shot; camera.position.set(s.pos.x, s.pos.y, s.pos.z); camera.lookAt(s.look.x, s.look.y, s.look.z); camera.fov = s.fov; camera.far = 400; camera.updateProjectionMatrix(); } else place();
@@ -145,4 +156,14 @@ function frame() {
 }
 frame();
 window.__figs = figs;
+// tooling: pose the first figure at a moment of an action and draw it (a headless browser takes a frame per call)
+// __seek('throw', { heading: 0 }, 0.6, { from: 'idle', fromT: 0.5, cam: { yaw, pitch, dist, ty } })
+window.__seek = (action, params, t, o = {}) => {
+  window.__paused = true; const f = figs[0]; movers.length = 0; f.root.position.x = 0; f.root.position.z = 0;
+  window.__m?.dispose(); const m = window.__m = createMotion(f, lib);
+  if (o.from) { m.setAction(o.from, params); for (let s = 0; s < (o.fromT ?? 0.5); s += 1 / 60) m.update(1 / 60); }
+  m.setAction(action, { ...params, restart: true }); for (let s = 0; s < t - 1e-6; s += 1 / 60) m.update(Math.min(1 / 60, t - s)); m.update(0);
+  if (o.cam) { if (o.cam.yaw != null) yaw = o.cam.yaw; if (o.cam.pitch != null) pitch = o.cam.pitch; if (o.cam.dist != null) dist = o.cam.dist; if (o.cam.ty != null) target.y = o.cam.ty; }
+  place(); f.update(camera.position); renderer.render(scene, camera);
+};
 window.__ready = true;

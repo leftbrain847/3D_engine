@@ -63,18 +63,16 @@ test('skin close-up detail: sharpen and pores are configured, and a material wit
   assert.equal(skinMaterial(new THREE.Texture(), null).customProgramCacheKey(), 'figure-skin-1');
 });
 
-test('motion layers: the throw cocks the ball by the ear then lets go before release; blocks keep their hands up all the time', () => {
-  const table = { clips: { throw: { duration: 2, speed: 0, loop: false }, idle: { duration: 3, speed: 0, loop: true }, block: { duration: 2, speed: 0.5, loop: true } }, actions: FOOTBALL_ACTIONS };
-  const st = createMotionState(table); requestAction(st, 'throw', {}); const ws = [];
-  for (let t = 0; t < 2; t += 0.05) { const p = stepMotion(st, 0.05); if (p.ik) ws.push([t, p.ik.weight, p.ik.at]); }
-  const at = (t) => ws.find((w) => w[0] >= t - 1e-9)?.[1] ?? 0;
-  assert.equal(at(0.2), 0, 'no reach before the cock');
-  assert.ok(at(0.85) > 0.95, `cocked at 0.85 s (${at(0.85)})`);
-  assert.ok(at(1.1) === 0, 'let go before the release at 57 %');
-  assert.deepEqual(ws.find((w) => w[1] > 0)[2], MOTION_POINTS.cocked);
+test('motion layers: the throw is authored whole (no reach fights its arm) and releases once; blocks keep their hands up all the time', () => {
+  const table = { clips: { throw: { duration: 1.45, speed: 0, loop: false }, idle: { duration: 4, speed: 0, loop: true }, block: { duration: 0.7, speed: 0.5, loop: true } }, actions: FOOTBALL_ACTIONS };
+  const st = createMotionState(table); requestAction(st, 'throw', {}); const evs = [];
+  for (let t = 0; t < 1.5; t += 0.05) { const p = stepMotion(st, 0.05); assert.equal(p.ik, null); evs.push(...p.events.map((e) => e.event)); }
+  assert.deepEqual(evs.filter((e) => e === 'release').length, 1);
+  assert.deepEqual(FOOTBALL_ACTIONS.stance3.ik.at, MOTION_POINTS.ground3);
   const sb = createMotionState(table); requestAction(sb, 'block', { speed: 0.5 }); let p; for (let k = 0; k < 10; k++) p = stepMotion(sb, 0.05);
   assert.ok(p.ik && p.ik.weight > 0.99 && p.ik.hand === 'both' && p.ik.width > 0.1, JSON.stringify(p.ik));
   // deterministic: the same calls give the same plan
   const run = () => { const s = createMotionState(table); requestAction(s, 'throw', {}); const out = []; for (let k = 0; k < 40; k++) out.push(stepMotion(s, 1 / 30)); return JSON.stringify(out); };
   assert.equal(run(), run());
 });
+

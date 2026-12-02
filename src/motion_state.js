@@ -10,10 +10,12 @@
 // cycles phase-locked and the playback matched to the ground speed so the feet don't slide), plus:
 //   once: true      play once and hold the last frame (or go on to `next`); loops otherwise
 //   rate            playback rate (default 1; locomotion ignores it)
-//   upper           another action's name whose clip drives the upper body over this one (pass rush: run legs, block arms)
+//   upper           another action's name whose clip drives the upper body over this one (pass rush: run legs, block arms);
+//                   with `next`, the action hands over when that upper one-shot ends (a swim move, then the rush again)
 //   fade            seconds to cross-fade in (MOTION.fade)
 //   ik              what src/motion.js should reach for: { hand: 'left' | 'right' | 'both', at: 'target' | [x, y, z] (body
-//                   space, metres), from, to (fractions of a one-shot when it reaches fully; a loop reaches all the
+//                   space, metres), pole ([x, y, z]: where the elbow points from the shoulder, body space; the right arm
+//                   mirrors it when both reach), from, to (fractions of a one-shot when it reaches fully; a loop reaches all the
 //                   time), until, out (it lets go after `until` over `out`), width (m: each hand's offset from `at` when both reach) }
 //   events          { name: fraction } fired once as the clip passes them (a throw's release)
 //   turn            false: hold the facing (a spin turns itself)
@@ -117,7 +119,8 @@ export function stepMotion(st, dt) {
   const now = st.entries[st.entries.length - 1];
   if (now) {
     const a = st.table.actions[now.name];
-    if (now.done && a.next && !now.handed) { now.handed = true; requestAction(st, a.next, { ...st.params, restart: true }); }
+    // a one-shot, or a one-shot upper layer over locomotion (a swim move on the run), hands over to `next` when done
+    if ((now.done || now.upper?.done) && a.next && !now.handed) { now.handed = true; requestAction(st, a.next, { ...st.params, restart: true }); }
   }
   // facing
   const cur = st.table.actions[currentAction(st)] || {};
