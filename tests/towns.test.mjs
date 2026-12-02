@@ -175,3 +175,61 @@ test('buildTown: instancing repeated buildings, boxes past the LOD distance, the
   const a = buildTown(load('main_street'), {}, 5, { device: 'phone', library: LIB }), b = buildTown(load('main_street'), {}, 5, { device: 'phone', library: LIB });
   assert.deepEqual(a.stats, b.stats); assert.deepEqual(a.signs, b.signs);
 });
+
+test('town LOD culls by instance count: shown instances first, im.count set, bounding spheres valid', async () => {
+  const THREE = await import('three');
+  const t = buildTown(load('crossroads'), {}, null, { device: 'phone', library: LIB });
+  const meshes = t.group.getObjectByName('town_buildings').children, boxes = t.group.getObjectByName('town_lod_boxes');
+  const m = new THREE.Matrix4(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), q = new THREE.Quaternion();
+  const check = (label) => {
+    const shownBoxes = t.placements.filter((p) => !p.detailed);
+    assert.equal(boxes.count, shownBoxes.length, `${label}: one box per boxed building`);
+    for (let i = 0; i < boxes.count; i++) {
+      boxes.getMatrixAt(i, m); m.decompose(pos, q, scl);
+      assert.ok(Math.abs(pos.x - shownBoxes[i].x) < 1e-4 && Math.abs(pos.z - shownBoxes[i].z) < 1e-4, `${label}: box ${i} sits on its building`);
+      assert.ok(scl.x > 0 && scl.y > 0, `${label}: no zero-scale box among the shown`);
+      if (boxes.boundingSphere.radius >= 0) assert.ok(boxes.boundingSphere.distanceToPoint(pos) <= 1e-3, `${label}: box inside the bounding sphere`);
+    }
+    if (!boxes.count) assert.ok(boxes.boundingSphere.isEmpty(), `${label}: no boxes, empty sphere`);
+    let drawn = 0;
+    for (const im of meshes) {
+      const tmpl = t.placements.filter((p) => p.template.meshes.some((e) => e.im === im));
+      const per = im.instanceMatrix.count / tmpl.length, shown = tmpl.filter((p) => p.detailed);
+      assert.equal(im.count, shown.length * per, `${label}: ${im.name} draws only its detailed buildings`);
+      for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); m.decompose(pos, q, scl); assert.ok(scl.x > 1e-6, `${label}: ${im.name} ${i} not hidden by scale`); }
+      if (im.count) assert.ok(!im.boundingSphere.isEmpty()); else assert.ok(im.boundingSphere.isEmpty());
+      drawn += im.count;
+    }
+    return drawn;
+  };
+  assert.ok(check('centre') > 0); assert.equal(boxes.count, 0);
+  t.update({ x: -2000, z: -2000 }); assert.equal(check('far'), 0, 'far away nothing detailed is drawn');
+  // in between: aim the LOD edge through the town so some buildings are near and some far
+  const xs = t.placements.map((p) => p.x), mid = { x: Math.min(...xs) - TOWN.budget.phone.lod_distance + (Math.max(...xs) - Math.min(...xs)) / 2, z: t.plan.center.z };
+  const st = t.update(mid); assert.ok(st.detailed > 0 && st.boxed > 0, `mixed: ${st.detailed} full, ${st.boxed} boxed`); check('mixed');
+  t.dispose();
+});
+
+test('town LOD waits for the focus to move past TOWN.lod.refocus, unless forced', () => {
+  const t = buildTown(load('crossroads'), {}, null, { device: 'phone', library: LIB });
+  const im = t.group.getObjectByName('town_buildings').children[0], boxes = t.group.getObjectByName('town_lod_boxes');
+  const c = t.plan.center, s0 = t.stats, v0 = boxes.instanceMatrix.version;
+  assert.equal(t.update({ x: c.x + TOWN.lod.refocus * 0.5, z: c.z }), s0, 'a small move keeps the last pass');
+  const far = t.update({ x: -2000, z: -2000 }); assert.notEqual(far, s0); assert.equal(far.boxed, far.buildings);
+  assert.ok(boxes.instanceMatrix.version > v0, 'boxes rewritten when the set changed');
+  const v1 = boxes.instanceMatrix.version, iv = im.instanceMatrix.version;
+  t.update({ x: -3000, z: -2000 }); assert.equal(boxes.instanceMatrix.version, v1, 'same set, no rewrite'); assert.equal(im.instanceMatrix.version, iv);
+  const forced = t.update({ x: -3000 + 0.1, z: -2000 }, true); assert.notEqual(forced, far, 'force redoes the pass');
+  t.dispose();
+});
+
+test('town dispose frees every geometry and every InstancedMesh', () => {
+  const t = buildTown(load('crossroads'), {}, null, { device: 'phone', library: LIB });
+  const geos = new Set(), ims = new Set(), fired = new Set();
+  t.group.traverse((o) => { if (o.geometry) geos.add(o.geometry); if (o.isInstancedMesh) ims.add(o); });
+  for (const x of [...geos, ...ims]) x.addEventListener('dispose', () => fired.add(x));
+  t.dispose();
+  assert.ok(ims.size > 5);
+  assert.equal([...geos].filter((g) => !fired.has(g)).length, 0, 'every geometry disposed');
+  assert.equal([...ims].filter((m) => !fired.has(m)).length, 0, 'every InstancedMesh disposed');
+});

@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PHONE } from './budget.js';
-import { seededRng, countStats } from './interiors.js';
+import { seededRng, countStats, releaseGroup } from './interiors.js';
 import { buildBuilding, BUILDING } from './buildings.js';
 import { planTown, cellRects } from './town_plan.js';
 
@@ -44,6 +44,8 @@ export const TOWN = {
   yard: { post_every: 2.4, post: 0.1, post_h: 1.0, rail_h: 0.85, rail_t: 0.06, gate: 2.4 },
   water: { surface: -0.12, rim: 0.35 }, // water top (m, from the road level) and the stone rim's width
   ground_margin: 24, // m of bare ground around the grid
+  // update(focus) redoes the LOD only once the focus has moved this far (m) since the last pass; update(focus, true) forces it
+  lod: { refocus: 4 },
 };
 
 // -------------------------------------------------------------------------------------------------------------------
@@ -229,41 +231,71 @@ export function buildTown(spec, materials = {}, seed = null, opts = {}) {
   const boxes = new THREE.InstancedMesh(boxGeo, matFor(materials, 'lod_box'), Math.max(1, placements.length)); boxes.name = 'town_lod_boxes';
   boxes.castShadow = boxes.receiveShadow = true;
   placements.forEach((p, i) => {
-    const fp = p.template.built.footprint, s = p.template.built.spec;
-    p.boxMatrix = M4(p.x, p.y, p.z, p.heading, fp.w, fp.height, fp.d);
-    boxes.setColorAt(i, new THREE.Color(BUILDING.colors[s.wall] ?? TOWN.colors.lod_box));
+    const fp = p.template.built.footprint;
+    p.boxMatrix = M4(p.x, p.y, p.z, p.heading, fp.w, fp.height, fp.d); p.index0 = i;
   });
-  if (!placements.length) boxes.count = 0;
+  if (placements.length) boxes.setColorAt(0, new THREE.Color()); // allocate instanceColor; update() fills it
+  else boxes.count = 0;
   group.add(boxes);
 
-  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), tmp = new THREE.Matrix4();
+  // LOD by instance count: each update packs the shown instances at the front of every InstancedMesh and sets
+  // im.count, so hidden ones cost the GPU nothing (no zero-scale matrices still going through the vertex shader).
+  // A template's meshes are rewritten only when its set of shown placements changes.
+  const tmp = new THREE.Matrix4(), boxColors = placements.map((p) => new THREE.Color(BUILDING.colors[p.template.built.spec.wall] ?? TOWN.colors.lod_box));
+  for (const t of templates.values()) t.shown = null;
+  let boxShown = null, last = null;
+  const order = placements.slice();
   const baseTris = countStats(ground).tris;
   const boxTris = boxGeo.index ? boxGeo.index.count / 3 : boxGeo.attributes.position.count / 3;
   const fullTris = baseTris + placements.reduce((a, p) => a + p.tris, 0);
+  const sameList = (a, b) => a && a.length === b.length && a.every((x, i) => x === b[i]);
   const town = {
     group, plan, signs, placements,
     stats: null,
-    /** Decide which buildings show in full: nearest first while they're inside the LOD distance and the budget. */
-    update(focus = plan.center) {
-      const order = [...placements].sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z));
+    /**
+     * Decide which buildings show in full: nearest first while they're inside the LOD distance and the budget.
+     * Skipped (returning the last stats) until the focus moves more than TOWN.lod.refocus m; force = true redoes it.
+     */
+    update(focus = plan.center, force = false) {
+      if (!force && last && town.stats && Math.hypot(focus.x - last.x, focus.z - last.z) <= (TOWN.lod?.refocus ?? 0)) return town.stats;
+      last = { x: focus.x, z: focus.z };
+      for (let i = 0; i < placements.length; i++) order[i] = placements[i]; // same tie order as a fresh sort every time
+      order.sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z));
       let tris = baseTris + placements.length * boxTris; // worst case all boxes, refunded as buildings go full
       for (const p of order) {
         const near = Math.hypot(p.x - focus.x, p.z - focus.z) <= budget.lod_distance;
         p.detailed = near && tris - boxTris + p.tris <= budget.tris;
         if (p.detailed) tris += p.tris - boxTris;
       }
-      for (const t of templates.values()) for (const { im, inner } of t.meshes) {
-        t.placements.forEach((p, pi) => inner.forEach((m, i) => im.setMatrixAt(pi * inner.length + i, p.detailed ? tmp.multiplyMatrices(p.matrix, m) : ZERO)));
-        im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+      for (const t of templates.values()) {
+        const shown = t.placements.filter((p) => p.detailed);
+        if (sameList(t.shown, shown)) continue;
+        t.shown = shown;
+        for (const { im, inner } of t.meshes) {
+          shown.forEach((p, k) => inner.forEach((m, i) => im.setMatrixAt(k * inner.length + i, tmp.multiplyMatrices(p.matrix, m))));
+          im.count = shown.length * inner.length; // colours depend only on i, so they stay put
+          im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+        }
       }
-      placements.forEach((p, i) => boxes.setMatrixAt(i, p.detailed ? ZERO : p.boxMatrix));
-      boxes.instanceMatrix.needsUpdate = true; boxes.computeBoundingSphere();
-      const detailed = placements.filter((p) => p.detailed).length;
-      town.stats = { tris, full_tris: fullTris, budget: budget.tris, lod_distance: budget.lod_distance, device: devName, buildings: placements.length, templates: templates.size, detailed, boxed: placements.length - detailed, draws: countStats(group).draws, over: tris > budget.tris };
+      const boxed = placements.filter((p) => !p.detailed);
+      if (!sameList(boxShown, boxed)) {
+        boxShown = boxed;
+        boxed.forEach((p, k) => { boxes.setMatrixAt(k, p.boxMatrix); boxes.setColorAt(k, boxColors[p.index0]); });
+        boxes.count = boxed.length;
+        boxes.instanceMatrix.needsUpdate = true; if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true; boxes.computeBoundingSphere();
+      }
+      const detailed = placements.length - boxed.length;
+      town.stats = { tris, full_tris: fullTris, budget: budget.tris, lod_distance: budget.lod_distance, device: devName, buildings: placements.length, templates: templates.size, detailed, boxed: boxed.length, draws: countStats(group).draws, over: tris > budget.tris };
       return town.stats;
     },
-    /** Free the geometry this town made (materials are the game's, or shared plain ones). */
-    dispose() { group.traverse((o) => o.geometry?.dispose?.()); },
+    /**
+     * Free what this town made: every geometry and every InstancedMesh's instance buffers (im.dispose()), and the
+     * building templates it built from. Materials are the game's, or the shared plain ones (releaseScene frees those).
+     */
+    dispose() {
+      releaseGroup(group);
+      for (const t of templates.values()) t.built.dispose();
+    },
   };
   town.update(opts.focus || plan.center);
   return town;

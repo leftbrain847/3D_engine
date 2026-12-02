@@ -9,8 +9,8 @@ world_builder (Boomtown 1924) is the first game on it.
 | `src/look.js` | The finished-frame look: AO, bloom, output, colour grade with vignette, SMAA. |
 | `src/camera.js` | Camera rig: `behind` (raised chase), `vehicle` (the chase further back and higher, for driving or riding), `pov` (their eyes), `explore` (bodiless). Keeps the player's angle; optional wall clamp. |
 | `src/pick.js` | Taps to meaning: a person (column pick), or a spot on the ground. |
-| `src/nav.js` | Tap-to-go movement with Walk / Run / Stop, crowd avoidance (no walking through each other), bounds. Agents have a height `y` and a `level` (both default 0); bounds can be per level. Pure, deterministic per step. |
-| `src/vehicles.js` | Arcade driving (kinematic bicycle model): cars, trucks, horse carts with 1920s speeds. Tap-to-drive or manual input, stops for people and vehicles ahead, never enters building rects, traffic on road polylines that keeps right and queues, board / alight with doors, wheel spin and steer for animation. Pure, deterministic. |
+| `src/nav.js` | Tap-to-go movement with Walk / Run / Stop, crowd avoidance (no walking through each other), bounds. Agents have a height `y` and a `level` (both default 0); bounds can be per level. Neighbours come from a spatial hash (`NAV_GRID`), so a crowd costs about n per step, with results bit-for-bit those of checking every pair. Pure, deterministic per step. |
+| `src/vehicles.js` | Arcade driving (kinematic bicycle model): cars, trucks, horse carts with 1920s speeds. Tap-to-drive or manual input, stops for people and vehicles ahead, never enters building rects, traffic on road polylines that keeps right and queues, board / alight with doors, wheel spin and steer for animation. Building rects are boxed and gridded once per array (`prepareObstacles`, cached, re-checked each step so edits are seen). Pure, deterministic. |
 | `src/ladders.js` | Climbing between levels: up a ladder onto a roof (new level and bounds) and back down, with a climb phase for animation. Pure, deterministic. |
 | `src/verbs.js` | Things with verbs: people (look, follow, talk), doors (go in, knock), ladders (climb), vehicles (drive, ride, get out), furniture (sit, use counter, lie down, go up). Menu entries carry `data` (the seat and door, the climb direction). Games add their own. |
 | `src/interiors.js` | Procedural room kits: `buildInterior(kind, spec, materials, rng)` makes a shop, diner, bar, office (bank, city hall, precinct, newspaper), home, church or workshop from simple geometry, with walkable bounds, the door, named spots for people and a few lights. Deterministic per seed; the game passes its materials. |
@@ -71,6 +71,7 @@ const room = buildInterior(kind, { w: 8, d: 10, h: 3.4, variant, palette: [0xc03
 scene.add(room.group);                       // walls: wall_front/back/left/right, ceiling: hide them for a cutaway
 step(agents, dt, room.bounds[0]);            // walkable floor for nav
 room.door;                                   // { x, z, heading, inside, outside }: the entrance, from inside
+room.dispose();                              // frees its geometries, InstancedMesh buffers, lights and its own fallback grey (never your materials)
 room.spots;                                  // [{ name, verb, x, y, z, heading, seat? }] verb: serve sit stand work pray sleep drink shop
 room.furniture;                              // [{ kind, box, top, seat? }] kinds like chair/stool/pew/counter/bed have verbs in defaultVerbs()
 room.lights;                                 // fixtures; only `INTERIOR.budget[device].lights` carry a real PointLight
@@ -88,6 +89,7 @@ b.footprint;     // { w, d, height, rect } (local; an obstacle for nav and vehic
 b.door;          // { side, bay, x, z, heading (faces out), width, height, outside, inside }: a 'door' thing for verbs
 b.signAnchor;    // { x, y, z, heading, w, h, text, color, board, shown }: draw the lettering there (the engine has no DOM)
 b.interior;      // { kind, spec, rotation } -> buildInterior(kind, spec, materials, seed), group turned by rotation
+b.dispose();     // frees its geometries and InstancedMesh buffers (materials are yours or the shared plain cache)
 b.stats;         // { tris, draws, budget, device, detail, over, windows }
 ```
 Frame: footprint centred on the origin, ground at y = 0, the street front on +z. Materials are keyed by token; a slot that carries a spec colour (roof, trim, awning, awning_stripe, sign) can be a function `(hex) => Material`; anything missing is a plain colour shared between buildings. Windows are real holes with reveals and set-back panes, so an interior can show through later. Over the device's triangle budget (`BUILDING.budget`) a building drops detail: mullions, brackets and lintels first, then frames, sills and arches. Knobs (window styles, storefront, cornice, awning, sign, budgets) live in `BUILDING`; the numbers the validator shares live in `BUILDING_LIMITS` (specs.js).
@@ -146,10 +148,13 @@ plan.issues;      // what validate() reports
 const town = buildTown(spec, materials, seed, { device: 'phone', library });
 scene.add(town.group);
 town.update({ x: camera.position.x, z: camera.position.z });   // when the camera moves: near buildings full, far ones boxes
+                  // shown instances are packed first and im.count set, so hidden ones cost no GPU work; redone only once the
+                  // focus moves TOWN.lod.refocus m (update(focus, true) forces it)
+town.dispose();   // frees its geometries and InstancedMesh buffers
 town.stats;       // { tris, full_tris, budget, device, buildings, templates, detailed, boxed, draws, over }
 town.signs;       // sign anchors in town space: draw the lettering there
 ```
-Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).
+Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, `lod.refocus`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).
 
 ## Studio
 ```
@@ -176,7 +181,10 @@ npm install
 ## Test
 ```
 npm test
+node tools/bench_nav.mjs          # ms per crowd step, 50/200/500 agents: all-pairs (v0.1) vs spatial hash
+node tools/bench_vehicles.mjs     # ms per stepVehicles, 10/40 vehicles among 200 buildings: v0.1 vs prepared obstacles
 ```
+`tests/ref/` holds frozen v0.1 copies of nav's step and vehicles.js: the equivalence tests and the benchmarks run against them.
 
 ## Preview
 ```
