@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.3.0 (2026-12-01)
+
+The engine is game-agnostic: it holds mechanisms, and a game or era supplies content as a kit of plain data. The
+1924 content that had leaked into the core (from an independent review) now lives in `kits/1924/`, loaded by default,
+so existing calls give the same results: `buildInterior('church', ...)`, `makeVehicle({ kind: 'car' })`,
+`defaultVerbs()`, the presets and every room, building and town are bit-for-bit those of 0.2.0 (checked against a
+fingerprint of every interior kind, size, variant and seed, every preset, a vehicle run and the schemas), and
+world_builder's tests pass on the new copy.
+
+### Kits
+- **`kits/1924/`**: vehicle kinds (car, truck, horse cart), interior kinds with their layouts, variants, window
+  settings and `interiorFor` words, furniture verbs, colour tokens and palettes, schema patches (seed, colour defaults
+  as tokens, period hats, the office variant label) and the building and town presets (`kits/1924/presets/`, moved
+  from `tools/presets/`).
+- **`src/content.js`**: the registries and `useKit`, `registerVehicleKinds`, `registerInteriorKinds`,
+  `defineFurnitureVerbs`, `registerColorTokens`, `registerPalettes`, `patchSchema`, `registerPresets`,
+  `clearContent`, `useDefaultKit`. `VEHICLES.kinds`, `INTERIOR.kinds/tris/verbs` and `COLOR_TOKENS` are the live
+  registries; `SCHEMAS` is rebuilt on every change.
+- **`src/defaults.js`** is the one place the default kit is chosen; **`src/core.js`** is the engine with every
+  registry emptied. Options use content without registering it: `buildInterior(..., { kinds })`,
+  `defaultVerbs({ furniture })`, `interiorFor(place, { rules, fallback })`.
+- `interiors.js` exports `TOOLKIT` (the pieces a layout gets). `makeVehicle()` with no kind makes the first
+  registered kind. The core schema's colour defaults are hex, so a clean core validates; the interior variant check
+  asks the kinds which variants they take.
+- `tests/kits.test.mjs`: a made-up space kit (rover, lab, console verbs, hull colours) builds on a clean core, and
+  no file in `src/` other than `defaults.js` names the era.
+
+### Vendoring
+- `vendor.mjs` copies `kits/` to `<folder>/kits/` and points the copied `defaults.js` there; kit files are in the
+  sha256 manifest, so `check_vendor` catches edits to them. Re-vendor games to pick up 0.3.0.
+
+### Studio and tools
+- The studio lists presets from every registered kit folder; it frees previews with the builders' `dispose()`
+  (it skipped InstancedMesh buffers before). The interiors preview takes its variants and tints from the kit.
+
+### Changed text
+- The id hint's example is `corner_shop` (was `corner_bank`); the variant error names the kinds that take it.
+
 ## 0.2.0 (2026-12-01)
 
 Performance and safety fixes from an independent review. Every public API is backward compatible; new options and
