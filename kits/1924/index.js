@@ -3,10 +3,12 @@
 // (the engine does that by default, in src/defaults.js).
 import { vehicles } from './vehicles.js';
 import { interiors } from './interiors.js';
+import { furnitureVerbs } from './verbs.js';
 
 export const kit1924 = {
   name: '1924',
   vehicles,
   interiors,
+  furnitureVerbs,
 };
 export default kit1924;
