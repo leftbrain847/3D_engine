@@ -2,7 +2,8 @@
 // cameras (or orbit). ?shot hides the panels for screenshots.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { useKit, buildField, buildStadium, lightVenue, makeComposer, LOOK } from '../src/index.js';
+import { useKit, buildField, buildStadium, lightVenue, makeComposer, LOOK, createBroadcast, fieldPoint } from '../src/index.js';
+import { playFraming } from '../kits/football/index.js';
 import { footballKit } from '../kits/football/index.js';
 import { soccerKit } from '../kits/soccer/index.js';
 
@@ -77,8 +78,45 @@ $('field').value = qs.get('field') || 'pro_field'; $('view').value = qs.get('vie
 $('field').addEventListener('change', () => { $('stadium').value = 'none'; load(); }); $('stadium').addEventListener('change', () => load()); $('view').addEventListener('change', () => setView($('view').value));
 addEventListener('resize', resize); resize();
 await load(); setView($('view').value);
-let last = performance.now();
-renderer.setAnimationLoop((t) => { const dt = Math.min(0.1, (t - last) / 1000); last = t; stadium?.update(dt); controls.update(); composer.render(); });
+// ?bcast=auto|sideline|endzone|behind&play=run|pass (&t=seconds to freeze): a scripted play, framed by the broadcast rig
+const play = qs.get('play') || (qs.has('bcast') ? 'pass' : null), rig = qs.has('bcast') ? createBroadcast({ variant: qs.get('bcast') || 'auto', field: field.plan, stadium: stadium?.plan }) : null;
+const men = new THREE.Group(); scene.add(men);
+if (play) {
+  const geo = new THREE.CapsuleGeometry(0.32, 1.1, 4, 8).translate(0, 0.87, 0), O = new THREE.MeshStandardMaterial({ color: 0x14305e, roughness: 0.6 }), D = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 });
+  for (let i = 0; i < 22; i++) { const m = new THREE.Mesh(geo, i < 11 ? O : D); m.castShadow = true; men.add(m); }
+  const ballM = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8).scale(1, 1, 1.6), new THREE.MeshStandardMaterial({ color: 0x6b3a1e })); ballM.name = 'ball'; ballM.castShadow = true; scene.add(ballM);
+}
+/** A scripted play at time t (s): positions in metres, offense going +z from the 25. */
+function playAt(t, kind) {
+  const Y = (yd) => yd * 0.9144, los = fieldPoint(field.plan, 25).z, P = (x, yd) => ({ x: Y(x), z: los + Y(yd) });
+  const go = Math.max(0, t - 0.4);
+  const wr = [[-22, 0, 14, -3], [-14, -1, 18, 6], [20, 0, 22, -2], [10, -1, 9, 8]].map(([x, d, dz, dx]) => { const k = Math.min(1, go / 2.4); return P(x + dx * Math.max(0, k - 0.5) * 2, d + dz * k + Math.max(0, go - 2.4) * 6); });
+  const qb = P(0, -5 - Math.min(2, go * 2)), rbStart = P(0, -7);
+  const carrier = kind === 'run' ? P(1.5 + Math.min(3, go * 2), -7 + Math.max(0, go - 0.3) * 7.5) : rbStart;
+  const ol = [-4, -2, 0, 2, 4].map((x) => P(x, -1 + Math.min(1, go)));
+  const dl = [-5, -2, 2, 5].map((x) => P(x, 1 + (kind === 'run' ? Math.min(2, go) : -Math.min(1.5, go))));
+  const lb = [-6, 0, 6].map((x, i) => ({ ...P(x, 5 + Math.min(3, go * 2)), x: Y(x) + (carrier.x - Y(x)) * Math.min(0.6, go * 0.3) }));
+  const db = wr.map((w) => ({ x: w.x + 1.2, z: w.z + Y(3) }));
+  const thrown = kind === 'pass' && t > 2.8, target = wr[1], fl = Math.min(1, (t - 2.8) / 1.3);
+  const ball = kind === 'run' ? { x: carrier.x, z: carrier.z } : thrown ? { x: qb.x + (target.x - qb.x) * fl, z: qb.z + (target.z - qb.z) * fl, y: 2 + Math.sin(fl * Math.PI) * 6, vx: (target.x - qb.x) / 1.3, vz: (target.z - qb.z) / 1.3 } : { ...qb };
+  return { phase: 'live', kind, thrown, caught: thrown && fl >= 1, ball, carrier: kind === 'run' ? carrier : target, qb, receivers: wr, target, route_ends: wr, players: [...ol, qb, carrier, ...wr.slice(0, 3), wr[3], ...dl, ...lb, ...db].slice(0, 22), dir: 1 };
+}
+let last = performance.now(), clock = 0;
+const freeze = qs.has('t') ? +qs.get('t') : null;
+renderer.setAnimationLoop((t) => {
+  const dt = Math.min(0.1, (t - last) / 1000); last = t; clock += dt; stadium?.update(dt);
+  if (play) {
+    const pt = freeze ?? (clock % 6), st = playAt(pt, play);
+    st.players.forEach((p, i) => men.children[i]?.position.set(p.x, 0, p.z));
+    scene.getObjectByName('ball').position.set(st.ball.x, st.ball.y ?? 1.1, st.ball.z);
+    if (rig) {
+      const shot = rig.update({ ...playFraming(st), dir: 1, aspect: camera.aspect }, freeze != null ? 1 / 30 : dt);
+      camera.position.set(shot.pos.x, shot.pos.y, shot.pos.z); camera.lookAt(shot.look.x, shot.look.y, shot.look.z); camera.fov = shot.fov; camera.updateProjectionMatrix();
+      composer.render(); return;
+    }
+  }
+  controls.update(); composer.render();
+});
 window.__ready = true;
 // ?cam=x,y,z,lx,ly,lz,fov: any camera (for close checks)
 if (qs.has('cam')) { const c = qs.get('cam').split(',').map(Number); camera.position.set(c[0], c[1], c[2]); controls.target.set(c[3], c[4], c[5]); if (c[6]) { camera.fov = c[6]; camera.updateProjectionMatrix(); } controls.update(); }

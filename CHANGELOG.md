@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0 (2026-12-02)
+
+A broadcast camera for field games. Additive: camera.js is unchanged.
+
+- **`src/broadcast.js`** (pure maths): `createBroadcast({ variant, field, stadium })` with `update`, `snap`,
+  `setVariant`; variants sideline, endzone, behind (all-22 / skycam) and auto (behind in portrait, sideline in
+  landscape); `smoothDamp`, `fovToFit`, `tanToFit`, `placeShot`, `cameraPlatform`, `variantFor`, `BROADCAST`.
+- **`kits/football/camera.js`**: `playFraming(play)` and `FOOTBALL_CAMERA`: runs tight on the carrier, passes wide on
+  the route tree until the throw, then the ball.
+- **`tools/venue_preview.html`**: a scripted run and pass framed by the rig (`?bcast=auto&play=pass`).
+
 ## 0.7.0 (2026-12-02)
 
 Stadiums round the fields: stands, a crowd, lights, boards, goals and the time of day. Additive.
