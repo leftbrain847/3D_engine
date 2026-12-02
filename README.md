@@ -28,6 +28,12 @@ Rules live in a game's own engine (world_builder's mold); this repo stages them 
 ## Use it in a game
 ```
 node scripts/vendor.mjs ../my_game            # copies src/ to ../my_game/vendor/3d_engine/ with VERSION.json
+node scripts/check_vendor.mjs ../my_game      # exit 1 if the copy drifted from VERSION.json's sha256 manifest
+```
+Vendoring runs only from a clean `main` (`--allow-branch` / `--allow-dirty` override, and VERSION.json records it). The copy carries `check_vendor.mjs`, so a game's tests can guard it without this repo:
+```js
+import { checkVendor } from '../vendor/3d_engine/check_vendor.mjs';
+test('engine copy untouched', () => assert.deepEqual(checkVendor(new URL('../vendor/3d_engine/', import.meta.url)).problems, []));
 ```
 ```js
 import { createRig, makeAgent, goTo, step, defaultVerbs, pickGround } from './vendor/3d_engine/index.js';
