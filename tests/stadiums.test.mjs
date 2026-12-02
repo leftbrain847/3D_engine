@@ -25,9 +25,18 @@ test('stadium presets validate round their fields and plan as plain JSON, determ
   }
 });
 
+test('preset display names carry no league or event marks (ids stay as they are)', () => {
+  const kits = ['football', 'soccer'];
+  for (const kit of kits) for (const names of Object.values(index(kit)).filter(Array.isArray)) for (const n of names) {
+    const { name } = load(kit, n);
+    assert.doesNotMatch(String(name ?? ''), /pro ?bowl|super ?bowl|\bnfl\b|\bncaa\b|monday night|red ?zone|colou?r ?rush/i, `${kit}/${n}: ${name}`);
+  }
+  assert.equal(load('football', 'pro_bowl').name, 'Pro stadium (three tiers, ring lights)');
+});
+
 test('capacity and height are those of real venues', () => {
   const cap = Object.fromEntries(all.map(([k, n]) => { const { s, f } = withField(k, n); const p = planStadium(s, f); return [n, [p.capacity, p.height]]; }));
-  assert.ok(cap.pro_bowl[0] > 60000 && cap.pro_bowl[0] < 85000, `pro bowl ${cap.pro_bowl[0]}`);
+  assert.ok(cap.pro_bowl[0] > 60000 && cap.pro_bowl[0] < 85000, `pro stadium ${cap.pro_bowl[0]}`);
   assert.ok(cap.college_u_shape[0] > 40000, `college ${cap.college_u_shape[0]}`);
   assert.ok(cap.high_school[0] > 2000 && cap.high_school[0] < 10000, `high school ${cap.high_school[0]}`);
   assert.ok(cap.pro_bowl[1] > 30 && cap.pro_bowl[1] < 60 && cap.high_school[1] < 10);

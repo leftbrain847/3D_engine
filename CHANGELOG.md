@@ -52,6 +52,14 @@ throw, football stances and blocks, sharper skin up close.
   replaced in 0.13.0 by a set authored in this repo.)
 - **Preview**: `tools/football_preview.html?view=field&bcast=behind` frames the 22 in their stances with the broadcast
   camera (`src/broadcast.js`).
+## 0.11.1 (2026-12-02)
+
+Generic stadium preset names.
+
+- **`kits/football/presets/pro_bowl.json`, `pro_canopy.json`**: display names are now "Pro stadium (three tiers, ring
+  lights)" and "Pro stadium with a canopy (night)" (were "Pro bowl ..."). Ids `pro_bowl` and `pro_canopy` are unchanged,
+  so games importing them need no code change; re-vendor to pick up the new labels.
+- **`tests/stadiums.test.mjs`**: preset display names carry no league or event marks.
 
 ## 0.11.0 (2026-12-02)
 
