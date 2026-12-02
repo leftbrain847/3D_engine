@@ -25,7 +25,7 @@ export const HELMET = {
     cage: [[1.5, 1.02, 0.08], [1.72, 0.95, 0.08], [1.92, 0.86, 0.074], [2.08, 0.72, 0.064]],
     uprights: { '2bar': [], '3bar': [0], cage: [0, -0.28, 0.28] },
   },
-  strap: { radius: 0.006, cup: [0.026, 0.02, 0.016] },
+  strap: { cup: [0.038, 0.03, 0.026], under: 0.004, ahead: 0.016, tilt: -0.35, width: 0.013, snaps: [[1.95, 1.2, 0.012], [2.15, 0.95, -0.006]] },
   visor: { pol: [1.3, 1.62], az: 0.78, forward: 0.03 },
   finish: { matte: { roughness: 0.62, metalness: 0, clearcoat: 0 }, gloss: { roughness: 0.25, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 },
             metallic: { roughness: 0.22, metalness: 0.65, clearcoat: 1, clearcoatRoughness: 0.1 } },
@@ -93,13 +93,20 @@ export function buildHelmet(THREE, helmet = {}, fit, detail = 'near') {
   }
   // the bumpers where the mask meets the shell (at the brow, each side)
   const mask = merge(THREE, bars);
-  // chin strap: from each jaw guard under the chin, with a cup
-  const S = HELMET.strap, low = 2.1;
-  const sp = [facePoint(low, 1.05, 0), facePoint(low + 0.25, 0.75, 0.0), new THREE.Vector3(0, -R[1] * 1.08, R[2] * 0.62), facePoint(low + 0.25, -0.75, 0.0), facePoint(low, -1.05, 0)];
-  sp.forEach((v) => { v.x *= 0.94; v.z *= 0.94; });
-  const strapTube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sp), detail === 'near' ? 20 : 8, S.radius, detail === 'near' ? 5 : 3, false);
-  const cup = new THREE.SphereGeometry(1, detail === 'near' ? 12 : 6, detail === 'near' ? 8 : 4); cup.scale(...S.cup); cup.translate(0, -R[1] * 1.08, R[2] * 0.64);
-  const strap = merge(THREE, [strapTube, cup]);
+  // chin strap: a cup hugging the chin (fit.chin, measured on the face), held by two flat straps each side running
+  // up to snaps on the jaw guards
+  const S = HELMET.strap, chin = fit.chin ? new THREE.Vector3(fit.chin[0] - fit.center[0], fit.chin[1] - fit.center[1] - HELMET.lift, fit.chin[2] - fit.center[2] - HELMET.back) : new THREE.Vector3(0, -R[1] * 1.0, R[2] * 0.6);
+  const cupC = chin.clone().add(new THREE.Vector3(0, -S.under, S.ahead)), headC = new THREE.Vector3(0, chin.y * 0.4, 0);
+  const cup = new THREE.SphereGeometry(1, detail === 'near' ? 16 : 8, detail === 'near' ? 10 : 5, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.18, Math.PI * 0.62);
+  cup.scale(S.cup[0], S.cup[1], S.cup[2]); cup.rotateY(-Math.PI / 2); cup.rotateX(S.tilt); cup.translate(cupC.x, cupC.y, cupC.z - S.cup[2] * 0.55);
+  const straps = [cup];
+  for (const sd of [1, -1]) for (const [pol, az, lift] of S.snaps) {
+    const snap = facePoint(pol, sd * az, 0).multiplyScalar(0.985);
+    const start = cupC.clone().add(new THREE.Vector3(sd * S.cup[0] * 0.85, lift, -S.cup[2] * 0.3));
+    const mid = start.clone().lerp(snap, 0.5); mid.add(mid.clone().sub(headC).setY(0).normalize().multiplyScalar(0.012));
+    straps.push(ribbon(THREE, new THREE.CatmullRomCurve3([start, mid, snap]), S.width, headC, detail === 'near' ? 12 : 5));
+  }
+  const strap = merge(THREE, straps);
   const parts = { shell, mask, strap };
   if (helmet.visor) {
     const V = HELMET.visor, vp = [], vi = [], nu2 = 16, nv2 = 4;
@@ -116,9 +123,20 @@ export function buildHelmet(THREE, helmet = {}, fit, detail = 'near') {
 /** The officials' cap: a crown and a bill. */
 export function buildCap(THREE, fit) {
   const [w, h, d] = fit.size;
-  const crown = new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.5); crown.scale(w / 2 + 0.008, h * 0.4, d / 2 + 0.01); crown.translate(0, h * 0.06, -0.008);
-  const bill = new THREE.CylinderGeometry(1, 1, 0.006, 20, 1, false, -0.9, 1.8); bill.scale(w * 0.42, 1, d * 0.42); bill.rotateX(0.1); bill.translate(0, h * 0.08, d * 0.4);
+  const crown = new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.5); crown.scale(w / 2 + 0.012, h * 0.42, d / 2 + 0.014); crown.translate(0, h * 0.14, -0.01);
+  const bill = new THREE.CylinderGeometry(1, 1, 0.006, 20, 1, false, -0.9, 1.8); bill.scale(w * 0.42, 1, d * 0.42); bill.rotateX(0.12); bill.translate(0, h * 0.16, d * 0.42);
   return { crown: crown.toNonIndexed(), bill: bill.toNonIndexed() };
+}
+
+/** A flat strap along a curve, lying on the surface round `centre` (its width across the curve, tangent to that surface). */
+function ribbon(THREE, curve, width, centre, n) {
+  const pos = [], idx = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n, p = curve.getPoint(t), tan = curve.getTangent(t), out = p.clone().sub(centre).normalize(), b = new THREE.Vector3().crossVectors(tan, out).normalize().multiplyScalar(width / 2);
+    pos.push(p.x + b.x, p.y + b.y, p.z + b.z, p.x - b.x, p.y - b.y, p.z - b.z);
+    if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
 function merge(THREE, geos) {

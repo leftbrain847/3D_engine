@@ -13,7 +13,7 @@ export const BODY_MORPH_CONTROLS = ['weight', 'muscle', 'height', 'belly', 'shou
 
 export const BODY_TYPES = {
   // offensive and defensive linemen: tall, heavy, a big belly and a thick neck
-  lineman: { label: 'Lineman', values: { weight: 1.25, muscle: 0.45, height: 0.35, belly: 1.1, waist: 0.9, shoulders: 0.6, neck_girth: 1.2, upperarm_girth: 0.6, thighs: 0.9, b_torso_girth: 1.08, b_leg_girth: 1.06, b_arm_girth: 1.05 } },
+  lineman: { label: 'Lineman', values: { weight: 1.2, muscle: 0.55, height: 0.35, belly: 0.45, waist: 0.6, shoulders: 0.6, neck_girth: 1.2, upperarm_girth: 0.6, thighs: 0.9, b_torso_girth: 1.08, b_leg_girth: 1.06, b_arm_girth: 1.05 } },
   // tight ends, linebackers, edge rushers: big and muscular
   big: { label: 'Big skill', values: { weight: 0.55, muscle: 0.9, height: 0.2, belly: 0.2, shoulders: 0.6, neck_girth: 0.8, upperarm_girth: 0.6, thighs: 0.6, b_torso_girth: 1.03 } },
   // running backs and fullbacks: compact, thick legs

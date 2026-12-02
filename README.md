@@ -215,7 +215,7 @@ validateUniform(uniform);                                             // { ok, e
 for (const p of roster) {
   const fig = makeFigure(assets, { spec: bodySpec(POSITION_BODY[p.pos]), skin: p.skin, team: home, names: roster.map((r) => r.name),
                                    outfit: footballOutfit(uniform, { number: p.number, name: p.name }), device: 'phone' });
-  fig.root.position.set(x, -Math.min(0, fig.lift), z); scene.add(fig.root);
+  fig.root.position.set(x, fig.ground, z); scene.add(fig.root);       // ground: the soles' studs on y = 0
   // every frame (or when the camera moves): fig.update(camera.position)  -> detail level 0 near, 1 mid, 2 far
 }
 ```
@@ -224,15 +224,15 @@ for (const p of roster) {
   text, color, placement: sides|sides_back } }`, `jersey { body, sleeve, yoke, collar, pattern: solid|vstripes,
   sleeveStripes { count, colors[] }, number { fill, outline, font: block|sans|serif, onSleeves, onHelmet }, nameplate { show, color } }`,
   `pants { color, stripe { style, colors[] } }`, `socks { color, stripe }`, `cleats`, `gloves` (null: bare hands),
-  `undershirt` (null: bare arms), `visor` (null|clear|smoke|mirror), `headwear` (helmet|cap|none) and `cap` (officials).
-  `mask`, `pattern`, `headwear` and `cap` extend the agreed shape. Per player: `number` (0-99), `name`, body type and skin tone.
+  `undershirt` (null: bare arms), `visor` (null|clear|smoke|mirror), `headwear` (helmet|cap|none), `cap` and `pads`
+  (false: no shoulder pads, for officials). `mask`, `pattern`, `headwear`, `cap` and `pads` extend the agreed shape. Per player: `number` (0-99), `name`, body type and skin tone.
 - **Body types** are character specs over the engine's own controls (`BODY_TYPES`: lineman, big, back, skill, qb,
   kicker, official; `POSITION_BODY` maps positions). The body ships a morph set for weight, muscle, height, belly,
   shoulders, neck, upper arms, thighs and waist; bone controls (`b_*`) work as on any body. The gear is built over the
   shaped body, so it fits every build.
 - **Budget**: three detail levels (phone: full body within 6 m, 40 % to 20 m, 6 % beyond; `GEAR.budget`), one
   draw for the body, one for all the cloth, three or four for the helmet. A full field (22 players and 7 officials)
-  with 3 players near, 11 mid and 15 far is about 280k triangles and 140 draws; `tests/football_gear.test.mjs` holds it
+  with 3 players near, 11 mid and 15 far is about 305k triangles and 140 draws; `tests/football_gear.test.mjs` holds it
   under the phone budget (360k, 150 draws).
 - **Assets**: `tools/football/players.py` rebuilds `kits/football/assets/players/` from MPFB2 data (CC0) in headless
   Blender; credits and licences in `kits/football/CREDITS.md`.

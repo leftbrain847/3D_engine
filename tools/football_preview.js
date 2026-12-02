@@ -16,9 +16,9 @@ export const SAMPLE_UNIFORMS = {
     pants: { color: '#f4f4f0', stripe: { style: 'triple', colors: ['#b3262d', '#111111'] } }, socks: { color: '#b3262d', stripe: { style: 'double', colors: ['#ffffff'] } }, cleats: '#f2f2f2', gloves: '#b3262d', undershirt: '#111111', visor: 'smoke',
   }),
   official: withUniformDefaults({
-    headwear: 'cap', cap: '#111111', helmet: { decal: { kind: 'none' } },
+    headwear: 'cap', cap: '#111111', pads: false, helmet: { decal: { kind: 'none' } },
     jersey: { body: '#f2f2f2', sleeve: '#f2f2f2', yoke: '#f2f2f2', collar: '#111111', pattern: 'vstripes', sleeveStripes: { count: 0 }, number: { fill: '#111111', outline: null, font: 'sans', onSleeves: false }, nameplate: { show: false } },
-    pants: { color: '#f2f2f2', stripe: { style: 'none' } }, socks: { color: '#111111', stripe: { style: 'single', colors: ['#f2f2f2'] } }, cleats: '#111111', gloves: null,
+    pants: { color: '#161616', stripe: { style: 'none' } }, socks: { color: '#111111', stripe: { style: 'none' } }, cleats: '#111111', gloves: null,
   }),
 };
 
@@ -29,7 +29,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fb6c8');
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.add(new THREE.HemisphereLight('#dfe9f5', '#4a5a3a', 0.7));
-const sun = new THREE.DirectionalLight('#fff4e0', 2.6); sun.position.set(4, 9, 6); sun.castShadow = true;
+const sun = new THREE.DirectionalLight('#fff4e0', 2.6); sun.position.set(4, 9, 6); sun.castShadow = Q.get('shadows') !== '0';
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 scene.add(sun);
 // a turf ground with yard lines
@@ -63,8 +63,10 @@ const teams = { home: teamCache(), away: teamCache(), official: teamCache() };
 const figs = [];
 function add(o, x, z, heading = 0) {
   const uni = SAMPLE_UNIFORMS[o.uniform] || SAMPLE_UNIFORMS.home;
-  const f = makeFigure(assets, { spec: bodySpec(o.type), skin: o.skin, outfit: footballOutfit(uni, { number: o.number, name: o.name }), team: teams[o.uniform] || teams.home, names: o.names, device, level: Number(Q.get('level') ?? 0) });
-  f.root.position.set(x, -Math.min(0, f.lift), z); f.root.rotation.y = heading; scene.add(f.root); figs.push(f); return f;
+  const outfit = footballOutfit(uni, { number: o.number, name: o.name });
+  if (Q.get('drop')) { const drop = Q.get('drop').split(','); outfit.garments = outfit.garments.filter((g) => !drop.includes(g.name)); outfit.key += `|-${drop}`; }
+  const f = makeFigure(assets, { spec: bodySpec(o.type), skin: o.skin, outfit, team: teams[o.uniform] || teams.home, names: o.names, device, level: Number(Q.get('level') ?? 0) });
+  f.root.position.set(x, f.ground, z); f.root.rotation.y = heading; scene.add(f.root); figs.push(f); return f;
 }
 const NAMES = ['Okafor', 'Reyes', 'Lindqvist', 'Tanaka', 'Brooks', 'Moreau', 'Haddad', 'Kowalski', 'Mensah', 'Novak', 'Silva'];
 if (view === 'one') {
@@ -93,4 +95,5 @@ function frame() {
   requestAnimationFrame(frame);
 }
 frame();
+window.__figs = figs;
 window.__ready = true;

@@ -10,7 +10,7 @@
 //   pants:   { color, stripe: { style: 'none' | 'single' | 'double' | 'triple', colors: [] } }
 //   socks:   { color, stripe: { style, colors: [] } }
 //   cleats, gloves, undershirt: '#hex' | null (null: bare arms), visor: null | 'clear' | 'smoke' | 'mirror'
-//   headwear: 'helmet' | 'cap' | 'none', cap: '#hex'                                                   (extension, officials)
+//   headwear: 'helmet' | 'cap' | 'none', cap: '#hex', pads: true | false (shoulder pads)                (extensions, officials)
 // }
 // Colours are '#rrggbb'. Per player (not in the uniform): number (0-99), name, body type and skin (kits/football/bodies.js).
 
@@ -36,7 +36,7 @@ export const DEFAULT_UNIFORM = {
             number: { fill: '#ffffff', outline: '#c8a24a', font: 'block', onSleeves: true, onHelmet: false }, nameplate: { show: true, color: '#ffffff' }, pattern: 'solid' },
   pants: { color: '#c8a24a', stripe: { style: 'double', colors: ['#1b2a4a', '#ffffff'] } },
   socks: { color: '#1b2a4a', stripe: { style: 'single', colors: ['#ffffff'] } },
-  cleats: '#111111', gloves: '#1b2a4a', undershirt: null, visor: null, headwear: 'helmet', cap: '#111111',
+  cleats: '#111111', gloves: '#1b2a4a', undershirt: null, visor: null, headwear: 'helmet', cap: '#111111', pads: true,
 };
 
 const isHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -68,7 +68,7 @@ export function validateUniform(u) {
       else { if (s.colors.length > UNIFORM_LIMITS.stripeColors) err(`${path}.colors`, `${path}.colors takes at most ${UNIFORM_LIMITS.stripeColors} colours.`); s.colors.forEach((c, i) => color(`${path}.colors.${i}`, c)); }
     }
   };
-  const known = ['helmet', 'jersey', 'pants', 'socks', 'cleats', 'gloves', 'undershirt', 'visor', 'headwear', 'cap'];
+  const known = ['helmet', 'jersey', 'pants', 'socks', 'cleats', 'gloves', 'undershirt', 'visor', 'headwear', 'cap', 'pads'];
   for (const k of Object.keys(u)) if (!known.includes(k) && !k.startsWith('$') && k !== 'extra') err(k, `"${k}" is not part of a uniform (${known.join(', ')}).`);
   const h = u.helmet;
   if (h !== undefined) {
@@ -117,6 +117,7 @@ export function validateUniform(u) {
   if (u.socks !== undefined) { if (!isObj(u.socks)) err('socks', 'socks must be { color, stripe }.'); else { color('socks.color', u.socks.color); stripes('socks.stripe', u.socks.stripe, UNIFORM_CHOICES.pantsStripe); } }
   color('cleats', u.cleats); color('gloves', u.gloves, true); color('undershirt', u.undershirt, true); color('cap', u.cap);
   choice('visor', u.visor, UNIFORM_CHOICES.visor); choice('headwear', u.headwear, UNIFORM_CHOICES.headwear);
+  if (u.pads !== undefined && typeof u.pads !== 'boolean') err('pads', 'pads must be true or false.');
   return { ok: errors.length === 0, errors };
 }
 

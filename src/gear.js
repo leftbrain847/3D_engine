@@ -8,7 +8,11 @@
 //     coords  [around, along, facing?] per vertex for the garment shader, stored as `gaux`: round a limb (an arc,
 //             0 on its outside), along it, and facing > 0 on the half where `around` holds (an angle's wrap sits
 //             on the other half, so bands round a limb and prints there are drawn only where facing > 0).
-//     smooth  Laplacian passes over the shell (a shoe that hides the toes).
+//     smooth  Laplacian passes over the shell, or { passes, mask(p, ctx) } (0..1 per vertex: a crotch bridged, not pinched).
+//     edgeSeed(p, ctx)  which open-edge points `e` (the surface distance passed to offset and coords) is measured
+//             from: a collar band and a pad that eases off at the neckline both follow the real hem, not a field.
+//     loft    { from, to, sections, around, exp, sole, studs }: instead of a skin shell, a smooth closed loft round
+//             the region along the from->to joints (a shoe: no toes), see loftShell.
 //     rigid   lets part of a garment follow one bone more than the skin under it (pads ride the chest, not the arm).
 //     cover   body skin deeper than this (field units) under an opaque garment is dropped from the body.
 // ctx: { joints: { bone: Vector3 rest position }, along(p, a, b) -> { t, d }, around(p, a, b, ref) -> angle, ... }.
@@ -227,21 +231,25 @@ export function garmentShell(geometry, garment, ctx, o = {}) {
     }
     for (let k = 1; k + 1 < poly.length; k++) tris.push([poly[0], poly[k], poly[k + 1]]);
   }
+  const edge = edgeDistance(V.map((v) => v.p), tris, garment.edgeSeed ? (k) => garment.edgeSeed(V[k].p, ctx) : null);
   // attributes
   const n_ = V.length, pos = new Float32Array(n_ * 3), nor = new Float32Array(n_ * 3), si = new Uint16Array(n_ * 4), sw = new Float32Array(n_ * 4);
   const gpos = new Float32Array(n_ * 3), gaux = new Float32Array(n_ * 3), gslot = new Float32Array(n_).fill(garment.slot ?? 0);
   const rb = garment.rigid ? boneIndex[garment.rigid.bone] : undefined;
   V.forEach((v, k) => {
     const vw = (bones) => { let t = 0; for (const b of bones) { const k = boneIndex[b]; if (k !== undefined) t += v.s.get(k) || 0; } return t; };
-    const off = garment.offset ? garment.offset(v.p, v.n, ctx, vw) : 0;
+    const off = garment.offset ? garment.offset(v.p, v.n, ctx, vw, edge[k]) : 0;
     pos[k * 3] = v.p.x + v.n.x * off; pos[k * 3 + 1] = v.p.y + v.n.y * off; pos[k * 3 + 2] = v.p.z + v.n.z * off;
-    gpos[k * 3] = pos[k * 3]; gpos[k * 3 + 1] = pos[k * 3 + 1]; gpos[k * 3 + 2] = pos[k * 3 + 2];
-    { const c = garment.coords ? garment.coords(v.p, ctx) : [0, 0]; gaux[k * 3] = c[0]; gaux[k * 3 + 1] = c[1]; gaux[k * 3 + 2] = c[2] ?? 1; }
+    { const c = garment.coords ? garment.coords(v.p, ctx, edge[k]) : [0, 0]; gaux[k * 3] = c[0]; gaux[k * 3 + 1] = c[1]; gaux[k * 3 + 2] = c[2] ?? 1; }
     let s = v.s;
     if (rb !== undefined) { const a = Math.max(0, Math.min(1, garment.rigid.amount(v.p, ctx))); if (a > 0) { s = new Map([...s].map(([b, w]) => [b, w * (1 - a)])); s.set(rb, (s.get(rb) || 0) + a); } }
     const [ix, w] = top4(s); for (let q = 0; q < 4; q++) { si[k * 4 + q] = ix[q]; sw[k * 4 + q] = w[q]; }
   });
-  if (garment.smooth) smoothShell(pos, tris, garment.smooth);
+  if (garment.smooth) {
+    const sm = typeof garment.smooth === 'number' ? { passes: garment.smooth } : garment.smooth;
+    smoothShell(pos, tris, sm.passes, 0.5, sm.mask ? V.map((v) => Math.max(0, Math.min(1, sm.mask(v.p, ctx)))) : null);
+  }
+  gpos.set(pos); // prints sit on the final cloth
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
@@ -254,20 +262,151 @@ export function garmentShell(geometry, garment, ctx, o = {}) {
   return g;
 }
 
-/** Laplacian smoothing of a shell's positions in place (`passes` times), its open edge held still. */
-export function smoothShell(pos, tris, passes = 1, k = 0.5) {
+/**
+ * Distance (m, along the surface's edges) from each vertex to the shell's open edge (a hem), or to the open-edge
+ * vertices `seed(k)` accepts. Dijkstra over the triangle edges. -> Float32Array (Infinity where unreachable).
+ */
+export function edgeDistance(points, tris, seed = null) {
+  const n = points.length, nb = Array.from({ length: n }, () => []), edges = new Map();
+  for (const [a, b, c] of tris) for (const [x, y] of [[a, b], [b, c], [c, a]]) { const e = x < y ? `${x},${y}` : `${y},${x}`; const m = edges.get(e); if (m) m.n++; else { edges.set(e, { x, y, n: 1 }); const d = points[x].distanceTo(points[y]); nb[x].push([y, d]); nb[y].push([x, d]); } }
+  const dist = new Float32Array(n).fill(Infinity), heap = [];
+  const push = (d, i) => { heap.push([d, i]); let k = heap.length - 1; while (k > 0) { const pk = (k - 1) >> 1; if (heap[pk][0] <= heap[k][0]) break; [heap[pk], heap[k]] = [heap[k], heap[pk]]; k = pk; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  for (const { x, y, n: c } of edges.values()) if (c === 1) for (const v of [x, y]) if (dist[v] && (!seed || seed(v))) { dist[v] = 0; push(0, v); }
+  while (heap.length) { const [d, i] = pop(); if (d > dist[i]) continue; for (const [j, w] of nb[i]) if (d + w < dist[j]) { dist[j] = d + w; push(d + w, j); } }
+  return dist;
+}
+
+/** Taubin smoothing of a shell's positions in place (`passes` times, each vertex by weight[k] if given; no shrinking), its open edge held still. */
+export function smoothShell(pos, tris, passes = 1, k = 0.5, weight = null) {
   const n = pos.length / 3, nb = Array.from({ length: n }, () => new Set()), edges = new Map();
   for (const [a, b, c] of tris) for (const [x, y] of [[a, b], [b, c], [c, a]]) { nb[x].add(y); nb[y].add(x); const e = x < y ? `${x},${y}` : `${y},${x}`; edges.set(e, (edges.get(e) || 0) + 1); }
   const fixed = new Uint8Array(n); for (const [e, c] of edges) if (c === 1) for (const v of e.split(',')) fixed[+v] = 1;
   const tmp = new Float32Array(pos.length);
-  for (let p = 0; p < passes; p++) {
+  for (let p = 0; p < 2 * passes; p++) { // Taubin: a smoothing step, then an inflating one, so the surface doesn't shrink
+    const kk0 = p % 2 ? -1.04 * k : k;
     tmp.set(pos);
     for (let i = 0; i < n; i++) {
-      if (fixed[i] || !nb[i].size) continue; let x = 0, y = 0, z = 0; for (const j of nb[i]) { x += tmp[j * 3]; y += tmp[j * 3 + 1]; z += tmp[j * 3 + 2]; } const m = nb[i].size;
-      pos[i * 3] += k * (x / m - tmp[i * 3]); pos[i * 3 + 1] += k * (y / m - tmp[i * 3 + 1]); pos[i * 3 + 2] += k * (z / m - tmp[i * 3 + 2]);
+      if (fixed[i] || !nb[i].size) continue; const kk = kk0 * (weight ? weight[i] : 1); if (!kk) continue;
+      let x = 0, y = 0, z = 0; for (const j of nb[i]) { x += tmp[j * 3]; y += tmp[j * 3 + 1]; z += tmp[j * 3 + 2]; } const m = nb[i].size;
+      pos[i * 3] += kk * (x / m - tmp[i * 3]); pos[i * 3 + 1] += kk * (y / m - tmp[i * 3 + 1]); pos[i * 3 + 2] += kk * (z / m - tmp[i * 3 + 2]);
     }
   }
   return pos;
+}
+
+/**
+ * A smooth closed loft round a body region instead of a skin shell (a shoe: the region's toes vanish into one upper).
+ * garment.loft: { from, to: joints giving the long axis (projected flat), sections (along), around (round), exp
+ * (cross-section superellipse exponent: 2 an ellipse, higher squarer), thick (m over the skin), min: [half width,
+ * half height] (m) every section keeps (a toe box), sole: { y, thick } (a
+ * flat sole under the lowest skin, m), studs: [[along 0..1, across -1..1], ...] with studSize [radius, height] }.
+ * Each section fits the region's extent (across, up) in a band along the axis; weights come from the nearest skin.
+ * The same attributes as garmentShell; gaux = [round angle (0 on top, -pi..pi), height over the sole (m), 1 inside
+ * `window` (fractions along: where laces go) else -1].
+ */
+export function loftShell(geometry, garment, ctx, o = {}) {
+  const L = garment.loft, P = geometry.attributes.position, boneIndex = o.boneIndex || {};
+  ctx = withWeights(ctx, geometry, boneIndex);
+  const p = new THREE.Vector3(), region = [];
+  for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); if (garment.field(p, ctx, i) >= 0) region.push(i); }
+  const out = [];
+  if (!region.length) return emptyShell();
+  // one loft per side when the region spans both (two feet): split by the sign of x
+  for (const side of [1, -1]) {
+    const ids = region.filter((i) => Math.sign(P.getX(i) || 1) === side); if (ids.length < 8) continue;
+    const from = ctx.j(typeof L.from === 'function' ? L.from(side) : L.from), to = ctx.j(typeof L.to === 'function' ? L.to(side) : L.to);
+    const d = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize(), up = new THREE.Vector3(0, 1, 0), ac = new THREE.Vector3().crossVectors(up, d);
+    const pts = ids.map((i) => { p.fromBufferAttribute(P, i); return { i, a: p.dot(d), x: p.dot(ac), y: p.y }; });
+    let a0 = Infinity, a1 = -Infinity, ylo = Infinity; for (const q of pts) { a0 = Math.min(a0, q.a); a1 = Math.max(a1, q.a); ylo = Math.min(ylo, q.y); }
+    const NS = L.sections || 14, NA = L.around || 18, band = (a1 - a0) / NS, ex = L.exp || 2.6, th = L.thick ?? 0.008;
+    const sec = [];
+    for (let k = 0; k <= NS; k++) {
+      const a = a0 + (a1 - a0) * (k / NS); let xl = Infinity, xh = -Infinity, yl = Infinity, yh = -Infinity;
+      for (const q of pts) if (Math.abs(q.a - a) <= band * 0.9) { xl = Math.min(xl, q.x); xh = Math.max(xh, q.x); yl = Math.min(yl, q.y); yh = Math.max(yh, q.y); }
+      if (!Number.isFinite(xl)) { const prev = sec[sec.length - 1]; sec.push(prev ? { ...prev, a } : null); continue; }
+      sec.push({ a, cx: (xl + xh) / 2, cy: (yl + yh) / 2, wx: (xh - xl) / 2 + th, wy: (yh - yl) / 2 + th });
+    }
+    for (let k = 0; k <= NS; k++) if (!sec[k]) sec[k] = sec.find(Boolean);
+    // smooth the sections along the axis (no lumps from the toes)
+    for (let pass = 0; pass < 2; pass++) for (let k = 1; k < NS; k++) for (const f of ['cx', 'cy', 'wx', 'wy']) sec[k][f] = (sec[k - 1][f] + 2 * sec[k][f] + sec[k + 1][f]) / 4;
+    // a toe box, not a wedge: every section at least min[0] wide and min[1] tall (half sizes), standing on the sole
+    const [mw, mh] = L.min || [0, 0];
+    for (const S of sec) { if (S.wx < mw) S.wx = mw; if (S.wy < mh) { const bottom = S.cy - S.wy; S.wy = mh; S.cy = bottom + mh; } }
+    const soleY = ylo - (L.sole?.thick ?? 0.012);
+    const verts = [], tris = [];
+    const at = (s, t) => { // s: section index (float ok), t: angle 0..2pi (0 on top)
+      const k = Math.min(NS, Math.max(0, s)), k0 = Math.floor(k), k1 = Math.min(NS, k0 + 1), f = k - k0, A = sec[k0], B = sec[k1];
+      const S = { a: A.a + (B.a - A.a) * f, cx: A.cx + (B.cx - A.cx) * f, cy: A.cy + (B.cy - A.cy) * f, wx: A.wx + (B.wx - A.wx) * f, wy: A.wy + (B.wy - A.wy) * f };
+      // the ends close round: taper the last sections
+      const e = s < 0.5 ? 0.82 : s > NS - 0.5 ? 0.72 : s > NS - 1.5 ? 0.93 : 1; // rounded heel and toe
+      const c = Math.cos(t), sn = Math.sin(t), sg = (v) => Math.sign(v) * Math.abs(v) ** (2 / ex);
+      let y = S.cy + S.wy * sg(c) * e, x = S.cx + S.wx * sg(sn) * e;
+      if (c < 0) y = Math.max(soleY, Math.min(y, S.cy + (soleY - S.cy) * Math.abs(sg(c)) ** 0.35)); // flat underneath
+      return new THREE.Vector3().addScaledVector(d, S.a + (e < 1 ? 0 : 0)).addScaledVector(ac, x).setY(y);
+    };
+    const ring = [];
+    const win = L.window || [0, 1], auxOf = (q, t, f) => [((t + Math.PI) % (2 * Math.PI)) - Math.PI, q.y - soleY, f >= win[0] && f <= win[1] ? 1 : -1];
+    for (let k = 0; k <= NS; k++) { const r = []; for (let m = 0; m < NA; m++) { r.push(verts.length); const t = (m / NA) * Math.PI * 2, q = at(k, t); verts.push({ p: q, aux: auxOf(q, t, k / NS) }); } ring.push(r); }
+    for (let k = 0; k < NS; k++) for (let m = 0; m < NA; m++) { const a = ring[k][m], b = ring[k][(m + 1) % NA], c = ring[k + 1][m], e = ring[k + 1][(m + 1) % NA]; tris.push([a, b, c], [b, e, c]); }
+    for (const [k, rev] of [[0, true], [NS, false]]) { const c0 = verts.length; const ctr = new THREE.Vector3(); ring[k].forEach((v) => ctr.add(verts[v].p)); ctr.divideScalar(NA); verts.push({ p: ctr, aux: auxOf(ctr, 0, k / NS) }); for (let m = 0; m < NA; m++) tris.push(rev ? [c0, ring[k][(m + 1) % NA], ring[k][m]] : [c0, ring[k][m], ring[k][(m + 1) % NA]]); }
+    // studs: small cones under the sole
+    const [sr, sh] = L.studSize || [0.007, 0.012];
+    for (const [fa, fx] of L.studs || []) {
+      const k = fa * NS, S = sec[Math.round(k)], base = new THREE.Vector3().addScaledVector(d, a0 + (a1 - a0) * fa).addScaledVector(ac, S.cx + fx * S.wx * 0.6).setY(soleY);
+      const b0 = verts.length; for (let m = 0; m < 6; m++) { const t = (m / 6) * Math.PI * 2; verts.push({ p: base.clone().addScaledVector(d, Math.cos(t) * sr).addScaledVector(ac, Math.sin(t) * sr).setY(soleY + 0.001), aux: [Math.PI, -1, -1] }); }
+      const tip = verts.length; verts.push({ p: base.clone().setY(soleY - sh), aux: [Math.PI, -1, -1] });
+      for (let m = 0; m < 6; m++) tris.push([b0 + m, b0 + ((m + 1) % 6), tip]);
+    }
+    // weights from the nearest region skin
+    const near = (q) => { let best = -1, bd = Infinity; for (const r of pts) { p.fromBufferAttribute(P, r.i); const dd = p.distanceToSquared(q); if (dd < bd) { bd = dd; best = r.i; } } return best; };
+    out.push({ verts: verts.map((v) => ({ ...v, s: skinOf(geometry, near(v.p), new Map()) })), tris });
+  }
+  // into one geometry
+  const V = out.flatMap((x) => x.verts); let base = 0; const T = [];
+  for (const x of out) { for (const t of x.tris) T.push(t.map((i) => i + base)); base += x.verts.length; }
+  const n = V.length, pos = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), gaux = new Float32Array(n * 3);
+  V.forEach((v, k) => { pos.set([v.p.x, v.p.y, v.p.z], k * 3); gaux.set([v.aux[0], v.aux[1], v.aux[2] ?? 1], k * 3); const [ix, w] = top4(v.s); si.set(ix, k * 4); sw.set(w, k * 4); });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  g.setAttribute('gpos', new THREE.BufferAttribute(pos.slice(), 3)); g.setAttribute('gaux', new THREE.BufferAttribute(gaux, 3)); g.setAttribute('gslot', new THREE.BufferAttribute(new Float32Array(n).fill(garment.slot ?? 0), 1));
+  g.setIndex(new THREE.BufferAttribute(new (n > 65535 ? Uint32Array : Uint16Array)(T.flat()), 1));
+  g.computeVertexNormals(); g.userData.garment = garment.name || `slot${garment.slot}`;
+  return g;
+}
+function emptyShell() {
+  const g = new THREE.BufferGeometry();
+  for (const [n, k, C] of [['position', 3, Float32Array], ['skinIndex', 4, Uint16Array], ['skinWeight', 4, Float32Array], ['gpos', 3, Float32Array], ['gaux', 3, Float32Array], ['gslot', 1, Float32Array]]) g.setAttribute(n, new THREE.BufferAttribute(new C(0), k));
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(0), 1)); return g;
+}
+
+/**
+ * The body's extent by height (m, rest): for each 2 cm band, the min/max x and z of the skin, leaving out vertices on
+ * `exclude` bones (arms). -> { at(y) -> { x0, x1, z0, z1 }, envelope(key, y0, y1) -> f(y) }: envelope is the upper
+ * concave hull of that extent over [y0, y1] (key 'x1' widest left, 'x0', 'z1' front, 'z0' back; the lows negated), so a
+ * cloth hung on it drapes flat over a belly instead of printing it.
+ */
+export function bodyProfile(geometry, boneIndex, exclude = [], step = 0.02) {
+  const P = geometry.attributes.position, wctx = withWeights({}, geometry, boneIndex), bins = new Map();
+  for (let i = 0; i < P.count; i++) {
+    if (exclude.length && wctx.w(i, exclude) > 0.3) continue;
+    const y = P.getY(i), k = Math.round(y / step); let b = bins.get(k); if (!b) bins.set(k, b = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
+    b.x0 = Math.min(b.x0, P.getX(i)); b.x1 = Math.max(b.x1, P.getX(i)); b.z0 = Math.min(b.z0, P.getZ(i)); b.z1 = Math.max(b.z1, P.getZ(i));
+  }
+  const ks = [...bins.keys()].sort((a, b) => a - b);
+  const at = (y) => { const k = Math.round(y / step); return bins.get(k) || bins.get(ks.reduce((a, b) => (Math.abs(b - k) < Math.abs(a - k) ? b : a))); };
+  const envelope = (key, y0, y1) => {
+    const sg = key.endsWith('0') ? -1 : 1, pts = [];
+    for (const k of ks) { const y = k * step; if (y >= y0 - 1e-9 && y <= y1 + 1e-9) pts.push([y, sg * bins.get(k)[key]]); }
+    const hull = []; // upper hull (monotone chain)
+    for (const q of pts) { while (hull.length >= 2) { const [a, b] = [hull[hull.length - 2], hull[hull.length - 1]]; if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0) hull.pop(); else break; } hull.push(q); }
+    return (y) => {
+      if (!hull.length) return 0; if (y <= hull[0][0]) return sg * hull[0][1]; if (y >= hull[hull.length - 1][0]) return sg * hull[hull.length - 1][1];
+      for (let k = 1; k < hull.length; k++) if (y <= hull[k][0]) { const t = (y - hull[k - 1][0]) / (hull[k][0] - hull[k - 1][0]); return sg * (hull[k - 1][1] + (hull[k][1] - hull[k - 1][1]) * t); }
+      return 0;
+    };
+  };
+  return { at, envelope };
 }
 
 /** Shells into one geometry (one draw): every attribute the first has, indices offset. */
@@ -352,8 +491,8 @@ varying float vSlot; varying vec3 vAux; varying vec3 vGpos; float gRough;`)
     for (int i = 0; i < ${PR}; i++) {
       vec4 meta = gPrintMeta[i]; if (meta.x < 0.0 || int(meta.x + 0.5) != s) continue;
       vec4 pr = gPrint[i]; vec2 q;
-      if (meta.y < 0.5) { if (vGpos.z < meta.z) continue; q = vec2(vGpos.x, vGpos.y); }
-      else if (meta.y < 1.5) { if (vGpos.z > meta.z) continue; q = vec2(-vGpos.x, vGpos.y); }
+      if (meta.y < 0.5) { if (vGpos.z < meta.z + 0.05) continue; q = vec2(vGpos.x, vGpos.y); }
+      else if (meta.y < 1.5) { if (vGpos.z > meta.z - 0.05) continue; q = vec2(-vGpos.x, vGpos.y); }
       else { if (vAux.z <= 0.0) continue; q = vAux.xy; }
       vec2 t = (q - pr.xy) / pr.zw + 0.5;
       if (t.x < 0.0 || t.x > 1.0 || t.y < 0.0 || t.y > 1.0) continue;

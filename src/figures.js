@@ -16,7 +16,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
-  weldMap, comp, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
+  weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
 } from './gear.js';
 
 export const FIGURES = {
@@ -28,6 +28,10 @@ export const FIGURES = {
   eyesUpTo: 0,
   skin: { roughness: 0.52, normalScale: 0.6 },
   eye: { iris: '#4a3324', sclera: '#e9e4dc', size: 128 },
+  /** Bones left out of the body's torso profile (gear.js bodyProfile): the arms. */
+  limbs: ['LeftArm', 'LeftForeArm', 'LeftHand', 'LThumb', 'LeftFingerBase', 'LeftHandFinger1', 'RightArm', 'RightForeArm', 'RightHand', 'RThumb', 'RightFingerBase', 'RightHandFinger1'],
+  /** A relaxed hand at rest (clips set their own): bone -> [axis (bone space), degrees]. */
+  restCurl: { LeftHandFinger1: [[0, 0, 1], 28], RightHandFinger1: [[0, 0, 1], -28], LThumb: [[0, 0, 1], 10], RThumb: [[0, 0, 1], -10] },
 };
 
 /** Fetch a URL as an ArrayBuffer or JSON (browser fetch; tests pass `read`). */
@@ -110,7 +114,18 @@ export function headFit(geometry, skeleton) {
   const box = new THREE.Box3(), v = new THREE.Vector3();
   for (let i = 0; i < P.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (comp(si, i, k) === hi) w += comp(sw, i, k); if (w > 0.6) box.expandByPoint(v.fromBufferAttribute(P, i)); }
   const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-  return { center: c.toArray(), size: s.toArray() };
+  // the chin: the lowest head skin in front of the face's middle
+  let chin = null;
+  for (let i = 0; i < P.count; i++) {
+    let w = 0; for (let k = 0; k < 4; k++) if (comp(si, i, k) === hi) w += comp(sw, i, k);
+    if (w > 0.6 && Math.abs(P.getX(i) - c.x) < 0.02 && P.getZ(i) > c.z + s.z * 0.2 && (!chin || P.getY(i) < chin.y)) chin = v.fromBufferAttribute(P, i).clone();
+  }
+  return { center: c.toArray(), size: s.toArray(), chin: (chin || new THREE.Vector3(c.x, c.y - s.y * 0.45, c.z + s.z * 0.4)).toArray() };
+}
+
+function profileFor(assets, body, boneIndex) {
+  body.profile ||= bodyProfile(body.geos.body || Object.values(body.geos)[0], boneIndex, FIGURES.limbs);
+  return body.profile;
 }
 
 /** Gear for a body spec and an outfit shape, per detail level: { [mesh]: { gear, bodyIndex } }. Cached on the assets. */
@@ -121,8 +136,10 @@ export function gearFor(assets, spec, outfit) {
   for (const n of new Set(Object.values(FIGURES.levels).flat())) {
     const geo = body.geos[n]; if (!geo) continue;
     const weld = weldMap(geo);
-    const shells = outfit.garments.map((gm) => garmentShell(geo, gm, body.ctx, { boneIndex, weld })).filter((s) => s.index.count);
-    g[n] = { gear: mergeShells(shells), bodyIndex: coverBody(geo, outfit.garments, body.ctx, { boneIndex }) };
+    // the garments see the body's own extent by height (arms left out), measured on the full mesh
+    const ctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex) };
+    const shells = outfit.garments.map((gm) => (gm.loft ? loftShell(geo, gm, ctx, { boneIndex }) : garmentShell(geo, gm, ctx, { boneIndex, weld }))).filter((s) => s.index.count);
+    g[n] = { gear: mergeShells(shells), bodyIndex: coverBody(geo, outfit.garments, ctx, { boneIndex }) };
   }
   g.fit = headFit(body.geos.body || Object.values(body.geos)[0], assets.skeleton);
   assets.cache.set(key, g); return g;
@@ -143,7 +160,8 @@ export const FIGURE_TOOLKIT = { THREE, blockGlyph, paintedShellMaterial };
 /**
  * A dressed, shaped figure. o: { spec (character spec), skin (tone key), outfit (a kit recipe), team (teamCache()),
  * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level) }.
- * -> { root, skeleton, meshes: { level: [meshes] }, pieces, level, setLevel(k), update(eye), cost(), lift, dispose() }.
+ * -> { root, skeleton, meshes: { level: [meshes] }, pieces, level, setLevel(k), update(eye), cost(), lift, ground, dispose() }.
+ * ground: how high to set root.position.y so the soles stand on y = 0 (the gear's lowest point at rest).
  */
 export function makeFigure(assets, o = {}) {
   const spec = o.spec || { values: {} }, device = o.device || 'phone', outfit = o.outfit, team = o.team || teamCache();
@@ -182,8 +200,13 @@ export function makeFigure(assets, o = {}) {
   }
   for (const [k, n] of levels.entries()) { if (meshes[n]) byLevel[k].push(meshes[n]); if (meshes[`${n}_gear`]) byLevel[k].push(meshes[`${n}_gear`]); }
   if (meshes.eyes) for (let k = 0; k <= FIGURES.eyesUpTo; k++) byLevel[k].push(meshes.eyes);
+  // a relaxed hand at rest
+  for (const [b, [ax, deg]] of Object.entries(FIGURES.restCurl)) { const bn = skeleton.bones.find((x) => x.name === b); if (bn) bn.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...ax).normalize(), THREE.MathUtils.degToRad(deg))); }
   // shape the skeleton (bone controls) with the morphs' joint moves
   const rep = applyCharacter(root, spec, { joints: body.moves });
+  // the root bone at its shaped rest too (shapeBones moves the binds and the children, not the root's own position)
+  const rootBone = skeleton.bones.find((b) => !b.parent?.isBone); const dm = rootBone && body.moves.get(rootBone.name);
+  if (dm) rootBone.position.add(rootBone.parent ? dm.clone().applyQuaternion(rootBone.parent.getWorldQuaternion(new THREE.Quaternion()).invert()) : dm);
   // rigid pieces (a helmet): built once per team and detail, hung on their bones
   const pieces = byLevel.map(() => []);
   if (outfit?.pieces && gear) {
@@ -200,9 +223,11 @@ export function makeFigure(assets, o = {}) {
       }
     }
   }
+  // how high to stand the root so the lowest point at rest (a sole, studs) meets the ground
+  let low = 0; if (gear) for (const n of levels) { const gg = gear[n]?.gear; if (gg) { gg.computeBoundingBox(); low = Math.min(low, gg.boundingBox.min.y); } }
   let level = -1;
   const fig = {
-    root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec,
+    root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec, ground: -low,
     get level() { return level; },
     setLevel(k) {
       k = Math.max(0, Math.min(byLevel.length - 1, k)); if (k === level) return;
