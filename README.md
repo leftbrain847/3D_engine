@@ -35,6 +35,8 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `tools/venue_preview.html` | Preview of fields from the kits' presets through look.js, from fixed broadcast-like cameras (see Fields below). |
 | `src/gear.js` | Gear over a rigged body: a garment is a field (inside >= 0), an offset and shader coordinates; `garmentShell` builds its skinned shell (hems clipped exactly, the body's bone weights), `coverBody` drops skin it hides, `garmentMaterial` paints a whole outfit in one draw (slot colours, stripes, prints from a `textAtlas`), `paintedShellMaterial` paints a rigid shell (stripes, decals), `attachToBone` hangs it on a bone. Budgets and detail distances in `GEAR`. |
 | `src/figures.js` | Crowds of dressed people: `loadFigureAssets` (a rigged body with detail levels and a sparse morph set), `makeFigure(assets, { spec, skin, outfit, team })` shapes it by a character spec, dresses it in a kit's outfit and switches detail by distance (`update(eye)`). Geometry is shared per body spec and outfit shape, materials per team. |
+| `src/faces.js` | Faces from seeds (pure): `faceSpec(seed, { age, build })` gives a plausible, unique face as a character spec (editable with the same sliders), `faceKey`, `faceDistance`. See Faces below. |
+| `src/face_render.js` | A face on a figure: the skin's face layers, eye colour, hair and beards as fur shells, locs as tubes (`makeFigure(assets, { face })` uses it). |
 | `kits/football/` (players) | Football players: the uniform spec (`validateUniform`), body types as character specs (`bodySpec('lineman')`), the outfit (jersey over shoulder pads, numbers, nameplate, pants, socks, cleats, gloves), the helmet and the officials' cap, and the player body (MakeHuman CC0, `assets/players/`). See Football players below. |
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
 | `tools/gpumem.js` | Counts WebGL texture/buffer bytes and live 2D canvas memory in a page, for memory budget tests. |
@@ -246,6 +248,21 @@ for (const p of roster) {
   under the phone budget (360k, 150 draws).
 - **Assets**: `tools/football/players.py` rebuilds `kits/football/assets/players/` from MPFB2 data (CC0) in headless
   Blender; credits and licences in `kits/football/CREDITS.md`.
+
+### Faces
+```js
+import { faceSpec, faceKey } from './vendor/3d_engine/index.js';
+const face = faceSpec(seed, { age: 27, build: 'lineman' });          // same seed, same face; a character spec
+const fig = makeFigure(assets, { spec: bodySpec('lineman'), face, outfit, team });   // the face, under the helmet in game
+```
+- **What a face is**: ancestry profiles in a league mix (`FACES.profiles`, `FACES.mix`) set the head's blend of
+  MakeHuman's face targets, skin tone and undertone, hair texture and colour, eye colour and freckle odds; shared factors
+  then each slider's own noise shape the head, brows, eyes, nose, mouth and ears; build and age move them; hair (18
+  styles), facial hair (8), brows and marks follow. Every number is in `FACES`; bump `FACES.version` when a draw changes.
+- **Editable**: a face is a character spec over the engine's controls; the studio's sliders tweak it like any other.
+- **Unique**: `tests/faces.test.mjs` draws 2,000 faces and checks the closest pair stays far apart (`faceDistance`).
+- **Cost**: the face spec is about 0.3 ms; a face on a figure bakes one full body (about 6 ms) and builds its hair
+  (about 7 ms); gear stays shared per body type.
 
 ### Football motion
 ```js

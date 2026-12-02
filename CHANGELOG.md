@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.14.0 (2026-12-02)
+
+Faces: every player gets his own face from a seed, the same wherever he is drawn, editable with the character sliders.
+
+- **`src/faces.js`** (pure): `faceSpec(seed, { age, build })` -> a character spec. Ancestry profiles and a league mix
+  (`FACES.profiles`, `FACES.mix`, blends of two) drive the head's MakeHuman face blend, skin (melanin and undertone on a
+  ramp from very fair to very deep), hair texture and colour, eye colour and freckle odds; shared factors (robust, long,
+  full, fine) move groups of sliders, then each slider its own noise; build fills a lineman's face out, age adds lines,
+  grey and a receding hairline. 18 hair styles by texture, 8 facial hair styles, brows, freckles, blemishes, moles,
+  scars. `faceKey`, `faceFeatures`, `faceDistance`. Draws use integer hashing and + - * / only.
+- **`src/face_render.js`**: the skin's face layers (tone over the texture's own shading, lips, under-eye, lid line,
+  freckles, blemishes and moles, scars, stubble and painted facial hair, the scalp's hair with fades, waves and rows,
+  brows), placed from each vertex's rest position so they ride the face morphs; per-colour eyes; hair and beards as fur
+  shells over the shaped head; locs and long hair as tubes (they show under a helmet).
+- **`src/figures.js`**: `makeFigure(assets, { face })` bakes the face on the full body and eyes, keys shared geometry
+  and gear on the body spec alone, refits the helmet to the face's head and hangs the hair on the Head bone.
+- **Controls**: face blends (African, Asian, European: MakeHuman's ethnic face targets on the head only), receding
+  hairline, faded sides, facial hair style, beard length and density, stubble, blemishes, scars, under-eye shadow, grey.
+- **Morph set**: the full body carries every head, face, eye, nose, mouth and ear target (plus the double chin and the
+  three face blends), and the eyes move with them: 275 targets, 872 KB (was 394 KB). `players.py morphs` rebuilds only
+  the morph set; `build_player.py` composites can be masked to some bones' skin.
+
 ## 0.13.0 (2026-12-02)
 
 Motion the engine owns outright: every football clip is now authored in this repo (keyed poses and gaits generated

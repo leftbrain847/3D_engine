@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
+import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
   weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
@@ -72,7 +73,7 @@ export async function loadFigureAssets(o) {
   }
   let normal = null;
   if (o.textures !== false && o.normal) { normal = await new THREE.TextureLoader().loadAsync(o.normal); normal.flipY = false; }
-  return { gltf, meshes, skeleton, morphs: set, skins, normal, joints: restJoints(Object.values(meshes)[0]), cache: new Map(), materials: new Map() };
+  return prepareFaceAssets({ gltf, meshes, skeleton, morphs: set, skins, normal, joints: restJoints(Object.values(meshes)[0]), cache: new Map(), materials: new Map() });
 }
 
 /** A GLB (binary glTF) from a glTF's JSON and its one buffer. */
@@ -105,8 +106,8 @@ export function bodyFor(assets, spec) {
     g.setIndex(src.index); g.userData.sparseMorphs = src.userData.sparseMorphs;
     bakeGeometry(g, w); delete g.userData.sparseMorphs; geos[n] = g;
   }
-  // eyes ride the head: move them with the Head joint's move
-  if (geos.eyes && moves.get('Head')) {
+  // eyes ride the head: move them with the Head joint's move (unless the morph set moves them itself)
+  if (geos.eyes && moves.get('Head') && !assets.meshes.eyes?.geometry.userData.sparseMorphs) {
     const g = geos.eyes === assets.meshes.eyes?.geometry ? assets.meshes.eyes.geometry.clone() : geos.eyes; const d = moves.get('Head');
     g.translate(d.x, d.y, d.z); geos.eyes = g;
   }
@@ -202,7 +203,9 @@ export const FIGURE_TOOLKIT = { THREE, blockGlyph, paintedShellMaterial };
 
 /**
  * A dressed, shaped figure. o: { spec (character spec), skin (tone key), outfit (a kit recipe), team (teamCache()),
- * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level) }.
+ * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level), face (a face
+ * spec, src/faces.js: its shape on the full body and eyes, its skin, eye colour, hair and beard; `skin` is then unused) }.
+ * The body spec alone keys the shared geometry and gear, so a face costs one baked full body, not new gear.
  * -> { root, skeleton, meshes: { level: [meshes] }, pieces, level, setLevel(k), update(eye), cost(), lift, ground, dispose() }.
  * ground: how high to set root.position.y so the soles stand on y = 0 (the gear's lowest point at rest).
  */
@@ -215,9 +218,13 @@ export function makeFigure(assets, o = {}) {
   // one skeleton per figure with its own inverse binds (bone shapes write them)
   skeleton.boneInverses = skeleton.boneInverses.map((m) => m.clone());
   for (const m of Object.values(meshes)) { m.skeleton = skeleton; m.geometry = body.geos[m.name] || m.geometry; m.frustumCulled = false; }
+  // a face: the full body and eyes baked with it, its own skin and eyes; hair comes after the bones are shaped
+  const faced = o.face ? bakeFace(assets, spec, o.face) : null;
+  if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
+  const face = faced ? faceParts(assets, o.face, { skinMaterial, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet' }) : null;
   // skin and eyes
-  const skinMat = shared(assets, `skin|${o.skin}`, () => skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal));
-  const eyeMat = shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));
+  const skinMat = face ? face.skin : shared(assets, `skin|${o.skin}`, () => skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal));
+  const eyeMat = face ? face.eyes : shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));
   for (const [n, m] of Object.entries(meshes)) m.material = n === 'eyes' ? eyeMat : skinMat;
   // gear
   const levels = FIGURES.levels[device] || FIGURES.levels.phone, byLevel = levels.map(() => []);
@@ -250,10 +257,22 @@ export function makeFigure(assets, o = {}) {
   // the root bone at its shaped rest too (shapeBones moves the binds and the children, not the root's own position)
   const rootBone = skeleton.bones.find((b) => !b.parent?.isBone); const dm = rootBone && body.moves.get(rootBone.name);
   if (dm) rootBone.position.add(rootBone.parent ? dm.clone().applyQuaternion(rootBone.parent.getWorldQuaternion(new THREE.Quaternion()).invert()) : dm);
+  // hair and facial hair ride the Head bone (built over the shaped head in rest space): near level only, locs to mid
+  const hairs = [];
+  if (face) {
+    const anyMesh = meshes[levels[0]] || Object.values(meshes)[0];
+    for (const h of face.hair) { attachToBone(anyMesh, 'Head', h); hairs.push({ mesh: h, upTo: h.name === 'locs' ? 1 : 0 }); }
+  }
   // rigid pieces (a helmet): built once per team and detail, hung on their bones
   const pieces = byLevel.map(() => []);
   if (outfit?.pieces && gear) {
     const anyMesh = meshes[levels[0]] || Object.values(meshes)[0];
+    // a face changes the head a little: the shared pieces are moved and scaled from the body's head to this one
+    const refit = new THREE.Matrix4();
+    if (faced) {
+      const f0 = gear.fit, f1 = headFit(faced.body, assets.skeleton), s = f1.size.map((x, i) => x / f0.size[i]);
+      refit.makeTranslation(...f1.center).multiply(new THREE.Matrix4().makeScale(...s)).multiply(new THREE.Matrix4().makeTranslation(...f0.center.map((x) => -x)));
+    }
     for (const [k] of levels.entries()) {
       const detail = FIGURES.pieceDetail[k] || 'far';
       const pkey = `${detail}|${specKey(spec)}`; let built = team.pieces.get(pkey);
@@ -261,7 +280,7 @@ export function makeFigure(assets, o = {}) {
       for (const pc of built) {
         const grp = new THREE.Group(); grp.name = `${pc.name || 'piece'}_${detail}`;
         for (const part of pc.meshes) { const m = new THREE.Mesh(part.geometry, part.material); m.name = part.name || ''; m.castShadow = true; grp.add(m); }
-        attachToBone(anyMesh, pc.bone, grp, new THREE.Matrix4().makeTranslation(...pc.at));
+        attachToBone(anyMesh, pc.bone, grp, refit.clone().multiply(new THREE.Matrix4().makeTranslation(...pc.at)));
         pieces[k].push(grp);
       }
     }
@@ -270,19 +289,24 @@ export function makeFigure(assets, o = {}) {
   let low = 0; if (gear) for (const n of levels) { const gg = gear[n]?.gear; if (gg) { gg.computeBoundingBox(); low = Math.min(low, gg.boundingBox.min.y); } }
   let level = -1;
   const fig = {
-    root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec, ground: -low,
+    root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec, ground: -low, face: o.face || null, hair: hairs.map((h) => h.mesh),
     get level() { return level; },
     setLevel(k) {
       k = Math.max(0, Math.min(byLevel.length - 1, k)); if (k === level) return;
       for (const m of Object.values(meshes)) m.visible = false;
       for (const m of byLevel[k]) m.visible = true;
       pieces.forEach((ps, i) => ps.forEach((p) => { p.visible = i === k; }));
+      for (const h of hairs) h.mesh.visible = k <= h.upTo;
       level = k;
     },
     /** Pick the detail level for an eye position (Vector3, world). */
     update(eye) { const p = new THREE.Vector3(); root.getWorldPosition(p); fig.setLevel(pickLod(p.distanceTo(eye), device)); },
     cost: () => sceneCost(root),
-    dispose() { for (const m of Object.values(meshes)) if (m.material !== skinMat && m.material !== eyeMat && m.material !== team.material) m.material.dispose?.(); root.removeFromParent(); },
+    dispose() {
+      for (const m of Object.values(meshes)) if (m.material !== skinMat && m.material !== eyeMat && m.material !== team.material) m.material.dispose?.();
+      if (face) { face.dispose(); for (const g of Object.values(faced)) g?.dispose(); }
+      root.removeFromParent();
+    },
   };
   for (const m of Object.values(meshes)) { m.castShadow = true; }
   fig.setLevel(o.level ?? 0);

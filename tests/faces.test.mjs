@@ -1,0 +1,133 @@
+// Faces: the seeded face spec (determinism, ranges, plausible correlations, a league's mix, uniqueness over 2,000
+// seeds), its fit with the character controls and the shipped morph set, and the face geometry on the real body
+// (baked shape, hair and beard shells, locs) within budget and deterministic.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { FACES, faceSpec, faceKey, faceFeatures, faceDistance, skinTone, faceSeed } from '../src/faces.js';
+import { CHARACTER_CONTROLS } from '../src/character_controls.js';
+import { clampCharacter, morphWeights } from '../src/character_spec.js';
+import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
+import { bakeFace, hairMeshes, hairEdgeY, beardReach, FACE_RENDER } from '../src/face_render.js';
+import { footballKit, bodySpec, footballOutfit, withUniformDefaults } from '../kits/football/index.js';
+
+const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+const N = 2000, faces = Array.from({ length: N }, (_, i) => faceSpec(i));
+const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255); };
+const ctl = new Map(CHARACTER_CONTROLS.map((c) => [c.id, c]));
+
+test('a seed gives the same face every time; numbers and strings both seed', () => {
+  assert.deepEqual(faceSpec(42), faceSpec(42));
+  assert.deepEqual(faceSpec('p000042'), faceSpec(faceSeed('p000042')));
+  assert.notDeepEqual(faceSpec(42).values, faceSpec(43).values);
+  assert.equal(faceKey(faceSpec(7)), faceKey(faceSpec(7)));
+  assert.notEqual(faceKey(faceSpec(7)), faceKey(faceSpec(8)));
+  assert.equal(faceSpec(7).version, FACES.version);
+});
+
+test('a face is a character spec: every value a known control in range, so the sliders can edit it', () => {
+  for (const f of faces.slice(0, 300)) {
+    for (const [id, v] of Object.entries(f.values)) { const c = ctl.get(id); assert.ok(c, `unknown control ${id}`); assert.ok(v >= c.min && v <= c.max, `${id} ${v}`); }
+    for (const [id, v] of Object.entries(f.colors)) assert.match(v, /^#[0-9a-f]{6}$/, id);
+    assert.deepEqual(clampCharacter(f).values, f.values);
+    assert.ok(FACES.hairStyles[f.choices.hair] && FACES.beardStyles[f.choices.beard]);
+    assert.ok(f.age >= FACES.age.min && f.age <= FACES.age.max);
+    // the shape stays human: no slider past the MakeHuman range
+    for (const [id, v] of Object.entries(f.values)) if (ctl.get(id).kind === 'morph') assert.ok(Math.abs(v) <= 1.6, `${id} ${v}`);
+  }
+});
+
+test('the shipped morph set carries every target a face moves (and every face slider), under its size budget', async () => {
+  const json = JSON.parse(await readFile(new URL('../kits/football/assets/players/body.morphs.json', import.meta.url)));
+  const have = new Set(json.targets);
+  for (const f of faces.slice(0, 200)) for (const t of morphWeights(f).keys()) assert.ok(have.has(t), t);
+  const faceTabs = CHARACTER_CONTROLS.filter((c) => c.kind === 'morph' && ['head', 'face', 'eyes', 'nose', 'mouth', 'ears'].includes(c.group));
+  const missing = faceTabs.flatMap((c) => [...c.pos, ...c.neg]).filter((t) => !have.has(t) && !/^(animal|synth)\/|elvs_flap/.test(t));
+  assert.deepEqual(missing, []);
+  const bin = await readFile(new URL('../kits/football/assets/players/body.morphs.bin', import.meta.url));
+  assert.ok(bin.length < 1024 * 1024, `${bin.length} bytes`);
+  assert.ok(json.meshes.eyes, 'the eyes move with the face');
+});
+
+test('plausible, not random: skin, eyes, hair and freckles follow ancestry', () => {
+  const by = (pred) => faces.filter(pred);
+  const meanL = (fs) => fs.reduce((s, f) => s + lum(f.colors.skin), 0) / fs.length;
+  const wa = by((f) => f.ancestry.west_african === 1), eu = by((f) => f.ancestry.european === 1);
+  assert.ok(wa.length > 500 && eu.length > 250, `${wa.length} ${eu.length}`);
+  assert.ok(meanL(wa) + 60 < meanL(eu), `${meanL(wa)} vs ${meanL(eu)}`);
+  // light eyes and red or blond hair only come with lighter skin
+  for (const f of wa) assert.ok(lum(f.colors.iris) < 80, `dark eyes: ${f.colors.iris}`);
+  assert.ok(eu.filter((f) => lum(f.colors.iris) > 90).length > eu.length * 0.25, 'light eyes are common in the European profile');
+  assert.equal(wa.filter((f) => f.choices.hair === 'side_part' || f.choices.hair === 'slick').length, 0, 'coily hair: no side parts');
+  assert.ok(eu.filter((f) => f.choices.hair === 'locs').length < eu.length * 0.03);
+  const freckled = by((f) => f.values.freckles > 0);
+  assert.ok(freckled.length > 20 && meanL(freckled) > meanL(faces) + 25);
+  // fuller faces on linemen, leaner on receivers (same seeds)
+  const full = (b) => Array.from({ length: 300 }, (_, i) => faceSpec(i, { build: b }).values.cheek_fullness || 0).reduce((s, v) => s + v, 0) / 300;
+  assert.ok(full('lineman') > full('skill') + 0.2);
+  // age: older faces grey and recede more
+  const old = Array.from({ length: 200 }, (_, i) => faceSpec(i, { age: 36 })), young = Array.from({ length: 200 }, (_, i) => faceSpec(i, { age: 22 }));
+  const avg = (fs, k) => fs.reduce((s, f) => s + (f.values[k] || 0), 0) / fs.length;
+  assert.ok(avg(old, 'hair_grey') > avg(young, 'hair_grey') + 0.1 && avg(old, 'hairline') > avg(young, 'hairline'));
+});
+
+test("the league's mix: every profile appears near its share; styles and beards spread", () => {
+  const n = {}; for (const f of faces) for (const [k, w] of Object.entries(f.ancestry)) n[k] = (n[k] || 0) + w;
+  const tot = Object.values(FACES.mix).reduce((s, v) => s + v, 0);
+  for (const [k, w] of Object.entries(FACES.mix)) assert.ok(Math.abs(n[k] / N - w / tot) < 0.04, `${k} ${n[k] / N}`);
+  const styles = new Set(faces.map((f) => f.choices.hair)), beards = new Set(faces.map((f) => f.choices.beard));
+  assert.equal(styles.size, Object.keys(FACES.hairStyles).length);
+  assert.equal(beards.size, Object.keys(FACES.beardStyles).length);
+  // the full skin range is used
+  const L = faces.map((f) => lum(f.colors.skin)).sort((a, b) => a - b);
+  assert.ok(L[0] < 70 && L[L.length - 1] > 190, `${L[0]} ${L[L.length - 1]}`);
+  assert.ok(lum(skinTone(0)) > lum(skinTone(0.5)) && lum(skinTone(0.5)) > lum(skinTone(1)));
+});
+
+test('uniqueness: across 2,000 seeds no two faces are close (min pairwise distance well above zero)', () => {
+  const F = faces.map((f) => faceFeatures(f));
+  let min = Infinity, sum = 0, pairs = 0;
+  for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const d = faceDistance(F[i], F[j]); if (d < min) min = d; if (j === i + 1) { sum += d; pairs++; } }
+  const mean = sum / pairs;
+  assert.ok(min > 1.5, `closest pair ${min.toFixed(2)}`);
+  assert.ok(min > mean * 0.3, `closest ${min.toFixed(2)} vs typical ${mean.toFixed(2)}`);
+  assert.equal(new Set(faces.map(faceKey)).size, N);
+});
+
+test('scalp and beard regions: hairline from the forehead down to the nape; beards never on the lips or the neck', () => {
+  const A = FACE_RENDER.at;
+  assert.ok(hairEdgeY(0, 0.15) > hairEdgeY(0.08, 0.04) && hairEdgeY(0.08, 0.04) > hairEdgeY(0, -0.08));
+  assert.ok(hairEdgeY(0.03, 0.14, 0.8) > hairEdgeY(0.03, 0.14, 0), 'receding moves the front up');
+  const full = FACES.beardStyles.full;
+  assert.ok(beardReach(0.045, 1.68, 0.12, full) > 0.5, 'cheek');
+  assert.equal(beardReach(0, A.mouth[1], 0.165, full), 0, 'lips');
+  assert.equal(beardReach(0.02, 1.55, 0.08, full), 0, 'neck');
+  assert.equal(beardReach(0.045, 1.68, 0.12, FACES.beardStyles.clean), 0);
+});
+
+test('on the real body: a face bakes the full body and eyes, hair and beards stay in budget and are deterministic', async () => {
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  const pickSeed = (pred) => faces.findIndex(pred);
+  const cases = [pickSeed((f) => f.choices.hair === 'locs' && f.choices.beard === 'full'), pickSeed((f) => f.choices.hair === 'afro'), pickSeed((f) => f.choices.hair === 'long'), pickSeed((f) => f.choices.hair === 'shaved')].filter((i) => i >= 0);
+  assert.ok(cases.length >= 3);
+  for (const i of cases) {
+    const f = faces[i], spec = bodySpec('big');
+    const a = bakeFace(assets, spec, f), b = bakeFace(assets, spec, f);
+    assert.deepEqual(a.body.attributes.position.array, b.body.attributes.position.array);
+    assert.notDeepEqual(a.body.attributes.position.array, bakeFace(assets, spec, faces[i + 1]).body.attributes.position.array);
+    const h1 = hairMeshes(a.body, f), h2 = hairMeshes(a.body, f);
+    assert.deepEqual(h1.map((m) => m.geometry.attributes.position.array), h2.map((m) => m.geometry.attributes.position.array));
+    const tris = h1.reduce((s, m) => s + m.geometry.index.count / 3, 0);
+    assert.ok(tris < 60000, `${f.choices.hair}/${f.choices.beard}: ${tris} hair triangles`);
+    // under a helmet only what shows below it: no scalp shell
+    assert.ok(!hairMeshes(a.body, f, { helmet: true }).some((m) => m.name === 'hair'));
+  }
+  // a whole figure with a face: the body spec alone keys the shared geometry (gear is not rebuilt per face)
+  const before = assets.cache.size;
+  const fig1 = makeFigure(assets, { spec: bodySpec('qb'), face: faces[1], outfit: footballOutfit(withUniformDefaults({ headwear: 'none' }), { number: 1 }), team: teamCache() });
+  const after1 = assets.cache.size;
+  const fig2 = makeFigure(assets, { spec: bodySpec('qb'), face: faces[2], outfit: footballOutfit(withUniformDefaults({ headwear: 'none' }), { number: 1 }), team: teamCache() });
+  assert.equal(assets.cache.size, after1); assert.ok(after1 > before);
+  assert.ok(fig1.hair.length >= 0 && fig1.face === faces[1]);
+  fig1.dispose(); fig2.dispose();
+});

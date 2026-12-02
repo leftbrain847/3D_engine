@@ -2,6 +2,7 @@
 
   python3 tools/football/players.py fetch            # MPFB2 data into $FOOTBALL_WORK (default ./.football_work)
   python3 tools/football/players.py body             # build/body.glb -> kits/football/assets/players/body.gltf + .bin + body.morphs.*
+  python3 tools/football/players.py morphs           # only body.morphs.* (body and face targets), against the shipped body.gltf
   python3 tools/football/players.py skins <dir>      # skin textures from world_builder's packed people (CC0 MakeHuman skins)
 
 The motion set is not built here: it is authored in kits/football/motion/ and baked with node tools/football/motions.mjs.
@@ -43,6 +44,21 @@ COMPOSITE = {
 PAIRS = ['macro/weight', 'macro/muscle', 'macro/height', 'stomach/stomach-pregnant', 'torso/measure-shoulder-dist', 'neck/measure-neck-circ',
          'arms/measure-upperarm-circ', 'legs/measure-thigh-circ', 'torso/measure-waist-circ']
 TARGETS = [f'{p}-{s}' for p in PAIRS for s in ('incr', 'decr')]
+# faces (src/faces.js): every MakeHuman target the head, face, eyes, nose, mouth and ears controls name (and the double
+# chin), read from src/character_controls.js so the sliders and the morph set agree, plus three ancestry blends: the
+# base body's equal mix of MakeHuman's three ethnic macro targets moved toward one of them, on the head's skin only
+# (a face blend; the body types shape the rest). Weight 1 is that macro target in full.
+FACE_GROUPS = ['head', 'face', 'eyes', 'nose', 'mouth', 'ears']
+ETHNIC = {k: f'{M}{k}-male-young' for k in ('african', 'asian', 'caucasian')}
+for k in ETHNIC:
+    COMPOSITE[f'macro/face-{k}'] = [[1, ETHNIC[k]]] + [[-1 / 3, t] for t in ETHNIC.values()]
+FACE_MASK = {'Head': 1.0, 'Neck1': 0.6, 'Neck': 0.2}
+def face_targets():
+    js = ("import('./src/character_controls.js').then(({ CHARACTER_CONTROLS: C }) => console.log(JSON.stringify([...new Set(C.filter((c) => c.kind === 'morph' && "
+          f"({json.dumps(FACE_GROUPS)}.includes(c.group) || c.id === 'double_chin')).flatMap((c) => [...c.pos, ...c.neg]))])))")
+    names = json.loads(subprocess.run(['node', '-e', js], cwd=REPO, capture_output=True, text=True, check=True).stdout)
+    have = lambda t: os.path.exists(os.path.join(MPFB, 'targets', t + '.target.gz'))
+    return [t for t in names if have(t)] + [f'macro/face-{k}' for k in ETHNIC]
 
 def body_spec():
     return {'mpfb_data': MPFB, 'out': os.path.join(WORK, 'build', 'body.glb'), 'targets': BASE,
@@ -50,7 +66,7 @@ def body_spec():
             'relax_hands': {'index': [14, 24, 14], 'middle': [16, 26, 16], 'ring': [20, 30, 16], 'pinky': [24, 32, 16], 'thumb': [0, 0, 0]},
             'relax_spread': {'index': 4, 'ring': 4, 'pinky': 8, 'thumb': 18},
             'lods': [[0.4, 0.6], [0.06, 0]],
-            'morphs': {'targets': TARGETS, 'composite': COMPOSITE}}
+            'morphs': {'targets': TARGETS + face_targets(), 'composite': COMPOSITE, 'masks': {f'macro/face-{k}': FACE_MASK for k in ETHNIC}}}
 
 def sh(cmd, **k):
     print('$', cmd if isinstance(cmd, str) else ' '.join(cmd)); return subprocess.run(cmd, shell=isinstance(cmd, str), check=True, **k)
@@ -100,18 +116,25 @@ def pack_morphs(stem):
     z = np.load(os.path.join(WORK, 'build', 'body.morphs.npz')); joints = json.load(open(os.path.join(WORK, 'build', 'body.joints.json')))
     names = [str(n) for n in z['names']]; D = z['deltas']; base = z['base']; body = z['body']
     packed = positions(*read_gltf(os.path.join(OUT, stem + '.gltf'))); orig = positions(*read_gltf(os.path.join(WORK, 'build', stem + '.glb')))
-    tree = __import__('scipy.spatial', fromlist=['cKDTree']).cKDTree(base[body])
     buf = bytearray(); meta = {'version': 1, 'targets': names, 'meshes': {}, 'joints': joints, 'min_delta': 0.0015}
     def put(b):
         while len(buf) % 4: buf.append(0)
         o = len(buf); buf.extend(b); return o
+    # the eyes move with the face (eye size, spacing, depth): their vertices are the base mesh's eye helpers
+    sys.path.insert(0, HERE); from mhlib import Obj
+    bobj = Obj(os.path.join(MPFB, '3dobjs', 'base.obj'))
+    eye_ids = np.array(sorted({i for k, g in enumerate(bobj.g) if g in ('helper-l-eye', 'helper-r-eye') for i in bobj.f[k]}))
     for name, P in orig.items():
-        if not name.startswith('body'): continue
+        if not (name.startswith('body') or name == 'eyes') or name not in packed: continue
         Q = packed[name]  # quantize keeps the vertex order: metres = Q * s + t, per axis (the scale went into the bind matrices)
+        ids = eye_ids if name == 'eyes' else body
+        tree = __import__('scipy.spatial', fromlist=['cKDTree']).cKDTree(base[ids])
         s = np.array([np.polyfit(Q[:, k], P[:, k], 1)[0] for k in range(3)]); t = (P - Q * s).mean(0)
-        d, nb = tree.query(P); src = body[nb]
+        d, nb = tree.query(P); src = ids[nb]
         ent = {'count': len(P), 'unit': s.tolist(), 'offset': t.tolist(), 'fit': round(float(d.max()), 4), 'targets': []}
         for k, n in enumerate(names):
+            # face targets on the full body and the eyes only: the far levels keep the generic face (a few pixels tall there)
+            if n not in TARGETS and name not in ('body', 'eyes'): ent['targets'].append(None); continue
             Dk = D[k][src] / s  # mesh units
             moved = np.flatnonzero(np.linalg.norm(D[k][src], axis=1) > meta['min_delta'])
             if not len(moved): ent['targets'].append(None); continue
@@ -138,6 +161,8 @@ if __name__ == '__main__':
     if cmd == 'fetch': fetch()
     elif cmd == 'body': blender(body_spec(), 'body'); pack('body', morphs=True)
     elif cmd == 'pack-body': pack('body', morphs=True)
+    elif cmd == 'morphs': blender(body_spec(), 'body'); pack_morphs('body')   # the morph set only, against the shipped body
+    elif cmd == 'pack-morphs': pack_morphs('body')
     elif cmd == 'skins':
         src = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
         for tone, who in (('light', 'walter'), ('medium', 'dandy'), ('dark', 'amos')):

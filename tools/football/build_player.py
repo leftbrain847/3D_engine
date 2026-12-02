@@ -8,7 +8,7 @@ not motion data) with its weights, hands relaxed, arms reposed down from the A-p
   - no garments: the whole body ships and the game's gear (src/gear.js, kits/football/gear.js) is built over it;
   - eyes come from the base mesh's own eye helpers, with a front-facing UV so a shader can paint the iris;
   - LODs: `lods` adds decimated copies of the body skinned to the same rig (body_lod1, ...);
-  - a morph set: `morphs` lists targets (MakeHuman's, or composites) written as dense deltas in the final rest space,
+  - a morph set: `morphs` lists targets (MakeHuman's, or composites, optionally masked to some bones' skin) written as dense deltas in the final rest space,
     with each target's joint moves, to <out>.morphs.npz; players.py packs them sparse against the shipped vertices.
 Motion is not built here: the clips are authored in kits/football/motion/ and baked by tools/football/motions.mjs.
 Inputs: MPFB2 data (github makehumancommunity/mpfb2, assets CC0).
@@ -182,7 +182,11 @@ if MS:
             if os.path.exists(f): return f
         raise FileNotFoundError(name)
     def dense(name):
-        if name in MS.get('composite', {}): return sum(w * dense(t) for w, t in MS['composite'][name])
+        if name in MS.get('composite', {}):
+            out = sum(w * dense(t) for w, t in MS['composite'][name])
+            mask = MS.get('masks', {}).get(name)  # {bone: weight}: keep the delta only where those bones move the skin (a face-only blend)
+            if mask: out = out * np.clip(sum(k * bw[b] for b, k in mask.items()), 0, 1)[:, None]
+            return out
         i, d = load_target(tfile(name)); out = np.zeros((N, 3))
         if len(i): out[i] = d
         return out
