@@ -451,7 +451,7 @@ const S = GEAR.maxSlots, B = GEAR.maxBands, PR = GEAR.maxPrints;
  * +z or -z side); aux prints on the garment's own coordinates (gaux).
  */
 export function garmentMaterial(o = {}) {
-  const m = new THREE.MeshStandardMaterial({ roughness: o.roughness ?? 0.78, metalness: 0, side: o.side ?? THREE.FrontSide });
+  const m = new THREE.MeshStandardMaterial({ roughness: o.roughness ?? 0.78, metalness: 0, side: o.side ?? THREE.DoubleSide }); // the inside of a collar or cuff shows as cloth, never a hole
   const col = (c) => new THREE.Color(c ?? '#ffffff');
   const u = {
     gC1: { value: Array.from({ length: S }, (_, i) => col(o.slots?.[i]?.color)) },
@@ -499,6 +499,7 @@ varying float vSlot; varying vec3 vAux; varying vec3 vGpos; float gRough;`)
       vec4 cell = gPrintCell[i]; vec4 tx = texture2D(gAtlas, vec2(mix(cell.x, cell.z, t.x), mix(cell.y, cell.w, t.y)));
       c = mix(c, tx.rgb, tx.a);
     }
+    if (!gl_FrontFacing) c *= 0.3;
     diffuseColor.rgb *= c; gRough = pat.z;
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;');

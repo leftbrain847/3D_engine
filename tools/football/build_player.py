@@ -10,7 +10,8 @@ down from the A-pose, and CMU motion capture (bvh.py) retargeted with bone-frame
   - LODs: `lods` adds decimated copies of the body skinned to the same rig (body_lod1, ...);
   - a morph set: `morphs` lists targets (MakeHuman's, or composites) written as dense deltas in the final rest space,
     with each target's joint moves, to <out>.morphs.npz; players.py packs them sparse against the shipped vertices;
-  - clips: kind 'loop' (a loop found automatically, as world_builder), or 'once' (a fixed frame range, played once),
+  - clips: kind 'loop' (a loop found automatically, as world_builder), or 'once' (a fixed frame range, played once;
+    feet grounded each frame unless `ground` is 'lowest' or 'first', no knee relaxing),
     with `root`: 'strip' (in place: the game moves the body) or 'keep' (the clip's own travel, for a dive or a fall).
 Inputs: MPFB2 data (github makehumancommunity/mpfb2, assets CC0), CMU mocap BVH (github una-dinosauria/cmu-mocap).
 """
@@ -90,7 +91,7 @@ faces = [H.base.f[k] for k in BODY_F]; fuv = [H.base.ft[k] for k in BODY_F]
 objs = [make_mesh('body', H.v, faces, fuv, H.base.vt, bw)]
 # eyes: the base mesh's eye helpers, weighted like the skin nearest each eye's centre (the head), with a UV that looks
 # straight ahead: (0.5, 0.5) is the pupil and 0.5 is the eye's radius, so a radial shader paints iris and pupil
-if spec.get('eyes', True):
+if spec.get('eyes', True) and not spec.get('skeleton_only'):
     EF = [k for k, g in enumerate(H.base.g) if g in ('helper-l-eye', 'helper-r-eye')]
     ev = sorted({i for k in EF for i in H.base.f[k]})
     uv = np.zeros((len(H.v), 2))
@@ -354,11 +355,12 @@ def apply_action(name, bv, Ls, rs, lock_speed=0.0, clip=None, lock_dir=None):
             else: Db = C @ Dl @ C.T
             if n in DAMP and par: Db = slerp3(pose[par][1], Db, DAMP[n])
             if n in SPLAY: Db = SPLAY[n] @ Db
-            if n in ('LeftLeg', 'RightLeg') and KNEE:
+            if n in ('LeftLeg', 'RightLeg') and clip.get('knee_relax', KNEE if clip.get('kind') != 'once' else 0.0):
                 Pd = pose[par][1]; Rrel = Pd.T @ Db
                 th = math.degrees(math.acos(max(-1, min(1, (np.trace(Rrel) - 1) / 2))))
                 if th > 1e-3:
-                    new = max(0.0, th - KNEE * min(1.0, th / 20.0)); Db = slerp3(Pd, Db, new / th)
+                    kr = clip.get('knee_relax', KNEE if clip.get('kind') != 'once' else 0.0)
+                    new = max(0.0, th - kr * min(1.0, th / 20.0)); Db = slerp3(Pd, Db, new / th)
             if not par: head = tb(P[f, bv.idx['Hips']] * scale)
             else:
                 ph, pD = pose[par]
@@ -369,11 +371,15 @@ def apply_action(name, bv, Ls, rs, lock_speed=0.0, clip=None, lock_dir=None):
     rest = {k: toe(k) for k in ('LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot')}
     if clip.get('kind') == 'once':
         # one-shots: ground once, by the clip's first frame (a dive leaves the ground, a fall lies on it: no per-frame lift)
-        if clip.get('ground', 'first') == 'first':
-            l = max(rest[k] - frames[0][k][0][2] for k in rest)
-        else:  # 'lowest': the lowest point over the whole clip touches the ground
-            l = max(max(rest[k] - fr[k][0][2] for k in rest) for fr in frames)
-        for fr in frames:
+        g = clip.get('ground', 'each')
+        if g == 'each':  # every frame the lowest foot point stands on the ground (a crouch, a cut), smoothed
+            ls = np.array([max(rest[k] - fr[k][0][2] for k in rest) for fr in frames])
+            ls = np.convolve(np.concatenate([ls[:2][::-1], ls, ls[-2:][::-1]]), np.ones(5) / 5, 'valid')
+        elif g == 'first':
+            ls = np.full(len(frames), max(rest[k] - frames[0][k][0][2] for k in rest))
+        else:  # 'lowest': the lowest point over the whole clip touches the ground (a jump leaves it, a fall lies on it)
+            ls = np.full(len(frames), max(max(rest[k] - fr[k][0][2] for k in rest) for fr in frames))
+        for fr, l in zip(frames, ls):
             for n in fr: fr[n] = (fr[n][0] + np.array([0, 0, l]), fr[n][1])
     else:
         lifts = np.array([max(rest[k] - fr[k][0][2] for k in rest) for fr in frames])
@@ -485,6 +491,11 @@ for cname, clip in spec.get('clips', {}).items():
     print('clip', cname, len(Ls), 'frames', round(meas, 3), 'm/s', 'travel', [round(x, 2) for x in travel])
 
 bpy.context.scene.render.fps = 30
+if spec.get('skeleton_only'):  # a motion set: the rig and its clips, one tiny mesh so the exporter keeps a skin
+    for ob in objs[1:]: bpy.data.objects.remove(ob, do_unlink=True)
+    me = objs[0].data; keep = {0}
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.delete(bm, geom=[f for f in bm.faces][1:], context='FACES'); bm.to_mesh(me); bm.free()
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animation_mode='NLA_TRACKS' if spec.get('clips') else 'ACTIONS',
                           export_animations=bool(spec.get('clips')), export_force_sampling=True, export_skins=True, export_yup=True,
                           export_apply=False, export_morph=False, export_extras=True, export_materials='PLACEHOLDER')
