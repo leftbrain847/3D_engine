@@ -396,7 +396,7 @@ const wrap = {
   name: 'wrap', duration: 0.6,
   keys: [
     { t: 0, ...RUN },
-    { t: 0.14, back: [24, 0, 0], spine: [10, 0, 0], chest: [4, 0, 0], neck: [-30, 0, 0], head: [-22, 14, 0], clavL: [4, 20], clavR: [4, 20],
+    { t: 0.14, back: [32, 0, 0], spine: [14, 0, 0], chest: [6, 0, 0], neck: [-26, 0, 0], head: [-20, 14, 0], clavL: [4, 20], clavR: [4, 20],
       handL: [0.36, 1.0, 0.5], handR: [-0.36, 1.0, 0.5], poleL: [0.6, 0.0, -0.3], poleR: [-0.6, 0.0, -0.3], gripL: 0.1, gripR: 0.1 },
     { t: 0.3, handL: [0.12, 0.98, 0.66], handR: [-0.12, 0.98, 0.66] },
     { t: 0.42, handL: [-0.02, 0.96, 0.6], handR: [0.02, 0.96, 0.6], gripL: 0.8, gripR: 0.8 },
