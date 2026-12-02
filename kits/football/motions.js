@@ -15,7 +15,7 @@ export const MOTION_POINTS = {
   handoff: [-0.42, 1.04, 0.2],       // the QB's right hand meets the runner's belly
   catchHigh: [0, 2.15, 0.33], catchChest: [0, 1.37, 0.46], catchLow: [0, 0.6, 0.55],
   ground3: [-0.22, 0.09, 0.47],      // three-point stance: the right hand on the turf (knuckles down)
-  punch: [0, 1.3, 0.5],              // pass block: both hands up at the chest, punching out
+  punch: [0, 1.28, 0.6],              // pass block: both hands up at the chest, punching out
   drive: [0, 1.15, 0.52],            // run block: hands on the defender's chest, lower
   set: [0, 1.22, 0.36],              // pass set: hands up, ready to punch
 };

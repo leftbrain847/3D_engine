@@ -21,7 +21,7 @@ export const OVERLAP = { neck: 0.02, head: 0.04, clavL: 0.02, clavR: 0.02, armL:
 export const HOLD = {
   tuckL: [0.13, 1.1, 0.2], tuckPoleL: [0.3, -0.75, -0.45],      // the ball high and tight in the left arm
   chestL: [0.05, 1.3, 0.28], chestR: [-0.05, 1.32, 0.27],         // the ball at the chest in both hands (a QB)
-  punchL: [0.14, 1.3, 0.5], punchR: [-0.14, 1.3, 0.5], punchPoleL: [0.55, -0.8, -0.15], punchPoleR: [-0.55, -0.8, -0.15],
+  punchL: [0.14, 1.28, 0.6], punchR: [-0.14, 1.28, 0.6], punchPoleL: [0.55, -0.8, -0.15], punchPoleR: [-0.55, -0.8, -0.15],
 };
 const tuck = { handL: HOLD.tuckL, poleL: HOLD.tuckPoleL, gripL: 0.75 };
 
@@ -345,10 +345,10 @@ const slide = {
       handL: HOLD.tuckL, handR: [0.05, 1.12, 0.26], poleR: [-0.5, -0.6, -0.4] },
     { t: 0.42, hips: [0, 0.34, -0.25], pelvis: [-40, 0, 0], back: [14, 0, 0], spine: [8, 0, 0], neck: [16, 0, 0], head: [6, 0, 0],
       footR: [-0.12, 0.1, 0.55], soleR: [20, -4, 0], footL: [0.12, 0.12, 0.05], soleL: [0, 0, 0], ankleR: [20, 0], ankleL: [-30, 0],
-      handL: [0.1, 0.62, 0.08], handR: [0.0, 0.7, 0.14], ground: 0.6 },
+      handL: [0.1, 0.58, -0.18], handR: [0.0, 0.64, -0.13], ground: 0.6 },
     { t: 0.7, hips: [0, 0.24, -0.45], pelvis: [-62, 0, 0], back: [16, 0, 0], spine: [10, 0, 0], neck: [24, 0, 0], head: [10, 0, 0], footR: [-0.2, 0.1, 0.4], footL: [0.17, 0.08, 0.28],
-      legR: [24, 4, 6], kneeR: 6, legL: [40, 12, 20], kneeL: 60, handL: [0.1, 0.5, -0.1], handR: [0.0, 0.56, -0.04], ground: 1 },
-    { t: 1.1, ...DOWN_BACK, handL: [0.1, 0.42, -0.25], handR: [-0.02, 0.44, -0.2], poleL: [0.5, -0.2, -0.3], poleR: [-0.5, -0.2, -0.3] },
+      legR: [24, 4, 6], kneeR: 6, legL: [40, 12, 20], kneeL: 60, handL: [0.1, 0.44, -0.45], handR: [0.0, 0.48, -0.4], ground: 1 },
+    { t: 1.1, ...DOWN_BACK, handL: [0.1, 0.34, -0.74], handR: [-0.02, 0.37, -0.7], poleL: [0.5, -0.2, -0.3], poleR: [-0.5, -0.2, -0.3] },
   ],
 };
 

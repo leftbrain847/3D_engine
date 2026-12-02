@@ -17,7 +17,7 @@ from speed), and nothing in the repo uses or fetches capture data.
   set; `shuffleCycle` for lateral shuffles) and `keys.js` (stances two- and three-point, QB under center and in the
   shotgun, the throw, the handoff and taking it, catches chest-high, high, low and over the shoulder, juke, cut, spin,
   stiff-arm, protect, truck, hurdle, slide, engage, swim, rip, wrap, dive, fall, getting up from the belly and the back,
-  celebrate). 41 clips, 132 KB.
+  celebrate). 41 clips, 133 KB (the capture set was 230 KB).
 - **New actions**: `stance_qb_center`, `stance_qb_gun`, `burst`, `stiff_arm`, `protect`, `truck`, `hurdle`, `slide`,
   `down_back`, `handoff_take`, `catch_over`, `pass_set`, `rush_swim`, `rush_rip`, `bull_rush`; `run` mixes walk, jog,
   run and sprint (1.4, 3.2, 5.5, 8 m/s). The throw releases at 45 % (`release`), the handoff fires `exchange`.
