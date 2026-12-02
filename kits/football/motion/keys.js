@@ -480,9 +480,9 @@ const celebrate = {
     { t: 0.55, hips: [0, 1.28, 0], armL: [165, 22, 0], armR: [165, 22, 0], elbowL: [24, 0], elbowR: [24, 0], footL: plant(0.15, 0.0, -40, 10, 0.22), footR: plant(-0.15, -0.04, -40, -10, 0.22) },
     { t: 0.72, hips: [0, 0.86, 0], pelvis: [16, 0, 0], back: [6, 0, 0], neck: [-6, 0, 0], head: [-6, 0, 0], armL: [120, 30, 0], armR: [120, 30, 0], elbowL: [60, 0], elbowR: [60, 0],
       footL: plant(0.16, 0.04, 0, 10), footR: plant(-0.16, 0.0, 0, -10), soleL: [0, 10, 1], soleR: [0, -10, 1] },
-    { t: 0.95, hips: [0, 0.94, 0], pelvis: [6, 10, 0], back: [0, 10, -6], armR: [60, 50, -50], elbowR: [120, 0], armL: [20, 20, 10], elbowL: [60, 0], gripL: 0.6 },
-    { t: 1.1, back: [-4, 4, -8], armR: [175, 20, 0], elbowR: [20, 0], neck: [-14, 0, 0], head: [-18, 0, 0] },
-    { t: 1.25, armR: [100, 40, -30], elbowR: [110, 0] },
+    { t: 0.95, hips: [0, 0.94, 0], pelvis: [6, 10, 0], back: [0, 10, -6], armR: [60, 70, -20], elbowR: [110, 0], armL: [20, 20, 10], elbowL: [60, 0], gripL: 0.6 },
+    { t: 1.1, back: [-4, 4, -8], armR: [165, 32, 0], elbowR: [20, 0], neck: [-14, 0, 0], head: [-18, 0, 0] },
+    { t: 1.25, armR: [80, 70, -20], elbowR: [105, 0] },
     { t: 1.7, ...BASE_POSE, pelvis: [3, 6, 0], back: [2, 4, 0] },
   ],
 };
