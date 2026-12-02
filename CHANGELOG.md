@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.0 (2026-12-02)
+## 0.12.0 (2026-12-02)
 
 Football players toward broadcast realism: bodies by position, a tight jersey over pads, numbers that hold, a real
 throw, football stances and blocks, sharper skin up close.
@@ -24,6 +24,17 @@ throw, football stances and blocks, sharper skin up close.
   is grounded each frame. Loops and blends now reach (IK) all the time; `ik.out` and `ik.width`.
 - **Preview**: `tools/football_preview.html?view=field&bcast=behind` frames the 22 in their stances with the broadcast
   camera (`src/broadcast.js`).
+
+## 0.11.0 (2026-12-02)
+
+Vendor only the kits a game uses.
+
+- **`scripts/vendor.mjs`**: `--kits=a,b` or `"3d_engine": { "kits": [...] }` in the game's `package.json` copies only
+  those kits (plus the default kit, which `src/defaults.js` loads). Neither given: every kit, as before. A left-out kit
+  becomes stub modules with the same exports that throw a plain error naming the kit and the fix. VERSION.json records
+  `kits` and `kitsLeftOut`.
+- **`scripts/check_vendor.mjs`**: checks every vendored `kits/<name>/` folder is listed in `kits` or `kitsLeftOut`, and
+  returns both.
 
 ## 0.10.0 (2026-12-02)
 
