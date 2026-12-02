@@ -83,7 +83,7 @@ Per-call options use content without registering it: `buildInterior(kind, spec, 
 
 ## Use it in a game
 ```
-node scripts/vendor.mjs ../my_game            # copies src/ to ../my_game/vendor/3d_engine/ and kits/ to its kits/, with VERSION.json
+node scripts/vendor.mjs ../my_game            # copies src/ to ../my_game/vendor/3d_engine/ and kits/ to its kits/, with VERSION.json (--kits=a,b: only those)
 node scripts/check_vendor.mjs ../my_game      # exit 1 if the copy drifted from VERSION.json's sha256 manifest
 ```
 The copied `defaults.js` is pointed at `./kits/` (the one rewrite vendoring does); every file, kits included, gets a sha256 in VERSION.json. Vendoring runs only from a clean `main` (`--allow-branch` / `--allow-dirty` override, and VERSION.json records it). The copy carries `check_vendor.mjs`, so a game's tests can guard it without this repo:
@@ -95,6 +95,16 @@ test('engine copy untouched', () => assert.deepEqual(checkVendor(new URL('../ven
 import { createRig, makeAgent, goTo, step, defaultVerbs, pickGround } from './vendor/3d_engine/index.js';
 ```
 The game depends on `three` 0.160.0 (exact pin).
+
+### Only the kits a game uses
+By default every kit in `kits/` is copied (so a game re-vendors unchanged). To copy only some, name them in the game's `package.json`, or pass `--kits=` (the flag wins; `--kits=all` copies all):
+```json
+{ "3d_engine": { "kits": ["soccer"] } }
+```
+```
+node scripts/vendor.mjs ../my_game --kits=soccer
+```
+The default kit (the one `src/defaults.js` loads, now 1924) is always copied, since the engine needs it. An unknown name is refused with the list of kits. VERSION.json records `kits` (copied) and `kitsLeftOut`, and `check_vendor` checks that every `kits/<name>/` folder is one of them. A left-out kit keeps only stub modules with the same exports (no assets): importing one throws `3d_engine: kit 'football' was not vendored into this game ...` with the line to add, instead of a missing-file error.
 
 ### Move stick
 ```js

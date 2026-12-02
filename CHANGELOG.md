@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 (2026-12-02)
+
+Vendor only the kits a game uses.
+
+- **`scripts/vendor.mjs`**: `--kits=a,b` or `"3d_engine": { "kits": [...] }` in the game's `package.json` copies only
+  those kits (plus the default kit, which `src/defaults.js` loads). Neither given: every kit, as before. A left-out kit
+  becomes stub modules with the same exports that throw a plain error naming the kit and the fix. VERSION.json records
+  `kits` and `kitsLeftOut`.
+- **`scripts/check_vendor.mjs`**: checks every vendored `kits/<name>/` folder is listed in `kits` or `kitsLeftOut`, and
+  returns both.
+
 ## 0.10.0 (2026-12-02)
 
 Football motion: a motion set from CMU motion capture and a controller a game drives from its sim each frame.
