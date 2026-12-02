@@ -11,6 +11,10 @@
  * - Levels: every agent has a height y (default 0) and a level (default 0, the ground). Bounds can be one rect for
  *   everyone, or a list of per-level rects {level, minX, maxX, minZ, maxZ, y}; an agent's own `bounds` (set by a
  *   ladder when they step onto a roof) wins over both. Only agents on the same level avoid each other.
+ * - Steering (a stick): steer(agent, dirX, dirZ, speed01) each frame instead of a destination. The agent turns toward
+ *   that direction at turnRate and moves at a speed mapped from speed01 (NAV.steer: a stroll, walking at walkAt, running
+ *   at 1), with the same avoidance and bounds. Speed eases up and, when the input stops, eases down to a stand
+ *   (NAV.steer.release), along the last heading. Agents that never steer behave exactly as before.
  * - Busy agents: someone on a ladder (`climb`, see ladders.js) or in a vehicle (`seated`, see vehicles.js) is left
  *   alone by step() and isn't an obstacle to anyone.
  */
@@ -20,6 +24,10 @@ export const NAV = {
   turnRate: 7, // rad/s at most
   arrive: 0.2, // m: close enough counts as there
   avoid: { radius: 0.62, strength: 1.6, lookAhead: 1.2 }, // personal space (m), push weight, how far ahead (s) to look
+  // steer(): speed01 walkAt = walking pace, 1 = running pace, linear between (and from 0 to walkAt);
+  // accel: speed01 per second it rises by at most; release: s to ease from full speed to a stand once input stops;
+  // runFrom: m/s (before pace) from which clipFor says 'run'
+  steer: { walkAt: 0.6, accel: 4, release: 0.22, runFrom: 2.3 },
 };
 
 /** A new agent. heading defaults to facing +z. */
@@ -45,6 +53,7 @@ export function boundsFor(agent, bounds) {
 /** Send an agent somewhere. gait: 'walk' | 'run'; keeps the current gait when omitted. */
 export function goTo(agent, x, z, gait) {
   agent.dest = { x, z };
+  if (agent.steerV) agent.steerV = 0; // a destination ends any stick easing
   if (gait) agent.gait = gait;
   if (agent.gait === 'stop') agent.gait = 'walk';
   agent.cruise = false;
@@ -54,6 +63,23 @@ export function goTo(agent, x, z, gait) {
 export function setGait(agent, gait) {
   agent.gait = gait;
   if (gait === 'stop') agent.dest = null;
+}
+
+/**
+ * Steer directly, for this step: a ground direction (dirX, dirZ; normalised here) and speed01 0..1. Call it every
+ * frame while the input is held; a step with no call eases the agent to a stand. Drops any destination or cruise.
+ */
+export function steer(agent, dirX, dirZ, speed01) {
+  const d = Math.hypot(dirX, dirZ), s = Math.max(0, Math.min(1, Number(speed01) || 0));
+  agent.dest = null; agent.cruise = false; agent.fixed = false;
+  agent.steer = d > 1e-9 && s > 0 ? { x: dirX / d, z: dirZ / d, s } : { x: 0, z: 0, s: 0 };
+  if (agent.steerV == null) agent.steerV = 0;
+}
+
+/** m/s (before pace) for a steering factor 0..1. */
+export function steerSpeed(s01, cfg = NAV) {
+  const S = cfg.steer ?? NAV.steer, w = cfg.speed.walk, r = cfg.speed.run, k = Math.max(0, Math.min(1, s01));
+  return k <= S.walkAt ? w * (k / S.walkAt) : w + (r - w) * ((k - S.walkAt) / (1 - S.walkAt));
 }
 
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -159,10 +185,17 @@ export function step(agents, dt, bounds = null, cfg = NAV) {
   if (grid) gridBuild(agents, reach);
   for (let i = 0; i < n; i++) {
     const a = agents[i];
-    if (isBusy(a)) continue; // a ladder or a vehicle moves them
+    if (isBusy(a)) { a.steer = null; continue; } // a ladder or a vehicle moves them
     if (a.fixed) { a.moving = false; a.speed = 0; continue; }
-    let wx = 0, wz = 0, want = false; // desired direction (unit), or none to stand
-    if (a.gait !== 'stop' && a.dest) {
+    let wx = 0, wz = 0, want = false, sv = -1; // desired direction (unit), or none to stand; sv: steered speed factor
+    if (a.steer || a.steerV > 0) { // steered (a stick): this step's input, or easing to a stand without one
+      const S = cfg.steer ?? NAV.steer, inp = a.steer, goal = inp ? inp.s : 0; a.steer = null;
+      const v = a.steerV || 0, up = goal > v;
+      a.steerV = up ? Math.min(goal, v + S.accel * dt) : Math.max(goal, v - dt / S.release);
+      if (a.steerV <= 0) { a.steerV = 0; a.moving = false; a.speed = 0; continue; }
+      if (inp && inp.s > 0) { wx = inp.x; wz = inp.z; } else { wx = Math.sin(a.heading); wz = Math.cos(a.heading); }
+      want = true; sv = a.steerV;
+    } else if (a.gait !== 'stop' && a.dest) {
       const dx = a.dest.x - a.x, dz = a.dest.z - a.z, d = Math.hypot(dx, dz);
       if (d <= cfg.arrive) { a.dest = null; arrived.push(a); }
       else { wx = dx / d; wz = dz / d; want = true; }
@@ -188,7 +221,7 @@ export function step(agents, dt, bounds = null, cfg = NAV) {
     const target = Math.atan2(vx, vz), diff = wrapAngle(target - a.heading), maxTurn = cfg.turnRate * dt;
     a.heading = wrapAngle(a.heading + Math.max(-maxTurn, Math.min(maxTurn, diff)));
     // slow down while turning hard, so a U-turn doesn't sweep a wide arc
-    const sp = cfg.speed[a.gait] * (a.pace ?? 1) * Math.max(0.25, Math.cos(Math.min(Math.PI / 2, Math.abs(diff))));
+    const sp = (sv >= 0 ? steerSpeed(sv, cfg) : cfg.speed[a.gait]) * (a.pace ?? 1) * Math.max(0.25, Math.cos(Math.min(Math.PI / 2, Math.abs(diff))));
     a.x += Math.sin(a.heading) * sp * dt; a.z += Math.cos(a.heading) * sp * dt;
     const bd = boundsFor(a, bounds);
     if (bd) { a.x = Math.max(bd.minX, Math.min(bd.maxX, a.x)); a.z = Math.max(bd.minZ, Math.min(bd.maxZ, a.z)); if (bd.y != null) a.y = bd.y; }
@@ -219,8 +252,9 @@ export function step(agents, dt, bounds = null, cfg = NAV) {
   return arrived;
 }
 
-/** Which animation an agent should be playing: 'run' | 'walk' | 'idle'. */
-export function clipFor(agent) {
+/** Which animation an agent should be playing: 'run' | 'walk' | 'idle'. A steered agent runs or walks by its speed. */
+export function clipFor(agent, cfg = NAV) {
   if (!agent.moving) return 'idle';
+  if (agent.steerV > 0) return agent.speed / (agent.pace ?? 1) >= (cfg.steer ?? NAV.steer).runFrom ? 'run' : 'walk';
   return agent.gait === 'run' ? 'run' : 'walk';
 }
