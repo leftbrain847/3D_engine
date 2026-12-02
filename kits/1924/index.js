@@ -4,11 +4,15 @@
 import { vehicles } from './vehicles.js';
 import { interiors } from './interiors.js';
 import { furnitureVerbs } from './verbs.js';
+import { colors } from './colors.js';
+import { schema } from './schema.js';
 
 export const kit1924 = {
   name: '1924',
   vehicles,
   interiors,
   furnitureVerbs,
+  colors,
+  schema,
 };
 export default kit1924;
