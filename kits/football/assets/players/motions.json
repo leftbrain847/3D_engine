@@ -1,568 +1,265 @@
 {
  "clips": {
-  "idle": {
-   "frames": 90,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": true,
-   "src": "111/111_28.bvh",
-   "range": [
-    302,
-    392
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
-  },
   "walk": {
-   "frames": 34,
-   "fps": 30.000120000480003,
-   "speed": 1.2658638060230896,
+   "frames": 33,
+   "fps": 29.7,
+   "speed": 1.4,
    "loop": true,
-   "src": "035/35_03.bvh",
-   "range": [
-    60,
-    94
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "style": "run"
   },
   "jog": {
-   "frames": 24,
-   "fps": 30.000120000480003,
-   "speed": 2.9382359435601737,
+   "frames": 22,
+   "fps": 29.700000000000003,
+   "speed": 3.2,
    "loop": true,
-   "src": "016/16_35.bvh",
-   "range": [
-    13,
-    37
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "style": "run"
+  },
+  "run": {
+   "frames": 20,
+   "fps": 29.5,
+   "speed": 5.5,
+   "loop": true,
+   "style": "run"
   },
   "sprint": {
-   "frames": 13,
-   "fps": 30.000120000480003,
-   "speed": 4.420676348086133,
+   "frames": 16,
+   "fps": 30.800000000000004,
+   "speed": 8,
    "loop": true,
-   "src": "143/143_03.bvh",
-   "range": [
-    11,
-    24
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "style": "run"
+  },
+  "burst": {
+   "frames": 19,
+   "fps": 30.4,
+   "speed": 6.5,
+   "loop": true,
+   "style": "burst"
   },
   "backpedal": {
-   "frames": 43,
-   "fps": 30.000120000480003,
-   "speed": 0.7403739405337627,
+   "frames": 18,
+   "fps": 30.599999999999998,
+   "speed": 2.5,
    "loop": true,
-   "src": "136/136_03.bvh",
-   "range": [
-    55,
-    98
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 180
+   "style": "pedal"
   },
-  "shuffle_right": {
-   "frames": 13,
-   "fps": 30.000120000480003,
-   "speed": 2.5737164229184746,
+  "qb_drop": {
+   "frames": 17,
+   "fps": 29.75,
+   "speed": 3,
    "loop": true,
-   "src": "078/78_30.bvh",
-   "range": [
-    18,
-    31
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": -90
+   "style": "drop"
   },
   "shuffle_left": {
-   "frames": 14,
-   "fps": 30.000120000480003,
-   "speed": 2.6416548737749803,
+   "frames": 10,
+   "fps": 31.25,
+   "speed": 2,
    "loop": true,
-   "src": "078/78_30.bvh",
-   "range": [
-    17,
-    31
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 90
+   "style": "shuffle",
+   "side": 1
   },
-  "stance2": {
-   "frames": 12,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "069/69_70.bvh",
-   "range": [
-    264,
-    312
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
-  },
-  "stance3": {
-   "frames": 16,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "069/69_70.bvh",
-   "range": [
-    264,
-    326
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
-  },
-  "cut": {
-   "frames": 39,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "078/78_15.bvh",
-   "range": [
-    0,
-    153
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
-  },
-  "juke": {
-   "frames": 58,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "078/78_20.bvh",
-   "range": [
-    0,
-    231
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
-  },
-  "spin": {
-   "frames": 44,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "078/78_13.bvh",
-   "range": [
-    0,
-    175
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
-  },
-  "throw": {
-   "frames": 51,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "033/33_01.bvh",
-   "range": [
-    437,
-    641
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
-  },
-  "catch": {
-   "frames": 36,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "143/143_22.bvh",
-   "range": [
-    468,
-    612
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
-  },
-  "catch_low": {
-   "frames": 36,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "143/143_20.bvh",
-   "range": [
-    48,
-    192
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+  "shuffle_right": {
+   "frames": 10,
+   "fps": 31.25,
+   "speed": 2,
+   "loop": true,
+   "style": "shuffle",
+   "side": -1
   },
   "block": {
-   "frames": 88,
-   "fps": 30.000120000480003,
-   "speed": 0.5405949203270183,
+   "frames": 21,
+   "fps": 29.4,
+   "speed": 0.5,
    "loop": true,
-   "src": "081/81_06.bvh",
-   "range": [
-    68,
-    156
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "style": "block"
   },
   "drive": {
-   "frames": 56,
-   "fps": 30.000120000480003,
-   "speed": 0.5009905166542532,
+   "frames": 20,
+   "fps": 30,
+   "speed": 1.5,
    "loop": true,
-   "src": "082/82_06.bvh",
-   "range": [
-    25,
-    81
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "style": "drive"
+  },
+  "pass_set": {
+   "frames": 22,
+   "fps": 29.479999999999997,
+   "speed": 1.2,
+   "loop": true,
+   "style": "set"
+  },
+  "idle": {
+   "frames": 120,
+   "fps": 30,
+   "speed": 0,
+   "loop": true
+  },
+  "stance2": {
+   "frames": 17,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "stance3": {
+   "frames": 23,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "stance_qb_center": {
+   "frames": 18,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "stance_qb_gun": {
+   "frames": 15,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "throw": {
+   "frames": 44,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "handoff": {
+   "frames": 33,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "catch": {
+   "frames": 30,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "catch_high": {
+   "frames": 33,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "catch_low": {
+   "frames": 30,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "catch_over": {
+   "frames": 30,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "handoff_take": {
+   "frames": 27,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "juke": {
+   "frames": 23,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "cut": {
+   "frames": 18,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "spin": {
+   "frames": 26,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "stiff_arm": {
+   "frames": 27,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "protect": {
+   "frames": 15,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "truck": {
+   "frames": 24,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "hurdle": {
+   "frames": 29,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "slide": {
+   "frames": 33,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "engage": {
+   "frames": 15,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "rush_swim": {
+   "frames": 23,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "rush_rip": {
+   "frames": 21,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
+  },
+  "wrap": {
+   "frames": 18,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
   },
   "dive": {
-   "frames": 69,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "090/90_16.bvh",
-   "range": [
-    276,
-    552
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "frames": 30,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
   },
   "fall": {
-   "frames": 51,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "085/85_15.bvh",
-   "range": [
-    228,
-    432
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "frames": 32,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
   },
   "getup": {
-   "frames": 84,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "140/140_01.bvh",
-   "range": [
-    216,
-    552
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "frames": 48,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
   },
   "getup_back": {
-   "frames": 102,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "140/140_08.bvh",
-   "range": [
-    276,
-    684
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "frames": 51,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
   },
   "celebrate": {
-   "frames": 60,
-   "fps": 30.000120000480003,
-   "speed": 0.0,
-   "loop": false,
-   "src": "143/143_06.bvh",
-   "range": [
-    96,
-    336
-   ],
-   "travel": [
-    0,
-    0,
-    0
-   ],
-   "turn": 0.0
+   "frames": 51,
+   "fps": 30,
+   "speed": 0,
+   "loop": false
   }
  },
- "bones": [
-  "Hips",
-  "LHipJoint",
-  "LeftUpLeg",
-  "LeftLeg",
-  "LeftFoot",
-  "LeftToeBase",
-  "LowerBack",
-  "Spine",
-  "Spine1",
-  "LeftShoulder",
-  "LeftArm",
-  "LeftForeArm",
-  "LeftHand",
-  "LThumb",
-  "LeftFingerBase",
-  "LeftHandFinger1",
-  "Neck",
-  "Neck1",
-  "Head",
-  "RightShoulder",
-  "RightArm",
-  "RightForeArm",
-  "RightHand",
-  "RThumb",
-  "RightFingerBase",
-  "RightHandFinger1",
-  "RHipJoint",
-  "RightUpLeg",
-  "RightLeg",
-  "RightFoot",
-  "RightToeBase"
- ],
- "joints": {
-  "Hips": [
-   0.0,
-   1.00566,
-   0.00354
-  ],
-  "LHipJoint": [
-   0.0,
-   1.00566,
-   0.00354
-  ],
-  "LeftUpLeg": [
-   0.11413,
-   0.99998,
-   -0.00747
-  ],
-  "LeftLeg": [
-   0.15893,
-   0.53491,
-   0.02847
-  ],
-  "LeftFoot": [
-   0.20808,
-   0.0771,
-   0.01234
-  ],
-  "LeftToeBase": [
-   0.22367,
-   0.02805,
-   0.16356
-  ],
-  "LowerBack": [
-   0.0,
-   1.0971,
-   -0.02979
-  ],
-  "Spine": [
-   -0.0,
-   1.23878,
-   -0.02869
-  ],
-  "Spine1": [
-   -0.0,
-   1.38442,
-   -0.05166
-  ],
-  "LeftShoulder": [
-   0.02402,
-   1.52311,
-   0.0255
-  ],
-  "LeftArm": [
-   0.19312,
-   1.48031,
-   0.01877
-  ],
-  "LeftForeArm": [
-   0.2878,
-   1.22017,
-   0.01905
-  ],
-  "LeftHand": [
-   0.37165,
-   1.04053,
-   0.22392
-  ],
-  "LThumb": [
-   0.36995,
-   1.03324,
-   0.27577
-  ],
-  "LeftFingerBase": [
-   0.37673,
-   1.01964,
-   0.25544
-  ],
-  "LeftHandFinger1": [
-   0.38552,
-   0.98835,
-   0.33584
-  ],
-  "Neck": [
-   -0.0,
-   1.60133,
-   0.01212
-  ],
-  "Neck1": [
-   0.00307,
-   1.64502,
-   0.02439
-  ],
-  "Head": [
-   0.0,
-   1.7035,
-   0.0482
-  ],
-  "RightShoulder": [
-   -0.02402,
-   1.52311,
-   0.0255
-  ],
-  "RightArm": [
-   -0.19312,
-   1.48031,
-   0.01877
-  ],
-  "RightForeArm": [
-   -0.2878,
-   1.22017,
-   0.01905
-  ],
-  "RightHand": [
-   -0.37165,
-   1.04053,
-   0.22392
-  ],
-  "RThumb": [
-   -0.36995,
-   1.03324,
-   0.27577
-  ],
-  "RightFingerBase": [
-   -0.37673,
-   1.01964,
-   0.25544
-  ],
-  "RightHandFinger1": [
-   -0.38552,
-   0.98835,
-   0.33584
-  ],
-  "RHipJoint": [
-   0.0,
-   1.00566,
-   0.00354
-  ],
-  "RightUpLeg": [
-   -0.11413,
-   0.99998,
-   -0.00747
-  ],
-  "RightLeg": [
-   -0.15893,
-   0.53491,
-   0.02847
-  ],
-  "RightFoot": [
-   -0.20808,
-   0.0771,
-   0.01234
-  ],
-  "RightToeBase": [
-   -0.22367,
-   0.02805,
-   0.16356
-  ]
- }
+ "source": "kits/football/motion (authored in this repo; baked by tools/football/motions.mjs)"
 }

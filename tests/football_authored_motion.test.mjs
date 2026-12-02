@@ -1,0 +1,171 @@
+// The football motion set is authored in this repo (kits/football/motion/: keyed poses and speed-driven gaits) and
+// baked by tools/football/motions.mjs. These check the authored data itself: every action has its clip, angles stay in
+// joint limits, knees and elbows never bend backwards, loops close, feet stay planted at sim speeds, the throw
+// releases with the hand whipping forward over the shoulder, lying poses rest on the turf, the committed assets are
+// exactly a fresh bake, and they fit the phone budget.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { AUTHOR, limitsOf, isAngleChannel, keyTracks, sampleTracks } from '../src/motion_author.js';
+import { loadMotionLibrary, createMotion } from '../src/motion.js';
+import { loadFigureAssets, makeFigure, teamCache, glb } from '../src/figures.js';
+import { bakeFootballMotions, footballClipDefs } from '../tools/football/motions.mjs';
+import { KEYED, BASE_POSE, GAIT_CLIPS, FOOTBALL_CLIP_NAMES, THROW_RELEASE_AT, gaitParams, footAt } from '../kits/football/motion/index.js';
+import { footballKit, footballOutfit, bodySpec, footballMotionTable, FOOTBALL_ACTIONS, DEFAULT_UNIFORM } from '../kits/football/index.js';
+
+const bakeP = bakeFootballMotions();
+const defs = footballClipDefs();
+const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+const frames = (d, n = 24) => Array.from({ length: n + 1 }, (_, k) => (d.loop ? (k / n) * d.duration * (1 - 1e-9) : (k / n) * d.duration));
+
+test('every football action has its authored clip: gaits, stances, the throw, handoffs, catches, carrier moves, blocks, rush moves, tackles, falls', async () => {
+  const { meta } = await bakeP;
+  assert.deepEqual(Object.keys(meta.clips).sort(), [...FOOTBALL_CLIP_NAMES].sort());
+  for (const [n, a] of Object.entries(FOOTBALL_ACTIONS)) for (const c of [a.clip, ...(a.blend || [])].filter(Boolean)) assert.ok(meta.clips[c], `${n}: clip ${c}`);
+  // the game's carrier moves (football_game engine/src/config/moves.ts) and the rest of the football set
+  for (const want of ['juke', 'spin', 'stiff_arm', 'hurdle', 'truck', 'burst', 'protect', 'slide', 'stance2', 'stance3', 'stance_qb_center', 'stance_qb_gun',
+    'qb_drop', 'throw', 'handoff', 'handoff_take', 'catch', 'catch_high', 'catch_low', 'catch_over', 'carry', 'cut', 'block_engage', 'block_drive', 'pass_set',
+    'pass_rush', 'rush_swim', 'rush_rip', 'bull_rush', 'tackle_wrap', 'tackle_dive', 'fall', 'get_up', 'get_up_back', 'celebrate', 'backpedal', 'shuffle_left', 'shuffle_right'])
+    assert.ok(FOOTBALL_ACTIONS[want], want);
+  assert.equal(meta.source.includes('authored'), true);
+});
+
+test('joint limits: every authored key and every generated gait frame keeps each angle inside AUTHOR.limits', () => {
+  const check = (where, ch) => {
+    for (const [n, v] of Object.entries(ch)) {
+      if (!isAngleChannel(n) || v == null) continue; const lim = limitsOf(n); assert.ok(lim, `${n} has limits`);
+      [v].flat().forEach((x, c) => assert.ok(x >= lim[c][0] - 1e-9 && x <= lim[c][1] + 1e-9, `${where}: ${n}[${c}] = ${x.toFixed(1)} outside ${lim[c]}`));
+    }
+  };
+  check('base pose', BASE_POSE);
+  for (const k of KEYED) for (const key of k.keys) check(`${k.name} @${key.t}`, key);
+  for (const g of GAIT_CLIPS) for (const t of frames(g)) check(`${g.name} @${t.toFixed(2)}`, g.sample(t));
+});
+
+test('knees and elbows bend only the way they can, in every baked frame (IK included)', async () => {
+  const { poser } = await bakeP; const v = (a, b) => new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
+  for (const d of defs) for (const t of frames(d, 16)) {
+    poser.pose(d.sample(t)); const J = poser.joints();
+    for (const S of ['Left', 'Right']) {
+      // the knee bends the shin back about its hinge (the thigh's anatomical +x), never forward past straight
+      const thigh = v(J[`${S}UpLeg`], J[`${S}Leg`]), shin = v(J[`${S}Leg`], J[`${S}Foot`]);
+      const bend = thigh.angleTo(shin) * 180 / Math.PI; assert.ok(bend < 160, `${d.name} @${t.toFixed(2)} ${S} knee ${bend.toFixed(0)}`);
+      const hinge = new THREE.Vector3(1, 0, 0).applyQuaternion(poser.frame(`${S}UpLeg`));
+      if (bend > 10) assert.ok(thigh.clone().cross(shin).normalize().dot(hinge) > 0.5, `${d.name} @${t.toFixed(2)} ${S} knee bends the wrong way`);
+      // the elbow folds the forearm forward about the upper arm's hinge (FK arms; an IK arm's elbow follows its pole)
+      const upper = v(J[`${S}Arm`], J[`${S}ForeArm`]), fore = v(J[`${S}ForeArm`], J[`${S}Hand`]);
+      const eb = upper.angleTo(fore) * 180 / Math.PI, eh = new THREE.Vector3(1, 0, 0).applyQuaternion(poser.frame(`${S}Arm`));
+      if (eb > 20 && !(d.sample(t)[`hand${S[0]}.w`] > 0) && !d.sample(t)[`hand${S[0]}`]) assert.ok(upper.clone().cross(fore).normalize().dot(eh) < -0.3, `${d.name} @${t.toFixed(2)} ${S} elbow bends the wrong way`);
+      assert.ok(upper.angleTo(fore) * 180 / Math.PI < 158, `${d.name} @${t.toFixed(2)} ${S} elbow`);
+    }
+  }
+});
+
+test('loops close: every looping clip ends exactly where it starts (channels and the baked pose)', async () => {
+  const { poser } = await bakeP;
+  for (const d of defs.filter((x) => x.loop)) {
+    const a = d.sample(0), b = d.sample(d.duration);
+    for (const n of Object.keys(a)) if (!n.startsWith('_')) [a[n]].flat().forEach((x, c) => assert.ok(Math.abs(x - [b[n]].flat()[c]) < 1e-6, `${d.name}: ${n}[${c}] ${x} vs ${[b[n]].flat()[c]}`));
+    // and no jump across the seam: the last frame is as close to the first as neighbouring frames are to each other
+    const n = Math.round(d.duration * AUTHOR.fps), P = (t) => { poser.pose(d.sample(t)); return poser.joints(); };
+    const step = (p, q) => Math.max(...Object.keys(p).map((k) => Math.hypot(p[k][0] - q[k][0], p[k][1] - q[k][1], p[k][2] - q[k][2])));
+    let inner = 0, prev = P(0); for (let k = 1; k < n; k++) { const q = P((k / n) * d.duration); inner = Math.max(inner, step(prev, q)); prev = q; }
+    const seam = step(prev, P(0));
+    assert.ok(seam < inner * 1.25 + 0.005, `${d.name}: seam ${seam.toFixed(3)} m vs the largest frame step ${inner.toFixed(3)} m`);
+  }
+});
+
+test('a gait plants its stance foot: in the generator, the stance ankle moves back at exactly the ground speed', () => {
+  for (const g of GAIT_CLIPS.filter((x) => x.info.style !== 'shuffle')) {
+    const P = gaitParams(g.info.style, g.speed);
+    for (const p of [0.02, 0.06, 0.1]) {
+      const a = footAt(P, 1, p), b = footAt(P, 1, p + 0.01);
+      if (a.stance < 0 || b.stance < 0 || a.sole[0] !== b.sole[0]) continue;
+      const v = (b.foot[2] - a.foot[2]) / (0.01 * P.T); assert.ok(Math.abs(v + P.dir * g.speed) < 1e-6, `${g.name}: stance foot at ${v} m/s`);
+    }
+  }
+});
+
+// the baked library on a dressed player
+const assetsP = loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+const libP = (async () => {
+  const meta = JSON.parse(await readFile(new URL(footballKit.motions.meta), 'utf8'));
+  const json = JSON.parse(new TextDecoder().decode(await read(footballKit.motions.gltf)));
+  const bin = await read(new URL(json.buffers[0].uri, footballKit.motions.gltf).href); delete json.buffers[0].uri;
+  return loadMotionLibrary(await new GLTFLoader().parseAsync(glb(json, bin), ''), footballMotionTable(meta));
+})();
+async function player(type = 'skill') {
+  const f = makeFigure(await assetsP, { spec: bodySpec(type), outfit: footballOutfit(DEFAULT_UNIFORM, { number: 1 }), team: teamCache() });
+  return { f, m: createMotion(f, await libP) };
+}
+const bone = (f, n) => f.skeleton.bones.find((b) => b.name === n);
+const wpos = (f, n) => bone(f, n).getWorldPosition(new THREE.Vector3());
+
+for (const [action, v, dir] of [['backpedal', 2.5, [0, -1]], ['qb_drop', 3, [0, -1]], ['shuffle_left', 2, [1, 0]], ['shuffle_right', 2, [-1, 0]], ['burst', 6.5, [0, 1]], ['carry', 5.5, [0, 1]], ['block_drive', 1.5, [0, 1]], ['pass_set', 1.2, [0, -1]]]) {
+  test(`no foot sliding: ${action} at ${v} m/s`, async () => {
+    const { f, m } = await player(); const dt = 1 / 60; setActionAndRun();
+    function setActionAndRun() { m.setAction(action, { speed: v, heading: 0 }); }
+    const move = () => { f.root.position.x += dir[0] * v * dt; f.root.position.z += dir[1] * v * dt; };
+    for (let k = 0; k < 40; k++) { m.update(dt); move(); }
+    const foot = { LeftToeBase: [], RightToeBase: [] };
+    for (let k = 0; k < 120; k++) { m.update(dt); move(); f.root.updateMatrixWorld(true); for (const n in foot) foot[n].push(wpos(f, n)); }
+    const slips = [];
+    for (const n in foot) {
+      const P = foot[n], lo = Math.min(...P.map((p) => p.y));
+      for (let k = 1; k < P.length; k++) if (P[k].y < lo + 0.02 && P[k - 1].y < lo + 0.02) slips.push(Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z) / dt);
+    }
+    slips.sort((a, b) => a - b); const med = slips[Math.floor(slips.length / 2)];
+    assert.ok(slips.length > 5 && med < 0.2 * v, `median planted-foot speed ${med?.toFixed(2)} m/s at ${v} m/s`);
+  });
+}
+
+test('the throw: release fires once at its authored moment, as the throwing hand whips through high over the shoulder, ahead of the head', async () => {
+  assert.ok(Math.abs(FOOTBALL_ACTIONS.throw.events.release - THROW_RELEASE_AT) < 1e-12);
+  const { f, m } = await player('qb'); m.setAction('throw', { heading: 0 });
+  const dt = 1 / 120, hand = [], evs = []; let releaseAt = -1;
+  for (let k = 0; k < 200; k++) {
+    const { events } = m.update(dt); f.root.updateMatrixWorld(true);
+    if (events.some((e) => e.event === 'release')) { assert.equal(releaseAt, -1, 'one release'); releaseAt = k; }
+    evs.push(...events); hand.push([wpos(f, 'RightHand'), wpos(f, 'RightArm'), wpos(f, 'Head')]);
+  }
+  const fps = 1 / dt, clipT = KEYED.find((k) => k.name === 'throw').duration;
+  assert.ok(Math.abs(releaseAt * dt - THROW_RELEASE_AT * clipT) <= 2 * dt, `released at ${(releaseAt * dt).toFixed(3)} s`);
+  // the hand is at full speed around the release (its fastest moment within 0.08 s of it), still moving forward
+  const sp = hand.map((h, k) => (k > 0.2 * fps ? h[0].distanceTo(hand[k - 1][0]) * fps : 0)), peak = sp.indexOf(Math.max(...sp));
+  assert.ok(Math.abs(peak - releaseAt) * dt <= 0.08, `hand speed peaks at ${(peak * dt).toFixed(3)} s, release ${(releaseAt * dt).toFixed(3)} s`);
+  assert.ok(sp[releaseAt] > 4 && hand[releaseAt][0].z > hand[releaseAt - 3][0].z, `hand at ${sp[releaseAt].toFixed(1)} m/s at release`);
+  assert.ok(hand[releaseAt][0].z > hand[releaseAt][2].z, 'released ahead of the head');
+  const [h, sh] = hand[releaseAt]; assert.ok(h.y > sh.y, `hand ${h.y.toFixed(2)} m over the shoulder ${sh.y.toFixed(2)} m at release`);
+  // before the release the ball is cocked behind the head
+  const cock = hand[Math.round(0.4 / dt)]; assert.ok(cock[0].z < cock[2].z && cock[0].y > cock[1].y, 'cocked behind the head, above the shoulder');
+});
+
+test('lying poses rest on the turf (down, the end of a dive and a fall), not in it or above it', async () => {
+  const { poser } = await bakeP;
+  for (const name of ['dive', 'fall', 'getup', 'getup_back']) {
+    const d = defs.find((x) => x.name === name), t = name.startsWith('getup') ? 0 : d.duration;
+    poser.pose(d.sample(t)); const J = poser.joints();
+    const low = Math.min(...Object.entries(J).filter(([n]) => AUTHOR.radius[n] != null).map(([n, p]) => p[1] - AUTHOR.radius[n]));
+    assert.ok(low > -0.03 && low < 0.03, `${name}: lowest body surface at ${low.toFixed(3)} m`);
+    assert.ok(J.Head[1] < 0.45, `${name}: lying (head at ${J.Head[1].toFixed(2)} m)`);
+  }
+});
+
+test('keys: a held value stays exactly held between keys (planted feet do not drift), and IK lets go smoothly', () => {
+  const tr = keyTracks([{ t: 0, a: [0, 0, 0], b: [1, 1, 1] }, { t: 0.2, a: [0, 0, 1] }, { t: 0.5, a: [0, 0, 1], b: null }, { t: 1, a: [0, 0, 3] }]);
+  for (const t of [0.25, 0.3, 0.45]) assert.equal(sampleTracks(tr, t).a[2], 1);
+  const w = [0, 0.25, 0.5].map((t) => sampleTracks(tr, t)['b.w']); assert.deepEqual([w[0], w[2]], [1, 0]); assert.ok(w[1] > 0 && w[1] < 1);
+});
+
+test('the committed motions.gltf, .bin and .json are exactly a fresh bake of the authored set, within the phone budget', async () => {
+  const { json, bin, meta } = await bakeP;
+  const dir = new URL('./', footballKit.motions.gltf);
+  assert.equal(await readFile(new URL('motions.gltf', dir), 'utf8'), JSON.stringify(json), 'motions.gltf is stale: run node tools/football/motions.mjs');
+  assert.deepEqual(new Uint8Array(await readFile(new URL('motions.bin', dir))), bin, 'motions.bin is stale');
+  assert.equal(await readFile(new URL('motions.json', dir), 'utf8'), `${JSON.stringify(meta, null, 1)}\n`, 'motions.json is stale');
+  assert.ok(bin.byteLength < 320 * 1024, `motions.bin ${(bin.byteLength / 1024).toFixed(0)} KB (phone budget 320 KB)`);
+  // a bake is deterministic
+  const again = await bakeFootballMotions(); assert.deepEqual(again.bin, bin);
+});

@@ -10,10 +10,13 @@
 // cycles phase-locked and the playback matched to the ground speed so the feet don't slide), plus:
 //   once: true      play once and hold the last frame (or go on to `next`); loops otherwise
 //   rate            playback rate (default 1; locomotion ignores it)
-//   upper           another action's name whose clip drives the upper body over this one (pass rush: run legs, block arms)
+//   upper           another action's name whose clip drives the upper body over this one (pass rush: run legs, block arms);
+//                   with `next`, the action hands over when that upper one-shot ends (a swim move, then the rush again)
 //   fade            seconds to cross-fade in (MOTION.fade)
 //   ik              what src/motion.js should reach for: { hand: 'left' | 'right' | 'both', at: 'target' | [x, y, z] (body
-//                   space, metres), from, to (fractions of the clip when it reaches fully) }
+//                   space, metres), pole ([x, y, z]: where the elbow points from the shoulder, body space; the right arm
+//                   mirrors it when both reach), from, to (fractions of a one-shot when it reaches fully; a loop reaches all the
+//                   time), until, out (it lets go after `until` over `out`), width (m: each hand's offset from `at` when both reach) }
 //   events          { name: fraction } fired once as the clip passes them (a throw's release)
 //   turn            false: hold the facing (a spin turns itself)
 
@@ -116,7 +119,8 @@ export function stepMotion(st, dt) {
   const now = st.entries[st.entries.length - 1];
   if (now) {
     const a = st.table.actions[now.name];
-    if (now.done && a.next && !now.handed) { now.handed = true; requestAction(st, a.next, { ...st.params, restart: true }); }
+    // a one-shot, or a one-shot upper layer over locomotion (a swim move on the run), hands over to `next` when done
+    if ((now.done || now.upper?.done) && a.next && !now.handed) { now.handed = true; requestAction(st, a.next, { ...st.params, restart: true }); }
   }
   // facing
   const cur = st.table.actions[currentAction(st)] || {};
@@ -127,10 +131,11 @@ export function stepMotion(st, dt) {
   // reaching: the newest action's ik, weighted by how far through its window the clip is
   let ik = null;
   if (cur.ik && now) {
-    const c = st.table.clips[cur.clip || cur.blend?.[0]], f = c ? Math.min(1, now.t / c.duration) : 1;
-    const { from = 0, to = 0.4, until = 1 } = cur.ik;
-    const k = (f < from ? 0 : f < to ? (f - from) / Math.max(1e-6, to - from) : f <= until ? 1 : Math.max(0, 1 - (f - until) / 0.15)) * now.weight;
-    ik = { hand: cur.ik.hand, at: cur.ik.at === 'target' ? st.params.target ?? null : cur.ik.at, weight: k, pole: cur.ik.pole };
+    // a one-shot reaches over its window; a loop or a blend (carry, block) reaches all the time
+    const c = cur.blend ? null : st.table.clips[cur.clip], f = c && cur.once ? Math.min(1, now.t / c.duration) : 1;
+    const { from = 0, to = 0.4, until = 1, out = 0.15 } = cur.ik;
+    const k = (f < from ? 0 : f < to ? (f - from) / Math.max(1e-6, to - from) : f <= until ? 1 : Math.max(0, 1 - (f - until) / out)) * now.weight;
+    ik = { hand: cur.ik.hand, at: cur.ik.at === 'target' ? st.params.target ?? null : cur.ik.at, weight: k, pole: cur.ik.pole, width: cur.ik.width };
   }
   return { samples, facing: st.facing, ik, events: st.events };
 }

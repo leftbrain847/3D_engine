@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
+import { createBroadcast } from '../src/broadcast.js';
 import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS } from '../kits/football/index.js';
 
 const Q = new URLSearchParams(location.search);
@@ -41,7 +42,8 @@ const turf = (() => {
   x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillRect(0, 250, 512, 10);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: turf, roughness: 0.95 }));
+const groundSize = Q.get('bcast') ? 160 : 40; if (Q.get('bcast')) turf.repeat.set(24, 24);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(groundSize, groundSize), new THREE.MeshStandardMaterial({ map: turf, roughness: 0.95 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 200);
@@ -82,6 +84,16 @@ if (view === 'one') {
   const u = Q.get('uniform') || 'home';
   const f = add({ type: Q.get('type') || 'big', number: Number(Q.get('number') ?? 84), name: Q.get('name') || 'Okafor', skin: Q.get('skin') || 'dark', uniform: u, names: [Q.get('name') || 'Okafor'] }, 0, 0);
   if (Q.get('action')) animate(f, Q.get('action'), { speed: Number(Q.get('speed') ?? 3), heading: 0, target: Q.get('target') ? Q.get('target').split(',').map(Number) : undefined });
+} else if (view === 'strip') {
+  // one action at several moments, side by side (left to right): &action=throw&times=0,0.3,0.6&gap=1.2
+  const times = (Q.get('times') || '0,0.25,0.5,0.75,1').split(',').map(Number), gap = Number(Q.get('gap') ?? 1.1);
+  times.forEach((t, k) => {
+    const f = add({ type: Q.get('type') || 'skill', number: Number(Q.get('number') ?? 22), name: 'Okafor', skin: Q.get('skin') || 'medium', uniform: Q.get('uniform') || 'home', names: ['Okafor'] }, (k - (times.length - 1) / 2) * gap, 0, 0);
+    const m = createMotion(f, lib); const params = { speed: Number(Q.get('speed') ?? 0), heading: Number(Q.get('heading') ?? 0), target: Q.get('target') ? Q.get('target').split(',').map(Number) : undefined };
+    if (Q.get('from')) { m.setAction(Q.get('from'), params); for (let s = 0; s < Number(Q.get('fromT') ?? 0.5); s += 1 / 60) m.update(1 / 60); }
+    m.setAction(Q.get('action') || 'idle', params); for (let s = 0; s < t - 1e-6; s += 1 / 60) m.update(Math.min(1 / 60, t - s)); m.update(0);
+  });
+  dist = Number(Q.get('dist') ?? Math.max(4, times.length * gap * 1.1)); target.set(0, Number(Q.get('ty') ?? 0.95), 0);
 } else if (view === 'motions') {
   // every action, a player each, in rows of four
   const list = (Q.get('actions') || Object.keys(FOOTBALL_ACTION_LABELS).join(',')).split(',');
@@ -101,6 +113,19 @@ if (view === 'one') {
   def.forEach((p, k) => add({ type: POSITION_BODY[p], number: 20 + k, name: NAMES[(k + 3) % NAMES.length], skin: ['dark', 'light', 'medium'][k % 3], uniform: 'away', names: NAMES }, (k - 5) * 1.6, -1.2 - (p === 'S' ? 9 : p === 'CB' ? 5 : p === 'LB' ? 4 : 0), 0));
   for (let k = 0; k < 7; k++) add({ type: 'official', number: null, skin: ['medium', 'light', 'dark'][k % 3], uniform: 'official' }, -12 + k * 4, 14, Math.PI);
   dist = Number(Q.get('dist') ?? 26); pitch = Number(Q.get('pitch') ?? 0.35);
+  // &bcast=auto|behind|sideline|endzone: the line in its stances, framed by the broadcast rig (src/broadcast.js)
+  if (Q.get('bcast')) {
+    const pos = [...off, ...def];
+    figs.slice(0, 22).forEach((f, k) => {
+      const p = pos[k], line = ['C', 'G', 'T', 'DT', 'DE'].includes(p);
+      f.root.position.z = k < 11 ? (p === 'QB' ? 5 : p === 'RB' ? 7 : line || p === 'TE' ? 1.0 : 1.4) : -(p === 'S' ? 11 : p === 'CB' ? 6 : p === 'LB' ? 4.5 : 1.0);
+      if (p.startsWith('WR')) f.root.position.x *= 1.9;
+      animate(f, line ? 'stance3' : p === 'QB' || p === 'RB' ? 'idle' : 'stance2', { heading: f.root.rotation.y });
+    });
+    const cam = createBroadcast({ variant: Q.get('bcast') }), keep = figs.slice(0, 22).map((f) => ({ x: f.root.position.x, y: 1, z: f.root.position.z }));
+    let shot; for (let k = 0; k < 2; k++) shot = cam.update({ focus: { x: 0, z: 2 }, keep, zoom: Number(Q.get('zoom') ?? 0.6), dir: -1, aspect: innerWidth / innerHeight }, 1 / 30);
+    window.__shot = shot;
+  }
 }
 place();
 let frames = 0, last = performance.now();
@@ -117,9 +142,10 @@ function step(dt) {
 }
 if (freeze != null) { for (let t = 0; t < freeze; t += 1 / 30) step(Math.min(1 / 30, freeze - t)); }
 function frame() {
+  if (window.__paused) { requestAnimationFrame(frame); return; }
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (freeze == null) step(dt);
-  place();
+  if (window.__shot) { const s = window.__shot; camera.position.set(s.pos.x, s.pos.y, s.pos.z); camera.lookAt(s.look.x, s.look.y, s.look.z); camera.fov = s.fov; camera.far = 400; camera.updateProjectionMatrix(); } else place();
   if (Q.get('level') == null) for (const f of figs) f.update(camera.position);
   renderer.render(scene, camera);
   if (frames++ % 30 === 0) {
@@ -130,4 +156,15 @@ function frame() {
 }
 frame();
 window.__figs = figs;
+// tooling: pose the first figure at a moment of an action and draw it (a headless browser takes a frame per call)
+// __seek('throw', { heading: 0 }, 0.6, { from: 'idle', fromT: 0.5, cam: { yaw, pitch, dist, ty } })
+window.__seek = (action, params, t, o = {}) => {
+  window.__paused = true; const f = figs[0]; movers.length = 0; f.root.position.x = 0; f.root.position.z = 0;
+  window.__m?.dispose(); const m = window.__m = createMotion(f, lib);
+  if (o.from) { m.setAction(o.from, params); for (let s = 0; s < (o.fromT ?? 0.5); s += 1 / 60) m.update(1 / 60); }
+  m.setAction(action, { ...params, restart: true }); for (let s = 0; s < t - 1e-6; s += 1 / 60) m.update(Math.min(1 / 60, t - s)); m.update(0);
+  if (o.cam) { if (o.cam.yaw != null) yaw = o.cam.yaw; if (o.cam.pitch != null) pitch = o.cam.pitch; if (o.cam.dist != null) dist = o.cam.dist; if (o.cam.ty != null) target.y = o.cam.ty; }
+  if (o.cam?.follow) { const h = f.skeleton.bones.find((b) => b.name === 'Hips').getWorldPosition(new THREE.Vector3()); target.x = h.x; target.z = h.z; } else { target.x = 0; target.z = 0; }
+  place(); f.update(camera.position); renderer.render(scene, camera);
+};
 window.__ready = true;

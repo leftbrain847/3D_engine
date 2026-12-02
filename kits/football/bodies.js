@@ -5,24 +5,27 @@
 //   bodySpec('lineman')                     -> { values: {...} }   (applyCharacter takes it as a character spec)
 //   bodySpec('skill', { height: 0.4 })     -> the same with a player's own changes on top
 //
-// Heights are approximate (the base body is about 1.86 m; one unit of `height` is about 0.25 m): lineman ~1.95 m
-// and wide, receiver ~1.86 m and lean, back ~1.77 m and compact.
+// Heights are approximate (the base body is about 1.86 m; one unit of `height` is about 0.25 m): lineman ~1.97 m
+// and thick, quarterback ~1.92 m, receiver ~1.87 m and lean, back ~1.80 m and compact. Weight and belly stay low:
+// a player's mass is muscle under a tight jersey, not a soft stomach.
 
 /** Controls the shipped morph set carries (players.py PAIRS); other morph controls do nothing on this body. */
 export const BODY_MORPH_CONTROLS = ['weight', 'muscle', 'height', 'belly', 'shoulders', 'neck_girth', 'upperarm_girth', 'thighs', 'waist'];
 
 export const BODY_TYPES = {
-  // offensive and defensive linemen: tall, heavy, a big belly and a thick neck
-  lineman: { label: 'Lineman', values: { weight: 1.2, muscle: 0.55, height: 0.35, belly: 0.45, waist: 0.6, shoulders: 0.6, neck_girth: 1.2, upperarm_girth: 0.6, thighs: 0.9, b_torso_girth: 1.08, b_leg_girth: 1.06, b_arm_girth: 1.05 } },
-  // tight ends, linebackers, edge rushers: big and muscular
-  big: { label: 'Big skill', values: { weight: 0.55, muscle: 0.9, height: 0.2, belly: 0.2, shoulders: 0.6, neck_girth: 0.8, upperarm_girth: 0.6, thighs: 0.6, b_torso_girth: 1.03 } },
-  // running backs and fullbacks: compact, thick legs
-  back: { label: 'Back', values: { weight: 0.3, muscle: 1.0, height: -0.35, shoulders: 0.3, neck_girth: 0.6, upperarm_girth: 0.4, thighs: 0.9 } },
-  // receivers and defensive backs: long and lean
-  skill: { label: 'Receiver', values: { weight: -0.45, muscle: 0.7, height: 0.0, waist: -0.4, shoulders: 0.1, thighs: 0.1, b_shin: 1.03 } },
-  // quarterbacks: tall, average build
-  qb: { label: 'Quarterback', values: { weight: -0.1, muscle: 0.3, height: 0.15, shoulders: 0.1 } },
-  kicker: { label: 'Kicker', values: { weight: -0.3, muscle: 0.1, height: -0.15 } },
+  // offensive and defensive linemen (6'4"-6'6", ~310 lb): tall, thick everywhere, a solid trunk (not a soft belly),
+  // a thick neck and heavy legs
+  lineman: { label: 'Lineman', values: { weight: 0.9, muscle: 0.75, height: 0.45, belly: -0.15, waist: 0.3, shoulders: 0.75, neck_girth: 1.2, upperarm_girth: 0.55, thighs: 0.15, b_torso_girth: 1.06, b_leg_girth: 1.04, b_arm_girth: 1.04 } },
+  // tight ends, linebackers, edge rushers, long snappers (6'3", ~245 lb): big and muscular, a hard midsection
+  big: { label: 'Big skill', values: { weight: 0.3, muscle: 1.0, height: 0.25, belly: -0.25, waist: -0.15, shoulders: 0.6, neck_girth: 0.9, upperarm_girth: 0.55, thighs: 0.35, b_torso_girth: 1.02 } },
+  // running backs and fullbacks (5'11", ~215 lb): compact, powerful legs
+  back: { label: 'Back', values: { weight: 0.1, muscle: 1.0, height: -0.25, belly: -0.35, waist: -0.35, shoulders: 0.35, neck_girth: 0.6, upperarm_girth: 0.35, thighs: 0.55 } },
+  // receivers and defensive backs (6'1", ~195 lb): long and lean
+  skill: { label: 'Receiver', values: { weight: -0.45, muscle: 0.8, height: 0.05, belly: -0.4, waist: -0.5, shoulders: 0.15, thighs: 0.05, b_shin: 1.03 } },
+  // quarterbacks (6'3", ~220 lb): tall, athletic, not bulky
+  qb: { label: 'Quarterback', values: { weight: -0.15, muscle: 0.65, height: 0.25, belly: -0.35, waist: -0.35, shoulders: 0.2 } },
+  // kickers and punters (6'0", ~190 lb)
+  kicker: { label: 'Kicker', values: { weight: -0.35, muscle: 0.35, height: -0.05, belly: -0.25, waist: -0.3 } },
   official: { label: 'Official', values: { weight: 0.35, muscle: -0.4, height: -0.3, belly: 0.5, waist: 0.3 } },
 };
 

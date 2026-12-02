@@ -133,3 +133,11 @@ test('every body type keeps its feet on the ground through a crouch (clips scale
     assert.ok(toe > -0.03 && toe < 0.08, `${type}: toes at ${toe.toFixed(3)} m in a three-point stance`);
   }
 });
+
+test('state: an upper-body one-shot over locomotion (a swim move on the run) hands the action over to next when it ends', () => {
+  const t2 = { clips: { ...toy.clips }, actions: { ...toy.actions, rush: { blend: ['w', 'r'] }, arms: { clip: 'once', once: true }, swim: { blend: ['w', 'r'], upper: 'arms', next: 'rush' } } };
+  const st = createMotionState(t2); requestAction(st, 'swim', { speed: 3 });
+  const masks = stepMotion(st, 0.1).samples.map((s) => s.mask); assert.ok(masks.includes('upper') && masks.includes('lower'));
+  for (let k = 0; k < 6; k++) stepMotion(st, 0.1);
+  assert.equal(currentAction(st), 'rush');
+});

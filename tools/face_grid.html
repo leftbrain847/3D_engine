@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faces: portrait grid</title>
+<!--
+  A grid of portraits from src/faces.js + src/portrait.js. Serve the repo root (python3 -m http.server 8000) and open
+  http://localhost:8000/tools/face_grid.html   Query: ?n=48 &start=0 (first seed) &size=row|thumb|card &cols=8
+  &helmet=0|1|mix &scale=2 (device pixels per CSS pixel). The page title reads "done <ms per portrait>" when finished.
+-->
+<link rel="stylesheet" href="face_grid.css">
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+<script type="module" src="face_grid.js"></script>
+</head>
+<body><main id="grid"></main></body>
+</html>

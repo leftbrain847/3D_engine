@@ -121,3 +121,18 @@ test('block digits cover 0-9 and the kit imports nothing from src/', async () =>
   }
   assert.ok(OUTFIT.jersey.sleeve > 0 && OUTFIT.jersey.sleeve < 1);
 });
+
+test('jersey numbers: an unknown font falls back to block digits instead of throwing', () => {
+  const u = withUniformDefaults(DEFAULT_UNIFORM);
+  const odd = { ...u, jersey: { ...u.jersey, number: { ...u.jersey.number, font: 'stencil-2030' } } };
+  const calls = { block: 0, text: 0 };
+  const ctx = { save() {}, restore() {}, fillText() { calls.text++; }, strokeText() {}, measureText: () => ({ width: 10 }), translate() {}, scale() {} };
+  const T = { blockGlyph: () => { calls.block++; } };
+  const items = footballAtlas(odd, []);
+  assert.equal(items.length, 10);
+  for (const it of items) assert.doesNotThrow(() => it.draw(ctx, 0, 0, it.w, it.h, T));
+  assert.equal(calls.block, 10); assert.equal(calls.text, 0);
+  // a known font still draws text
+  const serif = footballAtlas({ ...u, jersey: { ...u.jersey, number: { ...u.jersey.number, font: 'serif' } } }, []);
+  serif[0].draw(ctx, 0, 0, 96, 160, T); assert.equal(calls.text, 1);
+});

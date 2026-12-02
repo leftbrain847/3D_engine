@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
+import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
   weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
@@ -26,7 +27,13 @@ export const FIGURES = {
   pieceDetail: ['near', 'far', 'far'],
   /** Eyes only at the nearest level. */
   eyesUpTo: 0,
-  skin: { roughness: 0.52, normalScale: 0.6 },
+  /**
+   * Skin shading. The skin textures are small (phone memory), so up close the shader adds what they lack: `sharpen`
+   * (an unsharp mask of the colour at the texture's own texel, `texel` px), `pores` (a fine procedural bump at
+   * `poreScale` cells across the texture, faded out where a cell is smaller than a pixel) and `poreRough` (pores are a
+   * touch rougher). All of it fades with distance on its own, so far figures cost the same.
+   */
+  skin: { roughness: 0.52, normalScale: 0.6, sharpen: 0.45, texel: 512, pores: 0.4, poreScale: 1400, poreRough: 0.08 },
   eye: { iris: '#4a3324', sclera: '#e9e4dc', size: 128 },
   /** Bones left out of the body's torso profile (gear.js bodyProfile): the arms. */
   limbs: ['LeftArm', 'LeftForeArm', 'LeftHand', 'LThumb', 'LeftFingerBase', 'LeftHandFinger1', 'RightArm', 'RightForeArm', 'RightHand', 'RThumb', 'RightFingerBase', 'RightHandFinger1'],
@@ -34,20 +41,20 @@ export const FIGURES = {
   restCurl: { LeftHandFinger1: [[0, 0, 1], 28], RightHandFinger1: [[0, 0, 1], -28], LThumb: [[0, 0, 1], 10], RThumb: [[0, 0, 1], -10] },
 };
 
-/** Fetch a URL as an ArrayBuffer or JSON (browser fetch; tests pass `read`). */
-const fetchBuf = async (url) => (await fetch(url)).arrayBuffer();
+/** A URL as an ArrayBuffer through three's FileLoader (tests and games that bundle their files pass `read`). */
+const loadBuf = (url) => new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(url);
 
 /**
  * Load the body asset, its morph set and skin textures. o: { body: url of the .gltf, morphs (default: beside it),
  * skins: { tone: url }, normal: url, read: async (url) => ArrayBuffer (for node), textures: false to skip images }.
  */
 export async function loadFigureAssets(o) {
-  const read = o.read || fetchBuf;
+  const read = o.read || loadBuf;
   const base = o.body.replace(/[^/]*$/, ''), stem = o.body.replace(/^.*\//, '').replace(/\.gltf$/, '');
   const [gltfBuf, mj, mb] = await Promise.all([read(o.body), read(o.morphs?.json || `${base}${stem}.morphs.json`), read(o.morphs?.bin || `${base}${stem}.morphs.bin`)]);
   const loader = new GLTFLoader();
   let gltf;
-  if (o.read) { // no fetch for the buffer (node): hand the loader one GLB
+  if (o.read) { // the buffer through `read` too (node, bundled files): hand the loader one GLB
     const json = JSON.parse(new TextDecoder().decode(gltfBuf)); const bin = await read(base + json.buffers[0].uri);
     delete json.buffers[0].uri; gltf = await loader.parseAsync(glb(json, bin), base);
   } else gltf = await loader.parseAsync(gltfBuf, base);
@@ -66,7 +73,7 @@ export async function loadFigureAssets(o) {
   }
   let normal = null;
   if (o.textures !== false && o.normal) { normal = await new THREE.TextureLoader().loadAsync(o.normal); normal.flipY = false; }
-  return { gltf, meshes, skeleton, morphs: set, skins, normal, joints: restJoints(Object.values(meshes)[0]), cache: new Map(), materials: new Map() };
+  return prepareFaceAssets({ gltf, meshes, skeleton, morphs: set, skins, normal, joints: restJoints(Object.values(meshes)[0]), cache: new Map(), materials: new Map() });
 }
 
 /** A GLB (binary glTF) from a glTF's JSON and its one buffer. */
@@ -99,8 +106,8 @@ export function bodyFor(assets, spec) {
     g.setIndex(src.index); g.userData.sparseMorphs = src.userData.sparseMorphs;
     bakeGeometry(g, w); delete g.userData.sparseMorphs; geos[n] = g;
   }
-  // eyes ride the head: move them with the Head joint's move
-  if (geos.eyes && moves.get('Head')) {
+  // eyes ride the head: move them with the Head joint's move (unless the morph set moves them itself)
+  if (geos.eyes && moves.get('Head') && !assets.meshes.eyes?.geometry.userData.sparseMorphs) {
     const g = geos.eyes === assets.meshes.eyes?.geometry ? assets.meshes.eyes.geometry.clone() : geos.eyes; const d = moves.get('Head');
     g.translate(d.x, d.y, d.z); geos.eyes = g;
   }
@@ -139,7 +146,7 @@ export function gearFor(assets, spec, outfit) {
     // the garments see the body's own extent by height (arms left out), measured on the full mesh
     const ctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex) };
     const shells = outfit.garments.map((gm) => (gm.loft ? loftShell(geo, gm, ctx, { boneIndex }) : garmentShell(geo, gm, ctx, { boneIndex, weld }))).filter((s) => s.index.count);
-    g[n] = { gear: mergeShells(shells), bodyIndex: coverBody(geo, outfit.garments, ctx, { boneIndex }) };
+    g[n] = { gear: mergeShells(shells, { seams: outfit.seams }), bodyIndex: coverBody(geo, outfit.garments, ctx, { boneIndex }) };
   }
   g.fit = headFit(body.geos.body || Object.values(body.geos)[0], assets.skeleton);
   assets.cache.set(key, g); return g;
@@ -152,6 +159,43 @@ function eyeTexture() {
   x.fillStyle = g; x.beginPath(); x.arc(h, h, h * 0.5, 0, Math.PI * 2); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+/** The skin material: MeshStandardMaterial with the close-up detail FIGURES.skin describes (sharpened colour, pores). */
+export function skinMaterial(map, normalMap, S = FIGURES.skin) {
+  const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(S.normalScale, S.normalScale), roughness: S.roughness });
+  if (!map) return m;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.skDetail = { value: new THREE.Vector4(S.sharpen, 1 / S.texel, S.pores, S.poreScale) };
+    sh.uniforms.skPoreRough = { value: S.poreRough };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform vec4 skDetail; uniform float skPoreRough; float skPore;
+float skHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float skNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(skHash(i), skHash(i + vec2(1, 0)), f.x), mix(skHash(i + vec2(0, 1)), skHash(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    // up close: an unsharp mask at the texture's texel (fades out once a texel is smaller than a pixel)
+    vec2 px = vec2(skDetail.y); float near = 1.0 - smoothstep(0.6, 1.6, length(fwidth(vMapUv)) / px.x);
+    if (near > 0.0) {
+      vec3 b = (texture2D(map, vMapUv + vec2(px.x, 0)).rgb + texture2D(map, vMapUv - vec2(px.x, 0)).rgb + texture2D(map, vMapUv + vec2(0, px.y)).rgb + texture2D(map, vMapUv - vec2(0, px.y)).rgb) * 0.25;
+      diffuseColor.rgb = max(diffuseColor.rgb + (diffuseColor.rgb - b) * skDetail.x * near, 0.0);
+    }
+    vec2 q = vMapUv * skDetail.w; float fade = 1.0 - smoothstep(0.35, 0.8, length(fwidth(q)));
+    skPore = fade > 0.0 ? (skNoise(q) * 0.65 + skNoise(q * 2.7) * 0.35 - 0.5) * fade : 0.0;
+    diffuseColor.rgb *= 1.0 - 0.06 * skDetail.z * max(0.0, -skPore);
+  }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + skPoreRough * skPore, 0.0, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  if (skPore != 0.0) { // the pores as a bump (screen-space derivatives of the height)
+    vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp); float h = skPore * skDetail.z * 0.004;
+    vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+    vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+    if (abs(det) > 1e-12) normal = normalize(abs(det) * normal - g);
+  }`);
+  };
+  m.customProgramCacheKey = () => 'figure-skin-1';
+  return m;
+}
+
 function shared(assets, key, make) { let m = assets.materials.get(key); if (!m) { m = make(); assets.materials.set(key, m); } return m; }
 
 /** The toolkit an outfit's hooks get: THREE, the atlas drawing helpers and the shell paint. */
@@ -159,7 +203,9 @@ export const FIGURE_TOOLKIT = { THREE, blockGlyph, paintedShellMaterial };
 
 /**
  * A dressed, shaped figure. o: { spec (character spec), skin (tone key), outfit (a kit recipe), team (teamCache()),
- * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level) }.
+ * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level), face (a face
+ * spec, src/faces.js: its shape on the full body and eyes, its skin, eye colour, hair and beard; `skin` is then unused) }.
+ * The body spec alone keys the shared geometry and gear, so a face costs one baked full body, not new gear.
  * -> { root, skeleton, meshes: { level: [meshes] }, pieces, level, setLevel(k), update(eye), cost(), lift, ground, dispose() }.
  * ground: how high to set root.position.y so the soles stand on y = 0 (the gear's lowest point at rest).
  */
@@ -172,9 +218,13 @@ export function makeFigure(assets, o = {}) {
   // one skeleton per figure with its own inverse binds (bone shapes write them)
   skeleton.boneInverses = skeleton.boneInverses.map((m) => m.clone());
   for (const m of Object.values(meshes)) { m.skeleton = skeleton; m.geometry = body.geos[m.name] || m.geometry; m.frustumCulled = false; }
+  // a face: the full body and eyes baked with it, its own skin and eyes; hair comes after the bones are shaped
+  const faced = o.face ? bakeFace(assets, spec, o.face) : null;
+  if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
+  const face = faced ? faceParts(assets, o.face, { skinMaterial, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet' }) : null;
   // skin and eyes
-  const skinMat = shared(assets, `skin|${o.skin}`, () => new THREE.MeshStandardMaterial({ map: assets.skins[o.skin] || Object.values(assets.skins)[0] || null, normalMap: assets.normal, normalScale: new THREE.Vector2(FIGURES.skin.normalScale, FIGURES.skin.normalScale), roughness: FIGURES.skin.roughness }));
-  const eyeMat = shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));
+  const skinMat = face ? face.skin : shared(assets, `skin|${o.skin}`, () => skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal));
+  const eyeMat = face ? face.eyes : shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));
   for (const [n, m] of Object.entries(meshes)) m.material = n === 'eyes' ? eyeMat : skinMat;
   // gear
   const levels = FIGURES.levels[device] || FIGURES.levels.phone, byLevel = levels.map(() => []);
@@ -207,10 +257,22 @@ export function makeFigure(assets, o = {}) {
   // the root bone at its shaped rest too (shapeBones moves the binds and the children, not the root's own position)
   const rootBone = skeleton.bones.find((b) => !b.parent?.isBone); const dm = rootBone && body.moves.get(rootBone.name);
   if (dm) rootBone.position.add(rootBone.parent ? dm.clone().applyQuaternion(rootBone.parent.getWorldQuaternion(new THREE.Quaternion()).invert()) : dm);
+  // hair and facial hair ride the Head bone (built over the shaped head in rest space): near level only, locs to mid
+  const hairs = [];
+  if (face) {
+    const anyMesh = meshes[levels[0]] || Object.values(meshes)[0];
+    for (const h of face.hair) { attachToBone(anyMesh, 'Head', h); hairs.push({ mesh: h, upTo: h.name === 'locs' ? 1 : 0 }); }
+  }
   // rigid pieces (a helmet): built once per team and detail, hung on their bones
   const pieces = byLevel.map(() => []);
   if (outfit?.pieces && gear) {
     const anyMesh = meshes[levels[0]] || Object.values(meshes)[0];
+    // a face changes the head a little: the shared pieces are moved and scaled from the body's head to this one
+    const refit = new THREE.Matrix4();
+    if (faced) {
+      const f0 = gear.fit, f1 = headFit(faced.body, assets.skeleton), s = f1.size.map((x, i) => x / f0.size[i]);
+      refit.makeTranslation(...f1.center).multiply(new THREE.Matrix4().makeScale(...s)).multiply(new THREE.Matrix4().makeTranslation(...f0.center.map((x) => -x)));
+    }
     for (const [k] of levels.entries()) {
       const detail = FIGURES.pieceDetail[k] || 'far';
       const pkey = `${detail}|${specKey(spec)}`; let built = team.pieces.get(pkey);
@@ -218,7 +280,7 @@ export function makeFigure(assets, o = {}) {
       for (const pc of built) {
         const grp = new THREE.Group(); grp.name = `${pc.name || 'piece'}_${detail}`;
         for (const part of pc.meshes) { const m = new THREE.Mesh(part.geometry, part.material); m.name = part.name || ''; m.castShadow = true; grp.add(m); }
-        attachToBone(anyMesh, pc.bone, grp, new THREE.Matrix4().makeTranslation(...pc.at));
+        attachToBone(anyMesh, pc.bone, grp, refit.clone().multiply(new THREE.Matrix4().makeTranslation(...pc.at)));
         pieces[k].push(grp);
       }
     }
@@ -227,19 +289,24 @@ export function makeFigure(assets, o = {}) {
   let low = 0; if (gear) for (const n of levels) { const gg = gear[n]?.gear; if (gg) { gg.computeBoundingBox(); low = Math.min(low, gg.boundingBox.min.y); } }
   let level = -1;
   const fig = {
-    root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec, ground: -low,
+    root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec, ground: -low, face: o.face || null, hair: hairs.map((h) => h.mesh),
     get level() { return level; },
     setLevel(k) {
       k = Math.max(0, Math.min(byLevel.length - 1, k)); if (k === level) return;
       for (const m of Object.values(meshes)) m.visible = false;
       for (const m of byLevel[k]) m.visible = true;
       pieces.forEach((ps, i) => ps.forEach((p) => { p.visible = i === k; }));
+      for (const h of hairs) h.mesh.visible = k <= h.upTo;
       level = k;
     },
     /** Pick the detail level for an eye position (Vector3, world). */
     update(eye) { const p = new THREE.Vector3(); root.getWorldPosition(p); fig.setLevel(pickLod(p.distanceTo(eye), device)); },
     cost: () => sceneCost(root),
-    dispose() { for (const m of Object.values(meshes)) if (m.material !== skinMat && m.material !== eyeMat && m.material !== team.material) m.material.dispose?.(); root.removeFromParent(); },
+    dispose() {
+      for (const m of Object.values(meshes)) if (m.material !== skinMat && m.material !== eyeMat && m.material !== team.material) m.material.dispose?.();
+      if (face) { face.dispose(); for (const g of Object.values(faced)) g?.dispose(); }
+      root.removeFromParent();
+    },
   };
   for (const m of Object.values(meshes)) { m.castShadow = true; }
   fig.setLevel(o.level ?? 0);

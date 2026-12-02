@@ -1,0 +1,4 @@
+body { margin: 0; background: #111; font: 11px system-ui, sans-serif; color: #ccc; }
+main { display: grid; gap: 6px; padding: 6px; grid-template-columns: repeat(var(--cols, 8), max-content); }
+figure { margin: 0; text-align: center; }
+figure canvas { display: block; border-radius: 4px; }

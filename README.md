@@ -35,6 +35,9 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `tools/venue_preview.html` | Preview of fields from the kits' presets through look.js, from fixed broadcast-like cameras (see Fields below). |
 | `src/gear.js` | Gear over a rigged body: a garment is a field (inside >= 0), an offset and shader coordinates; `garmentShell` builds its skinned shell (hems clipped exactly, the body's bone weights), `coverBody` drops skin it hides, `garmentMaterial` paints a whole outfit in one draw (slot colours, stripes, prints from a `textAtlas`), `paintedShellMaterial` paints a rigid shell (stripes, decals), `attachToBone` hangs it on a bone. Budgets and detail distances in `GEAR`. |
 | `src/figures.js` | Crowds of dressed people: `loadFigureAssets` (a rigged body with detail levels and a sparse morph set), `makeFigure(assets, { spec, skin, outfit, team })` shapes it by a character spec, dresses it in a kit's outfit and switches detail by distance (`update(eye)`). Geometry is shared per body spec and outfit shape, materials per team. |
+| `src/faces.js` | Faces from seeds (pure): `faceSpec(seed, { age, build })` gives a plausible, unique face as a character spec (editable with the same sliders), `faceKey`, `faceDistance`. See Faces below. |
+| `src/portrait.js` | Broadcast headshots to a canvas: `createPortraitStudio`, `renderPortrait`, `portraitKey`. |
+| `src/face_render.js` | A face on a figure: the skin's face layers, eye colour, hair and beards as fur shells, locs as tubes (`makeFigure(assets, { face })` uses it). |
 | `kits/football/` (players) | Football players: the uniform spec (`validateUniform`), body types as character specs (`bodySpec('lineman')`), the outfit (jersey over shoulder pads, numbers, nameplate, pants, socks, cleats, gloves), the helmet and the officials' cap, and the player body (MakeHuman CC0, `assets/players/`). See Football players below. |
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
 | `tools/gpumem.js` | Counts WebGL texture/buffer bytes and live 2D canvas memory in a page, for memory budget tests. |
@@ -247,6 +250,32 @@ for (const p of roster) {
 - **Assets**: `tools/football/players.py` rebuilds `kits/football/assets/players/` from MPFB2 data (CC0) in headless
   Blender; credits and licences in `kits/football/CREDITS.md`.
 
+### Faces
+```js
+import { faceSpec, faceKey } from './vendor/3d_engine/index.js';
+const face = faceSpec(seed, { age: 27, build: 'lineman' });          // same seed, same face; a character spec
+const fig = makeFigure(assets, { spec: bodySpec('lineman'), face, outfit, team });   // the face, under the helmet in game
+```
+- **What a face is**: ancestry profiles in a league mix (`FACES.profiles`, `FACES.mix`) set the head's blend of
+  MakeHuman's face targets, skin tone and undertone, hair texture and colour, eye colour and freckle odds; shared factors
+  then each slider's own noise shape the head, brows, eyes, nose, mouth and ears; build and age move them; hair (18
+  styles), facial hair (8), brows and marks follow. Every number is in `FACES`; bump `FACES.version` when a draw changes.
+- **Editable**: a face is a character spec over the engine's controls; the studio's sliders tweak it like any other.
+- **Unique**: `tests/faces.test.mjs` draws 2,000 faces and checks the closest pair stays far apart (`faceDistance`).
+- **Cost**: the face spec is about 0.3 ms; a face on a figure bakes one full body (about 6 ms) and builds its hair
+  (about 7 ms); gear stays shared per body type.
+- **Portraits**:
+  ```js
+  import { createPortraitStudio, portraitKey } from './vendor/3d_engine/index.js';
+  import { footballPortraitOutfit, bodySpec } from './vendor/3d_engine/kits/football/index.js';
+  const studio = createPortraitStudio(assets, { outfit: footballPortraitOutfit, bodySpec });   // once: one WebGL context
+  const canvas = studio.render(face, { size: 'card', scale: 2, helmet: false, team: { primary, secondary }, uniform, number, body: 'lineman' });
+  cache.put(portraitKey(face, opts), canvas);       // the key changes with the face, the options and both versions
+  ```
+  On SwiftShader (headless Chromium, no GPU) a 96 px thumbnail at 2x takes about 0.38 s in a batch (0.2 s building the
+  figure, the rest drawing and reading back); a GPU is far faster. Keep one studio per session and cache by key.
+  Preview: `tools/face_grid.html?n=48&size=thumb&helmet=mix`.
+
 ### Football motion
 ```js
 import { loadMotionLibrary, createMotion, setAction } from './vendor/3d_engine/index.js';
@@ -260,12 +289,21 @@ setAction(player, 'catch', { target: [0, 1.6, 0.5] });                 // body s
 const { events } = player.update(dt);                                  // [{ action, event: 'release' | 'secure' | 'end' }]
 fig.root.position.set(sim.x, fig.ground, sim.z);                       // the game moves the body; facing follows heading
 ```
-Actions (`FOOTBALL_ACTIONS`, labels in `FOOTBALL_ACTION_LABELS`): idle, stance2, stance3, run, jog, sprint, backpedal,
-qb_drop, shuffle_left/right, carry, cut, juke, spin, throw, handoff, catch, catch_high, catch_low, block, block_engage,
-block_drive, pass_rush, tackle_wrap, tackle_dive, fall, down, get_up, get_up_back, celebrate. One-shots hold their last
-frame or hand over to `next`; `pass_rush` and `tackle_wrap` run the legs of one action under another's arms. The state
-machine (`src/motion_state.js`) is pure, so a server can step it; `tests/football_motion.test.mjs` checks that a planted foot
-moves under a fifth of the body's speed at 3, 6.5 and 8 m/s.
+Actions (`FOOTBALL_ACTIONS`, labels in `FOOTBALL_ACTION_LABELS`): idle; stances stance2, stance3, stance_qb_center,
+stance_qb_gun; run (walk, jog, run and sprint mixed by speed), jog, sprint, burst, backpedal, qb_drop, shuffle_left/right;
+carry and the carrier's moves juke, spin, cut, stiff_arm, protect, truck, hurdle, slide; throw (`release` event),
+handoff (`exchange`), handoff_take; catch (at the ball), catch_high, catch_low, catch_over; block, block_engage,
+block_drive, pass_set, pass_rush, rush_swim, rush_rip, bull_rush; tackle_wrap, tackle_dive, fall, down, down_back,
+get_up, get_up_back, celebrate. One-shots hold their last frame or hand over to `next`; upper-body moves (stiff_arm,
+catch_over, rush_swim, tackle_wrap, ...) ride on the run's legs. The state machine (`src/motion_state.js`) is pure, so a
+server can step it.
+
+**The clips are this repo's own work**: `kits/football/motion/keys.js` (poses keyed by hand as joint angles and
+body-space targets) and `kits/football/motion/gait.js` (gait cycles generated from the ground speed: cadence, contact
+time and stride, heel recovery, hip bob, pelvis and arm swing), posed on the rig with IK by `src/motion_author.js` and
+baked by `node tools/football/motions.mjs` into `assets/players/motions.gltf`. Change a key or a table, re-bake, commit
+the three files; `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
+feet at sim speeds, the throw's release, lying poses on the turf, and that the committed files are exactly a fresh bake.
 
 ## Specs (the design format)
 Everything is generated from a description. A designer edits the description; saving writes the spec, never a mesh, so a game can keep player designs inside its world save and rebuild them anywhere.
@@ -417,6 +455,7 @@ npm install
 npm test
 node tools/bench_nav.mjs          # ms per crowd step, 50/200/500 agents: all-pairs (v0.1) vs spatial hash
 node tools/bench_vehicles.mjs     # ms per stepVehicles, 10/40 vehicles among 200 buildings: v0.1 vs prepared obstacles
+node tools/football/motions.mjs   # re-bake the football motion set after changing kits/football/motion/ (--check: exit 1 if stale)
 ```
 `tests/ref/` holds frozen v0.1 copies of nav's step and vehicles.js: the equivalence tests and the benchmarks run against them.
 
@@ -427,7 +466,7 @@ python3 -m http.server 8000     # from the repo root (ES modules don't load from
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
 # open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
-# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions, &type=lineman, &uniform=away, &cam=back, &action=throw)
+# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip, &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind)
 ```
 
 ## Deployed

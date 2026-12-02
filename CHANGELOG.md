@@ -1,5 +1,113 @@
 # Changelog
 
+## 0.16.0 (2026-12-02)
+
+Faces, quality pass: beards, brows, skin, eyes and hair read as hair and skin, not paint (FACES.version 2,
+PORTRAIT.version 2: cached portraits re-render).
+
+- **Beards** are strand shells: one strand per cell on three offset grids, leaning down layer by layer, density falling
+  toward the beard's edge (a new `fd` attribute) so skin shows through; colour varies per strand; stubble stays a skin
+  layer. Alpha-to-coverage where the context has MSAA.
+- **Hair**: strand cards (`cardsGeometry`) over the scalp shell break its outline; long hair hangs as cards; a sparse
+  painted fringe below the shell's edge; a Kajiya-Kay highlight (two lobes) on shells, cards and locs.
+- **Brows**: thinner and tapered, hair-coloured, fainter on fair skin; the skin texture's own painted brows lifted out.
+- **Skin**: wrapped diffuse with a red-shifted terminator, T-zone sheen and rougher cheeks, blood in cheeks/nose/ears, a
+  warmer fairest tone (ramp), the detail texture's shade kept within `FACE_RENDER.shade`.
+- **Eyes**: bigger iris with fibres, greyer sclera edges, the upper lid's shadow and a catchlight.
+- **Build**: `FACES.shapeCap` keeps fullness, boxiness and brow ridges in range; `FACE_RENDER.headMacro` caps the body's
+  weight and muscle macros above the neck (`bakeGeometry(geo, w, { blend })`), so linemen look strong, not swollen.
+- **Portraits**: a tight crop for sizes up to 48 CSS px (`PORTRAIT.frame.small`).
+- **Kit**: an unknown jersey number font falls back to block digits instead of throwing.
+
+## 0.15.0 (2026-12-02)
+
+Portraits: a broadcast headshot of any face, fast enough to batch and cache.
+
+- **`src/portrait.js`**: `createPortraitStudio(assets, { outfit, bodySpec })` and `renderPortrait(face, opts)`: shoulders
+  in the jersey over pads, helmet off or on, key, fill and two rim lights, the team's colour as a soft backdrop with a
+  faint second-colour sweep; to a canvas at row (48 px), thumbnail (96 px) or card (240 x 300) size times `scale`. One
+  WebGL context for every portrait; the last figure is kept until the next frame so its shaders stay compiled (3x
+  faster in a batch). The pose's small turn and tilt come from the seed. `portraitKey(face, opts)` for caches (face
+  version, studio version, options); `studio.stats` (build, draw and copy time).
+- **`kits/football`**: `footballPortraitOutfit(uniform, player, helmet)`.
+- **`loadFigureAssets`** reads files through three's `FileLoader` when no `read` is given (no direct network call in
+  the module, so an offline game that passes its own `read` bundles none).
+- **Preview**: `tools/face_grid.html?n=48&size=thumb&helmet=mix` renders a grid (title: ms per portrait).
+
+## 0.14.0 (2026-12-02)
+
+Faces: every player gets his own face from a seed, the same wherever he is drawn, editable with the character sliders.
+
+- **`src/faces.js`** (pure): `faceSpec(seed, { age, build })` -> a character spec. Ancestry profiles and a league mix
+  (`FACES.profiles`, `FACES.mix`, blends of two) drive the head's MakeHuman face blend, skin (melanin and undertone on a
+  ramp from very fair to very deep), hair texture and colour, eye colour and freckle odds; shared factors (robust, long,
+  full, fine) move groups of sliders, then each slider its own noise; build fills a lineman's face out, age adds lines,
+  grey and a receding hairline. 18 hair styles by texture, 8 facial hair styles, brows, freckles, blemishes, moles,
+  scars. `faceKey`, `faceFeatures`, `faceDistance`. Draws use integer hashing and + - * / only.
+- **`src/face_render.js`**: the skin's face layers (tone over the texture's own shading, lips, under-eye, lid line,
+  freckles, blemishes and moles, scars, stubble and painted facial hair, the scalp's hair with fades, waves and rows,
+  brows), placed from each vertex's rest position so they ride the face morphs; per-colour eyes; hair and beards as fur
+  shells over the shaped head; locs and long hair as tubes (they show under a helmet).
+- **`src/figures.js`**: `makeFigure(assets, { face })` bakes the face on the full body and eyes, keys shared geometry
+  and gear on the body spec alone, refits the helmet to the face's head and hangs the hair on the Head bone.
+- **Controls**: face blends (African, Asian, European: MakeHuman's ethnic face targets on the head only), receding
+  hairline, faded sides, facial hair style, beard length and density, stubble, blemishes, scars, under-eye shadow, grey.
+- **Morph set**: the full body carries every head, face, eye, nose, mouth and ear target (plus the double chin and the
+  three face blends), and the eyes move with them: 275 targets, 872 KB (was 394 KB). `players.py morphs` rebuilds only
+  the morph set; `build_player.py` composites can be masked to some bones' skin.
+
+## 0.13.0 (2026-12-02)
+
+Motion the engine owns outright: every football clip is now authored in this repo (keyed poses and gaits generated
+from speed), and nothing in the repo uses or fetches capture data.
+
+- **`src/motion_author.js`**: poses as anatomical joint angles (degrees, measured from a neutral stand) and body-space
+  targets: hips, feet (two-bone IK through the leg, the knee steered by the thigh's own front so it never bends
+  backwards), soles flat on the turf (heel up pivots on the ball), hands (IK, an elbow pole), grip, and `ground` (rest
+  the lowest body part on the turf). Keys carry forward and interpolate with a monotone cubic, so a held value holds
+  (planted feet don't drift); `flow` channels keep their speed through a key (a whip through the release); `lag`
+  delays arms and head for overlap and follow-through. `bakeClips` and `motionGltf` write a motions.gltf a game loads
+  exactly as before (int16 rotations, keys reduced within 0.25 degrees).
+- **`kits/football/motion/`**: `gait.js` (cadence, contact time, stride, heel recovery, hip bob, pelvis rotation and
+  drop, counter-rotating chest and arm swing, all from the ground speed; styles run, burst, pedal, drop, block, drive,
+  set; `shuffleCycle` for lateral shuffles) and `keys.js` (stances two- and three-point, QB under center and in the
+  shotgun, the throw, the handoff and taking it, catches chest-high, high, low and over the shoulder, juke, cut, spin,
+  stiff-arm, protect, truck, hurdle, slide, engage, swim, rip, wrap, dive, fall, getting up from the belly and the back,
+  celebrate). 41 clips, 133 KB (the capture set was 230 KB).
+- **New actions**: `stance_qb_center`, `stance_qb_gun`, `burst`, `stiff_arm`, `protect`, `truck`, `hurdle`, `slide`,
+  `down_back`, `handoff_take`, `catch_over`, `pass_set`, `rush_swim`, `rush_rip`, `bull_rush`; `run` mixes walk, jog,
+  run and sprint (1.4, 3.2, 5.5, 8 m/s). The throw releases at 45 % (`release`), the handoff fires `exchange`.
+- **`src/motion_state.js`**: an action whose upper-body layer is a one-shot hands over to `next` when it ends (a swim
+  move, then the rush again). **`src/motion.js`**: `ik.pole` ([x, y, z]) steers the elbow.
+- **`tools/football/motions.mjs`** bakes the set (`--check` compares with the committed files); `players.py` builds
+  the body only; the capture reader and every capture fetch are gone. **Preview**: `view=strip` and `window.__seek` for sequences.
+- **Tests** (`tests/football_authored_motion.test.mjs`): every action has its clip, joint limits, knees and elbows bend
+  the right way in every baked frame, loops close, stance feet move at exactly the ground speed, no foot slide at sim
+  speeds (backpedal, drop, shuffles, burst, carry, drive, pass set), the release fires as the hand whips through over
+  the shoulder, lying poses rest on the turf, and the committed assets are exactly a fresh bake within 320 KB.
+
+## 0.12.0 (2026-12-02)
+
+Football players toward broadcast realism: bodies by position, a tight jersey over pads, numbers that hold, a real
+throw, football stances and blocks, sharper skin up close.
+
+- **Bodies** (`kits/football/bodies.js`): position builds without a soft belly (lineman ~1.97 m and thick, LB/TE, back,
+  receiver, QB ~1.92 m and athletic, kicker); belly at or below zero for every player.
+- **Fit** (`kits/football/outfit.js`): below the pad plates the jersey falls back onto the body within `pads.fall`
+  (no tent to the hem), spans hollows (`settle`: no navel, no dip at the small of the back), tighter sleeves past the
+  pad caps (`capEnd`), a higher neckline, slimmer thigh pads. The pad plates ride the chest bone inboard of the
+  shoulders (`rideInboard`), so a raised arm no longer drags the back number.
+- **Gear mechanisms** (`src/gear.js`): `garment.settle` (move finished cloth points), `garment.facing` (gaux.z is the
+  cloth's facing) with a print `facing` threshold (front and back numbers stay on their side), `sewSeams` and
+  `shareSeamNormals` in `mergeShells` (jersey and sleeves meet without a slit or a crease), fabric per slot (`knit`,
+  `sheen`, `twill`: a fine knit, a grazing sheen, raised tackle-twill numbers with a shadowed edge).
+- **Skin** (`src/figures.js` `skinMaterial`): an unsharp mask at the texture's texel and procedural pores up close,
+  fading out with distance (no cost far away).
+- **Motion**: an overhand throw with a stride into it, flat-backed stances, upright blocks with the hands up by IK,
+  a grounded dive; loops and blends reach (IK) all the time; `ik.out` and `ik.width`. (The clips themselves were
+  replaced in 0.13.0 by a set authored in this repo.)
+- **Preview**: `tools/football_preview.html?view=field&bcast=behind` frames the 22 in their stances with the broadcast
+  camera (`src/broadcast.js`).
 ## 0.11.1 (2026-12-02)
 
 Generic stadium preset names.
@@ -22,7 +130,8 @@ Vendor only the kits a game uses.
 
 ## 0.10.0 (2026-12-02)
 
-Football motion: a motion set from CMU motion capture and a controller a game drives from its sim each frame.
+Football motion: a motion set and a controller a game drives from its sim each frame (the clips were replaced in
+0.13.0 by a set authored in this repo).
 
 - **`src/motion_state.js`** (pure, no three.js): `createMotionState(table)`, `requestAction(st, name, params)`,
   `stepMotion(st, dt)` -> `{ samples, facing, ik, events }`. Cross-fades, one-shots that hold or hand over to `next`,
@@ -35,8 +144,7 @@ Football motion: a motion set from CMU motion capture and a controller a game dr
   carry, cut, juke, spin, throw, handoff, catches at three heights, block / engage / drive, pass rush, tackle wrap and
   dive, fall, down, get up, celebrate), labels, `footballMotionTable(meta)`; `assets/players/motions.gltf` (22 clips,
   rotations quantized to 16 bits, 230 KB plus JSON).
-- **`tools/football/players.py motions`**: the clips retargeted to the player rig (loops found, feet locked, one-shots
-  by frame range); **`tools/football_preview.html?view=motions`**: a dressed player in every action.
+- **`tools/football_preview.html?view=motions`**: a dressed player in every action.
 
 ## 0.9.0 (2026-12-02)
 
@@ -61,7 +169,7 @@ Football players: a realistic body in football gear, for 22 players and the offi
   pads, socks, cleats with studs and laces, gloves, undershirt; shoulder pads square the shoulders and the jersey hangs
   straight from them, gathered into the pants; `pads: false` for officials), the helmet (shell finishes, stripes, side decals, 2-bar, 3-bar and cage masks, chin strap,
   visor) and the officials' cap; the player body (MakeHuman, CC0) with a morph set and skin tones (`CREDITS.md`).
-- **`tools/football/`**: the asset pipeline (MPFB2 data and CMU mocap in headless Blender); **`tools/football_preview.html`**.
+- **`tools/football/`**: the asset pipeline (MPFB2 data in headless Blender); **`tools/football_preview.html`**.
 ## 0.8.0 (2026-12-02)
 
 A broadcast camera for field games. Additive: camera.js is unchanged.
