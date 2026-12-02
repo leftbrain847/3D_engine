@@ -14,8 +14,9 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `src/budget.js` | Device budgets (phone vs desktop), texture capping, freeing decoded pictures after upload, releasing a scene. Keeps iPhones under WebKit's memory limits. |
 | `src/look.js` | The finished-frame look: AO, bloom, output, colour grade with vignette, SMAA. |
 | `src/camera.js` | Camera rig: `behind` (raised chase), `vehicle` (the chase further back and higher, for driving or riding), `pov` (their eyes), `explore` (bodiless). Keeps the player's angle; optional wall clamp. |
+| `src/stick.js` | A floating analog stick for touch: `createStick()` (start / move / end in px, `value()` shaped by a dead zone and a response curve, `view()` to draw it) and `stickToWorld(value, cameraYaw)` (a camera-relative ground direction and a speed factor). Pure, no DOM. |
 | `src/pick.js` | Taps to meaning: a person (column pick), or a spot on the ground. |
-| `src/nav.js` | Tap-to-go movement with Walk / Run / Stop, crowd avoidance (no walking through each other), bounds. Agents have a height `y` and a `level` (both default 0); bounds can be per level. Neighbours come from a spatial hash (`NAV_GRID`), so a crowd costs about n per step, with results bit-for-bit those of checking every pair. Pure, deterministic per step. |
+| `src/nav.js` | Tap-to-go movement with Walk / Run / Stop, crowd avoidance (no walking through each other), bounds. Agents have a height `y` and a `level` (both default 0); bounds can be per level. Neighbours come from a spatial hash (`NAV_GRID`), so a crowd costs about n per step, with results bit-for-bit those of checking every pair. Direct steering for a stick: `steer(agent, dirX, dirZ, speed01)` each frame, through the same avoidance and bounds. `ghost: true` agents (a bodiless explorer) pass through everything and nobody steers round them. Pure, deterministic per step. |
 | `src/vehicles.js` | Arcade driving (kinematic bicycle model) for the kinds a kit registers (`VEHICLES.kinds`; the 1924 kit has cars, trucks and horse carts with period speeds). Tap-to-drive or manual input, stops for people and vehicles ahead, never enters building rects, traffic on road polylines that keeps right and queues, board / alight with doors, wheel spin and steer for animation. Building rects are boxed and gridded once per array (`prepareObstacles`, cached, re-checked each step so edits are seen). Pure, deterministic. |
 | `src/ladders.js` | Climbing between levels: up a ladder onto a roof (new level and bounds) and back down, with a climb phase for animation. Pure, deterministic. |
 | `src/verbs.js` | Things with verbs: people (look, follow, talk), doors (go in, knock), ladders (climb), vehicles (drive, ride, get out), stairs (go up), plus the furniture verbs a kit defines (1924: sit, use counter, lie down). Menu entries carry `data` (the seat and door, the climb direction). Games add their own. |
@@ -83,6 +84,23 @@ test('engine copy untouched', () => assert.deepEqual(checkVendor(new URL('../ven
 import { createRig, makeAgent, goTo, step, defaultVerbs, pickGround } from './vendor/3d_engine/index.js';
 ```
 The game depends on `three` 0.160.0 (exact pin).
+
+### Move stick
+```js
+import { createStick, stickToWorld, steer, STICK, NAV } from './vendor/3d_engine/index.js';
+const stick = createStick();          // settings in STICK: radius (px), deadZone, curve, follow
+// pointerdown on the stick's side: stick.start(x, y); pointermove: stick.move(x, y); pointerup: stick.end()
+// every frame, before step():
+const v = stick.value();               // {x, y, mag, active}: x right, y up
+if (v.active) {
+  const d = stickToWorld(v, cameraYaw);  // cameraYaw: the heading the camera looks along
+  steer(me, d.x, d.z, d.speed);          // NAV.steer: walkAt (0.6 = walking pace), 1 = running, accel, release
+}
+// no steer() call this step = ease to a stand over NAV.steer.release seconds; clipFor(me) says walk or run by speed
+rig.hold(me.heading - headingBefore);  // keep the camera's world angle while the body turns (yaw is heading-relative)
+const { bx, by, kx, ky, active } = stick.view();   // draw the base and the knob
+explorer.ghost = true;                 // through walls, people and bounds; the crowd ignores it
+```
 
 ### Vehicles
 ```js

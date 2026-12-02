@@ -15,6 +15,9 @@
  *   that direction at turnRate and moves at a speed mapped from speed01 (NAV.steer: a stroll, walking at walkAt, running
  *   at 1), with the same avoidance and bounds. Speed eases up and, when the input stops, eases down to a stand
  *   (NAV.steer.release), along the last heading. Agents that never steer behave exactly as before.
+ * - Ghosts: an agent with `ghost: true` (a bodiless explorer) is in nobody's way and nobody is in its: no avoidance
+ *   either way, no overlap push, no bounds. It still turns, steers and goes to destinations. Other agents move exactly
+ *   as if it weren't there.
  * - Busy agents: someone on a ladder (`climb`, see ladders.js) or in a vehicle (`seated`, see vehicles.js) is left
  *   alone by step() and isn't an obstacle to anyone.
  */
@@ -38,6 +41,7 @@ export function makeAgent({ x = 0, y = 0, z = 0, level = 0, heading = 0, gait = 
 /** Is this agent off the ground plane's business right now (climbing a ladder, or seated in a vehicle)? */
 export const isBusy = (a) => !!(a.climb || a.seated);
 const levelOf = (a) => a.level ?? 0;
+const outOfCrowd = (a) => isBusy(a) || !!a.ghost; // not in the neighbour grid: never an obstacle, never pushed
 
 /**
  * The rect an agent is held in: its own `bounds`, else the entry for its level in a per-level list, else a single
@@ -136,7 +140,7 @@ function gridBuild(agents, reach) {
   _g.cs = reach * NAV_GRID.cellPad; _g.head.fill(-1, 0, _g.size + 1);
   for (let i = n - 1; i >= 0; i--) { // descending + insert at the front = ascending buckets
     const a = agents[i];
-    if (isBusy(a)) { _g.slot[i] = -1; continue; }
+    if (outOfCrowd(a)) { _g.slot[i] = -1; continue; }
     const s = slotAt(a.x, a.z), h = _g.head[s];
     _g.slot[i] = s; _g.prev[i] = -1; _g.next[i] = h; if (h >= 0) _g.prev[h] = i; _g.head[s] = i;
   }
@@ -180,7 +184,7 @@ export function step(agents, dt, bounds = null, cfg = NAV) {
   const arrived = [];
   const A = cfg.avoid, n = agents.length;
   const reach = A.radius * 2, minD = A.radius;
-  const near = (a, b) => b !== a && !isBusy(b) && levelOf(b) === levelOf(a); // who counts as a neighbour
+  const near = (a, b) => b !== a && !outOfCrowd(b) && levelOf(b) === levelOf(a); // who counts as a neighbour
   const grid = !(reach <= 0); // a reach of 0 or less touches no one (NaN reach still goes through the grid, as all-wild)
   if (grid) gridBuild(agents, reach);
   for (let i = 0; i < n; i++) {
@@ -203,7 +207,7 @@ export function step(agents, dt, bounds = null, cfg = NAV) {
     if (!want) { a.moving = false; a.speed = 0; continue; }
     // separation: push away from anyone inside personal space, weighted by how close (and ahead) they are
     let px = 0, pz = 0;
-    const k = grid ? gridQuery(a.x, a.z, -1, n) : 0, cand = _g.cand;
+    const k = grid && !a.ghost ? gridQuery(a.x, a.z, -1, n) : 0, cand = _g.cand;
     for (let c = 0; c < k; c++) {
       const b = agents[cand[c]];
       if (!near(a, b)) continue;
@@ -223,15 +227,15 @@ export function step(agents, dt, bounds = null, cfg = NAV) {
     // slow down while turning hard, so a U-turn doesn't sweep a wide arc
     const sp = (sv >= 0 ? steerSpeed(sv, cfg) : cfg.speed[a.gait]) * (a.pace ?? 1) * Math.max(0.25, Math.cos(Math.min(Math.PI / 2, Math.abs(diff))));
     a.x += Math.sin(a.heading) * sp * dt; a.z += Math.cos(a.heading) * sp * dt;
-    const bd = boundsFor(a, bounds);
+    const bd = a.ghost ? null : boundsFor(a, bounds);
     if (bd) { a.x = Math.max(bd.minX, Math.min(bd.maxX, a.x)); a.z = Math.max(bd.minZ, Math.min(bd.maxZ, a.z)); if (bd.y != null) a.y = bd.y; }
     a.moving = true; a.speed = sp;
-    if (grid) gridMoved(i, a);
+    if (grid && !a.ghost) gridMoved(i, a);
   }
   // last resort: no two agents overlap closer than half personal space (resolves crowding the steering couldn't)
   if (!grid) return arrived;
   for (let i = 0; i < n; i++) {
-    const a = agents[i]; if (isBusy(a)) continue;
+    const a = agents[i]; if (outOfCrowd(a)) continue;
     // candidates come from where a stood when gathered; a can be pushed while its pairs resolve, so gather again
     // before it strays far enough (cell - minD) for someone outside that set to come within minD
     let gx = a.x, gz = a.z, last = i, k = gridQuery(gx, gz, i, n), c = 0;

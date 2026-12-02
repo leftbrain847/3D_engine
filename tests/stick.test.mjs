@@ -104,3 +104,13 @@ test('camera hold: the view keeps its world angle while the target turns', () =>
   const p1 = rig.update(t, 1 / 30); const look1 = Math.atan2(p1.look.x - p1.pos.x, p1.look.z - p1.pos.z);
   assert.ok(near(look0, look1, 1e-9));
 });
+
+test('ghost: walks straight through a crowd and out of bounds; the crowd moves as if it were not there', () => {
+  const mk = () => [makeAgent({ x: 0, z: 2, fixed: true }), makeAgent({ x: -3, z: 4 }), makeAgent({ x: 3, z: 4 })];
+  const A = mk(), B = mk(); goTo(A[1], 3, 4); goTo(A[2], -3, 4); goTo(B[1], 3, 4); goTo(B[2], -3, 4);
+  const g = makeAgent({ x: 0, z: 0 }); g.ghost = true;
+  const box = { minX: -5, maxX: 5, minZ: -5, maxZ: 5 };
+  for (let t = 0; t < 4; t += 1 / 30) { steer(g, 0, 1, 1); step([g, ...A], 1 / 30, box); step(B, 1 / 30, box); }
+  assert.ok(Math.abs(g.x) < 1e-9, 'never deflected sideways'); assert.ok(g.z > 10, 'out past the bounds');
+  for (let i = 0; i < 3; i++) assert.deepEqual([A[i].x, A[i].z, A[i].heading], [B[i].x, B[i].z, B[i].heading], 'bit for bit the same paths');
+});

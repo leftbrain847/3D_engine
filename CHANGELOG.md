@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 (2026-12-01)
+
+A move stick, as in Flower: a thumb down anywhere on one side of the screen, drag to walk or run, lift to stop.
+Everything is additive: agents that never steer, and agents without `ghost`, move bit for bit as in 0.3.0 (the nav and
+spatial-hash tests pass unchanged).
+
+- **`src/stick.js`**: `createStick(cfg)` with `start`, `move`, `end`, `value()` ({x, y, mag, active}) and `view()`;
+  `stickCurve(r)`; `STICK` holds the radius, dead zone, response curve and whether the base follows a long drag.
+  `stickToWorld(value, cameraYaw)` turns it into a camera-relative ground direction and a speed factor.
+- **`nav.js`**: `steer(agent, dirX, dirZ, speed01)` steers for one step (turn rate, crowd avoidance, bounds and
+  per-level bounds as before); `NAV.steer` maps speed to a stroll, walking at `walkAt` (0.6) and running at 1, eases
+  up at `accel` and down to a stand over `release` seconds once the input stops. `steerSpeed(s01)`. `clipFor` picks
+  walk or run from a steered agent's speed (`NAV.steer.runFrom`). `goTo` ends any stick easing.
+- **Ghosts**: `agent.ghost = true` leaves an agent out of the crowd both ways (no avoidance, no overlap push) and out
+  of bounds, for a bodiless explorer that goes through walls and people.
+- **`camera.js`**: `rig.hold(dh)` keeps the camera's world angle while the target turns by dh (the stick turns the
+  body, not the view), a drag in progress included.
+
 ## 0.3.0 (2026-12-01)
 
 The engine is game-agnostic: it holds mechanisms, and a game or era supplies content as a kit of plain data. The
