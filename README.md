@@ -25,6 +25,9 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `src/buildings.js` | `buildBuilding(spec, materials, seed)`: a building from a spec (footprint, floors, flat/gable/hip roof, bays and window styles, storefront, cornice, awning, sign, door side and bay, wall material, interior). Real window openings, merged per material, instanced windows, phone triangle budget. Returns the group, footprint, door, sign anchor and the matching `buildInterior` call. |
 | `src/town_plan.js` | The pure side of a town (no three.js, no DOM): `planTown(spec)` gives footprints, doors, walkable rects, a road graph and the town's issues; `autoFace(spec)` turns buildings to their nearest road; `paintCells` / `eraseCells` / `whatIsAt` / `freshId` are the editor's edits. A server can check a player's town with it. |
 | `src/towns.js` | `buildTown(spec, materials, seed, { device, library })`: roads, sidewalks, open lots (park, market, plaza, yard, water) and buildings from `buildBuilding`, one instanced template per distinct building, distant or over-budget buildings as boxes, a whole-town phone triangle cap. Returns the group, the plan, stats, sign anchors and `update(focus)` for LOD. |
+| `src/gear.js` | Gear over a rigged body: a garment is a field (inside >= 0), an offset and shader coordinates; `garmentShell` builds its skinned shell (hems clipped exactly, the body's bone weights), `coverBody` drops skin it hides, `garmentMaterial` paints a whole outfit in one draw (slot colours, stripes, prints from a `textAtlas`), `paintedShellMaterial` paints a rigid shell (stripes, decals), `attachToBone` hangs it on a bone. Budgets and detail distances in `GEAR`. |
+| `src/figures.js` | Crowds of dressed people: `loadFigureAssets` (a rigged body with detail levels and a sparse morph set), `makeFigure(assets, { spec, skin, outfit, team })` shapes it by a character spec, dresses it in a kit's outfit and switches detail by distance (`update(eye)`). Geometry is shared per body spec and outfit shape, materials per team. |
+| `kits/football/` | Football players: the uniform spec (`validateUniform`), body types as character specs (`bodySpec('lineman')`), the outfit (jersey over shoulder pads, numbers, nameplate, pants, socks, cleats, gloves), the helmet and the officials' cap, and the player body (MakeHuman CC0, `assets/players/`). See Football players below. |
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
 | `tools/gpumem.js` | Counts WebGL texture/buffer bytes and live 2D canvas memory in a page, for memory budget tests. |
 | `tools/phone_assets.py` | Makes the pre-scaled phone copy of a glTF/texture asset folder. |
@@ -193,6 +196,39 @@ const report = applyCharacter(root, spec, { materials: { skin: [bodyMat] }, join
 - **Without three.js**: `src/character_spec.js` holds the spec functions alone (defaults, clamping, diffs, weights,
   bone shapes, randomise), for a UI, a server or a 2D game that must not carry three.js.
 
+## Football players
+```js
+import { loadFigureAssets, makeFigure, teamCache } from './vendor/3d_engine/index.js';
+import { footballKit, footballOutfit, bodySpec, POSITION_BODY, validateUniform } from './vendor/3d_engine/kits/football/index.js';
+const assets = await loadFigureAssets(footballKit.figures);         // body.gltf (+ morph set), skin tones
+const home = teamCache();                                             // one atlas and outfit material per team
+const roster = [{ pos: 'T', number: 72, name: 'Okafor', skin: 'dark' }, { pos: 'QB', number: 7, name: 'Reyes', skin: 'light' }];
+validateUniform(uniform);                                             // { ok, errors: [{ path, message }] } in plain words
+for (const p of roster) {
+  const fig = makeFigure(assets, { spec: bodySpec(POSITION_BODY[p.pos]), skin: p.skin, team: home, names: roster.map((r) => r.name),
+                                   outfit: footballOutfit(uniform, { number: p.number, name: p.name }), device: 'phone' });
+  fig.root.position.set(x, -Math.min(0, fig.lift), z); scene.add(fig.root);
+  // every frame (or when the camera moves): fig.update(camera.position)  -> detail level 0 near, 1 mid, 2 far
+}
+```
+- **Uniform** (plain JSON, agreed with the team editor): `helmet { shell, facemask, finish: matte|gloss|metallic, mask:
+  2bar|3bar|cage, stripe { style: none|single|double|triple|tiger, colors[] }, decal { kind: none|letters|star|bolt|stripe|number,
+  text, color, placement: sides|sides_back } }`, `jersey { body, sleeve, yoke, collar, pattern: solid|vstripes,
+  sleeveStripes { count, colors[] }, number { fill, outline, font: block|sans|serif, onSleeves, onHelmet }, nameplate { show, color } }`,
+  `pants { color, stripe { style, colors[] } }`, `socks { color, stripe }`, `cleats`, `gloves` (null: bare hands),
+  `undershirt` (null: bare arms), `visor` (null|clear|smoke|mirror), `headwear` (helmet|cap|none) and `cap` (officials).
+  `mask`, `pattern`, `headwear` and `cap` extend the agreed shape. Per player: `number` (0-99), `name`, body type and skin tone.
+- **Body types** are character specs over the engine's own controls (`BODY_TYPES`: lineman, big, back, skill, qb,
+  kicker, official; `POSITION_BODY` maps positions). The body ships a morph set for weight, muscle, height, belly,
+  shoulders, neck, upper arms, thighs and waist; bone controls (`b_*`) work as on any body. The gear is built over the
+  shaped body, so it fits every build.
+- **Budget**: three detail levels (phone: full body within 6 m, 40 % to 20 m, 6 % beyond; `GEAR.budget`), one
+  draw for the body, one for all the cloth, three or four for the helmet. A full field (22 players and 7 officials)
+  with 3 players near, 11 mid and 15 far is about 280k triangles and 140 draws; `tests/football_gear.test.mjs` holds it
+  under the phone budget (360k, 150 draws).
+- **Assets**: `tools/football/players.py` rebuilds `kits/football/assets/players/` from MPFB2 data (CC0) in headless
+  Blender; credits and licences in `kits/football/CREDITS.md`.
+
 ## Specs (the design format)
 Everything is generated from a description. A designer edits the description; saving writes the spec, never a mesh, so a game can keep player designs inside its world save and rebuild them anywhere.
 ```json
@@ -291,6 +327,7 @@ npm install
 python3 -m http.server 8000     # from the repo root (ES modules don't load from file://)
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above)
+# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field, &type=lineman, &uniform=away, &cam=back)
 ```
 
 ## Deployed

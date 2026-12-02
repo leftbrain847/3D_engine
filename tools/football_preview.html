@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Football players preview</title>
+<!--
+  Dressed football players from kits/football on the engine's figures (src/figures.js, src/gear.js). Serve the repo
+  root:  python3 -m http.server 8000   then open http://localhost:8000/tools/football_preview.html
+  Query: ?view=one|team|field  &type=lineman|big|back|skill|qb|kicker|official  &number=72  &name=Okafor  &skin=dark
+         &device=phone|desktop  &level=0|1|2  &cam=front|back|side|three  &uniform=home|away|official
+  Drag to turn the view; pinch or wheel to zoom. Nothing loads from the network; system fonts only.
+-->
+<link rel="stylesheet" href="football_preview.css">
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+<script type="module" src="football_preview.js"></script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" class="hud"></div>
+</body>
+</html>

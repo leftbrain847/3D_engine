@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0 (2026-12-02)
+
+Football players: a realistic body in football gear, for 22 players and the officials on a phone.
+
+- **`src/gear.js`** (mechanisms): `garmentShell` (a garment as a shell over a skinned body: clipped exactly at its hem,
+  pushed out by an offset field, the body's bone weights, optional rigid blend toward one bone and smoothing),
+  `mergeShells`, `coverBody` (drops skin hidden under opaque gear), `garmentMaterial`/`outfitFor`/`setBands`/`setPrints`
+  (one shader per outfit: slot colours, stripes, a vertical-stripe pattern, prints from an atlas), `textAtlas`,
+  `BLOCK_DIGITS`/`blockGlyph`, `paintedShellMaterial` (a rigid shell with crown stripes and decals), `attachToBone`,
+  `dequantizeSkinned`, `readMorphSet`/`attachMorphs`/`morphJoints` (a sparse morph set for the character controls),
+  `pickLod`, `sceneCost`, `GEAR` (budgets and detail distances per device).
+- **`src/figures.js`**: `loadFigureAssets`, `makeFigure` (a body shaped by a character spec, dressed by a kit's outfit,
+  three detail levels, rigid pieces on bones), `bodyFor`/`gearFor` (geometry shared by every figure with the same spec
+  and outfit shape), `teamCache` (one atlas and material per team).
+- **`kits/football/`**: the uniform spec (`validateUniform`, `withUniformDefaults`, `DEFAULT_UNIFORM`), body types as
+  character specs (`BODY_TYPES`, `POSITION_BODY`, `bodySpec`), the outfit (`footballOutfit`: jersey over shoulder pads,
+  sleeves with stripes, numbers front, back and on the sleeves, nameplate, pants with stripes and pads, socks, cleats,
+  gloves, undershirt), the helmet (shell finishes, stripes, side decals, 2-bar, 3-bar and cage masks, chin strap,
+  visor) and the officials' cap; the player body (MakeHuman, CC0) with a morph set and skin tones (`CREDITS.md`).
+- **`tools/football/`**: the asset pipeline (MPFB2 data and CMU mocap in headless Blender); **`tools/football_preview.html`**.
+
 ## 0.5.0 (2026-12-02)
 
 Characters: a slider for every facial and physical feature, from ordinary to not human at all.
