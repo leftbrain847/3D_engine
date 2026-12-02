@@ -63,9 +63,10 @@ test('plausible, not random: skin, eyes, hair and freckles follow ancestry', () 
   assert.ok(eu.filter((f) => f.choices.hair === 'locs').length < eu.length * 0.03);
   const freckled = by((f) => f.values.freckles > 0);
   assert.ok(freckled.length > 20 && meanL(freckled) > meanL(faces) + 25);
-  // fuller faces on linemen, leaner on receivers (same seeds)
-  const full = (b) => Array.from({ length: 300 }, (_, i) => faceSpec(i, { build: b }).values.cheek_fullness || 0).reduce((s, v) => s + v, 0) / 300;
-  assert.ok(full('lineman') > full('skill') + 0.2);
+  // stronger (and a little fuller) faces on linemen, leaner on receivers (same seeds); FACES.shapeCap keeps them from swelling
+  const avgOf = (b, k) => Array.from({ length: 300 }, (_, i) => faceSpec(i, { build: b }).values[k] || 0).reduce((s, v) => s + v, 0) / 300;
+  assert.ok(avgOf('lineman', 'cheek_fullness') > avgOf('skill', 'cheek_fullness') + 0.1);
+  assert.ok(avgOf('lineman', 'jaw_width') > avgOf('skill', 'jaw_width') + 0.2);
   // age: older faces grey and recede more
   const old = Array.from({ length: 200 }, (_, i) => faceSpec(i, { age: 36 })), young = Array.from({ length: 200 }, (_, i) => faceSpec(i, { age: 22 }));
   const avg = (fs, k) => fs.reduce((s, f) => s + (f.values[k] || 0), 0) / fs.length;
@@ -81,7 +82,7 @@ test("the league's mix: every profile appears near its share; styles and beards 
   assert.equal(beards.size, Object.keys(FACES.beardStyles).length);
   // the full skin range is used
   const L = faces.map((f) => lum(f.colors.skin)).sort((a, b) => a - b);
-  assert.ok(L[0] < 70 && L[L.length - 1] > 190, `${L[0]} ${L[L.length - 1]}`);
+  assert.ok(L[0] < 70 && L[L.length - 1] > 175, `${L[0]} ${L[L.length - 1]}`); // the fairest stays warm, not paper-white
   assert.ok(lum(skinTone(0)) > lum(skinTone(0.5)) && lum(skinTone(0.5)) > lum(skinTone(1)));
 });
 
@@ -144,4 +145,36 @@ test('on the real body: a face bakes the full body and eyes, hair and beards sta
   assert.equal(assets.cache.size, after1); assert.ok(after1 > before);
   assert.ok(fig1.hair.length >= 0 && fig1.face === faces[1]);
   fig1.dispose(); fig2.dispose();
+});
+
+test('shape caps: no build pushes fullness, a boxy head or a brow shelf past FACES.shapeCap', () => {
+  for (const build of ['lineman', 'big', 'skill', undefined]) for (let s = 0; s < 400; s++) {
+    const v = faceSpec(s, { build }).values;
+    for (const [id, [lo, hi]] of Object.entries(FACES.shapeCap)) if (v[id] != null) assert.ok(v[id] >= lo - 1e-9 && v[id] <= hi + 1e-9, `${build} ${s} ${id}=${v[id]}`);
+  }
+});
+
+test('quality layers on the real body: head macros capped above the neck, strand cards, beard density falls at the edge', async () => {
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  const line = bodySpec('lineman'), f = faceSpec(3, { build: 'lineman' });
+  const capped = { values: { ...line.values } }; for (const [k, c] of Object.entries(FACE_RENDER.headMacro.cap)) capped.values[k] = Math.min(capped.values[k] ?? 0, c);
+  const a = bakeFace(assets, line, f).body, b = bakeFace(assets, capped, f).body, R = a.attributes.frest.array, P = a.attributes.position.array, Q = b.attributes.position.array;
+  let head = 0, torso = 0;
+  for (let i = 0; i < R.length; i += 3) {
+    const d = Math.abs(P[i] - Q[i]) + Math.abs(P[i + 1] - Q[i + 1]) + Math.abs(P[i + 2] - Q[i + 2]);
+    if (R[i + 1] > FACE_RENDER.headMacro.to + 0.01) head = Math.max(head, d); else if (R[i + 1] < 1.4 && R[i + 1] > 1.1) torso = Math.max(torso, d);
+  }
+  assert.ok(head < 1e-6, `head follows the capped macros (${head})`); assert.ok(torso > 0.005, `the body keeps its build (${torso})`);
+  // short cuts get strand cards over the shell (not under a helmet, not on a sculpted flat top)
+  const crew = faces.find((x) => ['crew', 'textured', 'side_part'].includes(x.choices.hair));
+  const body = bakeFace(assets, bodySpec('qb'), crew).body, hm = hairMeshes(body, crew);
+  const cards = hm.find((m) => m.name === 'hair_cards');
+  assert.ok(cards && cards.geometry.attributes.fuv && cards.geometry.index.count > 0);
+  assert.ok(!hairMeshes(body, crew, { helmet: true }).some((m) => m.name === 'hair_cards'));
+  const top = faces.find((x) => x.choices.hair === 'high_top'); if (top) assert.ok(!hairMeshes(bakeFace(assets, bodySpec('qb'), top).body, top).some((m) => m.name === 'hair_cards'));
+  // a full beard: strands thin toward the edge (density attribute spans sparse to full)
+  const fb = faces.find((x) => x.choices.beard === 'full');
+  const beard = hairMeshes(bakeFace(assets, bodySpec('qb'), fb).body, fb).find((m) => m.name === 'beard');
+  const fd = beard.geometry.attributes.fd.array; let lo = 1, hi = 0; for (const x of fd) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+  assert.ok(lo < 0.3 && hi > 0.9, `beard density ${lo}..${hi}`);
 });

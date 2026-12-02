@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.16.0 (2026-12-02)
+
+Faces, quality pass: beards, brows, skin, eyes and hair read as hair and skin, not paint (FACES.version 2,
+PORTRAIT.version 2: cached portraits re-render).
+
+- **Beards** are strand shells: one strand per cell on three offset grids, leaning down layer by layer, density falling
+  toward the beard's edge (a new `fd` attribute) so skin shows through; colour varies per strand; stubble stays a skin
+  layer. Alpha-to-coverage where the context has MSAA.
+- **Hair**: strand cards (`cardsGeometry`) over the scalp shell break its outline; long hair hangs as cards; a sparse
+  painted fringe below the shell's edge; a Kajiya-Kay highlight (two lobes) on shells, cards and locs.
+- **Brows**: thinner and tapered, hair-coloured, fainter on fair skin; the skin texture's own painted brows lifted out.
+- **Skin**: wrapped diffuse with a red-shifted terminator, T-zone sheen and rougher cheeks, blood in cheeks/nose/ears, a
+  warmer fairest tone (ramp), the detail texture's shade kept within `FACE_RENDER.shade`.
+- **Eyes**: bigger iris with fibres, greyer sclera edges, the upper lid's shadow and a catchlight.
+- **Build**: `FACES.shapeCap` keeps fullness, boxiness and brow ridges in range; `FACE_RENDER.headMacro` caps the body's
+  weight and muscle macros above the neck (`bakeGeometry(geo, w, { blend })`), so linemen look strong, not swollen.
+- **Portraits**: a tight crop for sizes up to 48 CSS px (`PORTRAIT.frame.small`).
+- **Kit**: an unknown jersey number font falls back to block digits instead of throwing.
+
 ## 0.15.0 (2026-12-02)
 
 Portraits: a broadcast headshot of any face, fast enough to batch and cache.
