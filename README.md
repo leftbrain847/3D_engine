@@ -146,10 +146,13 @@ plan.issues;      // what validate() reports
 const town = buildTown(spec, materials, seed, { device: 'phone', library });
 scene.add(town.group);
 town.update({ x: camera.position.x, z: camera.position.z });   // when the camera moves: near buildings full, far ones boxes
+                  // shown instances are packed first and im.count set, so hidden ones cost no GPU work; redone only once the
+                  // focus moves TOWN.lod.refocus m (update(focus, true) forces it)
+town.dispose();   // frees its geometries and InstancedMesh buffers
 town.stats;       // { tris, full_tris, budget, device, buildings, templates, detailed, boxed, draws, over }
 town.signs;       // sign anchors in town space: draw the lettering there
 ```
-Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).
+Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, `lod.refocus`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).
 
 ## Studio
 ```
