@@ -41,20 +41,20 @@ export const FIGURES = {
   restCurl: { LeftHandFinger1: [[0, 0, 1], 28], RightHandFinger1: [[0, 0, 1], -28], LThumb: [[0, 0, 1], 10], RThumb: [[0, 0, 1], -10] },
 };
 
-/** Fetch a URL as an ArrayBuffer or JSON (browser fetch; tests pass `read`). */
-const fetchBuf = async (url) => (await fetch(url)).arrayBuffer();
+/** A URL as an ArrayBuffer through three's FileLoader (tests and games that bundle their files pass `read`). */
+const loadBuf = (url) => new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(url);
 
 /**
  * Load the body asset, its morph set and skin textures. o: { body: url of the .gltf, morphs (default: beside it),
  * skins: { tone: url }, normal: url, read: async (url) => ArrayBuffer (for node), textures: false to skip images }.
  */
 export async function loadFigureAssets(o) {
-  const read = o.read || fetchBuf;
+  const read = o.read || loadBuf;
   const base = o.body.replace(/[^/]*$/, ''), stem = o.body.replace(/^.*\//, '').replace(/\.gltf$/, '');
   const [gltfBuf, mj, mb] = await Promise.all([read(o.body), read(o.morphs?.json || `${base}${stem}.morphs.json`), read(o.morphs?.bin || `${base}${stem}.morphs.bin`)]);
   const loader = new GLTFLoader();
   let gltf;
-  if (o.read) { // no fetch for the buffer (node): hand the loader one GLB
+  if (o.read) { // the buffer through `read` too (node, bundled files): hand the loader one GLB
     const json = JSON.parse(new TextDecoder().decode(gltfBuf)); const bin = await read(base + json.buffers[0].uri);
     delete json.buffers[0].uri; gltf = await loader.parseAsync(glb(json, bin), base);
   } else gltf = await loader.parseAsync(gltfBuf, base);

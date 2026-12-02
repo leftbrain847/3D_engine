@@ -11,6 +11,8 @@ Portraits: a broadcast headshot of any face, fast enough to batch and cache.
   faster in a batch). The pose's small turn and tilt come from the seed. `portraitKey(face, opts)` for caches (face
   version, studio version, options); `studio.stats` (build, draw and copy time).
 - **`kits/football`**: `footballPortraitOutfit(uniform, player, helmet)`.
+- **`loadFigureAssets`** reads files through three's `FileLoader` when no `read` is given (no direct network call in
+  the module, so an offline game that passes its own `read` bundles none).
 - **Preview**: `tools/face_grid.html?n=48&size=thumb&helmet=mix` renders a grid (title: ms per portrait).
 
 ## 0.14.0 (2026-12-02)
