@@ -1,4 +1,4 @@
-// Copy the engine into a game repo, pinned:
+// Copy the engine (src/ and kits/) into a game repo, pinned:
 //   node scripts/vendor.mjs <game repo path> [folder=vendor/3d_engine] [--allow-branch] [--allow-dirty]
 // The game imports from that folder and never reaches across repos at build time (same model as app_builder's sync).
 // The copy is generated: change the engine here and re-run, never edit the copy. VERSION.json records the version,
@@ -11,7 +11,12 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { VENDOR, sha256, listFiles } from './check_vendor.mjs';
 
-const VENDOR_FROM = { branch: 'main', src: 'src', checker: 'scripts/check_vendor.mjs' };
+const VENDOR_FROM = {
+  branch: 'main', src: 'src', checker: 'scripts/check_vendor.mjs',
+  kits: 'kits', // copied to <folder>/kits/, beside the src files
+  // src/defaults.js reaches the kits as ../kits/ from src/; in the copy they sit in ./kits/. The one rewrite vendoring does.
+  rewrite: { file: 'defaults.js', from: "'../kits/", to: "'./kits/" },
+};
 
 const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), flags = new Set(args.filter((a) => a.startsWith('--'))), [target, folder = VENDOR.folder] = args.filter((a) => !a.startsWith('--'));
@@ -28,6 +33,9 @@ const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
 const out = join(resolve(target), folder);
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 cpSync(join(here, VENDOR_FROM.src), out, { recursive: true });
+if (existsSync(join(here, VENDOR_FROM.kits))) cpSync(join(here, VENDOR_FROM.kits), join(out, 'kits'), { recursive: true });
+const rw = join(out, VENDOR_FROM.rewrite.file);
+if (existsSync(rw)) writeFileSync(rw, readFileSync(rw, 'utf8').replaceAll(VENDOR_FROM.rewrite.from, VENDOR_FROM.rewrite.to));
 cpSync(join(here, VENDOR_FROM.checker), join(out, 'check_vendor.mjs'));
 const note = dirty || branch !== VENDOR_FROM.branch ? ` (${[branch !== VENDOR_FROM.branch && `branch ${branch}`, dirty && 'with local changes'].filter(Boolean).join(', ')})` : '';
 writeFileSync(join(out, 'README.md'), `# 3d_engine (vendored)\n\nGenerated copy of github.com/leftbrain847/3D_engine ${pkg.version} at ${commit.slice(0, 7)}${note}. Do not edit here: change the engine and re-run \`node scripts/vendor.mjs\` from it. \`node check_vendor.mjs .\` (or \`checkVendor()\` from it) verifies this folder against VERSION.json.\n`);
