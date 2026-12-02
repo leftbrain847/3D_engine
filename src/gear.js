@@ -8,6 +8,9 @@
 //     coords  [around, along, facing?] per vertex for the garment shader, stored as `gaux`: round a limb (an arc,
 //             0 on its outside), along it, and facing > 0 on the half where `around` holds (an angle's wrap sits
 //             on the other half, so bands round a limb and prints there are drawn only where facing > 0).
+//     settle(q, ctx)  may move a finished cloth point q (Vector3, rest metres) in place, before smoothing (cloth spanning a hollow).
+//     facing  true: gaux.z becomes the finished shell's rest normal z (which way the cloth faces: a torso's front and
+//             back prints stay on their side; see garmentMaterial's print `facing`).
 //     smooth  Laplacian passes over the shell, or { passes, mask(p, ctx) } (0..1 per vertex: a crotch bridged, not pinched).
 //     edgeSeed(p, ctx)  which open-edge points `e` (the surface distance passed to offset and coords) is measured
 //             from: a collar band and a pad that eases off at the neckline both follow the real hem, not a field.
@@ -240,6 +243,7 @@ export function garmentShell(geometry, garment, ctx, o = {}) {
     const vw = (bones) => { let t = 0; for (const b of bones) { const k = boneIndex[b]; if (k !== undefined) t += v.s.get(k) || 0; } return t; };
     const off = garment.offset ? garment.offset(v.p, v.n, ctx, vw, edge[k]) : 0;
     pos[k * 3] = v.p.x + v.n.x * off; pos[k * 3 + 1] = v.p.y + v.n.y * off; pos[k * 3 + 2] = v.p.z + v.n.z * off;
+    if (garment.settle) { const q = new THREE.Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); garment.settle(q, ctx); pos[k * 3] = q.x; pos[k * 3 + 1] = q.y; pos[k * 3 + 2] = q.z; }
     { const c = garment.coords ? garment.coords(v.p, ctx, edge[k]) : [0, 0]; gaux[k * 3] = c[0]; gaux[k * 3 + 1] = c[1]; gaux[k * 3 + 2] = c[2] ?? 1; }
     let s = v.s;
     if (rb !== undefined) { const a = Math.max(0, Math.min(1, garment.rigid.amount(v.p, ctx))); if (a > 0) { s = new Map([...s].map(([b, w]) => [b, w * (1 - a)])); s.set(rb, (s.get(rb) || 0) + a); } }
@@ -258,6 +262,7 @@ export function garmentShell(geometry, garment, ctx, o = {}) {
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeVertexNormals(); // the shell's own smooth normals (it is welded)
   if (garment.flip) { for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; } g.computeVertexNormals(); }
+  if (garment.facing) { const nn = g.attributes.normal; for (let k = 0; k < n_; k++) gaux[k * 3 + 2] = nn.getZ(k); }
   g.userData.garment = garment.name || `slot${garment.slot}`;
   return g;
 }
@@ -409,8 +414,53 @@ export function bodyProfile(geometry, boneIndex, exclude = [], step = 0.02) {
   return { at, envelope };
 }
 
-/** Shells into one geometry (one draw): every attribute the first has, indices offset. */
-export function mergeShells(geos) {
+/**
+ * Shells that meet along a seam (a jersey and its sleeves are cut on the same edges, so their seam vertices coincide)
+ * get one averaged normal there, so the seam shades as one cloth instead of a crease. In place.
+ */
+export function shareSeamNormals(geo, eps = GEAR.weld) {
+  const P = geo.attributes.position, N = geo.attributes.normal; if (!N) return geo;
+  const groups = new Map(), key = (i) => `${Math.round(P.getX(i) / eps)},${Math.round(P.getY(i) / eps)},${Math.round(P.getZ(i) / eps)}`;
+  for (let i = 0; i < P.count; i++) { const k = key(i); const g = groups.get(k); if (g) g.push(i); else groups.set(k, [i]); }
+  for (const g of groups.values()) {
+    if (g.length < 2) continue; let x = 0, y = 0, z = 0;
+    for (const i of g) { x += N.getX(i); y += N.getY(i); z += N.getZ(i); }
+    const l = Math.hypot(x, y, z) || 1; for (const i of g) N.setXYZ(i, x / l, y / l, z / l);
+  }
+  N.needsUpdate = true; return geo;
+}
+
+/** Open-edge vertices of each shell in a merged geometry, by garment name. */
+function openVertices(out, geos) {
+  const res = new Map(); let io = 0; const I = out.index.array;
+  for (const g of geos) {
+    const n = g.index.count, edges = new Map();
+    for (let f = io; f < io + n; f += 3) for (const [a, b] of [[I[f], I[f + 1]], [I[f + 1], I[f + 2]], [I[f + 2], I[f]]]) { const k = a < b ? a * 4194304 + b : b * 4194304 + a; edges.set(k, (edges.get(k) || 0) + 1); }
+    const set = res.get(g.userData.garment) || new Set();
+    for (const [k, c] of edges) if (c === 1) { set.add(Math.floor(k / 4194304)); set.add(k % 4194304); }
+    res.set(g.userData.garment, set); io += n;
+  }
+  return res;
+}
+/** Sew shells' open edges together (see mergeShells o.seams): positions and the print anchor (gpos), in place. */
+export function sewSeams(out, geos, seams) {
+  const open = openVertices(out, geos), P = out.attributes.position, G = out.attributes.gpos;
+  for (const [a, b, tol] of seams) {
+    const A = [...(open.get(a) || [])], B = [...(open.get(b) || [])]; if (!A.length || !B.length) continue;
+    const near = (v, list) => { let best = tol, bj = -1; for (const j of list) { const d = Math.hypot(P.getX(v) - P.getX(j), P.getY(v) - P.getY(j), P.getZ(v) - P.getZ(j)); if (d < best) { best = d; bj = j; } } return bj; };
+    const target = new Map();
+    for (const [from, to] of [[A, B], [B, A]]) for (const v of from) { const j = near(v, to); if (j >= 0 && !target.has(v)) target.set(v, [(P.getX(v) + P.getX(j)) / 2, (P.getY(v) + P.getY(j)) / 2, (P.getZ(v) + P.getZ(j)) / 2]); }
+    for (const [v, t] of target) { P.setXYZ(v, ...t); if (G) G.setXYZ(v, ...t); }
+  }
+  P.needsUpdate = true; out.computeVertexNormals(); return out;
+}
+
+/**
+ * Shells into one geometry (one draw): every attribute the first has, indices offset. o.seams: [[garment, garment,
+ * tol (m)], ...] shells sewn together: each open-edge vertex of one within tol of the other's open edge moves to meet
+ * it halfway (a jersey and its sleeves, whose separately smoothed edges can drift apart), then seam normals are shared.
+ */
+export function mergeShells(geos, o = {}) {
   const out = new THREE.BufferGeometry(); const names = Object.keys(geos[0].attributes);
   let count = 0, icount = 0; for (const g of geos) { count += g.attributes.position.count; icount += g.index.count; }
   for (const nm of names) {
@@ -421,6 +471,8 @@ export function mergeShells(geos) {
   const idx = new (count > 65535 ? Uint32Array : Uint16Array)(icount); let base = 0, io = 0;
   for (const g of geos) { const a = g.index.array; for (let k = 0; k < a.length; k++) idx[io + k] = a[k] + base; io += a.length; base += g.attributes.position.count; }
   out.setIndex(new THREE.BufferAttribute(idx, 1));
+  if (o.seams?.length) sewSeams(out, geos, o.seams);
+  shareSeamNormals(out);
   out.userData.garments = geos.map((g) => g.userData.garment);
   out.computeBoundingBox(); out.computeBoundingSphere();
   return out;
@@ -444,11 +496,15 @@ export function coverBody(geometry, garments, ctx, o = {}) {
 const S = GEAR.maxSlots, B = GEAR.maxBands, PR = GEAR.maxPrints;
 /**
  * One material for a figure's whole outfit. o: { slots: [{ color, color2?, pattern?: 'none' | 'vstripes', patternScale?,
- * rough?, sheen? }], bands: [{ slot, from, to, color, axis?: 0 (along) | 1 (around) }], prints: [{ slot, frame:
+ * rough?, sheen? (0..1: a soft grazing-angle sheen, like synthetic knit), knit? (0..1: a fine mesh/knit texture in the
+ * shading), knitScale? (m, the knit's cell), twill? (0..1: prints on this slot are raised, sewn-on patches with a
+ * shadowed edge) }], bands: [{ slot, from, to, color, axis?: 0 (along) | 1 (around) }], prints: [{ slot, frame:
  * 'front' | 'back' | 'aux', at: [x, y], size: [w, h], cell: [u0, v0, u1, v1] }], atlas: Texture, palette: [colors] }.
  * Per-figure prints (numbers, names) go through setPrints(material, prints) on a clone; slot colours, bands and the
  * atlas are shared. front/back prints are placed on the skin point under the cloth (gpos: x across, y up, on the
- * +z or -z side); aux prints on the garment's own coordinates (gaux).
+ * +z or -z side); aux prints on the garment's own coordinates (gaux). A print with `facing` > 0 is drawn only where
+ * gaux.z (the garment's coords: the cloth's rest normal z for a front/back print) faces its way by at least that, so a
+ * number never smears round the side of a torso when an arm lifts the cloth there.
  */
 export function garmentMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: o.roughness ?? 0.78, metalness: 0, side: o.side ?? THREE.DoubleSide }); // the inside of a collar or cuff shows as cloth, never a hole
@@ -458,6 +514,7 @@ export function garmentMaterial(o = {}) {
     gC2: { value: Array.from({ length: S }, (_, i) => col(o.slots?.[i]?.color2 ?? o.slots?.[i]?.color)) },
     gPat: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4(o.slots?.[i]?.pattern === 'vstripes' ? 1 : 0, o.slots?.[i]?.patternScale ?? 0.05, o.slots?.[i]?.rough ?? o.roughness ?? 0.78, o.slots?.[i]?.sheen ?? 0)) },
     gBand: { value: Array.from({ length: S * B }, () => new THREE.Vector4(0, 0, -1, 0)) },
+    gFab: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4(o.slots?.[i]?.knit ?? 0, o.slots?.[i]?.knitScale ?? 0.004, o.slots?.[i]?.twill ?? 0, 0)) },
     gPal: { value: Array.from({ length: 8 }, (_, i) => col(o.palette?.[i])) },
     gPrint: { value: Array.from({ length: PR }, () => new THREE.Vector4(0, 0, 0, 0)) },
     gPrintCell: { value: Array.from({ length: PR }, () => new THREE.Vector4(0, 0, 0, 0)) },
@@ -472,13 +529,20 @@ export function garmentMaterial(o = {}) {
 attribute float gslot; attribute vec3 gaux; attribute vec3 gpos; varying float vSlot; varying vec3 vAux; varying vec3 vGpos;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSlot = gslot; vAux = gaux; vGpos = gpos;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec3 gC1[${S}]; uniform vec3 gC2[${S}]; uniform vec4 gPat[${S}]; uniform vec4 gBand[${S * B}]; uniform vec3 gPal[8];
+uniform vec3 gC1[${S}]; uniform vec3 gC2[${S}]; uniform vec4 gPat[${S}]; uniform vec4 gFab[${S}]; uniform vec4 gBand[${S * B}]; uniform vec3 gPal[8];
 uniform vec4 gPrint[${PR}]; uniform vec4 gPrintCell[${PR}]; uniform vec4 gPrintMeta[${PR}]; uniform sampler2D gAtlas;
-varying float vSlot; varying vec3 vAux; varying vec3 vGpos; float gRough;`)
+varying float vSlot; varying vec3 vAux; varying vec3 vGpos; float gRough; float gSheen; float gKnit;
+// a knit's cells in 3D (the rest position): a soft bump per cell, faded out where a cell is smaller than a pixel
+float gKnitAt(vec3 p, float cell) {
+  vec3 q = p / cell; float w = length(fwidth(q)); vec3 f = abs(fract(q) - 0.5);
+  float k = smoothstep(0.32, 0.18, max(max(f.x, f.y), f.z) - min(min(f.x, f.y), f.z) * 0.5);
+  return mix(k, 0.5, smoothstep(0.35, 0.9, w));
+}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
   {
-    int s = int(vSlot + 0.5); vec3 c = gC1[0]; vec4 pat = gPat[0]; vec3 c2 = gC2[0];
-    for (int i = 0; i < ${S}; i++) { if (i == s) { c = gC1[i]; c2 = gC2[i]; pat = gPat[i]; } }
+    int s = int(vSlot + 0.5); vec3 c = gC1[0]; vec4 pat = gPat[0]; vec3 c2 = gC2[0]; vec4 fab = gFab[0];
+    for (int i = 0; i < ${S}; i++) { if (i == s) { c = gC1[i]; c2 = gC2[i]; pat = gPat[i]; fab = gFab[i]; } }
+    float onPrint = 0.0;
     if (pat.x > 0.5) { float k = step(0.5, fract(vGpos.x / pat.y)); c = mix(c, c2, k); }
     for (int i = 0; i < ${S * B}; i++) {
       vec4 b = gBand[i]; if (b.z < 0.0 || int(b.w) / 2 != s) continue;
@@ -491,20 +555,41 @@ varying float vSlot; varying vec3 vAux; varying vec3 vGpos; float gRough;`)
     for (int i = 0; i < ${PR}; i++) {
       vec4 meta = gPrintMeta[i]; if (meta.x < 0.0 || int(meta.x + 0.5) != s) continue;
       vec4 pr = gPrint[i]; vec2 q;
-      if (meta.y < 0.5) { if (vGpos.z < meta.z + 0.05) continue; q = vec2(vGpos.x, vGpos.y); }
-      else if (meta.y < 1.5) { if (vGpos.z > meta.z - 0.05) continue; q = vec2(-vGpos.x, vGpos.y); }
+      float face = 1.0;
+      if (meta.y < 0.5) { if (meta.w > 0.0) face = smoothstep(meta.w - 0.15, meta.w + 0.1, vAux.z); else if (vGpos.z < meta.z + 0.05) continue; q = vec2(vGpos.x, vGpos.y); }
+      else if (meta.y < 1.5) { if (meta.w > 0.0) face = smoothstep(meta.w - 0.15, meta.w + 0.1, -vAux.z); else if (vGpos.z > meta.z - 0.05) continue; q = vec2(-vGpos.x, vGpos.y); }
       else { if (vAux.z <= 0.0) continue; q = vAux.xy; }
+      if (face <= 0.0) continue;
       vec2 t = (q - pr.xy) / pr.zw + 0.5;
-      if (t.x < 0.0 || t.x > 1.0 || t.y < 0.0 || t.y > 1.0) continue;
-      vec4 cell = gPrintCell[i]; vec4 tx = texture2D(gAtlas, vec2(mix(cell.x, cell.z, t.x), mix(cell.y, cell.w, t.y)));
-      c = mix(c, tx.rgb, tx.a);
+      // a sewn-on patch throws a thin shadow below and to the side of it (light from above): sample the glyph offset
+      vec2 sh = vec2(-0.006, 0.01) / pr.zw * fab.z;
+      if ((t.x < 0.0 || t.x > 1.0 || t.y < 0.0 || t.y > 1.0) && (t.x + sh.x < 0.0 || t.x + sh.x > 1.0 || t.y + sh.y < 0.0 || t.y + sh.y > 1.0)) continue;
+      vec4 cell = gPrintCell[i];
+      vec2 tc = clamp(t, 0.0, 1.0), ts = clamp(t + sh, 0.0, 1.0);
+      vec4 tx = texture2D(gAtlas, vec2(mix(cell.x, cell.z, tc.x), mix(cell.y, cell.w, tc.y)));
+      // only inside the cell, a texel off its border (linear filtering would pull in the neighbouring cell)
+      vec2 ins = step(vec2(0.012), t) * step(t, vec2(0.988)), insS = step(vec2(0.012), t + sh) * step(t + sh, vec2(0.988));
+      float a = tx.a * face * ins.x * ins.y;
+      float as_ = texture2D(gAtlas, vec2(mix(cell.x, cell.z, ts.x), mix(cell.y, cell.w, ts.y))).a * face * insS.x * insS.y;
+      c *= 1.0 - 0.45 * fab.z * max(0.0, as_ - a);            // the shadow next to the patch
+      c = mix(c, tx.rgb * (1.0 + 0.12 * fab.z * max(0.0, a - as_)), a); // the patch, its lit edge a touch brighter
+      onPrint = max(onPrint, a);
     }
+    // knit: a fine texture in the colour and roughness (twill patches are smooth)
+    float kn = fab.x > 0.0 ? (gKnitAt(vGpos, fab.y) - 0.5) * fab.x * (1.0 - onPrint) : 0.0;
+    c *= 1.0 + 0.16 * kn;
     if (!gl_FrontFacing) c *= 0.3;
-    diffuseColor.rgb *= c; gRough = pat.z;
+    diffuseColor.rgb *= c; gRough = clamp(pat.z + 0.18 * kn - 0.12 * onPrint * fab.z, 0.05, 1.0); gSheen = pat.w * (1.0 - onPrint * 0.6); gKnit = kn;
   }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
+      // sheen: synthetic jersey knit catches light at grazing angles (a cheap fresnel term on the lit colour)
+      .replace('#include <opaque_fragment>', `{
+    float nv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+    outgoingLight += gSheen * pow(1.0 - nv, 3.0) * (0.35 * diffuseColor.rgb + 0.06) * (1.0 + 2.0 * gKnit);
+  }
+#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'gear-outfit-1';
+  m.customProgramCacheKey = () => 'gear-outfit-2';
   return m;
 }
 /** Bands: [{ slot, from, to, color (palette index), axis: 0 along gaux.y | 1 around gaux.x }]. */
@@ -517,7 +602,7 @@ export function setBands(m, bands) {
   }
   return m;
 }
-/** Prints: [{ slot, frame: 'front' | 'back' | 'aux', at: [x, y], size: [w, h], cell: [u0, v0, u1, v1], z? }]. */
+/** Prints: [{ slot, frame: 'front' | 'back' | 'aux', at: [x, y], size: [w, h], cell: [u0, v0, u1, v1], z?, facing? }]. */
 export function setPrints(m, prints) {
   const u = m.userData.gear; if (prints.length > PR) throw new Error(`${prints.length} prints; an outfit holds ${PR}`);
   for (let i = 0; i < PR; i++) {
@@ -525,7 +610,7 @@ export function setPrints(m, prints) {
     if (!p) { u.gPrintMeta.value[i].set(-1, 0, 0, 0); continue; }
     u.gPrint.value[i].set(p.at[0], p.at[1], p.size[0], p.size[1]);
     u.gPrintCell.value[i].set(...p.cell);
-    u.gPrintMeta.value[i].set(p.slot, { front: 0, back: 1, aux: 2 }[p.frame] ?? 2, p.z ?? 0, 0);
+    u.gPrintMeta.value[i].set(p.slot, { front: 0, back: 1, aux: 2 }[p.frame] ?? 2, p.z ?? 0, p.facing ?? 0);
   }
   return m;
 }

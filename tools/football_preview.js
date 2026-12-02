@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
+import { createBroadcast } from '../src/broadcast.js';
 import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS } from '../kits/football/index.js';
 
 const Q = new URLSearchParams(location.search);
@@ -41,7 +42,8 @@ const turf = (() => {
   x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillRect(0, 250, 512, 10);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: turf, roughness: 0.95 }));
+const groundSize = Q.get('bcast') ? 160 : 40; if (Q.get('bcast')) turf.repeat.set(24, 24);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(groundSize, groundSize), new THREE.MeshStandardMaterial({ map: turf, roughness: 0.95 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 200);
@@ -101,6 +103,19 @@ if (view === 'one') {
   def.forEach((p, k) => add({ type: POSITION_BODY[p], number: 20 + k, name: NAMES[(k + 3) % NAMES.length], skin: ['dark', 'light', 'medium'][k % 3], uniform: 'away', names: NAMES }, (k - 5) * 1.6, -1.2 - (p === 'S' ? 9 : p === 'CB' ? 5 : p === 'LB' ? 4 : 0), 0));
   for (let k = 0; k < 7; k++) add({ type: 'official', number: null, skin: ['medium', 'light', 'dark'][k % 3], uniform: 'official' }, -12 + k * 4, 14, Math.PI);
   dist = Number(Q.get('dist') ?? 26); pitch = Number(Q.get('pitch') ?? 0.35);
+  // &bcast=auto|behind|sideline|endzone: the line in its stances, framed by the broadcast rig (src/broadcast.js)
+  if (Q.get('bcast')) {
+    const pos = [...off, ...def];
+    figs.slice(0, 22).forEach((f, k) => {
+      const p = pos[k], line = ['C', 'G', 'T', 'DT', 'DE'].includes(p);
+      f.root.position.z = k < 11 ? (p === 'QB' ? 5 : p === 'RB' ? 7 : line || p === 'TE' ? 1.0 : 1.4) : -(p === 'S' ? 11 : p === 'CB' ? 6 : p === 'LB' ? 4.5 : 1.0);
+      if (p.startsWith('WR')) f.root.position.x *= 1.9;
+      animate(f, line ? 'stance3' : p === 'QB' || p === 'RB' ? 'idle' : 'stance2', { heading: f.root.rotation.y });
+    });
+    const cam = createBroadcast({ variant: Q.get('bcast') }), keep = figs.slice(0, 22).map((f) => ({ x: f.root.position.x, y: 1, z: f.root.position.z }));
+    let shot; for (let k = 0; k < 2; k++) shot = cam.update({ focus: { x: 0, z: 2 }, keep, zoom: Number(Q.get('zoom') ?? 0.6), dir: -1, aspect: innerWidth / innerHeight }, 1 / 30);
+    window.__shot = shot;
+  }
 }
 place();
 let frames = 0, last = performance.now();
@@ -119,7 +134,7 @@ if (freeze != null) { for (let t = 0; t < freeze; t += 1 / 30) step(Math.min(1 /
 function frame() {
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (freeze == null) step(dt);
-  place();
+  if (window.__shot) { const s = window.__shot; camera.position.set(s.pos.x, s.pos.y, s.pos.z); camera.lookAt(s.look.x, s.look.y, s.look.z); camera.fov = s.fov; camera.far = 400; camera.updateProjectionMatrix(); } else place();
   if (Q.get('level') == null) for (const f of figs) f.update(camera.position);
   renderer.render(scene, camera);
   if (frames++ % 30 === 0) {

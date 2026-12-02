@@ -417,7 +417,7 @@ python3 -m http.server 8000     # from the repo root (ES modules don't load from
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
 # open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
-# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions, &type=lineman, &uniform=away, &cam=back, &action=throw)
+# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions, &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind)
 ```
 
 ## Deployed

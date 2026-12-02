@@ -274,6 +274,70 @@ def yaw_of(R):
     f = R @ np.array([0, 0, 1.]); return math.atan2(f[0], f[2])
 MOVING = ('walk', 'run')
 
+def _ss(a, b, x):
+    if b <= a: return 1.0 if x >= b else 0.0
+    t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+def _env(at, t):
+    """0..1: in over at[0]..at[1], held, out over at[2]..at[3] (two numbers: in and hold to the end)."""
+    if len(at) == 2: return _ss(at[0], at[1], t)
+    return _ss(at[0], at[1], t) * (1 - _ss(at[2], at[3], t))
+def _leg_ik(fr, side, target):
+    """Two-bone IK on a posed frame (dict bone -> (head, world rotation)): the foot joint to target, the knee in its plane."""
+    U, K, Fo, T = side + 'UpLeg', side + 'Leg', side + 'Foot', side + 'ToeBase'
+    restR = {k: np.array(REST[k].translation) for k in (U, K, Fo)}
+    l1 = np.linalg.norm(restR[K] - restR[U]); l2 = np.linalg.norm(restR[Fo] - restR[K])
+    Hh = fr[U][0]; Kp = fr[K][0]; Tg = np.array(target, float)
+    d = min(np.linalg.norm(Tg - Hh), l1 + l2 - 1e-4); axis = (Tg - Hh) / max(1e-6, np.linalg.norm(Tg - Hh))
+    pole = Kp - Hh; pole = pole - (pole @ axis) * axis
+    if np.linalg.norm(pole) < 1e-6: pole = np.array([0, -1.0, 0]) - axis * axis[1] * -1
+    pole /= max(1e-6, np.linalg.norm(pole))
+    x = (l1 * l1 - l2 * l2 + d * d) / (2 * d); y = math.sqrt(max(0.0, l1 * l1 - x * x))
+    Kn = Hh + axis * x + pole * y; Tn = Hh + axis * d
+    r1 = minarc(Kp - Hh, Kn - Hh); r2 = minarc(r1 @ (fr[Fo][0] - Kp), Tn - Kn)
+    keepF = fr[Fo][1]; toe_off = fr[T][0] - fr[Fo][0]
+    fr[U] = (Hh, r1 @ fr[U][1]); fr[K] = (Kn, r2 @ r1 @ fr[K][1]); fr[Fo] = (Tn, keepF); fr[T] = (Tn + toe_off, fr[T][1])
+def _subtree(n):
+    """n and every bone under it, parents first (`order` lists parents first)."""
+    kids = {n}
+    for c in order:
+        if bones[c]['parent'] in kids: kids.add(c)
+    return [c for c in order if c in kids]
+def _rotate_subtree(fr, bone, R):
+    piv = fr[bone][0]
+    for c in _subtree(bone):
+        h, D = fr[c]; fr[c] = (piv + R @ (h - piv), R @ D)
+def _axis_rot(axis, deg):
+    a = np.array(axis, float); a /= np.linalg.norm(a); th = math.radians(deg)
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]]); return np.eye(3) + math.sin(th) * K + (1 - math.cos(th)) * K @ K
+FWD, UP, LEFT = np.array([0, -1.0, 0]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0])
+def _apply_layer(frames, L, fps):
+    kind = L['kind']
+    for f, fr in enumerate(frames):
+        t = f / fps
+        feet = {s: fr[s + 'Foot'][0].copy() for s in ('Left', 'Right')}
+        if kind == 'step':
+            s = L['foot']; t0, t1 = L['at']; k = _ss(t0, t1, t)
+            h0, h1, hf, hd = L.get('hips', [t0, t1, 0.0, 0.0]); kh = _ss(h0, h1, t)
+            shift = FWD * hf * kh - UP * hd * kh
+            for n in fr: fr[n] = (fr[n][0] + shift, fr[n][1])
+            lift = L.get('lift', 0.06) * math.sin(math.pi * k) if 0 < k < 1 else 0.0
+            tgt = {x: feet[x] for x in feet}
+            tgt[s] = feet[s] + FWD * L.get('forward', 0.3) * k + LEFT * (1 if s == 'Left' else -1) * L.get('out', 0.0) * k + UP * lift
+            for x in ('Left', 'Right'): _leg_ik(fr, x, tgt[x])
+        elif kind == 'lower':
+            k = _env(L['at'], t)
+            shift = -UP * L.get('down', 0.0) * k + FWD * L.get('forward', 0.0) * k
+            for n in fr: fr[n] = (fr[n][0] + shift, fr[n][1])
+            sp = L.get('spread', 0.0) * k
+            for x in ('Left', 'Right'): _leg_ik(fr, x, feet[x] + LEFT * (1 if x == 'Left' else -1) * sp)
+        elif kind in ('lean', 'twist', 'bend'):
+            k = _env(L['at'], t)
+            if k <= 0: continue
+            axis = {'lean': LEFT, 'twist': UP}.get(kind, L.get('axis'))  # lean: +deg pitches the trunk forward; twist: +deg turns it to the left
+            _rotate_subtree(fr, L.get('bone', 'LowerBack'), _axis_rot(axis, L['deg'] * k))
+            if L.get('plant', kind == 'lean') and L.get('bone', 'LowerBack') == 'Hips':
+                for x in ('Left', 'Right'): _leg_ik(fr, x, feet[x])
+
 def prepare(clip):
     """-> bv, local rotations, root (in place or kept), fps, ground speed (m/s in BVH units/s), (a, b) source frames."""
     bv = BVH(os.path.join(spec['mocap'], clip['file']))
@@ -377,8 +441,13 @@ def apply_action(name, bv, Ls, rs, lock_speed=0.0, clip=None, lock_dir=None):
             ls = np.convolve(np.concatenate([ls[:2][::-1], ls, ls[-2:][::-1]]), np.ones(5) / 5, 'valid')
         elif g == 'first':
             ls = np.full(len(frames), max(rest[k] - frames[0][k][0][2] for k in rest))
-        else:  # 'lowest': the lowest point over the whole clip touches the ground (a jump leaves it, a fall lies on it)
-            ls = np.full(len(frames), max(max(rest[k] - fr[k][0][2] for k in rest) for fr in frames))
+        else:  # 'lowest' ('any': per frame): the lowest point over the whole clip touches the ground (a jump leaves it, a fall lies on it);
+            # lying down, the trunk, head or hands touch first (a joint sits about `flesh` inside the skin), not the feet
+            flesh = clip.get('flesh', 0.09)
+            low = lambda fr: max(max(rest[k] - fr[k][0][2] for k in rest), max(flesh - fr[n][0][2] for n in fr if n not in rest))
+            ls = np.full(len(frames), max(low(fr) for fr in frames))
+            if g == 'any':  # every frame on the ground by its lowest point (a capture whose floor drops, as a fall onto a mat)
+                ls = np.array([low(fr) for fr in frames]); ls = np.convolve(np.concatenate([ls[:3][::-1], ls, ls[-3:][::-1]]), np.ones(7) / 7, 'valid')
         for fr, l in zip(frames, ls):
             for n in fr: fr[n] = (fr[n][0] + np.array([0, 0, l]), fr[n][1])
     else:
@@ -391,6 +460,16 @@ def apply_action(name, bv, Ls, rs, lock_speed=0.0, clip=None, lock_dir=None):
         lifts = np.convolve(np.concatenate([lifts[-2:], lifts, lifts[:2]]), np.ones(5) / 5, 'valid')
         for fr, l in zip(frames, lifts):
             for n in fr: fr[n] = (fr[n][0] + np.array([0, 0, l]), fr[n][1])
+    # pose layers on a one-shot (`layers`, applied in order): what a stand-in clip lacks, keyed in seconds of the clip.
+    #   step:  { foot, at: [t0, t1], forward, out, lift, hips: [t0, t1, forward, down] } a stride (the QB's step into a
+    #          throw): the foot travels forward and lands, the hips follow, the other foot stays planted (leg IK)
+    #   lower: { at: [t0, t1, t2, t3], down, forward, spread } sink the hips (a stance's or a block's base): legs bend
+    #          by IK, feet stay put; ramps in over t0..t1, holds, out over t2..t3
+    #   lean:  { at: [t0, t1, t2, t3], deg, bone } pitch the trunk forward about the hips (head over the knees)
+    #   twist: { at: [...], deg, bone } yaw a bone (shoulders closed to the target before a throw)
+    #   bend:  { at: [...], bone, axis: [x, y, z] (Blender space), deg } any extra rotation of one bone and its children
+    for L_ in clip.get('layers', []):
+        _apply_layer(frames, L_, 30.0)
     # foot locking (world_builder): a planted foot moves at exactly the clip's ground speed, along its travel direction
     if lock_speed and lock_speed > 0:
         back = lock_dir if lock_dir is not None else np.array([0, 1.0, 0])

@@ -10,7 +10,10 @@ export const MOTION_POINTS = {
   tuck: [0.09, 1.08, 0.17],          // the ball tucked: left hand at the belly, forearm across
   handoff: [-0.05, 1.05, 0.42],      // the QB's right hand meets the runner's belly
   catchHigh: [0, 2.15, 0.35], catchChest: [0, 1.4, 0.45], catchLow: [0, 0.75, 0.5],
-  ground3: [-0.24, 0.02, 0.48],      // three-point stance: the right hand down on the turf
+  ground3: [-0.24, 0.09, 0.5],       // three-point stance: the right wrist just over the turf (knuckles down)
+  punch: [0, 1.28, 0.42],            // pass block: both hands up at the chest, punching out
+  drive: [0, 1.15, 0.5],             // run block: hands on the defender's chest, lower
+  cocked: [-0.22, 1.62, -0.14],       // the throw's cock: the ball (right hand) up by the ear, behind the helmet
 };
 
 export const FOOTBALL_ACTIONS = {
@@ -29,14 +32,14 @@ export const FOOTBALL_ACTIONS = {
   cut: { clip: 'cut', once: true, next: 'run', fade: 0.12 },
   juke: { clip: 'juke', once: true, next: 'run', fade: 0.12 },
   spin: { clip: 'spin', once: true, next: 'run', fade: 0.12, turn: false },
-  throw: { clip: 'throw', once: true, next: 'idle', fade: 0.15, events: { release: 0.52 } },
+  throw: { clip: 'throw', once: true, next: 'idle', fade: 0.15, events: { release: 0.57 }, ik: { hand: 'right', at: MOTION_POINTS.cocked, from: 0.22, to: 0.38, until: 0.47, out: 0.06 } },
   handoff: { clip: 'idle', fade: 0.2, ik: { hand: 'right', at: 'target', from: 0, to: 0.08 } },
   catch: { clip: 'catch', once: true, next: 'idle', fade: 0.12, ik: { hand: 'both', at: 'target', from: 0.15, to: 0.42, until: 0.62 }, events: { secure: 0.5 } },
   catch_high: { clip: 'catch', once: true, next: 'idle', fade: 0.12, ik: { hand: 'both', at: MOTION_POINTS.catchHigh, from: 0.1, to: 0.42, until: 0.62 } },
   catch_low: { clip: 'catch_low', once: true, next: 'idle', fade: 0.12, ik: { hand: 'both', at: MOTION_POINTS.catchLow, from: 0.1, to: 0.42, until: 0.62 } },
-  block: { blend: ['block'], fade: 0.2, idleRate: 0.6 },
-  block_engage: { clip: 'block', fade: 0.12, rate: 1.4 },
-  block_drive: { blend: ['drive', 'block'], fade: 0.2 },
+  block: { blend: ['block'], fade: 0.2, idleRate: 0.6, ik: { hand: 'both', at: MOTION_POINTS.punch, width: 0.13 } },
+  block_engage: { clip: 'block', fade: 0.12, rate: 1.4, ik: { hand: 'both', at: MOTION_POINTS.punch, width: 0.13 } },
+  block_drive: { blend: ['drive', 'block'], fade: 0.2, ik: { hand: 'both', at: MOTION_POINTS.drive, width: 0.14 } },
   pass_rush: { blend: ['jog', 'sprint'], upper: 'block_engage', fade: 0.2 },
   tackle_wrap: { blend: ['jog', 'sprint'], upper: 'catch_low', fade: 0.12 },
   tackle_dive: { clip: 'dive', once: true, next: 'down', fade: 0.1, turn: false },

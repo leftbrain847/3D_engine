@@ -48,7 +48,20 @@ TARGETS = [f'{p}-{s}' for p in PAIRS for s in ('incr', 'decr')]
 # (120 fps). Kinds: 'idle' (a loop in place), 'walk' / 'run' (a loop that travels: foot-locked, a ground speed), 'once'
 # (played once; the controller holds its last frame). `turn` faces the body away from its travel (a backpedal: 180).
 F = lambda s: int(round(s * 120))
-LOOP = {'blend': 0.2}
+# pose layers (seconds of the clip; build_player.py _apply_layer): what turns a stand-in capture into football
+STANCE3 = [{'kind': 'lean', 'at': [0.0, 0.4], 'deg': 50, 'bone': 'LowerBack'},
+           {'kind': 'lower', 'at': [0.1, 0.4], 'down': 0.06, 'forward': 0.02, 'spread': 0.06},
+           {'kind': 'bend', 'bone': 'Neck', 'axis': [1, 0, 0], 'deg': -50, 'at': [0.1, 0.4]}]
+STANCE2 = [{'kind': 'lean', 'at': [0.0, 0.25], 'deg': 12, 'bone': 'LowerBack'},
+           {'kind': 'lower', 'at': [0.0, 0.25], 'forward': -0.03, 'spread': 0.04},
+           {'kind': 'bend', 'bone': 'Neck', 'axis': [1, 0, 0], 'deg': -22, 'at': [0.05, 0.25]}]
+# the throw: a stride with the front (left) foot, the trunk over it at release instead of the capture's lean back
+THROW = [{'kind': 'step', 'foot': 'Left', 'at': [0.5, 1.0], 'forward': 0.32, 'out': 0.02, 'lift': 0.07, 'hips': [0.55, 1.35, 0.17, 0.03]},
+         {'kind': 'lean', 'at': [0.55, 1.1, 1.7, 2.1], 'deg': 22, 'bone': 'LowerBack'},
+         {'kind': 'bend', 'bone': 'Neck', 'axis': [1, 0, 0], 'deg': 12, 'at': [0.6, 1.1, 1.6, 2.0]}]
+# blocks (from pushing a heavy box): a lineman's trunk is far more upright, head up; the hands come up by IK (motions.js)
+BLOCK = [{'kind': 'lean', 'at': [0, 0], 'deg': -30, 'bone': 'LowerBack'}, {'kind': 'bend', 'bone': 'Neck', 'axis': [1, 0, 0], 'deg': -18, 'at': [0, 0]}]
+DRIVE = [{'kind': 'lean', 'at': [0, 0], 'deg': -22, 'bone': 'LowerBack'}, {'kind': 'bend', 'bone': 'Neck', 'axis': [1, 0, 0], 'deg': -25, 'at': [0, 0]}]
 CLIPS = {
     'idle': {'file': '111/111_28.bvh', 'kind': 'idle', 'period': [3.0, 7.0], 'blend': 0.6},
     'walk': {'file': '035/35_03.bvh', 'kind': 'walk', 'period': [0.9, 1.4], 'blend': 0.2},
@@ -57,17 +70,21 @@ CLIPS = {
     'backpedal': {'file': '136/136_03.bvh', 'kind': 'walk', 'range': [F(2.0), F(9.5)], 'period': [0.8, 1.6], 'blend': 0.2, 'turn': 180, 'min_pace': 0.3, 'straight': 0.15},
     'shuffle_right': {'file': '078/78_30.bvh', 'kind': 'walk', 'range': [F(2.4), F(3.9)], 'period': [0.35, 0.8], 'blend': 0.1, 'turn': -90, 'min_pace': 0.5, 'straight': 0.2},
     'shuffle_left': {'file': '078/78_30.bvh', 'kind': 'walk', 'range': [F(4.0), F(5.5)], 'period': [0.35, 0.8], 'blend': 0.1, 'turn': 90, 'min_pace': 0.5, 'straight': 0.2},
-    'stance2': {'file': '069/69_70.bvh', 'kind': 'once', 'range': [F(2.2), F(2.6)]},
-    'stance3': {'file': '069/69_70.bvh', 'kind': 'once', 'range': [F(2.2), F(2.72)]},
+    # stances: a squat with pose layers (build_player.py `layers`): hips lowered and set back, a flat back, the head up
+    'stance2': {'file': '069/69_70.bvh', 'kind': 'once', 'range': [F(2.2), F(2.45)], 'layers': STANCE2},
+    'stance3': {'file': '069/69_70.bvh', 'kind': 'once', 'range': [F(2.2), F(2.62)], 'layers': STANCE3},
     'cut': {'file': '078/78_15.bvh', 'kind': 'once'},
     'juke': {'file': '078/78_20.bvh', 'kind': 'once'},
     'spin': {'file': '078/78_13.bvh', 'kind': 'once'},
-    'throw': {'file': '033/33_01.bvh', 'kind': 'once', 'range': [F(3.64), F(5.34)]},
+    # a real overhand football throw (ball at the chest, cocked by the ear, off hand at the target, release, follow-
+    # through), with a stride into it the capture doesn't have
+    'throw': {'file': '079/79_91.bvh', 'kind': 'once', 'range': [F(0.85), F(3.0)], 'layers': THROW},
     'catch': {'file': '143/143_22.bvh', 'kind': 'once', 'range': [F(3.9), F(5.1)]},
     'catch_low': {'file': '143/143_20.bvh', 'kind': 'once', 'range': [F(0.4), F(1.6)]},
-    'block': {'file': '081/81_06.bvh', 'kind': 'walk', 'range': [F(3.8), F(9.6)], 'period': [1.0, 3.0], 'blend': 0.4, 'min_pace': 0.05, 'straight': 0.4},
-    'drive': {'file': '082/82_06.bvh', 'kind': 'walk', 'range': [F(1.8), F(8.0)], 'period': [0.8, 2.0], 'blend': 0.3, 'min_pace': 0.15, 'straight': 0.3},
-    'dive': {'file': '090/90_16.bvh', 'kind': 'once', 'range': [F(2.3), F(4.6)], 'ground': 'lowest'},
+    'block': {'file': '081/81_06.bvh', 'kind': 'walk', 'range': [F(3.8), F(9.6)], 'period': [1.0, 3.0], 'blend': 0.4, 'min_pace': 0.05, 'straight': 0.4, 'layers': BLOCK},
+    'drive': {'file': '082/82_06.bvh', 'kind': 'walk', 'range': [F(1.8), F(8.0)], 'period': [0.8, 2.0], 'blend': 0.3, 'min_pace': 0.15, 'straight': 0.3, 'layers': DRIVE},
+    # the dive starts as the body tips forward (the capture's stand before it falls is cut)
+    'dive': {'file': '090/90_16.bvh', 'kind': 'once', 'range': [F(2.85), F(4.6)], 'ground': 'any'},
     'fall': {'file': '085/85_15.bvh', 'kind': 'once', 'range': [F(1.9), F(3.6)], 'ground': 'lowest'},
     'getup': {'file': '140/140_01.bvh', 'kind': 'once', 'range': [F(1.8), F(4.6)], 'ground': 'lowest'},
     'getup_back': {'file': '140/140_08.bvh', 'kind': 'once', 'range': [F(2.3), F(5.7)], 'ground': 'lowest'},

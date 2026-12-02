@@ -140,7 +140,7 @@ export function createMotion(figure, lib, o = {}) {
     const sides = ik.hand === 'both' ? ['left', 'right'] : [ik.hand];
     for (const s of sides) {
       const [u, l, e] = MOTION_RIG.arms[s].map((n) => bones[n]); if (!u || !l || !e) continue;
-      const at = new THREE.Vector3(...ik.at); if (ik.hand === 'both') at.x += s === 'left' ? 0.09 : -0.09; // two hands round a ball
+      const at = new THREE.Vector3(...ik.at); if (ik.hand === 'both') at.x += (s === 'left' ? 1 : -1) * (ik.width ?? 0.09); // two hands round a ball (or on a chest)
       root.localToWorld(at);
       const po = MOTION_RIG.pole[s], pole = u.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...po).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())));
       twoBoneIK(u, l, e, at, pole, ik.weight);

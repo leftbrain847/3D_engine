@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.11.0 (2026-12-02)
+
+Football players toward broadcast realism: bodies by position, a tight jersey over pads, numbers that hold, a real
+throw, football stances and blocks, sharper skin up close.
+
+- **Bodies** (`kits/football/bodies.js`): position builds without a soft belly (lineman ~1.97 m and thick, LB/TE, back,
+  receiver, QB ~1.92 m and athletic, kicker); belly at or below zero for every player.
+- **Fit** (`kits/football/outfit.js`): below the pad plates the jersey falls back onto the body within `pads.fall`
+  (no tent to the hem), spans hollows (`settle`: no navel, no dip at the small of the back), tighter sleeves past the
+  pad caps (`capEnd`), a higher neckline, slimmer thigh pads. The pad plates ride the chest bone inboard of the
+  shoulders (`rideInboard`), so a raised arm no longer drags the back number.
+- **Gear mechanisms** (`src/gear.js`): `garment.settle` (move finished cloth points), `garment.facing` (gaux.z is the
+  cloth's facing) with a print `facing` threshold (front and back numbers stay on their side), `sewSeams` and
+  `shareSeamNormals` in `mergeShells` (jersey and sleeves meet without a slit or a crease), fabric per slot (`knit`,
+  `sheen`, `twill`: a fine knit, a grazing sheen, raised tackle-twill numbers with a shadowed edge).
+- **Skin** (`src/figures.js` `skinMaterial`): an unsharp mask at the texture's texel and procedural pores up close,
+  fading out with distance (no cost far away).
+- **Motion**: the throw is now CMU 79_91 (a real overhand football throw) with a baked stride into it and the trunk
+  over the front foot; IK cocks the ball by the ear. Pose layers in the pipeline (`build_player.py` `layers`: step,
+  lower, lean, twist, bend) give the three-point and two-point stances a flat back and the head up, and blocks an
+  upright trunk; block, engage and drive keep both hands up at the chest by IK. The dive starts as the body tips and
+  is grounded each frame. Loops and blends now reach (IK) all the time; `ik.out` and `ik.width`.
+- **Preview**: `tools/football_preview.html?view=field&bcast=behind` frames the 22 in their stances with the broadcast
+  camera (`src/broadcast.js`).
+
 ## 0.10.0 (2026-12-02)
 
 Football motion: a motion set from CMU motion capture and a controller a game drives from its sim each frame.

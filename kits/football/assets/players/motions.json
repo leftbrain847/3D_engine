@@ -120,14 +120,14 @@
    "turn": 90
   },
   "stance2": {
-   "frames": 12,
+   "frames": 8,
    "fps": 30.000120000480003,
    "speed": 0.0,
    "loop": false,
    "src": "069/69_70.bvh",
    "range": [
     264,
-    312
+    294
    ],
    "travel": [
     0,
@@ -137,14 +137,14 @@
    "turn": 0.0
   },
   "stance3": {
-   "frames": 16,
+   "frames": 13,
    "fps": 30.000120000480003,
    "speed": 0.0,
    "loop": false,
    "src": "069/69_70.bvh",
    "range": [
     264,
-    326
+    314
    ],
    "travel": [
     0,
@@ -205,14 +205,14 @@
    "turn": 0.0
   },
   "throw": {
-   "frames": 51,
+   "frames": 65,
    "fps": 30.000120000480003,
    "speed": 0.0,
    "loop": false,
-   "src": "033/33_01.bvh",
+   "src": "079/79_91.bvh",
    "range": [
-    437,
-    641
+    102,
+    360
    ],
    "travel": [
     0,
@@ -290,13 +290,13 @@
    "turn": 0.0
   },
   "dive": {
-   "frames": 69,
+   "frames": 53,
    "fps": 30.000120000480003,
    "speed": 0.0,
    "loop": false,
    "src": "090/90_16.bvh",
    "range": [
-    276,
+    342,
     552
    ],
    "travel": [

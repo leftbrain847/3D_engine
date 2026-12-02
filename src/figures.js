@@ -26,7 +26,13 @@ export const FIGURES = {
   pieceDetail: ['near', 'far', 'far'],
   /** Eyes only at the nearest level. */
   eyesUpTo: 0,
-  skin: { roughness: 0.52, normalScale: 0.6 },
+  /**
+   * Skin shading. The skin textures are small (phone memory), so up close the shader adds what they lack: `sharpen`
+   * (an unsharp mask of the colour at the texture's own texel, `texel` px), `pores` (a fine procedural bump at
+   * `poreScale` cells across the texture, faded out where a cell is smaller than a pixel) and `poreRough` (pores are a
+   * touch rougher). All of it fades with distance on its own, so far figures cost the same.
+   */
+  skin: { roughness: 0.52, normalScale: 0.6, sharpen: 0.45, texel: 512, pores: 0.4, poreScale: 1400, poreRough: 0.08 },
   eye: { iris: '#4a3324', sclera: '#e9e4dc', size: 128 },
   /** Bones left out of the body's torso profile (gear.js bodyProfile): the arms. */
   limbs: ['LeftArm', 'LeftForeArm', 'LeftHand', 'LThumb', 'LeftFingerBase', 'LeftHandFinger1', 'RightArm', 'RightForeArm', 'RightHand', 'RThumb', 'RightFingerBase', 'RightHandFinger1'],
@@ -139,7 +145,7 @@ export function gearFor(assets, spec, outfit) {
     // the garments see the body's own extent by height (arms left out), measured on the full mesh
     const ctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex) };
     const shells = outfit.garments.map((gm) => (gm.loft ? loftShell(geo, gm, ctx, { boneIndex }) : garmentShell(geo, gm, ctx, { boneIndex, weld }))).filter((s) => s.index.count);
-    g[n] = { gear: mergeShells(shells), bodyIndex: coverBody(geo, outfit.garments, ctx, { boneIndex }) };
+    g[n] = { gear: mergeShells(shells, { seams: outfit.seams }), bodyIndex: coverBody(geo, outfit.garments, ctx, { boneIndex }) };
   }
   g.fit = headFit(body.geos.body || Object.values(body.geos)[0], assets.skeleton);
   assets.cache.set(key, g); return g;
@@ -152,6 +158,43 @@ function eyeTexture() {
   x.fillStyle = g; x.beginPath(); x.arc(h, h, h * 0.5, 0, Math.PI * 2); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+/** The skin material: MeshStandardMaterial with the close-up detail FIGURES.skin describes (sharpened colour, pores). */
+export function skinMaterial(map, normalMap, S = FIGURES.skin) {
+  const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(S.normalScale, S.normalScale), roughness: S.roughness });
+  if (!map) return m;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.skDetail = { value: new THREE.Vector4(S.sharpen, 1 / S.texel, S.pores, S.poreScale) };
+    sh.uniforms.skPoreRough = { value: S.poreRough };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform vec4 skDetail; uniform float skPoreRough; float skPore;
+float skHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float skNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(skHash(i), skHash(i + vec2(1, 0)), f.x), mix(skHash(i + vec2(0, 1)), skHash(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    // up close: an unsharp mask at the texture's texel (fades out once a texel is smaller than a pixel)
+    vec2 px = vec2(skDetail.y); float near = 1.0 - smoothstep(0.6, 1.6, length(fwidth(vMapUv)) / px.x);
+    if (near > 0.0) {
+      vec3 b = (texture2D(map, vMapUv + vec2(px.x, 0)).rgb + texture2D(map, vMapUv - vec2(px.x, 0)).rgb + texture2D(map, vMapUv + vec2(0, px.y)).rgb + texture2D(map, vMapUv - vec2(0, px.y)).rgb) * 0.25;
+      diffuseColor.rgb = max(diffuseColor.rgb + (diffuseColor.rgb - b) * skDetail.x * near, 0.0);
+    }
+    vec2 q = vMapUv * skDetail.w; float fade = 1.0 - smoothstep(0.35, 0.8, length(fwidth(q)));
+    skPore = fade > 0.0 ? (skNoise(q) * 0.65 + skNoise(q * 2.7) * 0.35 - 0.5) * fade : 0.0;
+    diffuseColor.rgb *= 1.0 - 0.06 * skDetail.z * max(0.0, -skPore);
+  }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + skPoreRough * skPore, 0.0, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  if (skPore != 0.0) { // the pores as a bump (screen-space derivatives of the height)
+    vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp); float h = skPore * skDetail.z * 0.004;
+    vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+    vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+    if (abs(det) > 1e-12) normal = normalize(abs(det) * normal - g);
+  }`);
+  };
+  m.customProgramCacheKey = () => 'figure-skin-1';
+  return m;
+}
+
 function shared(assets, key, make) { let m = assets.materials.get(key); if (!m) { m = make(); assets.materials.set(key, m); } return m; }
 
 /** The toolkit an outfit's hooks get: THREE, the atlas drawing helpers and the shell paint. */
@@ -173,7 +216,7 @@ export function makeFigure(assets, o = {}) {
   skeleton.boneInverses = skeleton.boneInverses.map((m) => m.clone());
   for (const m of Object.values(meshes)) { m.skeleton = skeleton; m.geometry = body.geos[m.name] || m.geometry; m.frustumCulled = false; }
   // skin and eyes
-  const skinMat = shared(assets, `skin|${o.skin}`, () => new THREE.MeshStandardMaterial({ map: assets.skins[o.skin] || Object.values(assets.skins)[0] || null, normalMap: assets.normal, normalScale: new THREE.Vector2(FIGURES.skin.normalScale, FIGURES.skin.normalScale), roughness: FIGURES.skin.roughness }));
+  const skinMat = shared(assets, `skin|${o.skin}`, () => skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal));
   const eyeMat = shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));
   for (const [n, m] of Object.entries(meshes)) m.material = n === 'eyes' ? eyeMat : skinMat;
   // gear
