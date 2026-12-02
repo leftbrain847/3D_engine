@@ -8,10 +8,11 @@ import { buildBuilding, BUILDING } from '../src/buildings.js';
 import { buildTown } from '../src/towns.js';
 import { createTownEditor } from './studio_town.js';
 import { releaseScene } from '../src/budget.js';
+import { CONTENT } from '../src/content.js';
 
 // settings for this page
 const CFG = {
-  presets: 'presets/', // folder with index.json and <name>.json
+  presets: null, // preset folders (each with index.json and <name>.json); null = the registered kits' (CONTENT.presets)
   history_max: 100,
   commit_ms: 350, // edits within this long merge into one undo step
   seg_max: 4, // enums with up to this many options show as buttons, more as a select
@@ -317,17 +318,33 @@ renderer.setAnimationLoop((t) => {
 // ---------------------------------------------------------------------------------------------------------------
 // Presets, load, save
 
+// every preset folder's index merged: { kind: [{ name, url }] }; a later folder's name replaces an earlier one's
+let presetIdx = null;
+function presetIndex() {
+  return presetIdx ||= (async () => {
+    const out = {};
+    for (const url of CFG.presets || CONTENT.presets) {
+      try {
+        const idx = await (await fetch(`${url}index.json`)).json();
+        for (const [kind, names] of Object.entries(idx)) if (Array.isArray(names)) for (const name of names) {
+          const list = out[kind] ||= [], i = list.findIndex((p) => p.name === name);
+          if (i >= 0) list[i] = { name, url }; else list.push({ name, url });
+        }
+      } catch { /* a folder that doesn't load is skipped */ }
+    }
+    return out;
+  })();
+}
+const presetUrl = async (kind, name) => (await presetIndex())[kind]?.find((p) => p.name === name)?.url;
 async function loadPresetList() {
   const sel = $('preset'); sel.replaceChildren(new Option('Preset…', ''));
-  try {
-    const idx = await (await fetch(`${CFG.presets}index.json`)).json();
-    for (const n of idx[state.kind] || []) sel.append(new Option(n.replace(/_/g, ' '), n));
-  } catch { /* no presets: the form still works */ }
+  for (const { name: n } of (await presetIndex())[state.kind] || []) sel.append(new Option(n.replace(/_/g, ' '), n));
 }
 async function loadPreset(name) {
   if (!name) return;
   try {
-    let spec = await (await fetch(`${CFG.presets}${name}.json`)).json();
+    const url = await presetUrl(state.kind, name); if (!url) throw new Error('not in any preset folder');
+    let spec = await (await fetch(`${url}${name}.json`)).json();
     if (spec.kind === 'town') spec = embedLibrary(spec);
     state.preset = name; lastSize = ''; townFitted = false; setSpec(withDefaults(migrate(spec)), { reform: true }); resetHistory(); store.set({ [`preset_${state.kind}`]: name });
     if (state.kind === 'town') townEd.refresh({ refit: true });
@@ -337,9 +354,9 @@ async function loadPreset(name) {
 const library = {}, presetList = [];
 async function loadLibrary() {
   try {
-    const idx = await (await fetch(`${CFG.presets}index.json`)).json();
-    await Promise.all((idx.building || []).map(async (n) => { const s = await (await fetch(`${CFG.presets}${n}.json`)).json(); library[s.id] = s; presetList.push({ id: s.id, label: s.name || n, file: n }); }));
-    presetList.sort((a, b) => (idx.building.indexOf(a.file) - idx.building.indexOf(b.file)));
+    const list = (await presetIndex()).building || [], order = list.map((p) => p.name);
+    await Promise.all(list.map(async ({ name: n, url }) => { const s = await (await fetch(`${url}${n}.json`)).json(); library[s.id] = s; presetList.push({ id: s.id, label: s.name || n, file: n }); }));
+    presetList.sort((a, b) => (order.indexOf(a.file) - order.indexOf(b.file)));
   } catch { /* no library: lots can still use the town's own buildings */ }
 }
 function embedLibrary(spec) {
@@ -430,7 +447,7 @@ const startKind = SCHEMAS[qs.get('kind')]?.status === 'ready' ? qs.get('kind') :
 townView = ['map', '3d'].includes(qs.get('view')) ? qs.get('view') : store.get().town_view || CFG.town.view;
 await setKind(startKind, { load: false });
 await loadPresetList();
-const first = qs.get('preset') || store.get()[`preset_${startKind}`] || store.get().preset || (startKind === 'building' ? 'bank' : '');
+const first = qs.get('preset') || store.get()[`preset_${startKind}`] || store.get().preset || ''; // none named: the first preset (below)
 state.spec = newSpec(startKind); renderForm();
 if ([...$('preset').options].some((o) => o.value === first)) { $('preset').value = first; await loadPreset(first); }
 else if ($('preset').options[1]) { $('preset').value = $('preset').options[1].value; await loadPreset($('preset').value); }

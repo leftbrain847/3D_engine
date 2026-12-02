@@ -10,13 +10,13 @@
  *     furnitureVerbs: { console: [{ id: 'use', label: 'Use', range: 1.2 }] },             // verbs.js defaultVerbs()
  *     colors: { tokens: { hull: '#8a8f99' }, palettes: { goods: [0x8a8f99] } },           // specs.js COLOR_TOKENS
  *     schema: { building: { 'roof.color': { default: 'hull' } } },                         // field patches per spec kind
- *     presets: { url, building: ['name', ...], town: [...] },                              // studio preset files
+ *     presets: { url },   // a folder of spec JSON files with an index.json: { building: [names], town: [names] }
  *   }
  *
  *   useKit(kit)        register a whole kit (later kits add to and override earlier ones, name by name)
  *   clearContent()     empty every registry: a clean core with no kinds, verbs, colours or presets
  *   registerVehicleKinds / registerInteriorKinds / defineFurnitureVerbs / registerColorTokens / registerPalettes /
- *   patchSchema        one slice at a time
+ *   patchSchema / registerPresets   one slice at a time
  *
  * The engine starts with the default kit (defaults.js) applied here, once, so code written before kits keeps working.
  * For a clean core import core.js instead of index.js, or call clearContent() before registering your own kit.
@@ -36,7 +36,7 @@ export const CONTENT = {
   colors: {}, // token -> '#rrggbb'; COLOR_TOKENS is this object
   palettes: {}, // name -> [hex numbers]
   schema: {}, // spec kind -> { field path -> patch ({ default, options, label, help, ... }) }
-  presets: {}, // spec kind -> [{ name, url }] (the studio fetches `${url}${name}.json`)
+  presets: [], // preset folder URLs (each has index.json listing <name>.json files per spec kind); the studio reads them
   kits: [], // names of the kits applied, in order
 };
 
@@ -106,14 +106,12 @@ export function patchSchema(patches = {}) {
   changed();
 }
 
-/** Preset spec files for the studio: { url: folder URL, building: [names], town: [names] }. */
+/** A folder of preset specs for the studio: { url } (ends in '/', holds index.json and <name>.json files). */
 export function registerPresets(presets = {}) {
-  const { url = '', ...kinds } = presets;
-  for (const [kind, names] of Object.entries(kinds)) {
-    if (!Array.isArray(names)) continue;
-    const list = CONTENT.presets[kind] ||= [];
-    for (const name of names) { const i = list.findIndex((p) => p.name === name); const p = { name, url }; if (i >= 0) list[i] = p; else list.push(p); }
-  }
+  const url = String(presets.url || '');
+  if (!url) throw new Error('registerPresets needs { url } of a preset folder');
+  const u = url.endsWith('/') ? url : `${url}/`;
+  if (!CONTENT.presets.includes(u)) CONTENT.presets.push(u);
   changed();
 }
 
@@ -134,8 +132,8 @@ export function useKit(kit) {
 
 /** Empty every registry (the default kit included). The objects stay the same, so VEHICLES.kinds etc. stay live. */
 export function clearContent() {
-  for (const o of [CONTENT.vehicles, CONTENT.interiors, CONTENT.interiorTris, CONTENT.colors, CONTENT.palettes, CONTENT.schema, CONTENT.presets]) for (const k of Object.keys(o)) delete o[k];
-  for (const a of [CONTENT.interiorKinds, CONTENT.spotVerbs, CONTENT.interiorRules, CONTENT.kits]) a.length = 0;
+  for (const o of [CONTENT.vehicles, CONTENT.interiors, CONTENT.interiorTris, CONTENT.colors, CONTENT.palettes, CONTENT.schema]) for (const k of Object.keys(o)) delete o[k];
+  for (const a of [CONTENT.interiorKinds, CONTENT.spotVerbs, CONTENT.interiorRules, CONTENT.presets, CONTENT.kits]) a.length = 0;
   CONTENT.furnitureVerbs.clear(); CONTENT.interiorFallback.kind = null;
   changed();
   return CONTENT;
