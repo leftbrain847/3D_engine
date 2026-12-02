@@ -69,3 +69,22 @@ test('vendor refuses a dirty tree or a branch other than main unless told', () =
     assert.equal(s.vendor('--allow-everything').status, 1, 'unknown flags are refused');
   } finally { rmSync(s.base, { recursive: true, force: true }); }
 });
+
+test('vendor copies kits/ beside the src files, the copy loads the default kit, and check_vendor covers kits', async () => {
+  const s = setup();
+  try {
+    cpSync(join(root, 'kits'), join(s.engine, 'kits'), { recursive: true }); s.git('add', '-A'); s.git('commit', '-q', '-m', 'kits');
+    const r = s.vendor(); assert.equal(r.status, 0, r.stderr);
+    const v = JSON.parse(readFileSync(join(s.out, 'VERSION.json'), 'utf8'));
+    assert.ok(v.files['kits/1924/index.js'] && v.files['kits/1924/presets/index.json'] && v.files['defaults.js'], 'kits are in the manifest');
+    assert.match(readFileSync(join(s.out, 'defaults.js'), 'utf8'), /'\.\/kits\/1924\/index\.js'/, 'defaults.js points at the copied kits');
+    // the vendored engine loads on its own (three from this repo's node_modules) with the default kit applied
+    const nm = join(s.game, 'node_modules'); mkdirSync(nm); cpSync(join(root, 'node_modules/three'), join(nm, 'three'), { recursive: true, dereference: true });
+    const m = await import(new URL(`file://${join(s.out, 'index.js')}`).href);
+    assert.deepEqual(Object.keys(m.VEHICLES.kinds), ['car', 'truck', 'cart']);
+    assert.ok(m.buildInterior('church', { w: 8, d: 12, h: 4 }, {}, 1).spots.length > 0);
+    assert.deepEqual(checkVendor(s.out).problems, []);
+    appendFileSync(join(s.out, 'kits/1924/vehicles.js'), '\n// hand edit\n');
+    assert.deepEqual(checkVendor(s.out).problems, ['changed: kits/1924/vehicles.js']);
+  } finally { rmSync(s.base, { recursive: true, force: true }); }
+});

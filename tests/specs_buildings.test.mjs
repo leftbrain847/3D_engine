@@ -7,7 +7,7 @@ import {
 import { buildBuilding, interiorLink, BUILDING } from '../src/buildings.js';
 import { buildInterior, INTERIOR } from '../src/interiors.js';
 
-const dir = new URL('../tools/presets/', import.meta.url);
+const dir = new URL('../kits/1924/presets/', import.meta.url);
 const PRESETS = JSON.parse(readFileSync(new URL('index.json', dir))).building;
 const preset = (n) => JSON.parse(readFileSync(new URL(`${n}.json`, dir)));
 const posHash = (group) => {
