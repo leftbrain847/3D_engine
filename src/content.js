@@ -11,12 +11,13 @@
  *     colors: { tokens: { hull: '#8a8f99' }, palettes: { goods: [0x8a8f99] } },           // specs.js COLOR_TOKENS
  *     schema: { building: { 'roof.color': { default: 'hull' } } },                         // field patches per spec kind
  *     presets: { url },   // a folder of spec JSON files with an index.json: { building: [names], town: [names] }
+ *     fields: { styles: { lined: { label, layout(spec, P, G) } } },                         // field_plan.js marking styles
  *   }
  *
  *   useKit(kit)        register a whole kit (later kits add to and override earlier ones, name by name)
  *   clearContent()     empty every registry: a clean core with no kinds, verbs, colours or presets
  *   registerVehicleKinds / registerInteriorKinds / defineFurnitureVerbs / registerColorTokens / registerPalettes /
- *   patchSchema / registerPresets   one slice at a time
+ *   patchSchema / registerPresets / registerFieldStyles   one slice at a time
  *
  * The engine starts with the default kit (defaults.js) applied here, once, so code written before kits keeps working.
  * For a clean core import core.js instead of index.js, or call clearContent() before registering your own kit.
@@ -37,6 +38,7 @@ export const CONTENT = {
   palettes: {}, // name -> [hex numbers]
   schema: {}, // spec kind -> { field path -> patch ({ default, options, label, help, ... }) }
   presets: [], // preset folder URLs (each has index.json listing <name>.json files per spec kind); the studio reads them
+  fieldStyles: {}, // marking style name -> { label?, layout(spec, P, G) }; field_plan.js draws a field's lines with one
   kits: [], // names of the kits applied, in order
 };
 
@@ -115,6 +117,19 @@ export function registerPresets(presets = {}) {
   changed();
 }
 
+/**
+ * Marking styles for sports fields (field_plan.js): { name: { label?, layout(spec, P, G) } }. layout draws the lines,
+ * numbers and text with the plan's toolkit P in field units (field_plan.js documents P and G). The core has only
+ * 'plain' (boundary, goal lines, a line every lines.every); a sport's kit adds its own.
+ */
+export function registerFieldStyles(styles = {}) {
+  for (const [name, st] of Object.entries(styles)) {
+    if (!st || typeof st.layout !== 'function') throw new Error(`field style ${name}: needs a layout(spec, P, G) function`);
+    CONTENT.fieldStyles[name] = st;
+  }
+  changed();
+}
+
 /** Register every slice a kit has. */
 export function useKit(kit) {
   if (!kit || typeof kit !== 'object') throw new Error('useKit needs a kit object');
@@ -125,6 +140,7 @@ export function useKit(kit) {
   if (kit.colors?.palettes) registerPalettes(kit.colors.palettes);
   if (kit.schema) patchSchema(kit.schema);
   if (kit.presets) registerPresets(kit.presets);
+  if (kit.fields?.styles) registerFieldStyles(kit.fields.styles);
   CONTENT.kits.push(kit.name || 'unnamed');
   changed();
   return CONTENT;
@@ -132,7 +148,7 @@ export function useKit(kit) {
 
 /** Empty every registry (the default kit included). The objects stay the same, so VEHICLES.kinds etc. stay live. */
 export function clearContent() {
-  for (const o of [CONTENT.vehicles, CONTENT.interiors, CONTENT.interiorTris, CONTENT.colors, CONTENT.palettes, CONTENT.schema]) for (const k of Object.keys(o)) delete o[k];
+  for (const o of [CONTENT.vehicles, CONTENT.interiors, CONTENT.interiorTris, CONTENT.colors, CONTENT.palettes, CONTENT.schema, CONTENT.fieldStyles]) for (const k of Object.keys(o)) delete o[k];
   for (const a of [CONTENT.interiorKinds, CONTENT.spotVerbs, CONTENT.interiorRules, CONTENT.presets, CONTENT.kits]) a.length = 0;
   CONTENT.furnitureVerbs.clear(); CONTENT.interiorFallback.kind = null;
   changed();

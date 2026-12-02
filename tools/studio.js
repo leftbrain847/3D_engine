@@ -7,8 +7,15 @@ import { SCHEMAS, KINDS, COLOR_TOKENS, fieldsOf, getPath, setPath, withDefaults,
 import { buildBuilding, BUILDING } from '../src/buildings.js';
 import { buildTown } from '../src/towns.js';
 import { createTownEditor } from './studio_town.js';
+import { buildField } from '../src/fields.js';
+import { useKit } from '../src/content.js';
+import { footballKit } from '../kits/football/index.js';
+import { soccerKit } from '../kits/soccer/index.js';
 import { releaseScene } from '../src/budget.js';
 import { CONTENT } from '../src/content.js';
+
+// the sports kits on top of the default kit: field styles and presets
+useKit(footballKit); useKit(soccerKit);
 
 // settings for this page
 const CFG = {
@@ -27,6 +34,11 @@ const CFG = {
   sign_font: 'bold 120px ui-serif, Georgia, "Times New Roman", serif',
   open_groups: ['shape', 'facade'], // groups open on first visit
   store_key: 'design_studio_v1',
+  field: {
+    camera: { side: -1, height: 0.5, back: 0.78, fov: 40 }, // a high sideline view from side A: share of the field's length
+    logo: { ring: '#f4f4ef', fill: '#3a4048', ink: '#f4f4ef', text: 'LOGO' }, // a stand-in for the game's logo
+    open_groups: ['size', 'turf'],
+  },
   town: {
     view: 'map', // 'map' (2D edit) or '3d' on first visit
     rebuild_ms: 180, // 3D rebuilds wait this long after the last edit
@@ -71,10 +83,10 @@ const optLabel = (f, o) => f.option_labels?.[o] || o.replace(/_/g, ' ');
 
 function renderForm() {
   const form = $('form'); form.replaceChildren(); inputs.clear();
-  const schema = SCHEMAS[state.kind], open = store.get().open || [...CFG.open_groups, ...CFG.town.open_groups];
+  const schema = SCHEMAS[state.kind], open = store.get().open || [...CFG.open_groups, ...CFG.town.open_groups, ...CFG.field.open_groups];
   for (const g of schema.groups) {
     const det = el('details', { class: 'group', id: `g_${g.id}` }); det.open = open.includes(g.id);
-    det.addEventListener('toggle', () => { const cur = new Set(store.get().open || [...CFG.open_groups, ...CFG.town.open_groups]); det.open ? cur.add(g.id) : cur.delete(g.id); store.set({ open: [...cur] }); });
+    det.addEventListener('toggle', () => { const cur = new Set(store.get().open || [...CFG.open_groups, ...CFG.town.open_groups, ...CFG.field.open_groups]); det.open ? cur.add(g.id) : cur.delete(g.id); store.set({ open: [...cur] }); });
     const body = el('div', { class: 'group-body' });
     for (const f of g.fields) body.append(fieldRow({ ...f, group: g.id }));
     det.append(el('summary', {}, g.label), body); form.append(det);
@@ -225,10 +237,12 @@ function clearPreview() {
   if (built) { scene.remove(built.group); built.dispose(); built = null; } // the builder frees geometries and InstancedMesh buffers
   if (signObj) { scene.remove(signObj); releaseScene(signObj); signObj = null; }
   if (town) { scene.remove(town.group); town.dispose(); town = null; }
+  if (field) { scene.remove(field.group); field.dispose(); field = null; }
   for (const m of townSigns) { scene.remove(m); releaseScene(m); } townSigns = [];
 }
 function rebuild() {
   if (state.kind === 'town') return rebuildTown();
+  if (state.kind === 'field') return rebuildField();
   if (state.kind !== 'building') return;
   if (town) clearPreview();
   ground.visible = true;
@@ -245,6 +259,26 @@ function rebuild() {
   const st = built.stats;
   $('name').textContent = state.spec.name || state.spec.id;
   $('tris').textContent = `${st.tris.toLocaleString()} / ${st.budget.toLocaleString()} tris (${st.device})${st.detail < BUILDING.detail_levels - 1 ? ` · detail ${st.detail}` : ''}`;
+  $('tris').classList.toggle('over', st.over);
+}
+// a field: the same buildField a game calls, with a stand-in logo
+let field = null, fieldFitted = '';
+function logoStandIn() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), L = CFG.field.logo;
+  x.fillStyle = L.ring; x.beginPath(); x.arc(128, 128, 126, 0, Math.PI * 2); x.fill(); x.fillStyle = L.fill; x.beginPath(); x.arc(128, 128, 112, 0, Math.PI * 2); x.fill();
+  x.fillStyle = L.ink; x.font = 'bold 64px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(L.text, 128, 132);
+  return c;
+}
+function rebuildField() {
+  clearPreview(); ground.visible = false;
+  field = buildField(state.spec, { device: phone ? 'phone' : 'desktop', renderer, logo: logoStandIn() });
+  scene.add(field.group);
+  const T = field.plan.turf, size = `${T.maxX - T.minX}x${T.maxZ - T.minZ}`;
+  if (size !== fieldFitted) { const r = Math.max(T.maxX - T.minX, T.maxZ - T.minZ) / 2; placeSun(r, r, 10); fieldFitted = size; fit(); }
+  const st = field.stats;
+  $('name').textContent = state.spec.name || state.spec.id;
+  $('tris').textContent = `${st.tris} tris · ${st.draws} draws · ${(st.texture_bytes / 1048576).toFixed(1)} MB (${st.device})`;
+  $('tris').title = 'Lines, ticks and end zones are painted by the turf shader; numbers, words and the logo are decals.';
   $('tris').classList.toggle('over', st.over);
 }
 // the town: the same buildTown a game calls; signs drawn here (the engine has no DOM)
@@ -281,6 +315,12 @@ function placeSun(w, d, h, c = { x: 0, z: 0 }) {
   const cam = sun.shadow.camera; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 0.5; cam.far = r * 4; cam.updateProjectionMatrix();
 }
 function fit() {
+  if (state.kind === 'field') {
+    if (!field) return;
+    const T = field.plan.turf, C = CFG.field.camera, len = T.maxZ - T.minZ;
+    controls.target.set(0, 0, 0);
+    camera.position.set(C.side * len * C.back, len * C.height, -len * 0.08); controls.update(); return;
+  }
   if (state.kind === 'town') {
     if (townView === 'map') { townEd.fit(); return; }
     if (!town) return;
@@ -398,7 +438,8 @@ async function setKind(kind, { load = true } = {}) {
   clearPreview(); state.kind = kind; $('kind').value = kind; lastSize = ''; store.set({ kind });
   document.body.classList.toggle('kind-town', kind === 'town');
   $('town_panel').hidden = kind !== 'town'; $('mode').hidden = kind !== 'town';
-  if (kind !== 'town') { $('map').hidden = true; $('map_tools').hidden = true; renderer.domElement.hidden = false; $('spin').hidden = false; }
+  if (kind !== 'town') { $('map').hidden = true; $('map_tools').hidden = true; renderer.domElement.hidden = false; $('spin').hidden = kind === 'field'; }
+  fieldFitted = '';
   if (kind === 'town' && !townEd) initTown();
   if (!load) return;
   await loadPresetList();

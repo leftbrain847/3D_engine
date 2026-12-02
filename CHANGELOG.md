@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0 (2026-12-02)
+
+Sports fields: a realistic, phone-sized field from a spec, crisp from a broadcast camera. Additive: every existing
+call gives the same result.
+
+- **`src/field_plan.js`** (no three.js): `planField(spec)`, `fieldPoint`, `fieldUnits`, `checkFieldSpec`, `FIELD_PLAN`,
+  `PLAIN_STYLE`, `fieldStyles()`. Markings come from styles that kits register.
+- **`src/fields.js`**: `buildField(spec, { device, renderer, logo })` with `setLogo`, `stats`, `uniforms`, `dispose`;
+  `grassCanvas`; `FIELD` holds the knobs. The turf shader paints lines, ticks, rings and fills analytically (filtered
+  per pixel); procedural natural grass with view-dependent mowing stripes or checker, or artificial turf; wear;
+  numbers from a glyph atlas, end-zone words and the logo as decals.
+- **Specs**: a `field` kind (version 1): size, lines, hashes, numbers, end zones, team areas, logo, turf, with checks.
+- **`src/content.js`**: `registerFieldStyles` and a kit's `fields: { styles }` slice (`CONTENT.fieldStyles`).
+- **`kits/football/`**: the `gridiron` style and presets `pro_field`, `college_field`, `pro_turf`.
+  **`kits/soccer/`**: the `association` style and a `pitch` preset.
+- **Studio**: a Field kind with live preview; the football and soccer kits' presets. **`tools/venue_preview.html`**.
+
 ## 0.5.0 (2026-12-02)
 
 Characters: a slider for every facial and physical feature, from ordinary to not human at all.
