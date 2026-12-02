@@ -1,0 +1,9 @@
+:root { --panel: #101418c0; --ink: #eef; --line: #ffffff30; }
+html, body { margin: 0; height: 100%; background: #0d1014; color: var(--ink); font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+#ui { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 8px; display: flex; flex-wrap: wrap; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+#ui label { display: flex; gap: 4px; align-items: center; }
+select { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+select option { color: #111; }
+#stats { position: absolute; left: 8px; bottom: max(8px, env(safe-area-inset-bottom)); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: 11px; }
+canvas { display: block; touch-action: none; }
+.shot #ui, .shot #stats { display: none; }

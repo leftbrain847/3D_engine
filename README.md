@@ -25,6 +25,11 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `src/buildings.js` | `buildBuilding(spec, materials, seed)`: a building from a spec (footprint, floors, flat/gable/hip roof, bays and window styles, storefront, cornice, awning, sign, door side and bay, wall material, interior). Real window openings, merged per material, instanced windows, phone triangle budget. Returns the group, footprint, door, sign anchor and the matching `buildInterior` call. |
 | `src/town_plan.js` | The pure side of a town (no three.js, no DOM): `planTown(spec)` gives footprints, doors, walkable rects, a road graph and the town's issues; `autoFace(spec)` turns buildings to their nearest road; `paintCells` / `eraseCells` / `whatIsAt` / `freshId` are the editor's edits. A server can check a player's town with it. |
 | `src/towns.js` | `buildTown(spec, materials, seed, { device, library })`: roads, sidewalks, open lots (park, market, plaza, yard, water) and buildings from `buildBuilding`, one instanced template per distinct building, distant or over-budget buildings as boxes, a whole-town phone triangle cap. Returns the group, the plan, stats, sign anchors and `update(focus)` for LOD. |
+| `src/field_plan.js` | The pure side of a sports field (no three.js): `planField(spec)` gives the field of play, goal lines, every painted shape (lines, ticks, rings, end-zone fills), numbers and arrows, end-zone words and the logo slot in metres; `fieldPoint` / `fieldUnits` convert yards (or metres) on the field to the world. The markings come from a style a kit registers (`registerFieldStyles`); the core has only `plain`. |
+| `src/fields.js` | `buildField(spec, { device, renderer, logo })`: the turf is one quad whose shader paints every line analytically (crisp at any distance, no shimmer), procedural natural grass with view-dependent mowing stripes or checker, or artificial turf, wear between the hashes; numbers from one glyph atlas, end-zone words and the game's logo as decals. Phone texture budget from budget.js. |
+| `kits/football/` | The football kit: the `gridiron` field style (yard lines, ticks, hashes, numbers with arrows, try line, end zones, team areas) and field presets (`pro_field`, `college_field`, `pro_turf`). |
+| `kits/soccer/` | The soccer kit: the `association` field style (circles, boxes, arcs) and a `pitch` preset: the same field module, other data. |
+| `tools/venue_preview.html` | Preview of fields from the kits' presets through look.js, from fixed broadcast-like cameras (see Fields below). |
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
 | `tools/gpumem.js` | Counts WebGL texture/buffer bytes and live 2D canvas memory in a page, for memory budget tests. |
 | `tools/phone_assets.py` | Makes the pre-scaled phone copy of a glTF/texture asset folder. |
@@ -255,6 +260,36 @@ town.signs;       // sign anchors in town space: draw the lettering there
 ```
 Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, `lod.refocus`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).
 
+### Fields
+```json
+{ "kind": "field", "version": 1, "id": "pro_field", "name": "Pro field", "seed": 7,
+  "size": { "unit": "yd", "length": 100, "width": 53.33, "end_zone": 10, "surround": 14, "surround_ends": 8 },
+  "markings": { "style": "gridiron" },
+  "lines": { "color": "#f4f4ef", "width": 0.111, "boundary": 2, "every": 5, "ticks": true, "tick_length": 0.667, "conversion": 2 },
+  "hashes": { "width": 6.17, "length": 0.667 },
+  "numbers": { "on": true, "every": 10, "height": 2, "inset": 10, "arrows": true, "color": "#f4f4ef", "font": "serif" },
+  "end_zone": { "fill": true, "color_a": "#14305e", "color_b": "#8c1d24", "text_a": "HOME", "text_b": "VISITORS", "text_color": "#f4f4ef", "text_height": 4 },
+  "team_area": { "on": true, "from": 32, "depth": 6, "gap": 1, "color": "#f2c230" },
+  "logo": { "on": true, "size": 9, "turn": "0" },
+  "turf": { "kind": "grass", "pattern": "stripes", "stripe_every": 5, "strength": 0.55, "color": "#41603a", "wear": 0.15 } }
+```
+```js
+import { useKit, buildField, planField, fieldPoint } from './vendor/3d_engine/index.js';
+import { footballKit } from './vendor/3d_engine/kits/football/index.js';
+useKit(footballKit);                                   // the gridiron style and the presets
+const field = buildField(spec, { device: 'phone', renderer, logo: myLogoCanvas });
+scene.add(field.group);
+field.setLogo(otherCanvas);                            // swap the midfield logo (null hides it)
+const ball = fieldPoint(field.plan, 25, -3.08);        // the 25-yard line from goal A, on the left hash: { x, y, z } in metres
+field.plan.goals;                                      // [zA, zB]: the goal lines
+```
+- **Frame.** Metres, origin at the centre, the long axis on z (goal line A at -z), x across (side A at -x), ground at y = 0. Spec lengths are in field units (`size.unit`: yd or m).
+- **Fields.** Size (unit, length, width, end zone depth, turf beyond the sidelines and ends), lines (style, colour, width, boundary band, a line every, ticks, try line, hash row spacing: pro 6.17 yd, college 13.33, high school 17.78), numbers (every, height, inset, arrows, lettering), end zones (paint, colours, words), team areas (from which line, depth, gap, colour), logo (size, turn), turf (natural or artificial, stripes / checker / none, stripe width, strength, colour, wear).
+- **Styles.** A style is `{ label, layout(spec, P, G) }` that paints with the toolkit P in field units (`rect`, `repeat`, `frame`, `ring`, `fill`, `glyph`, `text`, `logo`, `issue`; see field_plan.js). Soccer is the `association` style plus a metric spec: no fork.
+- **Look.** Lines are evaluated per pixel in the turf shader and filtered over the pixel's footprint, so a 4-inch line far away fades to its true share of a pixel instead of shimmering, and stays sharp up close. Grass is drawn on a canvas at load (no downloads: Poly Haven and ambientCG aren't reachable from the build sandbox, and procedural keeps the size down), tiled every `FIELD.tile` m with mipmaps and anisotropy, broken up by noise at two scales; natural grass stripes lighten or darken with the view the way mown blades do. Knobs live in `FIELD`.
+- **Budget.** Phone: 512 px grass (`BUDGETS.phone.pbr`), a 1024 px glyph atlas, about 4 MB of textures and 5 draws for a whole pro field.
+- **Checks.** Hash rows wider than the field, numbers crossing the sideline or the hash marks, end-zone words without an end zone or taller than it, a logo bigger than the field, team areas past midfield or off the turf, an unknown style.
+
 ## Studio
 ```
 python3 -m http.server 8000      # from the repo root (after npm install)
@@ -290,7 +325,8 @@ node tools/bench_vehicles.mjs     # ms per stepVehicles, 10/40 vehicles among 20
 npm install
 python3 -m http.server 8000     # from the repo root (ES modules don't load from file://)
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
-# open http://localhost:8000/tools/studio.html               (the design studio, see Studio above)
+# open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field)
+# open http://localhost:8000/tools/venue_preview.html        (?field=pro_field|college_field|pro_turf|pitch&view=sideline|high|end|top|low)
 ```
 
 ## Deployed
