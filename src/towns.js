@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PHONE } from './budget.js';
-import { seededRng, countStats } from './interiors.js';
+import { seededRng, countStats, releaseGroup } from './interiors.js';
 import { buildBuilding, BUILDING } from './buildings.js';
 import { planTown, cellRects } from './town_plan.js';
 
@@ -289,10 +289,12 @@ export function buildTown(spec, materials = {}, seed = null, opts = {}) {
       return town.stats;
     },
     /**
-     * Free what this town made: every geometry and every InstancedMesh's instance buffers (im.dispose()). Materials are the game's, or the shared plain ones (budget.js freeView frees those).
+     * Free what this town made: every geometry and every InstancedMesh's instance buffers (im.dispose()), and the
+     * building templates it built from. Materials are the game's, or the shared plain ones (releaseScene frees those).
      */
     dispose() {
-      group.traverse((o) => { o.geometry?.dispose?.(); if (o.isInstancedMesh) o.dispose(); });
+      releaseGroup(group);
+      for (const t of templates.values()) t.built.dispose();
     },
   };
   town.update(opts.focus || plan.center);

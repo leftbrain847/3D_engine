@@ -77,6 +77,7 @@ const room = buildInterior(kind, { w: 8, d: 10, h: 3.4, variant, palette: [0xc03
 scene.add(room.group);                       // walls: wall_front/back/left/right, ceiling: hide them for a cutaway
 step(agents, dt, room.bounds[0]);            // walkable floor for nav
 room.door;                                   // { x, z, heading, inside, outside }: the entrance, from inside
+room.dispose();                              // frees its geometries, InstancedMesh buffers, lights and its own fallback grey (never your materials)
 room.spots;                                  // [{ name, verb, x, y, z, heading, seat? }] verb: serve sit stand work pray sleep drink shop
 room.furniture;                              // [{ kind, box, top, seat? }] kinds like chair/stool/pew/counter/bed have verbs in defaultVerbs()
 room.lights;                                 // fixtures; only `INTERIOR.budget[device].lights` carry a real PointLight
@@ -94,6 +95,7 @@ b.footprint;     // { w, d, height, rect } (local; an obstacle for nav and vehic
 b.door;          // { side, bay, x, z, heading (faces out), width, height, outside, inside }: a 'door' thing for verbs
 b.signAnchor;    // { x, y, z, heading, w, h, text, color, board, shown }: draw the lettering there (the engine has no DOM)
 b.interior;      // { kind, spec, rotation } -> buildInterior(kind, spec, materials, seed), group turned by rotation
+b.dispose();     // frees its geometries and InstancedMesh buffers (materials are yours or the shared plain cache)
 b.stats;         // { tris, draws, budget, device, detail, over, windows }
 ```
 Frame: footprint centred on the origin, ground at y = 0, the street front on +z. Materials are keyed by token; a slot that carries a spec colour (roof, trim, awning, awning_stripe, sign) can be a function `(hex) => Material`; anything missing is a plain colour shared between buildings. Windows are real holes with reveals and set-back panes, so an interior can show through later. Over the device's triangle budget (`BUILDING.budget`) a building drops detail: mullions, brackets and lintels first, then frames, sills and arches. Knobs (window styles, storefront, cornice, awning, sign, budgets) live in `BUILDING`; the numbers the validator shares live in `BUILDING_LIMITS` (specs.js).

@@ -25,7 +25,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PHONE } from './budget.js';
-import { seededRng, countStats } from './interiors.js';
+import { seededRng, countStats, releaseGroup } from './interiors.js';
 import { BUILDING_LIMITS as LIM, clampToSchema, resolveColor } from './specs.js';
 
 export const BUILDING = {
@@ -452,7 +452,8 @@ export function buildBuilding(spec, materials = {}, rng = null, opts = {}) {
   const footprint = { w, d, height: g.roofTop, rect: { minX: -w / 2, maxX: w / 2, minZ: -d / 2, maxZ: d / 2 } };
   const stats = { tris: g.stats.tris, draws: g.stats.draws, budget: device.tris, device: devName, detail, over: g.stats.tris > device.tris, windows: g.windows };
   g.group.userData = { building: true, id: s.id, kind: 'building', interior: s.interior.kind };
-  return { group: g.group, footprint, door: g.door, signAnchor: g.signAnchor, interior: interiorLink(s, g.door, T), stats, spec: s };
+  // dispose(): geometries and InstancedMesh buffers; materials are the game's or the shared plain cache
+  return { group: g.group, footprint, door: g.door, signAnchor: g.signAnchor, interior: interiorLink(s, g.door, T), stats, spec: s, dispose: () => releaseGroup(g.group) };
 }
 
 function releaseGeometries(group) { group.traverse((o) => o.geometry?.dispose?.()); }
