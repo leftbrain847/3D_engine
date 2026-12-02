@@ -3,19 +3,25 @@
 The reusable 3D layer for J's games: everything a person-scale 3D world needs that isn't specific to one game.
 world_builder (Boomtown 1924) is the first game on it.
 
+The engine holds mechanisms; a game or era supplies its content (vehicle kinds, interior kinds and their furniture, furniture verbs, colours, presets) as a **kit** of plain data. The 1924 kit in `kits/1924/` is loaded by default, so existing code keeps working; a new game can start from a clean core (see Kits below).
+
 | Module | What it does |
 | --- | --- |
+| `src/content.js` | The content registries a kit fills: `useKit(kit)`, `registerVehicleKinds`, `registerInteriorKinds`, `defineFurnitureVerbs`, `registerColorTokens`, `registerPalettes`, `patchSchema`, `registerPresets`, `clearContent()`. Applies the default kit once at load. |
+| `src/defaults.js` | The one place the default kit (1924) is chosen; the only file in `src/` that may name an era (a test checks). |
+| `src/core.js` | The engine with every registry emptied: import it instead of `index.js` for a clean core. |
+| `kits/1924/` | The 1924 kit: vehicle kinds (car, truck, horse cart), interior kinds and their layouts (shop, diner, bar, office with bank / city hall / precinct / newspaper, home, church, workshop) and `interiorFor` words, furniture verbs (sit, use counter, lie down), colour tokens and palettes, schema patches (seed, colour defaults, period hats) and the building and town presets (`presets/`). Plain data plus small layout functions; imports nothing from `src/`. |
 | `src/budget.js` | Device budgets (phone vs desktop), texture capping, freeing decoded pictures after upload, releasing a scene. Keeps iPhones under WebKit's memory limits. |
 | `src/look.js` | The finished-frame look: AO, bloom, output, colour grade with vignette, SMAA. |
 | `src/camera.js` | Camera rig: `behind` (raised chase), `vehicle` (the chase further back and higher, for driving or riding), `pov` (their eyes), `explore` (bodiless). Keeps the player's angle; optional wall clamp. |
 | `src/pick.js` | Taps to meaning: a person (column pick), or a spot on the ground. |
 | `src/nav.js` | Tap-to-go movement with Walk / Run / Stop, crowd avoidance (no walking through each other), bounds. Agents have a height `y` and a `level` (both default 0); bounds can be per level. Neighbours come from a spatial hash (`NAV_GRID`), so a crowd costs about n per step, with results bit-for-bit those of checking every pair. Pure, deterministic per step. |
-| `src/vehicles.js` | Arcade driving (kinematic bicycle model): cars, trucks, horse carts with 1920s speeds. Tap-to-drive or manual input, stops for people and vehicles ahead, never enters building rects, traffic on road polylines that keeps right and queues, board / alight with doors, wheel spin and steer for animation. Building rects are boxed and gridded once per array (`prepareObstacles`, cached, re-checked each step so edits are seen). Pure, deterministic. |
+| `src/vehicles.js` | Arcade driving (kinematic bicycle model) for the kinds a kit registers (`VEHICLES.kinds`; the 1924 kit has cars, trucks and horse carts with period speeds). Tap-to-drive or manual input, stops for people and vehicles ahead, never enters building rects, traffic on road polylines that keeps right and queues, board / alight with doors, wheel spin and steer for animation. Building rects are boxed and gridded once per array (`prepareObstacles`, cached, re-checked each step so edits are seen). Pure, deterministic. |
 | `src/ladders.js` | Climbing between levels: up a ladder onto a roof (new level and bounds) and back down, with a climb phase for animation. Pure, deterministic. |
-| `src/verbs.js` | Things with verbs: people (look, follow, talk), doors (go in, knock), ladders (climb), vehicles (drive, ride, get out), furniture (sit, use counter, lie down, go up). Menu entries carry `data` (the seat and door, the climb direction). Games add their own. |
-| `src/interiors.js` | Procedural room kits: `buildInterior(kind, spec, materials, rng)` makes a shop, diner, bar, office (bank, city hall, precinct, newspaper), home, church or workshop from simple geometry, with walkable bounds, the door, named spots for people and a few lights. Deterministic per seed; the game passes its materials. |
+| `src/verbs.js` | Things with verbs: people (look, follow, talk), doors (go in, knock), ladders (climb), vehicles (drive, ride, get out), stairs (go up), plus the furniture verbs a kit defines (1924: sit, use counter, lie down). Menu entries carry `data` (the seat and door, the climb direction). Games add their own. |
+| `src/interiors.js` | Procedural rooms: `buildInterior(kind, spec, materials, rng, opts?)` makes a room of a registered kind (the 1924 kit: shop, diner, bar, office, home, church, workshop) from simple geometry: the engine builds the shell, windows, stairs, lights and spots, and the kind's layout places furniture with the engine's pieces (`TOOLKIT`), with walkable bounds, the door, named spots for people and a few lights. Deterministic per seed; the game passes its materials. |
 | `src/specs.js` | The design format: every design is a plain-JSON spec `{ kind, id, version, name, ...fields }` (building, town, character, outfit). Schemas as plain objects (type, range or choices, default, label), `validate()` with plain-word errors, `withDefaults()`, `migrate()`. No three.js, so a server can check player saves. |
-| `src/buildings.js` | `buildBuilding(spec, materials, seed)`: a 1920s building from a spec (footprint, floors, flat/gable/hip roof, bays and window styles, storefront, cornice, awning, sign, door side and bay, wall material, interior). Real window openings, merged per material, instanced windows, phone triangle budget. Returns the group, footprint, door, sign anchor and the matching `buildInterior` call. |
+| `src/buildings.js` | `buildBuilding(spec, materials, seed)`: a building from a spec (footprint, floors, flat/gable/hip roof, bays and window styles, storefront, cornice, awning, sign, door side and bay, wall material, interior). Real window openings, merged per material, instanced windows, phone triangle budget. Returns the group, footprint, door, sign anchor and the matching `buildInterior` call. |
 | `src/town_plan.js` | The pure side of a town (no three.js, no DOM): `planTown(spec)` gives footprints, doors, walkable rects, a road graph and the town's issues; `autoFace(spec)` turns buildings to their nearest road; `paintCells` / `eraseCells` / `whatIsAt` / `freshId` are the editor's edits. A server can check a player's town with it. |
 | `src/towns.js` | `buildTown(spec, materials, seed, { device, library })`: roads, sidewalks, open lots (park, market, plaza, yard, water) and buildings from `buildBuilding`, one instanced template per distinct building, distant or over-budget buildings as boxes, a whole-town phone triangle cap. Returns the group, the plan, stats, sign anchors and `update(focus)` for LOD. |
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
@@ -25,12 +31,50 @@ world_builder (Boomtown 1924) is the first game on it.
 
 Rules live in a game's own engine (world_builder's mold); this repo stages them in 3D. A verb the player picks becomes the game's own action.
 
+## Kits (content)
+A kit is a plain object; every slice is optional:
+```js
+export const spaceKit = {
+  name: 'space',
+  vehicles: { rover: { maxSpeed: 6, reverse: 2, accel: 2, brake: 4, coast: 0.5, wheelbase: 2, maxSteer: 0.6, turnRadius: 4, steerRate: 1.5,
+                       length: 3, width: 2, wheelRadius: 0.4, latAcc: 3, seatsAt: [{ side: 'left', fwd: 0 }, { side: 'right', fwd: 0 }] } },
+  interiors: {
+    kinds: { lab: { tris: 25000, windowSides: ['left'], variants: [],
+      layout(kit, region, room, spec, T) {          // T = TOOLKIT: box, cyl, merge, counter, shelf, table, chair, stool, bench, fits, footprint, fwd, tint
+        T.counter(kit, 0, region.z0 + 0.6, 0, 3);
+        kit.solid('console', 2, region.z0 + 0.4, 0, 0.8, 0.6, 1.2);           // furniture with a kind: defaultVerbs() offers its verbs
+        kit.spot('scientist', 'research', { x: 2, y: 0, z: region.z0 + 1.2 }, Math.PI);
+      } } },
+    rules: [{ words: ['science'], kind: 'lab' }], fallback: 'lab', verbs: ['research'],   // interiorFor() and INTERIOR.verbs
+  },
+  furnitureVerbs: { console: [{ id: 'operate', label: 'Operate', range: 1.2 }] },
+  colors: { tokens: { hull: '#8a8f99' }, palettes: { goods: [0x8a8f99] } },
+  schema: { building: { 'roof.color': { default: 'hull' } }, '*': { seed: { default: 2187 } } },   // field patches per spec kind
+  presets: { url: new URL('./presets/', import.meta.url).href },                                 // folder with index.json
+};
+```
+Two ways to use one:
+- **On top of the default kit** (keeps the 1924 content, adds or overrides yours name by name):
+  ```js
+  import { useKit } from './vendor/3d_engine/index.js';
+  useKit(spaceKit);                 // or one slice: registerVehicleKinds({ rover }), registerInteriorKinds({ lab }), defineFurnitureVerbs(...), registerColorTokens(...)
+  ```
+- **On a clean core** (no 1924 content at all):
+  ```js
+  import { useKit, makeVehicle } from './vendor/3d_engine/core.js';   // core.js = index.js with every registry emptied
+  useKit(spaceKit);
+  ```
+  or, from `index.js`, call `clearContent()` before `useKit()`. The registries are shared by every module, so pick one entry per page; `useDefaultKit()` puts the 1924 kit back.
+
+Per-call options use content without registering it: `buildInterior(kind, spec, materials, rng, { kinds })`, `defaultVerbs({ furniture })`, `interiorFor(place, { rules, fallback })`, and `makeVehicle(opts, cfg)` with your own `{ ...VEHICLES, kinds }`.
+`VEHICLES.kinds`, `INTERIOR.kinds`, `INTERIOR.tris`, `INTERIOR.verbs` and `COLOR_TOKENS` are the live registries; `SCHEMAS` is rebuilt on every change. The default kit is chosen in exactly one place, `src/defaults.js`, and `tests/kits.test.mjs` fails if any other file in `src/` names the era.
+
 ## Use it in a game
 ```
-node scripts/vendor.mjs ../my_game            # copies src/ to ../my_game/vendor/3d_engine/ with VERSION.json
+node scripts/vendor.mjs ../my_game            # copies src/ to ../my_game/vendor/3d_engine/ and kits/ to its kits/, with VERSION.json
 node scripts/check_vendor.mjs ../my_game      # exit 1 if the copy drifted from VERSION.json's sha256 manifest
 ```
-Vendoring runs only from a clean `main` (`--allow-branch` / `--allow-dirty` override, and VERSION.json records it). The copy carries `check_vendor.mjs`, so a game's tests can guard it without this repo:
+The copied `defaults.js` is pointed at `./kits/` (the one rewrite vendoring does); every file, kits included, gets a sha256 in VERSION.json. Vendoring runs only from a clean `main` (`--allow-branch` / `--allow-dirty` override, and VERSION.json records it). The copy carries `check_vendor.mjs`, so a game's tests can guard it without this repo:
 ```js
 import { checkVendor } from '../vendor/3d_engine/check_vendor.mjs';
 test('engine copy untouched', () => assert.deepEqual(checkVendor(new URL('../vendor/3d_engine/', import.meta.url)).problems, []));
@@ -43,7 +87,7 @@ The game depends on `three` 0.160.0 (exact pin).
 ### Vehicles
 ```js
 import { makeVehicle, driveTo, driveInput, stepVehicles, makeTraffic, board, alight, wheelSpin, steerAngle } from './vendor/3d_engine/index.js';
-const car = makeVehicle({ x: 0, z: 0, heading: 0, kind: 'car' });      // 'car' | 'truck' | 'cart'; settings in VEHICLES.kinds
+const car = makeVehicle({ x: 0, z: 0, heading: 0, kind: 'car' });      // a registered kind (1924 kit: 'car' | 'truck' | 'cart'); settings in VEHICLES.kinds
 board(car, me, true);                // me: a nav agent (marked seated, hide its mesh) or an id; -> {seat, side, role}
 rig.setMode('vehicle');              // camera follows the car: rig.update(car, dt)
 driveTo(car, 40, 12);                // tap to drive; or driveInput(car, throttle, steer) each frame (-1..1, steer +1 = right)
@@ -115,7 +159,7 @@ Everything is generated from a description. A designer edits the description; sa
 ```
 - **Fields.** `SCHEMAS[kind].groups[].fields[]`, each `{ path, type, label, default, min, max, step, unit, options, option_labels, max_length, pattern, help }`; `type` is number, int, enum, bool, color or text. The studio's form is generated from these, so a new field shows up in the designer as soon as it's in the schema. `fieldsOf(kind)` flattens them.
 - **Building fields.** About: `id`, `name`, `seed`, `notes`. Shape: `footprint.w`, `footprint.d`, `floors`, `ground_height`, `floor_height`. Walls: `wall` (brick, stone, clapboard, stucco), `trim`. Roof: `roof.shape` (flat, gable, hip), `roof.pitch`, `roof.ridge` (across, along), `roof.parapet`, `roof.overhang`, `roof.color`. Facade: `facade.bays`, `facade.side_bays`, `facade.back_windows`, `facade.window_style` (sash, arched, paired, tall, industrial), `facade.storefront`, `facade.cornice` (none, simple, bracketed). Door: `facade.door_side`, `facade.door_bay` (from 1, left to right as you face that side), `facade.door_width`. Awning: `facade.awning.on`, `.color`, `.stripe`, `.depth`. Sign: `facade.sign.text`, `.color`, `.board`. Inside: `interior.kind` (none or an interiors.js kind), `interior.variant` (office variants).
-- **Colours** are a token from `COLOR_TOKENS` (`"oxblood"`) or a hex code (`"#6e1f1f"`); a game can map tokens to its own palette.
+- **Colours** are a token from `COLOR_TOKENS` (registered by a kit; the 1924 kit has `"oxblood"`, `"cream"`, ...) or a hex code (`"#6e1f1f"`). The core's own colour defaults are hex; the 1924 kit patches them to its tokens (`patchSchema`). The interior kind and variant choices follow the registered interior kinds.
 - **Checking.** `validate(spec)` -> `{ ok, errors: [{ path, message }] }`: types, ranges, unknown settings (with a "did you mean"), and combinations that can't be built (too many bays for the width, a door bay that isn't there, a storefront on a low ground floor). Missing fields are fine: `withDefaults(spec)` fills them. `buildBuilding` never throws on a bad spec; it clamps into range, so the preview keeps working while the errors show.
 - **Versions.** Each kind has `SCHEMAS[kind].version`. To change a format, bump it and push a step onto `MIGRATIONS[kind]` (version n to n + 1); `migrate(spec)` runs the steps. Unversioned specs are version 0. `extra: {}` holds a game's own data, and keys starting with `$` (like `"$comment"`) are ignored.
 - **Phases.** Building (phase 1) and town (phase 2, below) have generators. The other kinds have their main fields stubbed so saves can start; they validate, but no generator reads them yet:
@@ -167,7 +211,7 @@ Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, 
 python3 -m http.server 8000      # from the repo root (after npm install)
 # open http://localhost:8000/tools/studio.html          (?preset=bank|diner|tenement|church|warehouse)
 ```
-An author tool for J (player-facing polish comes later). Pick a preset or start from defaults, change any field (sliders, choices, colour swatches, text) and the preview rebuilds with the game's own generator; the panel lists anything wrong in plain words with a button to jump to the field. Undo/redo (also Ctrl/Cmd+Z), Load reads a spec JSON file (older versions are migrated), Save downloads `<id>.json`. The triangle count against the phone or desktop budget shows on the preview. Built for the phone: the preview on top, the form below in collapsible groups with big touch targets; on a wide screen they sit side by side. Presets are JSON in `tools/presets/` (listed in `index.json`). The page loads only its own files and three from `../node_modules`; system fonts, no inline styles. Its import map is an inline script, so a host with a strict `script-src 'self'` CSP needs the map's hash allowed.
+An author tool for J (player-facing polish comes later). Pick a preset or start from defaults, change any field (sliders, choices, colour swatches, text) and the preview rebuilds with the game's own generator; the panel lists anything wrong in plain words with a button to jump to the field. Undo/redo (also Ctrl/Cmd+Z), Load reads a spec JSON file (older versions are migrated), Save downloads `<id>.json`. The triangle count against the phone or desktop budget shows on the preview. Built for the phone: the preview on top, the form below in collapsible groups with big touch targets; on a wide screen they sit side by side. Presets come from every folder a kit registers (`CONTENT.presets`; the 1924 kit's are JSON in `kits/1924/presets/`, listed in `index.json`). The page loads only its own files and three from `../node_modules`; system fonts, no inline styles. Its import map is an inline script, so a host with a strict `script-src 'self'` CSP needs the map's hash allowed.
 
 ## Town designer
 ```
@@ -177,7 +221,7 @@ Pick **Town** as the kind. The view shows a top-down **Map** or the **3D** previ
 - **Tools** (strip along the bottom of the map): **Road** and **Walk** paint cells as you drag (the surface is in the Brush panel), **Lot** drags out a new lot, **Erase** clears road and sidewalk (and removes a lot it touches), **Pick** taps a lot to edit it and drags a picked lot to move it; dragging empty ground pans. Two fingers pinch to zoom and pan with any tool (a mouse wheel zooms). Fit frames the town.
 - **Lot panel:** its use, a building from the town or the presets (copied into the town so the save stands alone) or **Load building JSON** for one saved from the building designer, front facing, **Rotate**, **Auto-face**, size and nudge buttons, and a place name and tags. **Auto-face all** turns every building to its nearest road.
 - **Map key:** roads and sidewalks in their surface colours, lots by use, each building's footprint with an arrow for its front and a dot for its door (red when it opens onto nothing). Cells with a problem are tinted red; **Show** beside an issue centres and outlines it and picks its lot.
-- Undo/redo, Load and Save work as for buildings. Presets: `main_street` (9 lots on a brick street) and `crossroads` (14 lots where two dirt roads cross, seven cottages from one instanced spec), listed under `town` in `tools/presets/index.json`.
+- Undo/redo, Load and Save work as for buildings. Presets: `main_street` (9 lots on a brick street) and `crossroads` (14 lots where two dirt roads cross, seven cottages from one instanced spec), listed under `town` in `kits/1924/presets/index.json`.
 
 ## Run
 ```
