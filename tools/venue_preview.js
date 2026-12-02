@@ -2,13 +2,14 @@
 // cameras (or orbit). ?shot hides the panels for screenshots.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { useKit, buildField, makeComposer, LOOK, BUDGETS } from '../src/index.js';
+import { useKit, buildField, buildStadium, lightVenue, makeComposer, LOOK } from '../src/index.js';
 import { footballKit } from '../kits/football/index.js';
 import { soccerKit } from '../kits/soccer/index.js';
 
 // settings for this page
 const CFG = {
   fields: { pro_field: 'football', college_field: 'football', pro_turf: 'football', pitch: 'soccer' },
+  stadiums: { none: null, pro_bowl: 'football', pro_canopy: 'football', college_u_shape: 'football', high_school: 'football', arena: 'soccer' },
   views: { // camera position and look point in metres (field frame: long axis on z, side A at -x)
     sideline: { pos: [-62, 30, -8], look: [0, 0, 4], fov: 36 },
     high: { pos: [-48, 62, 0], look: [0, 0, 0], fov: 50 },
@@ -33,16 +34,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-{ // a sky gradient behind everything
-  const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, `#${CFG.sky[0].toString(16).padStart(6, '0')}`); g.addColorStop(1, `#${CFG.sky[1].toString(16).padStart(6, '0')}`); x.fillStyle = g; x.fillRect(0, 0, 2, 256);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
-}
-scene.add(new THREE.HemisphereLight(CFG.hemi.sky, CFG.hemi.ground, CFG.hemi.intensity));
-const sun = new THREE.DirectionalLight(CFG.sun.color, CFG.sun.intensity); sun.position.set(...CFG.sun.dir.map((v) => v * 150)); sun.castShadow = true;
-Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 }); sun.shadow.mapSize.setScalar(BUDGETS[device].shadow);
-scene.add(sun);
-const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 2000);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 3000);
 const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
 let composer = null;
 
@@ -54,13 +46,20 @@ function logoCanvas() {
   return c;
 }
 
-let field = null;
-async function load(name) {
-  const kit = CFG.fields[name] || 'football', spec = await (await fetch(`../kits/${kit}/presets/${name}.json`)).json();
-  if (field) { scene.remove(field.group); field.dispose(); }
-  field = buildField(spec, { device, renderer, logo: logoCanvas() });
-  scene.add(field.group);
-  $('stats').textContent = `${spec.name} · ${field.stats.tris} tris · ${field.stats.draws} draws · ${(field.stats.texture_bytes / 1048576).toFixed(1)} MB textures (${device})`;
+let field = null, stadium = null, light = null, look = LOOK;
+const preset = async (kit, name) => (await fetch(`../kits/${kit}/presets/${name}.json`)).json();
+async function load() {
+  const sname = $('stadium').value, skit = CFG.stadiums[sname], sspec = skit ? await preset(skit, sname) : null;
+  const fname = sspec?.field || $('field').value, fspec = await preset(CFG.fields[fname] || 'football', fname);
+  $('field').value = fname;
+  for (const x of [field, stadium]) if (x) { scene.remove(x.group); x.dispose(); }
+  light?.dispose();
+  field = buildField(fspec, { device, renderer, logo: logoCanvas() }); scene.add(field.group);
+  stadium = sspec ? buildStadium(sspec, { field: field.plan, device, renderer }) : null; if (stadium) scene.add(stadium.group);
+  light = lightVenue(scene, renderer, qs.get('time') || sspec?.light?.time || 'day', stadium?.plan || null, { device });
+  look = { ...LOOK, ...light.look }; resize();
+  if (qs.has('cheer')) stadium?.cheer(+qs.get('cheer'), true);
+  $('stats').textContent = `${fspec.name}${stadium ? ` · ${sspec.name}: ${stadium.plan.capacity.toLocaleString()} seats` : ''} · ${field.stats.tris + (stadium?.stats.tris || 0)} tris · ${field.stats.draws + (stadium?.stats.draws || 0)} draws (${device})`;
 }
 function setView(v) {
   const V = CFG.views[v] || CFG.views.sideline;
@@ -68,15 +67,18 @@ function setView(v) {
 }
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
-  const pr = renderer.getPixelRatio(); composer = makeComposer(renderer, scene, camera, w * pr, h * pr, { ao: false }, LOOK);
+  const pr = renderer.getPixelRatio(); composer = makeComposer(renderer, scene, camera, w * pr, h * pr, { ao: false }, look);
 }
 for (const n of Object.keys(CFG.fields)) $('field').append(new Option(n.replace(/_/g, ' '), n));
+for (const n of Object.keys(CFG.stadiums)) $('stadium').append(new Option(n.replace(/_/g, ' '), n));
+$('stadium').value = qs.get('stadium') || (qs.has('field') ? 'none' : 'pro_bowl');
 for (const n of Object.keys(CFG.views)) $('view').append(new Option(n, n));
 $('field').value = qs.get('field') || 'pro_field'; $('view').value = qs.get('view') || 'sideline';
-$('field').addEventListener('change', () => load($('field').value)); $('view').addEventListener('change', () => setView($('view').value));
+$('field').addEventListener('change', () => { $('stadium').value = 'none'; load(); }); $('stadium').addEventListener('change', () => load()); $('view').addEventListener('change', () => setView($('view').value));
 addEventListener('resize', resize); resize();
-await load($('field').value); setView($('view').value);
-renderer.setAnimationLoop(() => { controls.update(); composer.render(); });
+await load(); setView($('view').value);
+let last = performance.now();
+renderer.setAnimationLoop((t) => { const dt = Math.min(0.1, (t - last) / 1000); last = t; stadium?.update(dt); controls.update(); composer.render(); });
 window.__ready = true;
 // ?cam=x,y,z,lx,ly,lz,fov: any camera (for close checks)
 if (qs.has('cam')) { const c = qs.get('cam').split(',').map(Number); camera.position.set(c[0], c[1], c[2]); controls.target.set(c[3], c[4], c[5]); if (c[6]) { camera.fov = c[6]; camera.updateProjectionMatrix(); } controls.update(); }

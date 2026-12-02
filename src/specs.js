@@ -27,6 +27,7 @@
 // inside functions, so either can be imported first.
 import { checkTown } from './town_plan.js';
 import { checkFieldSpec } from './field_plan.js';
+import { checkStadiumSpec } from './stadium_plan.js';
 import { CONTENT, onContentChange, registerColorTokens, patchSchema } from './content.js';
 import { CHARACTER, CHARACTER_CONTROLS } from './character_controls.js';
 
@@ -320,6 +321,77 @@ export const SCHEMAS = {
       },
     ],
   },
+
+  // A stadium: a bowl of stands round a field (stadium_plan.js sizes it to the field plan), the crowd, lights, roof,
+  // video boards, benches, goals and the time of day. Metres throughout. stadiums.js builds it.
+  stadium: {
+    kind: 'stadium', label: 'Stadium', version: 1, phase: 5, status: 'ready',
+    groups: [
+      about('stadium'),
+      { id: 'field', label: 'Field', fields: [text('field', 'Field design', '', 48, { pattern: '^[a-z0-9_]*$', pattern_hint: 'can only use lowercase letters, digits and underscores.', help: 'The id of the field spec the stands go round (the game passes it in).' })] },
+      {
+        id: 'bowl', label: 'Stands',
+        fields: [
+          pick('bowl.shape', 'Shape', ['bowl', 'u_shape', 'sides'], 'bowl', { option_labels: { bowl: 'Closed bowl', u_shape: 'U-shape (open at end B)', sides: 'Sideline stands only' } }),
+          int('bowl.tiers', 'Tiers', 1, 3, 2),
+          int('bowl.rows', 'Rows per tier', 4, 40, 24),
+          num('bowl.row_depth', 'Row depth', 0.7, 1.2, 0.01, 0.85, 'm'),
+          num('bowl.rake', 'Rake (lowest tier)', 12, 40, 0.5, 24, '°'),
+          num('bowl.rake_step', 'Steeper per tier', 0, 10, 0.5, 5, '°'),
+          num('bowl.setback', 'Setback from the turf', 0, 30, 0.5, 3, 'm'),
+          num('bowl.corner', 'Corner radius', 0, 60, 0.5, 18, 'm'),
+          num('bowl.tier_gap', 'Upper tier set back', -15, 20, 0.5, -4, 'm', { help: 'Negative: the upper tier hangs over the one below.' }),
+          num('bowl.suite_height', 'Suite level height', 0, 12, 0.5, 4.5, 'm'),
+          num('bowl.seat_width', 'Seat width', 0.45, 0.6, 0.01, 0.5, 'm'),
+          color('bowl.color', 'Concrete', '#8e9094'),
+          color('bowl.seats', 'Seats', '#24324f'),
+          color('bowl.ribbon', 'Ribbon boards', '#14305e', { help: 'The lit band along each upper tier\'s face.' }),
+        ],
+      },
+      {
+        id: 'crowd', label: 'Crowd',
+        fields: [
+          num('crowd.fill', 'Seats filled', 0, 1, 0.01, 0.92),
+          num('crowd.home', 'Home fans', 0, 1, 0.01, 0.8),
+          color('crowd.home_color', 'Home colour', '#14305e'),
+          color('crowd.away_color', 'Away colour', '#8c1d24'),
+          num('crowd.colors', 'Wearing team colours', 0, 1, 0.01, 0.6),
+          num('crowd.motion', 'Idle motion', 0, 1, 0.05, 0.5),
+        ],
+      },
+      {
+        id: 'lights', label: 'Lights and roof',
+        fields: [
+          pick('lights.kind', 'Floodlights', ['ring', 'towers', 'none'], 'ring', { option_labels: { ring: 'Ring on the rim', towers: 'Towers', none: 'None' } }),
+          int('lights.towers', 'Towers', 2, 8, 4, { help: 'Towers: how many. Ring: a quarter of the lamps.' }),
+          num('lights.height', 'Tower height', 20, 100, 1, 50, 'm'),
+          flag('roof.on', 'Roof canopy', false),
+          num('roof.depth', 'Canopy depth', 4, 60, 0.5, 22, 'm'),
+          color('roof.color', 'Roof colour', '#d8dadd'),
+        ],
+      },
+      {
+        id: 'boards', label: 'Boards, benches, goals',
+        fields: [
+          pick('board.ends', 'Video boards', ['both', 'a', 'b', 'none'], 'both', { option_labels: { both: 'Both ends', a: 'End A', b: 'End B', none: 'None' } }),
+          num('board.width', 'Board width', 6, 80, 0.5, 36, 'm'),
+          num('board.height', 'Board height', 3, 30, 0.5, 12, 'm'),
+          flag('benches.on', 'Sideline benches', true),
+          num('benches.length', 'Bench length', 4, 60, 0.5, 28, 'm'),
+          pick('goals.kind', 'Goals', ['none', 'posts', 'net'], 'none', { option_labels: { none: 'None', posts: 'Posts (H uprights)', net: 'Net frame' } }),
+          num('goals.width', 'Goal width', 1, 12, 0.01, 5.64, 'm'),
+          num('goals.crossbar', 'Crossbar height', 0.5, 6, 0.01, 3.05, 'm'),
+          num('goals.upright', 'Uprights above the bar', 0, 15, 0.01, 10.67, 'm', { help: 'Posts only.' }),
+          num('goals.depth', 'Depth (net or post offset)', 0, 4, 0.01, 1.83, 'm', { help: 'Net: how deep the net is. Posts: how far behind the line the base stands.' }),
+          color('goals.color', 'Goal colour', '#f2d43a'),
+        ],
+      },
+      {
+        id: 'light', label: 'Time of day',
+        fields: [pick('light.time', 'Lighting', ['day', 'golden', 'overcast', 'night'], 'day', { option_labels: { day: 'Day (sun)', golden: 'Late afternoon', overcast: 'Overcast', night: 'Night (floodlit)' } })],
+      },
+    ],
+  },
 };
 export const KINDS = Object.keys(SCHEMAS);
 /** Top-level keys every spec may have besides its fields. `extra` is free-form, for a game's own data. */
@@ -342,6 +414,7 @@ export const MIGRATIONS = {
   ],
   character: [(s) => ({ ...s }), characterV1toV2],
   field: [(s) => ({ ...s })],
+  stadium: [(s) => ({ ...s })],
   outfit: [(s) => ({ ...s }), (s) => { const { kind, id, name, seed, notes, version, extra, ...old } = s; return { kind, id, name, seed, notes, version, extra: { ...(extra || {}), ...(Object.keys(old).length ? { outfit_v1: old } : {}) } }; }],
 };
 
@@ -515,6 +588,8 @@ export const CHECKS = {
   town: (s, opts) => checkTown(s, opts),
   // field_plan.js: hash rows on the field, numbers between the sideline and the hashes, text that fits the end zones
   field: (s) => checkFieldSpec(s),
+  // stadium_plan.js: tiers that fit, corners that clear the field, towers above the stands, a roof that stays off the field
+  stadium: (s, opts) => checkStadiumSpec(s, opts),
 };
 
 /**

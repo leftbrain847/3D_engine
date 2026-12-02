@@ -27,8 +27,10 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `src/towns.js` | `buildTown(spec, materials, seed, { device, library })`: roads, sidewalks, open lots (park, market, plaza, yard, water) and buildings from `buildBuilding`, one instanced template per distinct building, distant or over-budget buildings as boxes, a whole-town phone triangle cap. Returns the group, the plan, stats, sign anchors and `update(focus)` for LOD. |
 | `src/field_plan.js` | The pure side of a sports field (no three.js): `planField(spec)` gives the field of play, goal lines, every painted shape (lines, ticks, rings, end-zone fills), numbers and arrows, end-zone words and the logo slot in metres; `fieldPoint` / `fieldUnits` convert yards (or metres) on the field to the world. The markings come from a style a kit registers (`registerFieldStyles`); the core has only `plain`. |
 | `src/fields.js` | `buildField(spec, { device, renderer, logo })`: the turf is one quad whose shader paints every line analytically (crisp at any distance, no shimmer), procedural natural grass with view-dependent mowing stripes or checker, or artificial turf, wear between the hashes; numbers from one glyph atlas, end-zone words and the game's logo as decals. Phone texture budget from budget.js. |
-| `kits/football/` | The football kit: the `gridiron` field style (yard lines, ticks, hashes, numbers with arrows, try line, end zones, team areas) and field presets (`pro_field`, `college_field`, `pro_turf`). |
-| `kits/soccer/` | The soccer kit: the `association` field style (circles, boxes, arcs) and a `pitch` preset: the same field module, other data. |
+| `src/stadium_plan.js` | The pure side of a stadium: `planStadium(spec, fieldPlan)` sizes a bowl of stands round a field (tiers, rake, overhangs; closed bowl, U-shape or side stands), counts the seats, and places light towers or a roof ring, video boards, benches and goals. |
+| `src/stadiums.js` | `buildStadium(spec, { field, device })`: stands, suites and ribbon boards, a shader crowd (one quad per row piece; per-seat fans in team colours with idle motion and `cheer()`), towers or a canopy with lamps, video boards showing canvases the game draws, benches, goals. `lightVenue(scene, renderer, 'day' | 'golden' | 'overcast' | 'night', plan)`: sky or night sky as the environment, sun or floodlights, exposure and look.js settings. |
+| `kits/football/` | The football kit: the `gridiron` field style (yard lines, ticks, hashes, numbers with arrows, try line, end zones, team areas), field presets (`pro_field`, `college_field`, `pro_turf`) and stadium presets (`pro_bowl`, `pro_canopy`, `college_u_shape`, `high_school`). |
+| `kits/soccer/` | The soccer kit: the `association` field style (circles, boxes, arcs), a `pitch` preset and an `arena` stadium: the same modules, other data. |
 | `tools/venue_preview.html` | Preview of fields from the kits' presets through look.js, from fixed broadcast-like cameras (see Fields below). |
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
 | `tools/gpumem.js` | Counts WebGL texture/buffer bytes and live 2D canvas memory in a page, for memory budget tests. |
@@ -290,6 +292,22 @@ field.plan.goals;                                      // [zA, zB]: the goal lin
 - **Budget.** Phone: 512 px grass (`BUDGETS.phone.pbr`), a 1024 px glyph atlas, about 4 MB of textures and 5 draws for a whole pro field.
 - **Checks.** Hash rows wider than the field, numbers crossing the sideline or the hash marks, end-zone words without an end zone or taller than it, a logo bigger than the field, team areas past midfield or off the turf, an unknown style.
 
+### Stadiums
+```js
+import { buildStadium, lightVenue, makeComposer } from './vendor/3d_engine/index.js';
+const stadium = buildStadium(stadiumSpec, { field: field.plan, device: 'phone' });   // sized round the field plan
+scene.add(stadium.group);
+const light = lightVenue(scene, renderer, stadiumSpec.light.time, stadium.plan);     // 'day' | 'golden' | 'overcast' | 'night'
+const composer = makeComposer(renderer, scene, camera, w, h, { ao: false }, light.look);
+stadium.update(dt);               // every frame: crowd motion
+stadium.cheer(1);                 // a big play: on their feet, arms up (eases back when you set 0)
+const b = stadium.boards[0];      // { canvas, texture, w, h, end }: draw the score on b.canvas, then b.texture.needsUpdate = true
+stadium.plan.capacity;            // seats
+```
+- **Fields.** Stands: shape (closed bowl, U-shape open at end B, sideline stands), tiers, rows per tier, row depth, rake and how much steeper each tier is, setback from the turf, corner radius, upper-tier overhang, suite level, seat width, concrete, seat and ribbon-board colours. Crowd: seats filled, home share, team colours, share wearing them, idle motion. Lights: ring or towers (count, height), roof canopy. Boards (ends, size), benches, goals (posts with a gooseneck, or a net frame; width, crossbar, uprights, depth, colour) and the time of day. Metres throughout.
+- **Crowd.** One quad per row piece: the shader hashes each seat into a fan (team colour or their own clothes, skin, a slow bob and sway; standing with arms up as `cheer` rises), fans sit in blocks by team, and where a seat is smaller than a few pixels it fades to a soft band in the block's colour so a 70,000 crowd doesn't shimmer. A pro bowl is about 13,000 triangles and 15 draws on a phone (`STADIUM.budget`).
+- **Checks.** Corners that cut into the field, an upper tier hanging over more than the tier below, towers below the top of the stands, a roof that would cover the field, stands taller than 90 m, a board wider than the end.
+
 ## Studio
 ```
 python3 -m http.server 8000      # from the repo root (after npm install)
@@ -325,8 +343,8 @@ node tools/bench_vehicles.mjs     # ms per stepVehicles, 10/40 vehicles among 20
 npm install
 python3 -m http.server 8000     # from the repo root (ES modules don't load from file://)
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
-# open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field)
-# open http://localhost:8000/tools/venue_preview.html        (?field=pro_field|college_field|pro_turf|pitch&view=sideline|high|end|top|low)
+# open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
+# open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1)
 ```
 
 ## Deployed
