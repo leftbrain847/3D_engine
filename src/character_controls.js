@@ -169,7 +169,7 @@ export const CHARACTER_CONTROLS = [
   m1('chin_pointed', 'face', 'Pointed chin', 'chin/chin-triangle'),
   m1('faun', 'face', 'Faun face', 'animal/culturalibre_faun_face', { max: 1.5 }),
   m1('donkey', 'face', 'Donkey head', 'animal/jaldmic_donkey_head', { max: 1.5 }),
-  m1('horse', 'face', 'Horse head', 'animal/jaldmic_equinus_headv2', { max: 1.5 }),
+  m1('equine', 'face', 'Equine head', 'animal/jaldmic_equinus_headv2', { max: 1.5 }),
   m('asym_jaw', 'face', 'Jaw lopsided', 'asym/asym-jaw-1-l', 'asym/asym-jaw-1-r'),
   m('asym_cheek', 'face', 'Cheeks lopsided', 'asym/asym-cheek-1-l', 'asym/asym-cheek-1-r'),
 

@@ -82,7 +82,7 @@ test('invalid specs give useful errors in plain words', () => {
   assert.match(errorsAt({ ...base, ground_height: 3 }, 'ground_height')[0].message, /storefront needs a ground floor/);
   assert.match(errorsAt(setPath(base, 'interior.variant', 'bank'), 'interior.variant')[0].message, /only applies to an office/);
   // stubs validate too
-  assert.match(validate({ kind: 'outfit', hat: { style: 'crown' } }).errors[0].message, /Hat is "crown"/);
+  assert.match(validate({ kind: 'outfit', choices: { suit_pattern: 'tartan' } }).errors[0].message, /Outfit pattern is "tartan"/);
   // errors never stop a build: out-of-range values are clamped
   const b = buildBuilding({ ...base, floors: 40, footprint: { w: -3, d: 12 } }, {}, 1, { device: 'phone' });
   assert.equal(b.spec.floors, 8); assert.equal(b.footprint.w, 4);
