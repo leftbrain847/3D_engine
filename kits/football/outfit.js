@@ -340,3 +340,11 @@ export function footballPieces(T, u, fit, cells, detail, atlas) {
   }
   return [{ name: 'helmet', bone: 'Head', at: [c[0], c[1] + HELMET.lift, c[2] + HELMET.back], meshes }];
 }
+
+/**
+ * The outfit for a portrait (src/portrait.js): the game kit, with or without the helmet. The studio passes (uniform,
+ * player, helmet).
+ */
+export function footballPortraitOutfit(uniform, player = {}, helmet = false) {
+  return footballOutfit(withUniformDefaults({ ...(uniform || {}), headwear: helmet ? 'helmet' : 'none' }), player);
+}

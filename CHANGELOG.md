@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0 (2026-12-02)
+
+Portraits: a broadcast headshot of any face, fast enough to batch and cache.
+
+- **`src/portrait.js`**: `createPortraitStudio(assets, { outfit, bodySpec })` and `renderPortrait(face, opts)`: shoulders
+  in the jersey over pads, helmet off or on, key, fill and two rim lights, the team's colour as a soft backdrop with a
+  faint second-colour sweep; to a canvas at row (48 px), thumbnail (96 px) or card (240 x 300) size times `scale`. One
+  WebGL context for every portrait; the last figure is kept until the next frame so its shaders stay compiled (3x
+  faster in a batch). The pose's small turn and tilt come from the seed. `portraitKey(face, opts)` for caches (face
+  version, studio version, options); `studio.stats` (build, draw and copy time).
+- **`kits/football`**: `footballPortraitOutfit(uniform, player, helmet)`.
+- **Preview**: `tools/face_grid.html?n=48&size=thumb&helmet=mix` renders a grid (title: ms per portrait).
+
 ## 0.14.0 (2026-12-02)
 
 Faces: every player gets his own face from a seed, the same wherever he is drawn, editable with the character sliders.

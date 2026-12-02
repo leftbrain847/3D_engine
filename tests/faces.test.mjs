@@ -9,7 +9,8 @@ import { CHARACTER_CONTROLS } from '../src/character_controls.js';
 import { clampCharacter, morphWeights } from '../src/character_spec.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { bakeFace, hairMeshes, hairEdgeY, beardReach, FACE_RENDER } from '../src/face_render.js';
-import { footballKit, bodySpec, footballOutfit, withUniformDefaults } from '../kits/football/index.js';
+import { footballKit, bodySpec, footballOutfit, withUniformDefaults, footballPortraitOutfit } from '../kits/football/index.js';
+import { portraitKey, PORTRAIT } from '../src/portrait.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const N = 2000, faces = Array.from({ length: N }, (_, i) => faceSpec(i));
@@ -92,6 +93,19 @@ test('uniqueness: across 2,000 seeds no two faces are close (min pairwise distan
   assert.ok(min > 1.5, `closest pair ${min.toFixed(2)}`);
   assert.ok(min > mean * 0.3, `closest ${min.toFixed(2)} vs typical ${mean.toFixed(2)}`);
   assert.equal(new Set(faces.map(faceKey)).size, N);
+});
+
+test('portrait keys change with the face, the options and the studio version', () => {
+  const f = faces[3], o = { size: 'card', helmet: false, team: { primary: '#123456', secondary: '#ffffff' }, number: 12 };
+  assert.equal(portraitKey(f, o), portraitKey(f, { ...o }));
+  assert.notEqual(portraitKey(f, o), portraitKey(f, { ...o, helmet: true }));
+  assert.notEqual(portraitKey(f, o), portraitKey(faces[4], o));
+  assert.match(portraitKey(f, o), new RegExp(`-p${PORTRAIT.version}-`));
+});
+
+test('the portrait outfit: the game kit with the helmet on or off', () => {
+  assert.equal(footballPortraitOutfit({}, { number: 9 }, true).headwear, 'helmet');
+  assert.equal(footballPortraitOutfit({}, { number: 9 }, false).headwear, 'none');
 });
 
 test('scalp and beard regions: hairline from the forehead down to the nape; beards never on the lips or the neck', () => {

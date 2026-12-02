@@ -36,6 +36,7 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `src/gear.js` | Gear over a rigged body: a garment is a field (inside >= 0), an offset and shader coordinates; `garmentShell` builds its skinned shell (hems clipped exactly, the body's bone weights), `coverBody` drops skin it hides, `garmentMaterial` paints a whole outfit in one draw (slot colours, stripes, prints from a `textAtlas`), `paintedShellMaterial` paints a rigid shell (stripes, decals), `attachToBone` hangs it on a bone. Budgets and detail distances in `GEAR`. |
 | `src/figures.js` | Crowds of dressed people: `loadFigureAssets` (a rigged body with detail levels and a sparse morph set), `makeFigure(assets, { spec, skin, outfit, team })` shapes it by a character spec, dresses it in a kit's outfit and switches detail by distance (`update(eye)`). Geometry is shared per body spec and outfit shape, materials per team. |
 | `src/faces.js` | Faces from seeds (pure): `faceSpec(seed, { age, build })` gives a plausible, unique face as a character spec (editable with the same sliders), `faceKey`, `faceDistance`. See Faces below. |
+| `src/portrait.js` | Broadcast headshots to a canvas: `createPortraitStudio`, `renderPortrait`, `portraitKey`. |
 | `src/face_render.js` | A face on a figure: the skin's face layers, eye colour, hair and beards as fur shells, locs as tubes (`makeFigure(assets, { face })` uses it). |
 | `kits/football/` (players) | Football players: the uniform spec (`validateUniform`), body types as character specs (`bodySpec('lineman')`), the outfit (jersey over shoulder pads, numbers, nameplate, pants, socks, cleats, gloves), the helmet and the officials' cap, and the player body (MakeHuman CC0, `assets/players/`). See Football players below. |
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
@@ -263,6 +264,17 @@ const fig = makeFigure(assets, { spec: bodySpec('lineman'), face, outfit, team }
 - **Unique**: `tests/faces.test.mjs` draws 2,000 faces and checks the closest pair stays far apart (`faceDistance`).
 - **Cost**: the face spec is about 0.3 ms; a face on a figure bakes one full body (about 6 ms) and builds its hair
   (about 7 ms); gear stays shared per body type.
+- **Portraits**:
+  ```js
+  import { createPortraitStudio, portraitKey } from './vendor/3d_engine/index.js';
+  import { footballPortraitOutfit, bodySpec } from './vendor/3d_engine/kits/football/index.js';
+  const studio = createPortraitStudio(assets, { outfit: footballPortraitOutfit, bodySpec });   // once: one WebGL context
+  const canvas = studio.render(face, { size: 'card', scale: 2, helmet: false, team: { primary, secondary }, uniform, number, body: 'lineman' });
+  cache.put(portraitKey(face, opts), canvas);       // the key changes with the face, the options and both versions
+  ```
+  On SwiftShader (headless Chromium, no GPU) a 96 px thumbnail at 2x takes about 0.38 s in a batch (0.2 s building the
+  figure, the rest drawing and reading back); a GPU is far faster. Keep one studio per session and cache by key.
+  Preview: `tools/face_grid.html?n=48&size=thumb&helmet=mix`.
 
 ### Football motion
 ```js
