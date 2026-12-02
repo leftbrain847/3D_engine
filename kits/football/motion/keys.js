@@ -40,8 +40,8 @@ const DOWN = {
 // lying on the back, feet toward the root (where a slide ends; get up from the back starts here)
 const DOWN_BACK = {
   hips: [0, 0.2, -0.55], pelvis: [-88, 0, 0], back: [2, 0, 0], spine: [2, 0, 0], chest: [0, 0, 0], neck: [8, 0, 0], head: [4, 0, 0],
-  armL: [20, 30, 0], armR: [20, 30, 0], elbowL: [60, 0], elbowR: [60, 0], legL: [20, 6, 10], legR: [8, 6, 10], kneeL: 40, kneeR: 15,
-  ankleL: [10, 0], ankleR: [10, 0], footL: null, footR: null, soleL: [0, 0, 0], soleR: [0, 0, 0], handL: null, handR: null, ground: 1,
+  armL: [20, 30, 0], armR: [20, 30, 0], elbowL: [60, 0], elbowR: [60, 0], legL: [32, 10, 14], legR: [4, 6, 10], kneeL: 55, kneeR: 10,
+  ankleL: [10, 0], ankleR: [10, 0], footL: [0.2, 0.07, 0.27], footR: [-0.21, 0.1, 0.37], soleL: [0, 0, 0], soleR: [0, 0, 0], handL: null, handR: null, ground: 1,
 };
 
 // ---------------------------------------------------------------- stances
@@ -170,7 +170,7 @@ const catchHigh = {
   name: 'catch_high', duration: 1.1, events: { secure: 0.45 },
   keys: [
     { t: 0, ...RUN },
-    { t: 0.16, hips: [0, 0.86, 0], pelvis: [14, 0, 0], back: [6, 0, 0], neck: [-6, 0, 0], head: [-6, 0, 0], armL: [-20, 10, 10], armR: [-20, 10, 10], elbowL: [40, 0], elbowR: [40, 0],
+    { t: 0.16, hips: [0, 0.86, 0], pelvis: [14, 0, 0], back: [6, 0, 0], neck: [-6, 0, 0], head: [-6, 0, 0], armL: [70, 14, 10], armR: [70, 14, 10], elbowL: [60, 0], elbowR: [60, 0],
       footL: plant(0.13, 0.05, 0, 6), footR: plant(-0.13, -0.05, 0, -6), soleL: [0, 6, 1], soleR: [0, -6, 1], ankleL: [0, 0], ankleR: [0, 0] },
     { t: 0.3, hips: [0, 1.12, 0.03], pelvis: [0, 0, 0], back: [-6, 0, 0], spine: [-4, 0, 0], chest: [-4, 0, 0], neck: [-18, 0, 0], head: [-22, 0, 0],
       handL: [0.08, 2.1, 0.32], handR: [-0.08, 2.12, 0.32], poleL: [0.7, 0.1, 0.1], poleR: [-0.7, 0.1, 0.1], gripL: 0.05, gripR: 0.05,
@@ -287,7 +287,7 @@ const stiffArm = {
   name: 'stiff_arm', duration: 0.9,
   keys: [
     { t: 0, ...CARRY },
-    { t: 0.14, back: [10, -10, 4], chest: [0, -8, 4], armR: [20, 30, 10], elbowR: [120, 0], wristR: [0, 0], gripR: 0.2, neck: [-14, 10, 0], head: [-10, 10, 0] },
+    { t: 0.14, back: [10, -10, 4], chest: [0, -8, 4], armR: [20, 30, 10], elbowR: [120, 0], wristR: [0, 0], gripR: 0.2, neck: [-6, 10, 0], head: [-4, 10, 0] },
     { t: 0.28, back: [12, 16, 8], spine: [4, 8, 4], chest: [2, 10, 4], armR: [84, 22, 0], elbowR: [6, -60], wristR: [-55, 0], gripR: 0.05, clavR: [6, 22] },
     { t: 0.9, back: [12, 14, 8], armR: [80, 22, 0], elbowR: [10, -60] },
   ],
@@ -346,8 +346,8 @@ const slide = {
     { t: 0.42, hips: [0, 0.34, -0.25], pelvis: [-40, 0, 0], back: [14, 0, 0], spine: [8, 0, 0], neck: [16, 0, 0], head: [6, 0, 0],
       footR: [-0.12, 0.1, 0.55], soleR: [20, -4, 0], footL: [0.12, 0.12, 0.05], soleL: [0, 0, 0], ankleR: [20, 0], ankleL: [-30, 0],
       handL: [0.1, 0.62, 0.08], handR: [0.0, 0.7, 0.14], ground: 0.6 },
-    { t: 0.7, hips: [0, 0.24, -0.45], pelvis: [-62, 0, 0], back: [16, 0, 0], spine: [10, 0, 0], neck: [24, 0, 0], head: [10, 0, 0], footR: null, footL: null,
-      legR: [70, 4, 6], kneeR: 10, legL: [40, 20, 30], kneeL: 110, handL: [0.1, 0.5, -0.1], handR: [0.0, 0.56, -0.04], ground: 1 },
+    { t: 0.7, hips: [0, 0.24, -0.45], pelvis: [-62, 0, 0], back: [16, 0, 0], spine: [10, 0, 0], neck: [24, 0, 0], head: [10, 0, 0], footR: [-0.2, 0.1, 0.4], footL: [0.17, 0.08, 0.28],
+      legR: [24, 4, 6], kneeR: 6, legL: [40, 12, 20], kneeL: 60, handL: [0.1, 0.5, -0.1], handR: [0.0, 0.56, -0.04], ground: 1 },
     { t: 1.1, ...DOWN_BACK, handL: [0.1, 0.42, -0.25], handR: [-0.02, 0.44, -0.2], poleL: [0.5, -0.2, -0.3], poleR: [-0.5, -0.2, -0.3] },
   ],
 };
@@ -410,7 +410,7 @@ const dive = {
   name: 'dive', duration: 1.0,
   keys: [
     { t: 0, ...RUN },
-    { t: 0.14, hips: [0, 0.84, 0.05], pelvis: [30, 0, 0], back: [12, 0, 0], spine: [6, 0, 0], neck: [-30, 0, 0], head: [-20, 0, 0], armL: [-20, 14, 0], armR: [-20, 14, 0], elbowL: [60, 0], elbowR: [60, 0],
+    { t: 0.14, hips: [0, 0.84, 0.05], pelvis: [30, 0, 0], back: [12, 0, 0], spine: [6, 0, 0], neck: [-30, 0, 0], head: [-20, 0, 0], armL: [30, 18, 0], armR: [30, 18, 0], elbowL: [70, 0], elbowR: [70, 0],
       footL: plant(0.12, 0.14, 0, 6), footR: plant(-0.12, -0.2, -30, -6), soleL: [0, 6, 1], soleR: [-30, -6, 1], ankleL: [0, 0], ankleR: [0, 0] },
     { t: 0.32, hips: [0, 0.9, 0.42], pelvis: [64, 0, 0], back: [6, 0, 0], neck: [-40, 0, 0], head: [-26, 0, 0], armL: [150, 20, 0], armR: [150, 20, 0], elbowL: [20, 0], elbowR: [20, 0], gripL: 0.1, gripR: 0.1,
       footL: plant(0.12, 0.14, -60, 6, 0.06), soleL: [-60, 6, 1], footR: null, legR: [-20, 4, 0], kneeR: 40, ankleR: [-40, 0] },
@@ -427,7 +427,7 @@ const fall = {
     { t: 0, ...RUN },
     { t: 0.16, hips: [0, 0.86, 0.12], pelvis: [30, 0, 4], back: [14, 0, 0], neck: [-30, 0, 0], head: [-20, 0, 0], armL: [60, 30, 0], armR: [60, 30, 0], elbowL: [40, 0], elbowR: [40, 0],
       footL: plant(0.12, 0.26, 0, 6), footR: plant(-0.12, -0.3, -40, -6), soleL: [0, 6, 1], soleR: [-40, -6, 1], ankleL: [0, 0], ankleR: [0, 0] },
-    { t: 0.36, hips: [0, 0.6, 0.4], pelvis: [56, 0, 6], footL: null, footR: null, legL: [70, 6, 4], kneeL: 100, legR: [20, 6, 4], kneeR: 80, armL: [90, 30, -10], armR: [90, 30, -10], elbowL: [20, 0], elbowR: [20, 0] },
+    { t: 0.36, hips: [0, 0.6, 0.4], pelvis: [56, 0, 6], footL: null, footR: null, legL: [40, 12, 20], kneeL: 60, legR: [20, 6, 4], kneeR: 80, armL: [90, 30, -10], armR: [90, 30, -10], elbowL: [20, 0], elbowR: [20, 0] },
     { t: 0.56, hips: [0, 0.4, 0.62], pelvis: [76, 0, 4], handL: [0.3, 0.06, 1.2], handR: [-0.3, 0.06, 1.2], poleL: [0.6, 0.2, -0.3], poleR: [-0.6, 0.2, -0.3], legL: [30, 6, 4], kneeL: 70, legR: [10, 6, 4], kneeR: 40, ground: 0.4 },
     { t: 0.74, hips: [0, 0.26, 0.82], pelvis: [88, 0, 2], handL: [0.3, 0.05, 1.3], handR: [-0.3, 0.05, 1.3], ground: 1 },
     { t: 1.05, ...DOWN },
@@ -440,9 +440,11 @@ const getUp = {
   keys: [
     { t: 0, ...DOWN },
     { t: 0.28, handL: [0.32, 0.05, 1.15], handR: [-0.32, 0.05, 1.15], poleL: [0.6, 0.2, -0.3], poleR: [-0.6, 0.2, -0.3], neck: [-30, 0, 0], head: [-20, 0, 0] },
-    { t: 0.55, hips: [0, 0.46, 0.68], pelvis: [72, 0, 0], back: [6, 0, 0], legL: [70, 8, 6], kneeL: 120, legR: [40, 8, 6], kneeR: 110, ankleL: [-30, 0], ankleR: [-30, 0], ground: 0.8 },
+    { t: 0.42, hips: [0, 0.3, 0.76], pelvis: [76, 0, 0], ground: 0.3 },
+    { t: 0.55, hips: [0, 0.5, 0.58], pelvis: [64, 0, 0], back: [6, 0, 0], legL: [70, 8, 6], kneeL: 120, legR: [40, 8, 6], kneeR: 110, ankleL: [-30, 0], ankleR: [-30, 0], ground: 0,
+      footL: [0.15, 0.1, 0.12], footR: [-0.15, 0.1, 0.08] },
     { t: 0.85, hips: [0, 0.56, 0.42], pelvis: [56, 0, 0], footL: plant(0.15, 0.62, 0, 10), soleL: [0, 10, 1], ground: 0, handL: [0.3, 0.06, 0.95], handR: [-0.24, 0.06, 0.98],
-      legR: [10, 6, 6], kneeR: 110, footR: null },
+      legR: [10, 6, 6], kneeR: 110, footR: [-0.15, 0.1, -0.02] },
     { t: 1.1, hips: [0, 0.74, 0.3], pelvis: [40, 0, 0], back: [10, 0, 0], neck: [-20, 0, 0], head: [-14, 0, 0], handL: null, handR: null,
       armL: [30, 20, 0], armR: [30, 20, 0], elbowL: [50, 0], elbowR: [50, 0], footR: plant(-0.15, 0.08, -30, -8), soleR: [-30, -8, 1] },
     { t: 1.35, hips: [0, 0.9, 0.14], pelvis: [14, 0, 0], back: [4, 0, 0], footL: plant(0.15, 0.2, 0, 8), footR: plant(-0.14, 0.02, 0, -8), soleR: [0, -8, 1] },
@@ -455,10 +457,10 @@ const getUpBack = {
   name: 'getup_back', duration: 1.7,
   keys: [
     { t: 0, ...DOWN_BACK },
-    { t: 0.35, hips: [0, 0.22, -0.5], pelvis: [-40, 0, 0], back: [16, 0, 0], spine: [10, 0, 0], neck: [10, 0, 0], head: [0, 0, 0], legL: [70, 10, 10], kneeL: 110, legR: [50, 10, 10], kneeR: 90,
+    { t: 0.35, hips: [0, 0.22, -0.5], pelvis: [-40, 0, 0], back: [16, 0, 0], spine: [10, 0, 0], neck: [10, 0, 0], head: [0, 0, 0], legL: [70, 10, 10], kneeL: 110, legR: [50, 10, 10], kneeR: 90, footL: [0.18, 0.09, -0.08], footR: [-0.2, 0.09, 0.02],
       handL: [0.32, 0.05, -0.7], handR: [-0.32, 0.05, -0.7], poleL: [0.5, 0.3, 0.3], poleR: [-0.5, 0.3, 0.3] },
     { t: 0.7, hips: [0, 0.38, -0.25], pelvis: [10, -30, 0], back: [14, 0, 0], neck: [-10, 0, 0], footL: plant(0.16, 0.2, 0, 10), soleL: [0, 10, 1], ground: 0.6,
-      handR: [-0.35, 0.05, -0.2], handL: null, armL: [40, 20, 0], elbowL: [60, 0] },
+      handR: [-0.35, 0.05, -0.2], handL: null, armL: [40, 20, 0], elbowL: [60, 0], footR: plant(-0.16, -0.2, 0, -20), soleR: [0, -20, 0.6] },
     { t: 1.0, hips: [0, 0.6, 0.02], pelvis: [36, -10, 0], back: [8, 0, 0], footR: plant(-0.15, -0.12, -30, -8), soleR: [-30, -8, 1], ground: 0, handR: null, armR: [30, 20, 0], elbowR: [50, 0] },
     { t: 1.35, hips: [0, 0.88, 0.04], pelvis: [14, 0, 0], back: [4, 0, 0], neck: [-6, 0, 0], footR: plant(-0.14, -0.02, 0, -8), soleR: [0, -8, 1] },
     { t: 1.7, ...BASE_POSE, hips: [0, 0.975, 0.04], footL: plant(0.13, 0.12, 0, 8) },
@@ -470,12 +472,12 @@ const celebrate = {
   name: 'celebrate', duration: 1.7,
   keys: [
     { t: 0 },
-    { t: 0.22, hips: [0, 0.82, -0.04], pelvis: [24, 0, 0], back: [10, 0, 0], neck: [-12, 0, 0], head: [-10, 0, 0], armL: [-30, 14, 0], armR: [-30, 14, 0], elbowL: [30, 0], elbowR: [30, 0],
+    { t: 0.22, hips: [0, 0.82, -0.04], pelvis: [24, 0, 0], back: [10, 0, 0], neck: [-12, 0, 0], head: [-10, 0, 0], armL: [-12, 14, 0], armR: [-12, 14, 0], elbowL: [30, 0], elbowR: [30, 0],
       footL: plant(0.16, 0.04, 0, 10), footR: plant(-0.16, 0.0, 0, -10), soleL: [0, 10, 1], soleR: [0, -10, 1], kneeL: 70, kneeR: 70 },
     { t: 0.4, hips: [0, 1.22, 0], pelvis: [-2, 0, 0], back: [-6, 0, 0], spine: [-4, 0, 0], neck: [-16, 0, 0], head: [-20, 0, 0],
-      armL: [165, 22, 0], armR: [165, 22, 0], elbowL: [24, 0], elbowR: [24, 0], gripL: 1, gripR: 1,
+      armL: [95, 24, 0], armR: [95, 24, 0], elbowL: [60, 0], elbowR: [60, 0], gripL: 1, gripR: 1,
       footL: plant(0.15, 0.0, -50, 10, 0.14), footR: plant(-0.15, -0.04, -50, -10, 0.14), soleL: [-50, 10, 1], soleR: [-50, -10, 1] },
-    { t: 0.55, hips: [0, 1.28, 0], footL: plant(0.15, 0.0, -40, 10, 0.22), footR: plant(-0.15, -0.04, -40, -10, 0.22) },
+    { t: 0.55, hips: [0, 1.28, 0], armL: [165, 22, 0], armR: [165, 22, 0], elbowL: [24, 0], elbowR: [24, 0], footL: plant(0.15, 0.0, -40, 10, 0.22), footR: plant(-0.15, -0.04, -40, -10, 0.22) },
     { t: 0.72, hips: [0, 0.86, 0], pelvis: [16, 0, 0], back: [6, 0, 0], neck: [-6, 0, 0], head: [-6, 0, 0], armL: [120, 30, 0], armR: [120, 30, 0], elbowL: [60, 0], elbowR: [60, 0],
       footL: plant(0.16, 0.04, 0, 10), footR: plant(-0.16, 0.0, 0, -10), soleL: [0, 10, 1], soleR: [0, -10, 1] },
     { t: 0.95, hips: [0, 0.94, 0], pelvis: [6, 10, 0], back: [0, 10, -6], armR: [60, 50, -50], elbowR: [120, 0], armL: [20, 20, 10], elbowL: [60, 0], gripL: 0.6 },

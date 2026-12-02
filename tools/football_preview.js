@@ -164,6 +164,7 @@ window.__seek = (action, params, t, o = {}) => {
   if (o.from) { m.setAction(o.from, params); for (let s = 0; s < (o.fromT ?? 0.5); s += 1 / 60) m.update(1 / 60); }
   m.setAction(action, { ...params, restart: true }); for (let s = 0; s < t - 1e-6; s += 1 / 60) m.update(Math.min(1 / 60, t - s)); m.update(0);
   if (o.cam) { if (o.cam.yaw != null) yaw = o.cam.yaw; if (o.cam.pitch != null) pitch = o.cam.pitch; if (o.cam.dist != null) dist = o.cam.dist; if (o.cam.ty != null) target.y = o.cam.ty; }
+  if (o.cam?.follow) { const h = f.skeleton.bones.find((b) => b.name === 'Hips').getWorldPosition(new THREE.Vector3()); target.x = h.x; target.z = h.z; } else { target.x = 0; target.z = 0; }
   place(); f.update(camera.position); renderer.render(scene, camera);
 };
 window.__ready = true;

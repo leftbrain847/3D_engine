@@ -245,9 +245,12 @@ export function createPoser(skeleton, o = {}) {
     const po = ch[`pole${c}`] || MOTION_RIG.pole[S === 'Left' ? 'left' : 'right'];
     twoBoneIK(u, l, e, new THREE.Vector3(...tgt), wp(u).add(new THREE.Vector3(...po)), w);
   }
-  function ground(k) {
+  function ground(k, ch) {
+    // limbs an IK target places are left out: where they end up is the target's business, not the turf's
+    const skip = (n) => { const m = /^(Left|Right)(Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase)$/.exec(n); if (!m) return false;
+      const c = m[1][0], arm = /Arm|Hand/.test(m[2]), w = ch[`${arm ? 'hand' : 'foot'}${c}.w`] ?? (ch[`${arm ? 'hand' : 'foot'}${c}`] ? 1 : 0); return w > 0.05; };
     let low = Infinity;
-    for (const b of order) { const r = AUTHOR.radius[b.name]; if (r == null) continue; low = Math.min(low, wp(b).y - r); const kid = childOf(b); if (kid && AUTHOR.radius[kid.name] != null) low = Math.min(low, wp(b).lerp(wp(kid), 0.5).y - (r + AUTHOR.radius[kid.name]) / 2); }
+    for (const b of order) { const r = AUTHOR.radius[b.name]; if (r == null || skip(b.name)) continue; low = Math.min(low, wp(b).y - r); const kid = childOf(b); if (kid && AUTHOR.radius[kid.name] != null && !skip(kid.name)) low = Math.min(low, wp(b).lerp(wp(kid), 0.5).y - (r + AUTHOR.radius[kid.name]) / 2); }
     if (Number.isFinite(low)) { const p = wp(bones.Hips); p.y -= low * k; bones.Hips.position.copy(p.applyMatrix4(topMInv)); top.updateMatrixWorld(true); }
   }
   const poser = {
@@ -257,7 +260,7 @@ export function createPoser(skeleton, o = {}) {
     /** Channels -> { hips: [x, y, z] (local to the rig), q: { bone: [x, y, z, w] } } (the rig is left in the pose). */
     pose(ch) {
       fk(ch);
-      if (ch.ground) ground(ch.ground);
+      if (ch.ground) ground(ch.ground, ch);
       legIK('Left', ch); legIK('Right', ch); armIK('Left', ch); armIK('Right', ch);
       const q = {}; for (const b of order) q[b.name] = b.quaternion.toArray();
       return { hips: bones.Hips.position.toArray(), q };
