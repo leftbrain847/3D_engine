@@ -49,7 +49,7 @@ export const FIELD_PLAN = {
 
 const clampN = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const col = (v, d) => resolveColor(v) ?? d;
-const r6 = (n) => Math.round(n * 1e6) / 1e6;
+const r6 = (n) => Math.round(n * 1e6) / 1e6 || 0;
 
 /** The plain style every core has: the boundary, the goal lines and a line every lines.every across the field. */
 export const PLAIN_STYLE = {

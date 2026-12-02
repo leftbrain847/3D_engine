@@ -8,6 +8,7 @@ import { buildBuilding, BUILDING } from '../src/buildings.js';
 import { buildTown } from '../src/towns.js';
 import { createTownEditor } from './studio_town.js';
 import { buildField } from '../src/fields.js';
+import { buildStadium } from '../src/stadiums.js';
 import { useKit } from '../src/content.js';
 import { footballKit } from '../kits/football/index.js';
 import { soccerKit } from '../kits/soccer/index.js';
@@ -187,7 +188,7 @@ scene.add(new THREE.HemisphereLight(CFG.hemi.sky, CFG.hemi.ground, CFG.hemi.inte
 const sun = new THREE.DirectionalLight(CFG.sun.color, CFG.sun.intensity); sun.castShadow = true;
 sun.shadow.mapSize.setScalar(phone ? CFG.shadows.phone : CFG.shadows.desktop); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-const camera = new THREE.PerspectiveCamera(CFG.camera.fov, 1, 0.1, 800);
+const camera = new THREE.PerspectiveCamera(CFG.camera.fov, 1, 0.1, 1500);
 const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 3; controls.maxDistance = 600;
 
 // ground: grass, a street in front, a sidewalk around the lot
@@ -238,11 +239,13 @@ function clearPreview() {
   if (signObj) { scene.remove(signObj); releaseScene(signObj); signObj = null; }
   if (town) { scene.remove(town.group); town.dispose(); town = null; }
   if (field) { scene.remove(field.group); field.dispose(); field = null; }
+  if (stadium) { scene.remove(stadium.group); stadium.dispose(); stadium = null; }
   for (const m of townSigns) { scene.remove(m); releaseScene(m); } townSigns = [];
 }
 function rebuild() {
   if (state.kind === 'town') return rebuildTown();
   if (state.kind === 'field') return rebuildField();
+  if (state.kind === 'stadium') return rebuildStadium();
   if (state.kind !== 'building') return;
   if (town) clearPreview();
   ground.visible = true;
@@ -281,6 +284,27 @@ function rebuildField() {
   $('tris').title = 'Lines, ticks and end zones are painted by the turf shader; numbers, words and the logo are decals.';
   $('tris').classList.toggle('over', st.over);
 }
+// a stadium: the same buildStadium a game calls, round the field preset its spec names (or a pro field)
+let stadium = null, stadiumSeq = 0;
+const fieldSpecs = {};
+async function fieldSpecFor(id) {
+  const name = id || 'pro_field';
+  if (!fieldSpecs[name]) { const url = await presetUrl('field', name); fieldSpecs[name] = url ? await (await fetch(`${url}${name}.json`)).json() : newSpec('field'); }
+  return fieldSpecs[name];
+}
+async function rebuildStadium() {
+  const seq = ++stadiumSeq, fspec = await fieldSpecFor(state.spec.field);
+  if (seq !== stadiumSeq || state.kind !== 'stadium') return;
+  clearPreview(); ground.visible = false;
+  field = buildField(fspec, { device: phone ? 'phone' : 'desktop', renderer, logo: logoStandIn() }); scene.add(field.group);
+  stadium = buildStadium(state.spec, { field: field.plan, device: phone ? 'phone' : 'desktop', renderer }); scene.add(stadium.group);
+  const size = `${stadium.plan.back}:${field.plan.turf.maxZ}`;
+  if (size !== fieldFitted) { const r = field.plan.turf.maxZ + stadium.plan.back; placeSun(r, r, stadium.plan.height); fieldFitted = size; fit(); }
+  const st = stadium.stats;
+  $('name').textContent = state.spec.name || state.spec.id;
+  $('tris').textContent = `${st.capacity.toLocaleString()} seats · ${(st.tris + field.stats.tris).toLocaleString()} / ${st.budget.toLocaleString()} tris (${st.device})`;
+  $('tris').classList.toggle('over', st.over);
+}
 // the town: the same buildTown a game calls; signs drawn here (the engine has no DOM)
 let town = null, townSigns = [], townDirty = true, townTimer = 0, townView = CFG.town.view, townFitted = false, lodAt = null;
 function rebuildTown() {
@@ -315,6 +339,11 @@ function placeSun(w, d, h, c = { x: 0, z: 0 }) {
   const cam = sun.shadow.camera; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 0.5; cam.far = r * 4; cam.updateProjectionMatrix();
 }
 function fit() {
+  if (state.kind === 'stadium') {
+    if (!stadium) return;
+    const r = field.plan.turf.maxZ + stadium.plan.back;
+    controls.target.set(0, 0, 0); camera.position.set(-r * 0.9, r * 0.75, -r * 0.55); controls.update(); return;
+  }
   if (state.kind === 'field') {
     if (!field) return;
     const T = field.plan.turf, C = CFG.field.camera, len = T.maxZ - T.minZ;
@@ -438,7 +467,7 @@ async function setKind(kind, { load = true } = {}) {
   clearPreview(); state.kind = kind; $('kind').value = kind; lastSize = ''; store.set({ kind });
   document.body.classList.toggle('kind-town', kind === 'town');
   $('town_panel').hidden = kind !== 'town'; $('mode').hidden = kind !== 'town';
-  if (kind !== 'town') { $('map').hidden = true; $('map_tools').hidden = true; renderer.domElement.hidden = false; $('spin').hidden = kind === 'field'; }
+  if (kind !== 'town') { $('map').hidden = true; $('map_tools').hidden = true; renderer.domElement.hidden = false; $('spin').hidden = kind === 'field' || kind === 'stadium'; }
   fieldFitted = '';
   if (kind === 'town' && !townEd) initTown();
   if (!load) return;

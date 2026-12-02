@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 (2026-12-02)
+
+Stadiums round the fields: stands, a crowd, lights, boards, goals and the time of day. Additive.
+
+- **`src/stadium_plan.js`** (no three.js): `planStadium(spec, fieldPlan)`, `bowlPath`, `runLength`, `checkStadiumSpec`,
+  `STADIUM_PLAN`: tiers, rows and seats, capacity, lights, boards, benches, goals.
+- **`src/stadiums.js`**: `buildStadium(spec, { field, device, boardText })` with `update`, `cheer`, `lampsOn`, `boards`,
+  `stats`, `dispose`; the shader crowd; `lightVenue(scene, renderer, preset, plan)` and `VENUE_LIGHT` (day, golden,
+  overcast, night: three's Sky as the environment, or a night sky with floodlights); `drawBoardDefault`; `STADIUM`.
+- **Specs**: a `stadium` kind (version 1) with checks.
+- **Kits**: football stadium presets `pro_bowl`, `pro_canopy`, `college_u_shape`, `high_school`; soccer `arena`.
+- **Studio**: a Stadium kind (built round the field preset it names). `tools/venue_preview.html` adds stadiums and
+  `?time=`.
+
 ## 0.6.0 (2026-12-02)
 
 Sports fields: a realistic, phone-sized field from a spec, crisp from a broadcast camera. Additive: every existing
