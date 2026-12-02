@@ -5,7 +5,7 @@ set with `node tools/football/motions.mjs`.
 
 ## MakeHuman (CC0), https://www.makehumancommunity.org
 - `assets/players/body.gltf/.bin` and `body.morphs.*`: the MakeHuman base mesh, its targets (shape and the morph set),
-  MakeHuman's standard rig (MPFB's `rig.cmu_mb.json`: bone names and layout only) and its weights, from the MPFB2 data (github.com/makehumancommunity/mpfb2, commit d9648f3, assets CC0),
+  MakeHuman's standard rig (MPFB's `rigs/standard` file: bone names and layout only) and its weights, from the MPFB2 data (github.com/makehumancommunity/mpfb2, commit d9648f3, assets CC0),
   read as data; no MakeHuman or MPFB code runs. Built by `tools/football/build_player.py`, adapted from world_builder's
   `tools/street/build_human.py`.
 - `assets/players/skin_light.webp`, `skin_medium.webp`, `skin_dark.webp`, `skin_normal.webp`: MakeHuman system-asset

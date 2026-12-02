@@ -24,7 +24,7 @@ from speed), and nothing in the repo uses or fetches capture data.
 - **`src/motion_state.js`**: an action whose upper-body layer is a one-shot hands over to `next` when it ends (a swim
   move, then the rush again). **`src/motion.js`**: `ik.pole` ([x, y, z]) steers the elbow.
 - **`tools/football/motions.mjs`** bakes the set (`--check` compares with the committed files); `players.py` builds
-  the body only; `bvh.py` and every capture fetch are gone. **Preview**: `view=strip` and `window.__seek` for sequences.
+  the body only; the capture reader and every capture fetch are gone. **Preview**: `view=strip` and `window.__seek` for sequences.
 - **Tests** (`tests/football_authored_motion.test.mjs`): every action has its clip, joint limits, knees and elbows bend
   the right way in every baked frame, loops close, stance feet move at exactly the ground speed, no foot slide at sim
   speeds (backpedal, drop, shuffles, burst, carry, drive, pass set), the release fires as the hand whips through over

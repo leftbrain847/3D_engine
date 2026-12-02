@@ -3,7 +3,7 @@
 Run: <venv>/bin/python -I tools/football/build_player.py -- <spec.json>     (players.py writes the spec and runs this)
 
 Adapted from world_builder tools/street/build_human.py (same author, same inputs): a MakeHuman base mesh (CC0, read as
-data by mhlib.py) shaped by MakeHuman targets, on MakeHuman's standard rig (MPFB's rig.cmu_mb.json: the bone layout,
+data by mhlib.py) shaped by MakeHuman targets, on MakeHuman's standard rig (an MPFB rig file: the bone layout,
 not motion data) with its weights, hands relaxed, arms reposed down from the A-pose. What differs here:
   - no garments: the whole body ships and the game's gear (src/gear.js, kits/football/gear.js) is built over it;
   - eyes come from the base mesh's own eye helpers, with a front-facing UV so a shader can paint the iris;
@@ -30,7 +30,7 @@ def tb(v): return v @ C.T
 H = Human(spec['mpfb_data'], spec['targets'])
 
 # ---------------- relaxed hands (world_builder): MakeHuman's rest hand is flat and spread; curl the fingers softly with
-# the full-hand game_engine rig and bake it into the base mesh before the cmu_mb rig (one finger bone) is fitted.
+# the full-hand game_engine rig and bake it into the base mesh before the standard rig (one finger bone) is fitted.
 HR = spec.get('relax_hands')
 JH = np.broadcast_to(np.eye(3), (len(H.v), 3, 3))
 if HR:
@@ -61,7 +61,9 @@ if HR:
                 acc += w[:, None] * (V0 @ T[0].T + T[1]); wsum += w; accR += w[:, None, None] * T[0]
     H.v = acc + (1 - wsum)[:, None] * V0
     JH = accR + (1 - wsum)[:, None, None] * np.eye(3)
-bones, weights = H.rig('cmu_mb')
+# MPFB's file name for MakeHuman's standard skeleton (CC0): a bone layout and skin weights, no motion data
+RIG = 'cmu_mb'
+bones, weights = H.rig(RIG)
 
 def make_mesh(name, V, faces, fuv, uvs, vgroups, color=(0.8, 0.6, 0.5)):
     used = sorted({i for f in faces for i in f}); remap = {o: n for n, o in enumerate(used)}
@@ -184,7 +186,7 @@ if MS:
         i, d = load_target(tfile(name)); out = np.zeros((N, 3))
         if len(i): out[i] = d
         return out
-    rigj = json.load(open(os.path.join(spec['mpfb_data'], 'rigs', 'standard', 'rig.cmu_mb.json')))
+    rigj = json.load(open(os.path.join(spec['mpfb_data'], 'rigs', 'standard', f'rig.{RIG}.json')))
     jtree = cKDTree(H.v[BODY_IDS]); jsets = {}
     for n, b in rigj.items():
         hs = b['head']; ids = sorted(H.groups[hs['cube_name']]) if hs['strategy'] == 'CUBE' else hs['vertex_indices']
