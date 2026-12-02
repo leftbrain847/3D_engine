@@ -80,7 +80,7 @@ vec4 fBeardParts(vec3 q) {
   top = mix(top, ${A.noseBase[1].toFixed(4)}, 1.0 - smoothstep(0.022, 0.04, X));         // under the nose
   float jawY = mix(1.638, 1.676, smoothstep(0.3, 1.1, a));
   float under = smoothstep(jawY - 0.03, jawY - 0.016, q.y);                            // under the jaw, not down the neck
-  float cheek = (1.0 - smoothstep(top - 0.006, top + 0.004, q.y)) * front * under;
+  float cheek = (1.0 - smoothstep(top - 0.014, top + 0.004 + 0.006 * fN(q * 500.0), q.y)) * front * under;
   float chin = (1.0 - smoothstep(0.022, 0.034, X)) * (1.0 - smoothstep(1.664, 1.668, q.y)) * step(0.09, q.z) * under;
   float lip = (1.0 - smoothstep(0.022, 0.036, X)) * smoothstep(1.681, 1.686, q.y) * (1.0 - smoothstep(${A.noseBase[1].toFixed(4)}, ${(A.noseBase[1] + 0.004).toFixed(4)}, q.y)) * step(0.13, q.z);
   float jaw = (1.0 - smoothstep(jawY + 0.01, jawY + 0.02, q.y)) * cheek;
@@ -110,7 +110,7 @@ export function faceSkinMaterial(assets, face, make) {
     fHairP: { value: new THREE.Vector4(v.hairline || 0, v.hair_fade || 0, face.choices?.hair === 'none' ? 0 : scalpCover, st.waves ? 1 : st.rows ? 2 : 0) },
     fBeard: { value: new THREE.Vector4(bd.area >= 1 ? 1 : (bd.cheek || 0), bd.chin || bd.area >= 1 ? 1 : 0, bd.lip || bd.area >= 1 ? 1 : 0, bd.jaw || 0) },
     fBeardP: { value: new THREE.Vector4(v.stubble || 0, v.beard_density ?? 1, longBeard ? 1 : (bd.stubble ? 0.55 : bd.area ? 0.75 : 0), seedOf(face)) },
-    fBrow: { value: new THREE.Vector4(v.brow_thick ?? 1, v.brow_arch || 0, v.brow_length ?? 1, 0.7) },
+    fBrow: { value: new THREE.Vector4(v.brow_thick ?? 1, v.brow_arch || 0, v.brow_length ?? 1, 0.6) },
     fBrowC: { value: lin(face.colors?.brow_color || face.colors?.hair_color || '#2a1e16') },
     fMarks: { value: new THREE.Vector4(v.freckles || 0, v.blemishes || 0, v.scars || 0, seedOf(face)) },
     fAge: { value: new THREE.Vector4(v.under_eye || 0, v.age_spots || 0, v.skin_shine ?? 0.5, v.lips_mix ?? 0.4) },
@@ -169,7 +169,7 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
     float fol = fDots(q * 1500.0, 0.42, 0.85, 3.0) ;
     float stub = grow * fBeardP.x * fBeardP.y * (0.45 + 0.55 * fol);
     float beard = area * (1.0 - lp) * fBeardP.z * fBeardP.y * smoothstep(0.15, 0.75, fN(q * 700.0) * 0.6 + fol * 0.4 + 0.25);
-    c = mix(c, fHair, clamp(stub * 0.4 + beard * 0.65, 0.0, 0.75));
+    c = mix(c, fHair, clamp(stub * 0.4 + beard * 0.5, 0.0, 0.7));
     // the scalp: hair painted above the hairline (soft, with a fade up the sides), waves or rows
     float hy = fHairY(q, fHairP.x); float edge = 0.004 + 0.006 * fN(q * 400.0);
     float scalp = smoothstep(hy - edge * 0.5, hy + edge, q.y);
@@ -183,8 +183,8 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
     float bt = (X - 0.011) / (0.042 * fBrow.z);
     float by = ${FACE_RENDER.at.brow.toFixed(4)} + 0.0045 * fBrow.y * sin(clamp(bt, 0.0, 1.0) * 2.6) - 0.004 * bt * bt;
     float bh = 0.0023 * fBrow.x * (1.15 - 0.6 * clamp(bt, 0.0, 1.0));
-    float bm = (1.0 - smoothstep(bh * 0.55, bh, abs(q.y - by))) * smoothstep(-0.12, 0.05, bt) * (1.0 - smoothstep(0.85, 1.05, bt)) * step(0.12, q.z);
-    float bhair = 0.5 + 0.5 * fN(vec3(q.x * 900.0, q.y * 5000.0, q.z * 900.0));
+    float bm = (1.0 - smoothstep(bh * 0.2, bh * 1.1, abs(q.y - by))) * smoothstep(-0.12, 0.05, bt) * (1.0 - smoothstep(0.85, 1.05, bt)) * step(0.12, q.z);
+    float bhair = 0.35 + 0.65 * fN(vec3(q.x * 1400.0, q.y * 6000.0, q.z * 1400.0));
     c = mix(c, fBrowC * 0.85, clamp(bm * fBrow.w * bhair, 0.0, 0.95));
     fShine = (1.0 - smoothstep(0.01, 0.03, X)) * smoothstep(1.69, 1.72, q.y) * head * (1.0 - scalp);
     diffuseColor.rgb = c;
