@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (2026-12-02)
+## 0.9.0 (2026-12-02)
 
 Football players: a realistic body in football gear, for 22 players and the officials on a phone.
 
@@ -20,6 +20,47 @@ Football players: a realistic body in football gear, for 22 players and the offi
   gloves, undershirt), the helmet (shell finishes, stripes, side decals, 2-bar, 3-bar and cage masks, chin strap,
   visor) and the officials' cap; the player body (MakeHuman, CC0) with a morph set and skin tones (`CREDITS.md`).
 - **`tools/football/`**: the asset pipeline (MPFB2 data and CMU mocap in headless Blender); **`tools/football_preview.html`**.
+## 0.8.0 (2026-12-02)
+
+A broadcast camera for field games. Additive: camera.js is unchanged.
+
+- **`src/broadcast.js`** (pure maths): `createBroadcast({ variant, field, stadium })` with `update`, `snap`,
+  `setVariant`; variants sideline, endzone, behind (all-22 / skycam) and auto (behind in portrait, sideline in
+  landscape); `smoothDamp`, `fovToFit`, `tanToFit`, `placeShot`, `cameraPlatform`, `variantFor`, `BROADCAST`.
+- **`kits/football/camera.js`**: `playFraming(play)` and `FOOTBALL_CAMERA`: runs tight on the carrier, passes wide on
+  the route tree until the throw, then the ball.
+- **`tools/venue_preview.html`**: a scripted run and pass framed by the rig (`?bcast=auto&play=pass`).
+
+## 0.7.0 (2026-12-02)
+
+Stadiums round the fields: stands, a crowd, lights, boards, goals and the time of day. Additive.
+
+- **`src/stadium_plan.js`** (no three.js): `planStadium(spec, fieldPlan)`, `bowlPath`, `runLength`, `checkStadiumSpec`,
+  `STADIUM_PLAN`: tiers, rows and seats, capacity, lights, boards, benches, goals.
+- **`src/stadiums.js`**: `buildStadium(spec, { field, device, boardText })` with `update`, `cheer`, `lampsOn`, `boards`,
+  `stats`, `dispose`; the shader crowd; `lightVenue(scene, renderer, preset, plan)` and `VENUE_LIGHT` (day, golden,
+  overcast, night: three's Sky as the environment, or a night sky with floodlights); `drawBoardDefault`; `STADIUM`.
+- **Specs**: a `stadium` kind (version 1) with checks.
+- **Kits**: football stadium presets `pro_bowl`, `pro_canopy`, `college_u_shape`, `high_school`; soccer `arena`.
+- **Studio**: a Stadium kind (built round the field preset it names). `tools/venue_preview.html` adds stadiums and
+  `?time=`.
+
+## 0.6.0 (2026-12-02)
+
+Sports fields: a realistic, phone-sized field from a spec, crisp from a broadcast camera. Additive: every existing
+call gives the same result.
+
+- **`src/field_plan.js`** (no three.js): `planField(spec)`, `fieldPoint`, `fieldUnits`, `checkFieldSpec`, `FIELD_PLAN`,
+  `PLAIN_STYLE`, `fieldStyles()`. Markings come from styles that kits register.
+- **`src/fields.js`**: `buildField(spec, { device, renderer, logo })` with `setLogo`, `stats`, `uniforms`, `dispose`;
+  `grassCanvas`; `FIELD` holds the knobs. The turf shader paints lines, ticks, rings and fills analytically (filtered
+  per pixel); procedural natural grass with view-dependent mowing stripes or checker, or artificial turf; wear;
+  numbers from a glyph atlas, end-zone words and the logo as decals.
+- **Specs**: a `field` kind (version 1): size, lines, hashes, numbers, end zones, team areas, logo, turf, with checks.
+- **`src/content.js`**: `registerFieldStyles` and a kit's `fields: { styles }` slice (`CONTENT.fieldStyles`).
+- **`kits/football/`**: the `gridiron` style and presets `pro_field`, `college_field`, `pro_turf`.
+  **`kits/soccer/`**: the `association` style and a `pitch` preset.
+- **Studio**: a Field kind with live preview; the football and soccer kits' presets. **`tools/venue_preview.html`**.
 
 ## 0.5.0 (2026-12-02)
 

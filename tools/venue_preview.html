@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Venue preview</title>
+<!--
+  Preview of src/fields.js with the football and soccer kits. Serve the repo root (ES modules don't load from file://):
+    npm install && python3 -m http.server 8000
+    open http://localhost:8000/tools/venue_preview.html      (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &field=... &view=sideline|high|end|top|low &time=day|golden|overcast|night &cheer=0..1)
+  three comes from ../node_modules (the repo's pinned 0.160.0); nothing loads from the network; system fonts only.
+-->
+<link rel="stylesheet" href="venue_preview.css">
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+<script type="module" src="venue_preview.js"></script>
+</head>
+<body>
+<div id="ui">
+  <label>Stadium <select id="stadium"></select></label>
+  <label>Field <select id="field"></select></label>
+  <label>View <select id="view"></select></label>
+</div>
+<div id="stats"></div>
+</body>
+</html>

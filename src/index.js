@@ -17,5 +17,8 @@ export * from './character_spec.js';
 export * from './buildings.js';
 export * from './town_plan.js';
 export * from './towns.js';
+export * from './fields.js';
+export * from './stadiums.js';
+export * from './broadcast.js';
 export * from './gear.js';
 export * from './figures.js';

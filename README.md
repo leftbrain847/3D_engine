@@ -14,6 +14,7 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `src/budget.js` | Device budgets (phone vs desktop), texture capping, freeing decoded pictures after upload, releasing a scene. Keeps iPhones under WebKit's memory limits. |
 | `src/look.js` | The finished-frame look: AO, bloom, output, colour grade with vignette, SMAA. |
 | `src/camera.js` | Camera rig: `behind` (raised chase), `vehicle` (the chase further back and higher, for driving or riding), `pov` (their eyes), `explore` (bodiless). Keeps the player's angle; optional wall clamp. |
+| `src/broadcast.js` | Broadcast cameras for a field game (pure maths, no three.js): `createBroadcast({ variant, field, stadium })` and `update({ focus, keep, zoom, dir, aspect }, dt)` -> `{ pos, look, fov }`. Variants `sideline` (a rail on a platform in the stands, dolly and zoom lens), `endzone`, `behind` (all-22 / skycam: the field runs up the screen) and `auto` (behind in portrait, sideline in landscape). Dead zone, critically damped springs, fov eased in log space; the moving cameras dolly back when the lens is at its widest. |
 | `src/stick.js` | A floating analog stick for touch: `createStick()` (start / move / end in px, `value()` shaped by a dead zone and a response curve, `view()` to draw it) and `stickToWorld(value, cameraYaw)` (a camera-relative ground direction and a speed factor). Pure, no DOM. |
 | `src/pick.js` | Taps to meaning: a person (column pick), or a spot on the ground. |
 | `src/nav.js` | Tap-to-go movement with Walk / Run / Stop, crowd avoidance (no walking through each other), bounds. Agents have a height `y` and a `level` (both default 0); bounds can be per level. Neighbours come from a spatial hash (`NAV_GRID`), so a crowd costs about n per step, with results bit-for-bit those of checking every pair. Direct steering for a stick: `steer(agent, dirX, dirZ, speed01)` each frame, through the same avoidance and bounds. `ghost: true` agents (a bodiless explorer) pass through everything and nobody steers round them. Pure, deterministic per step. |
@@ -25,9 +26,16 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `src/buildings.js` | `buildBuilding(spec, materials, seed)`: a building from a spec (footprint, floors, flat/gable/hip roof, bays and window styles, storefront, cornice, awning, sign, door side and bay, wall material, interior). Real window openings, merged per material, instanced windows, phone triangle budget. Returns the group, footprint, door, sign anchor and the matching `buildInterior` call. |
 | `src/town_plan.js` | The pure side of a town (no three.js, no DOM): `planTown(spec)` gives footprints, doors, walkable rects, a road graph and the town's issues; `autoFace(spec)` turns buildings to their nearest road; `paintCells` / `eraseCells` / `whatIsAt` / `freshId` are the editor's edits. A server can check a player's town with it. |
 | `src/towns.js` | `buildTown(spec, materials, seed, { device, library })`: roads, sidewalks, open lots (park, market, plaza, yard, water) and buildings from `buildBuilding`, one instanced template per distinct building, distant or over-budget buildings as boxes, a whole-town phone triangle cap. Returns the group, the plan, stats, sign anchors and `update(focus)` for LOD. |
+| `src/field_plan.js` | The pure side of a sports field (no three.js): `planField(spec)` gives the field of play, goal lines, every painted shape (lines, ticks, rings, end-zone fills), numbers and arrows, end-zone words and the logo slot in metres; `fieldPoint` / `fieldUnits` convert yards (or metres) on the field to the world. The markings come from a style a kit registers (`registerFieldStyles`); the core has only `plain`. |
+| `src/fields.js` | `buildField(spec, { device, renderer, logo })`: the turf is one quad whose shader paints every line analytically (crisp at any distance, no shimmer), procedural natural grass with view-dependent mowing stripes or checker, or artificial turf, wear between the hashes; numbers from one glyph atlas, end-zone words and the game's logo as decals. Phone texture budget from budget.js. |
+| `src/stadium_plan.js` | The pure side of a stadium: `planStadium(spec, fieldPlan)` sizes a bowl of stands round a field (tiers, rake, overhangs; closed bowl, U-shape or side stands), counts the seats, and places light towers or a roof ring, video boards, benches and goals. |
+| `src/stadiums.js` | `buildStadium(spec, { field, device })`: stands, suites and ribbon boards, a shader crowd (one quad per row piece; per-seat fans in team colours with idle motion and `cheer()`), towers or a canopy with lamps, video boards showing canvases the game draws, benches, goals. `lightVenue(scene, renderer, 'day' | 'golden' | 'overcast' | 'night', plan)`: sky or night sky as the environment, sun or floodlights, exposure and look.js settings. |
+| `kits/football/` | The football kit: the `gridiron` field style (yard lines, ticks, hashes, numbers with arrows, try line, end zones, team areas), field presets (`pro_field`, `college_field`, `pro_turf`), stadium presets (`pro_bowl`, `pro_canopy`, `college_u_shape`, `high_school`) and `playFraming` (J's camera rule: runs tight on the carrier, passes wide on the route tree until the throw, then the ball). |
+| `kits/soccer/` | The soccer kit: the `association` field style (circles, boxes, arcs), a `pitch` preset and an `arena` stadium: the same modules, other data. |
+| `tools/venue_preview.html` | Preview of fields from the kits' presets through look.js, from fixed broadcast-like cameras (see Fields below). |
 | `src/gear.js` | Gear over a rigged body: a garment is a field (inside >= 0), an offset and shader coordinates; `garmentShell` builds its skinned shell (hems clipped exactly, the body's bone weights), `coverBody` drops skin it hides, `garmentMaterial` paints a whole outfit in one draw (slot colours, stripes, prints from a `textAtlas`), `paintedShellMaterial` paints a rigid shell (stripes, decals), `attachToBone` hangs it on a bone. Budgets and detail distances in `GEAR`. |
 | `src/figures.js` | Crowds of dressed people: `loadFigureAssets` (a rigged body with detail levels and a sparse morph set), `makeFigure(assets, { spec, skin, outfit, team })` shapes it by a character spec, dresses it in a kit's outfit and switches detail by distance (`update(eye)`). Geometry is shared per body spec and outfit shape, materials per team. |
-| `kits/football/` | Football players: the uniform spec (`validateUniform`), body types as character specs (`bodySpec('lineman')`), the outfit (jersey over shoulder pads, numbers, nameplate, pants, socks, cleats, gloves), the helmet and the officials' cap, and the player body (MakeHuman CC0, `assets/players/`). See Football players below. |
+| `kits/football/` (players) | Football players: the uniform spec (`validateUniform`), body types as character specs (`bodySpec('lineman')`), the outfit (jersey over shoulder pads, numbers, nameplate, pants, socks, cleats, gloves), the helmet and the officials' cap, and the player body (MakeHuman CC0, `assets/players/`). See Football players below. |
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
 | `tools/gpumem.js` | Counts WebGL texture/buffer bytes and live 2D canvas memory in a page, for memory budget tests. |
 | `tools/phone_assets.py` | Makes the pre-scaled phone copy of a glTF/texture asset folder. |
@@ -291,6 +299,67 @@ town.signs;       // sign anchors in town space: draw the lettering there
 ```
 Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, `lod.refocus`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).
 
+### Fields
+```json
+{ "kind": "field", "version": 1, "id": "pro_field", "name": "Pro field", "seed": 7,
+  "size": { "unit": "yd", "length": 100, "width": 53.33, "end_zone": 10, "surround": 14, "surround_ends": 8 },
+  "markings": { "style": "gridiron" },
+  "lines": { "color": "#f4f4ef", "width": 0.111, "boundary": 2, "every": 5, "ticks": true, "tick_length": 0.667, "conversion": 2 },
+  "hashes": { "width": 6.17, "length": 0.667 },
+  "numbers": { "on": true, "every": 10, "height": 2, "inset": 10, "arrows": true, "color": "#f4f4ef", "font": "serif" },
+  "end_zone": { "fill": true, "color_a": "#14305e", "color_b": "#8c1d24", "text_a": "HOME", "text_b": "VISITORS", "text_color": "#f4f4ef", "text_height": 4 },
+  "team_area": { "on": true, "from": 32, "depth": 6, "gap": 1, "color": "#f2c230" },
+  "logo": { "on": true, "size": 9, "turn": "0" },
+  "turf": { "kind": "grass", "pattern": "stripes", "stripe_every": 5, "strength": 0.55, "color": "#41603a", "wear": 0.15 } }
+```
+```js
+import { useKit, buildField, planField, fieldPoint } from './vendor/3d_engine/index.js';
+import { footballKit } from './vendor/3d_engine/kits/football/index.js';
+useKit(footballKit);                                   // the gridiron style and the presets
+const field = buildField(spec, { device: 'phone', renderer, logo: myLogoCanvas });
+scene.add(field.group);
+field.setLogo(otherCanvas);                            // swap the midfield logo (null hides it)
+const ball = fieldPoint(field.plan, 25, -3.08);        // the 25-yard line from goal A, on the left hash: { x, y, z } in metres
+field.plan.goals;                                      // [zA, zB]: the goal lines
+```
+- **Frame.** Metres, origin at the centre, the long axis on z (goal line A at -z), x across (side A at -x), ground at y = 0. Spec lengths are in field units (`size.unit`: yd or m).
+- **Fields.** Size (unit, length, width, end zone depth, turf beyond the sidelines and ends), lines (style, colour, width, boundary band, a line every, ticks, try line, hash row spacing: pro 6.17 yd, college 13.33, high school 17.78), numbers (every, height, inset, arrows, lettering), end zones (paint, colours, words), team areas (from which line, depth, gap, colour), logo (size, turn), turf (natural or artificial, stripes / checker / none, stripe width, strength, colour, wear).
+- **Styles.** A style is `{ label, layout(spec, P, G) }` that paints with the toolkit P in field units (`rect`, `repeat`, `frame`, `ring`, `fill`, `glyph`, `text`, `logo`, `issue`; see field_plan.js). Soccer is the `association` style plus a metric spec: no fork.
+- **Look.** Lines are evaluated per pixel in the turf shader and filtered over the pixel's footprint, so a 4-inch line far away fades to its true share of a pixel instead of shimmering, and stays sharp up close. Grass is drawn on a canvas at load (no downloads: Poly Haven and ambientCG aren't reachable from the build sandbox, and procedural keeps the size down), tiled every `FIELD.tile` m with mipmaps and anisotropy, broken up by noise at two scales; natural grass stripes lighten or darken with the view the way mown blades do. Knobs live in `FIELD`.
+- **Budget.** Phone: 512 px grass (`BUDGETS.phone.pbr`), a 1024 px glyph atlas, about 4 MB of textures and 5 draws for a whole pro field.
+- **Checks.** Hash rows wider than the field, numbers crossing the sideline or the hash marks, end-zone words without an end zone or taller than it, a logo bigger than the field, team areas past midfield or off the turf, an unknown style.
+
+### Stadiums
+```js
+import { buildStadium, lightVenue, makeComposer } from './vendor/3d_engine/index.js';
+const stadium = buildStadium(stadiumSpec, { field: field.plan, device: 'phone' });   // sized round the field plan
+scene.add(stadium.group);
+const light = lightVenue(scene, renderer, stadiumSpec.light.time, stadium.plan);     // 'day' | 'golden' | 'overcast' | 'night'
+const composer = makeComposer(renderer, scene, camera, w, h, { ao: false }, light.look);
+stadium.update(dt);               // every frame: crowd motion
+stadium.cheer(1);                 // a big play: on their feet, arms up (eases back when you set 0)
+const b = stadium.boards[0];      // { canvas, texture, w, h, end }: draw the score on b.canvas, then b.texture.needsUpdate = true
+stadium.plan.capacity;            // seats
+```
+- **Fields.** Stands: shape (closed bowl, U-shape open at end B, sideline stands), tiers, rows per tier, row depth, rake and how much steeper each tier is, setback from the turf, corner radius, upper-tier overhang, suite level, seat width, concrete, seat and ribbon-board colours. Crowd: seats filled, home share, team colours, share wearing them, idle motion. Lights: ring or towers (count, height), roof canopy. Boards (ends, size), benches, goals (posts with a gooseneck, or a net frame; width, crossbar, uprights, depth, colour) and the time of day. Metres throughout.
+- **Crowd.** One quad per row piece: the shader hashes each seat into a fan (team colour or their own clothes, skin, a slow bob and sway; standing with arms up as `cheer` rises), fans sit in blocks by team, and where a seat is smaller than a few pixels it fades to a soft band in the block's colour so a 70,000 crowd doesn't shimmer. A pro bowl is about 13,000 triangles and 15 draws on a phone (`STADIUM.budget`).
+- **Checks.** Corners that cut into the field, an upper tier hanging over more than the tier below, towers below the top of the stands, a roof that would cover the field, stands taller than 90 m, a board wider than the end.
+
+### Broadcast camera
+```js
+import { createBroadcast } from './vendor/3d_engine/index.js';
+import { playFraming } from './vendor/3d_engine/kits/football/index.js';
+const rig = createBroadcast({ variant: 'auto', field: field.plan, stadium: stadium.plan });   // 'sideline' | 'endzone' | 'behind' | 'auto'
+// every frame:
+const shot = rig.update({ ...playFraming(play), dir: play.dir, aspect: w / h }, dt);
+camera.position.set(shot.pos.x, shot.pos.y, shot.pos.z); camera.lookAt(shot.look.x, shot.look.y, shot.look.z);
+camera.fov = shot.fov; camera.updateProjectionMatrix();
+rig.snap();                                         // a new play: cut instead of easing
+```
+- **Input.** `focus` (what the shot follows), `keep` (points that must stay in frame), `zoom` (0 wide .. 1 tight: `BROADCAST.frame` metres of ground across), `dir` (the way the play goes along z), `aspect`.
+- **Portrait.** `auto` picks `behind` on a portrait phone: the downfield axis, where routes and runs happen, runs up the tall side of the screen and the field's width fits the narrow side. A sideline view in portrait shows about 25 yd of length, so a deep route leaves the frame; on a landscape screen `auto` is the classic sideline shot.
+- **Smooth.** The focus has a dead zone (`BROADCAST.dead_zone`), position, look point and framing move on critically damped springs (`smoothDamp`: no overshoot, the same at 30 or 120 fps), the fov eases in log space. Knobs in `BROADCAST`.
+
 ## Studio
 ```
 python3 -m http.server 8000      # from the repo root (after npm install)
@@ -326,7 +395,8 @@ node tools/bench_vehicles.mjs     # ms per stepVehicles, 10/40 vehicles among 20
 npm install
 python3 -m http.server 8000     # from the repo root (ES modules don't load from file://)
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
-# open http://localhost:8000/tools/studio.html               (the design studio, see Studio above)
+# open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
+# open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
 # open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field, &type=lineman, &uniform=away, &cam=back)
 ```
 
