@@ -23,6 +23,7 @@
 html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.35; display: flex; flex-direction: column; overflow: hidden; -webkit-text-size-adjust: 100%; }
 button, select, input, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* top bar */
@@ -109,3 +110,28 @@ input[type="text"], .field select { min-height: var(--tap); border: 1px solid va
 .value { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 textarea { width: 100%; font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 8px; background: var(--field); padding: 8px; resize: vertical; }
+
+/* town designer: the map canvas, its tools, the Map / 3D toggle, the side panel */
+.map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.map[data-tool="pan"], .map[data-tool="pick"] { cursor: grab; }
+.view canvas[hidden], .map[hidden] { display: none; }
+body.kind-town .view { flex-basis: 58vh; }
+@media (min-width: 900px) { body.kind-town .view { flex-basis: auto; } }
+.mode { position: absolute; top: 10px; right: 10px; display: flex; gap: 0; z-index: 2; }
+.mode button { background: var(--chip); border-radius: 0; min-width: 56px; font-weight: 600; }
+.mode button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.mode button:last-child { border-radius: 0 var(--radius) var(--radius) 0; border-left: none; }
+.mode button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+body.kind-town .hud { right: 140px; }
+.map-tools { position: absolute; left: 8px; right: 70px; bottom: 10px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; z-index: 2; }
+.map-tools::-webkit-scrollbar { display: none; }
+.map-tools button { flex: none; min-width: 48px; padding: 0 8px; background: var(--chip); font-size: 14px; font-weight: 600; }
+.map-tools button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.view-tools { z-index: 2; }
+.town-panel .hint { margin: 0; font-size: 14px; color: var(--muted); }
+.town-panel .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.town-panel .row button { flex: 1 1 auto; }
+.town-panel .steps button { flex: 1 1 0; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.town-panel .field select { min-height: var(--tap); }
+button.danger { color: var(--bad); border-color: var(--bad); background: transparent; }
+@media (max-width: 380px) { .map-tools button { min-width: 44px; padding: 0 6px; font-size: 13px; } }

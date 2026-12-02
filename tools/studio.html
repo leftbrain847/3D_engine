@@ -7,7 +7,7 @@
 <title>Design Studio</title>
 <!--
   The design studio: edit a spec, see the game's own generator build it. Serve the repo root (ES modules don't load
-  from file://):  python3 -m http.server 8000   then open http://localhost:8000/tools/studio.html  (?preset=bank)
+  from file://):  python3 -m http.server 8000   then open http://localhost:8000/tools/studio.html  (?preset=bank, ?kind=town&preset=crossroads&view=3d)
   three comes from ../node_modules (the repo's pinned 0.160.0). Nothing loads from the network; system fonts only.
 -->
 <link rel="stylesheet" href="studio.css">
@@ -35,13 +35,21 @@
       <span class="chip" id="name"></span>
       <span class="chip" id="tris"></span>
     </div>
+    <canvas id="map" class="map" hidden aria-label="Town map: paint roads and sidewalks, draw lots"></canvas>
+    <div class="mode seg" id="mode" role="group" aria-label="View" hidden>
+      <button id="mode_2d" type="button" aria-pressed="true">Map</button>
+      <button id="mode_3d" type="button" aria-pressed="false">3D</button>
+    </div>
+    <div class="map-tools" id="map_tools" role="toolbar" aria-label="Map tools" hidden></div>
     <div class="view-tools">
-      <button id="fit" type="button" title="Frame the building">Fit</button>
+      <button id="fit" type="button" title="Frame the design">Fit</button>
       <button id="spin" type="button" title="Turn the building slowly" aria-pressed="false">Turn</button>
     </div>
   </section>
   <section class="panel" id="panel" aria-label="Spec">
     <div class="status" id="status" role="status"></div>
+    <div id="town_panel" class="town-panel" hidden></div>
+    <input id="bfile" type="file" accept="application/json,.json" hidden>
     <form id="form" autocomplete="off"></form>
     <details class="group" id="json_group">
       <summary>Spec JSON</summary>

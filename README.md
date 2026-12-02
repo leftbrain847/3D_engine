@@ -16,7 +16,9 @@ world_builder (Boomtown 1924) is the first game on it.
 | `src/interiors.js` | Procedural room kits: `buildInterior(kind, spec, materials, rng)` makes a shop, diner, bar, office (bank, city hall, precinct, newspaper), home, church or workshop from simple geometry, with walkable bounds, the door, named spots for people and a few lights. Deterministic per seed; the game passes its materials. |
 | `src/specs.js` | The design format: every design is a plain-JSON spec `{ kind, id, version, name, ...fields }` (building, town, character, outfit). Schemas as plain objects (type, range or choices, default, label), `validate()` with plain-word errors, `withDefaults()`, `migrate()`. No three.js, so a server can check player saves. |
 | `src/buildings.js` | `buildBuilding(spec, materials, seed)`: a 1920s building from a spec (footprint, floors, flat/gable/hip roof, bays and window styles, storefront, cornice, awning, sign, door side and bay, wall material, interior). Real window openings, merged per material, instanced windows, phone triangle budget. Returns the group, footprint, door, sign anchor and the matching `buildInterior` call. |
-| `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). |
+| `src/town_plan.js` | The pure side of a town (no three.js, no DOM): `planTown(spec)` gives footprints, doors, walkable rects, a road graph and the town's issues; `autoFace(spec)` turns buildings to their nearest road; `paintCells` / `eraseCells` / `whatIsAt` / `freshId` are the editor's edits. A server can check a player's town with it. |
+| `src/towns.js` | `buildTown(spec, materials, seed, { device, library })`: roads, sidewalks, open lots (park, market, plaza, yard, water) and buildings from `buildBuilding`, one instanced template per distinct building, distant or over-budget buildings as boxes, a whole-town phone triangle cap. Returns the group, the plan, stats, sign anchors and `update(focus)` for LOD. |
+| `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
 | `tools/gpumem.js` | Counts WebGL texture/buffer bytes and live 2D canvas memory in a page, for memory budget tests. |
 | `tools/phone_assets.py` | Makes the pre-scaled phone copy of a glTF/texture asset folder. |
 | `tools/interiors_preview.html` | Preview of every interior kind with plain colours and an orbit camera (see Preview below). |
@@ -108,10 +110,46 @@ Everything is generated from a description. A designer edits the description; sa
 - **Colours** are a token from `COLOR_TOKENS` (`"oxblood"`) or a hex code (`"#6e1f1f"`); a game can map tokens to its own palette.
 - **Checking.** `validate(spec)` -> `{ ok, errors: [{ path, message }] }`: types, ranges, unknown settings (with a "did you mean"), and combinations that can't be built (too many bays for the width, a door bay that isn't there, a storefront on a low ground floor). Missing fields are fine: `withDefaults(spec)` fills them. `buildBuilding` never throws on a bad spec; it clamps into range, so the preview keeps working while the errors show.
 - **Versions.** Each kind has `SCHEMAS[kind].version`. To change a format, bump it and push a step onto `MIGRATIONS[kind]` (version n to n + 1); `migrate(spec)` runs the steps. Unversioned specs are version 0. `extra: {}` holds a game's own data, and keys starting with `$` (like `"$comment"`) are ignored.
-- **Phases.** Building is phase 1 (this). The other kinds have their main fields stubbed so saves can start; they validate, but no generator reads them yet:
-  - **Town (phase 2):** `layout.pattern`, `blocks_x`, `blocks_z`, `block_size`, `street_width`, `era`, `density`. Next: a list of lots, each `{ building: <building spec id or inline spec>, lot, heading }`, and `buildTown(spec, library, materials)` placing `buildBuilding` results; the studio gets a town tab with a map view.
+- **Phases.** Building (phase 1) and town (phase 2, below) have generators. The other kinds have their main fields stubbed so saves can start; they validate, but no generator reads them yet:
   - **Character (phase 3):** `body.height`, `build`, `age`, `skin`, `hair_style`, `hair_color`, and `outfit` (an outfit spec id). Next: a body generator and a character tab.
   - **Outfit (phase 4):** hat, top, bottom and shoe styles and colours, plus `shrink_mask`. Characters keep full bodies and clothes carry per-outfit shrink masks (the body parts a garment covers shrink under it so they don't poke through); see world_builder `tools/street/README` when it lands. Next: garment meshes and an outfit tab previewed on a character.
+
+### Towns
+```json
+{ "kind": "town", "version": 2, "id": "main_street", "name": "Main Street", "seed": 1924,
+  "grid": { "cell": 3, "w": 24, "h": 16 },
+  "street": { "surface": "brick", "walk_surface": "plank", "curb": 0.15, "ground": "grass" },
+  "roads": [ { "id": "main_st", "surface": "brick", "width": 2, "points": [[0, 7], [23, 7]] },
+             { "id": "lane", "surface": "dirt", "cells": [[5, 9], [5, 10]] } ],
+  "sidewalks": [ { "id": "north_walk", "surface": "plank", "cells": [[0, 6], [1, 6]] } ],
+  "lots": [ { "id": "bank_lot", "x": 0, "z": 0, "w": 4, "d": 6, "use": "building", "building": "first_national_bank", "facing": "south", "setback": 0 },
+            { "id": "green_lot", "x": 17, "z": 0, "w": 7, "d": 6, "use": "park" } ],
+  "places": [ { "id": "bank", "name": "First National Bank", "lot": "bank_lot", "tags": ["money", "work"] } ],
+  "buildings": { "general_store": { "kind": "building", "id": "general_store" } } }
+```
+- **Grid.** Everything snaps to cells: `grid.cell` metres, `grid.w` by `grid.h` cells. Cell (x, z) spans x·cell to (x+1)·cell; +x is east, +z is south, the origin is the north-west corner.
+- **Roads** are a cell run (`cells`) or a polyline in cells (`points`, `width` cells wide; diagonals stay 4-connected), surface dirt, cobble or brick. **Sidewalks** are cell runs, surface plank, concrete or brick. Sidewalks and lots sit one `street.curb` above the road.
+- **Lots** are rects of cells holding a building or an open use (park, market, plaza, yard, water). `building` is an id (from the town's `buildings`, then `opts.library`) or an inline spec. `facing` is where the building's front looks (south, east, north, west); it sits centred across the lot, `setback` metres in from that edge. Lots that share a building id share one instanced template.
+- **Places** are named lots with tags; the game maps them to its sim places. `plan.places[i].door` is where people go in.
+- **Checks** (`validate(spec, { library })`, plain words, each with `cells` and/or `lot` so an editor can point at it): lots overlapping roads, sidewalks or each other; anything off the grid; a building that doesn't fit its lot (with the lot size it needs); a door that doesn't open onto a road or sidewalk; a place nobody can reach on foot from the main road; road pieces not joined to the main road; unknown building ids, bad uses, duplicate ids; and every building spec's own checks.
+- **Version 2.** The phase-1 stub (`layout.*`) migrates to an empty grid about the same size, its old numbers kept in `extra.layout_v1`.
+
+```js
+import { buildTown, planTown, autoFace, validate } from './vendor/3d_engine/index.js';
+const library = { first_national_bank: bankSpec };               // building specs lots refer to by id
+const plan = planTown(spec, { library });                        // pure data, no three.js
+plan.footprints;  // [{ lot, minX, maxX, minZ, maxZ }]  obstacles for nav and vehicles
+plan.doors;       // [{ lot, place, x, z, heading, outside: {x, z}, cell, onto: 'road' | 'sidewalk' | null }]
+plan.walkable;    // [{ minX, maxX, minZ, maxZ, y, kind }]  roads, sidewalks, open lots, the yard round each building
+plan.graph;       // { nodes: [{ id, x, z, cell }], edges: [[a, b, metres]] }  road cells; straight runs collapsed
+plan.issues;      // what validate() reports
+const town = buildTown(spec, materials, seed, { device: 'phone', library });
+scene.add(town.group);
+town.update({ x: camera.position.x, z: camera.position.z });   // when the camera moves: near buildings full, far ones boxes
+town.stats;       // { tris, full_tris, budget, device, buildings, templates, detailed, boxed, draws, over }
+town.signs;       // sign anchors in town space: draw the lettering there
+```
+Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).
 
 ## Studio
 ```
@@ -119,6 +157,16 @@ python3 -m http.server 8000      # from the repo root (after npm install)
 # open http://localhost:8000/tools/studio.html          (?preset=bank|diner|tenement|church|warehouse)
 ```
 An author tool for J (player-facing polish comes later). Pick a preset or start from defaults, change any field (sliders, choices, colour swatches, text) and the preview rebuilds with the game's own generator; the panel lists anything wrong in plain words with a button to jump to the field. Undo/redo (also Ctrl/Cmd+Z), Load reads a spec JSON file (older versions are migrated), Save downloads `<id>.json`. The triangle count against the phone or desktop budget shows on the preview. Built for the phone: the preview on top, the form below in collapsible groups with big touch targets; on a wide screen they sit side by side. Presets are JSON in `tools/presets/` (listed in `index.json`). The page loads only its own files and three from `../node_modules`; system fonts, no inline styles. Its import map is an inline script, so a host with a strict `script-src 'self'` CSP needs the map's hash allowed.
+
+## Town designer
+```
+# open http://localhost:8000/tools/studio.html?kind=town              (&preset=main_street|crossroads, &view=3d)
+```
+Pick **Town** as the kind. The view shows a top-down **Map** or the **3D** preview (the game's own `buildTown`), toggled top right; on a phone it sits on top with the panel below, on a wide screen side by side.
+- **Tools** (strip along the bottom of the map): **Road** and **Walk** paint cells as you drag (the surface is in the Brush panel), **Lot** drags out a new lot, **Erase** clears road and sidewalk (and removes a lot it touches), **Pick** taps a lot to edit it and drags a picked lot to move it; dragging empty ground pans. Two fingers pinch to zoom and pan with any tool (a mouse wheel zooms). Fit frames the town.
+- **Lot panel:** its use, a building from the town or the presets (copied into the town so the save stands alone) or **Load building JSON** for one saved from the building designer, front facing, **Rotate**, **Auto-face**, size and nudge buttons, and a place name and tags. **Auto-face all** turns every building to its nearest road.
+- **Map key:** roads and sidewalks in their surface colours, lots by use, each building's footprint with an arrow for its front and a dot for its door (red when it opens onto nothing). Cells with a problem are tinted red; **Show** beside an issue centres and outlines it and picks its lot.
+- Undo/redo, Load and Save work as for buildings. Presets: `main_street` (9 lots on a brick street) and `crossroads` (14 lots where two dirt roads cross, seven cottages from one instanced spec), listed under `town` in `tools/presets/index.json`.
 
 ## Run
 ```

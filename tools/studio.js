@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SCHEMAS, KINDS, COLOR_TOKENS, fieldsOf, getPath, setPath, withDefaults, newSpec, validate, migrate, colorHex } from '../src/specs.js';
 import { buildBuilding, BUILDING } from '../src/buildings.js';
+import { buildTown } from '../src/towns.js';
+import { createTownEditor } from './studio_town.js';
 import { releaseScene } from '../src/budget.js';
 
 // settings for this page
@@ -24,6 +26,13 @@ const CFG = {
   sign_font: 'bold 120px ui-serif, Georgia, "Times New Roman", serif',
   open_groups: ['shape', 'facade'], // groups open on first visit
   store_key: 'design_studio_v1',
+  town: {
+    view: 'map', // 'map' (2D edit) or '3d' on first visit
+    rebuild_ms: 180, // 3D rebuilds wait this long after the last edit
+    camera: { angle: 0.6, lift: 0.85, margin: 0.8 }, // over the south-east corner, looking down at the whole town
+    lod_step: 6, // m the orbit target moves before near/far buildings are re-picked
+    open_groups: ['grid'],
+  },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -37,6 +46,7 @@ const state = { kind: 'building', spec: null, history: [], future: [], last: nul
 function setSpec(spec, { commit = true, reform = false } = {}) {
   state.spec = spec;
   if (reform) renderForm(); else syncForm();
+  if (state.kind === 'town' && townEd) townEd.refresh();
   schedulePreview(); renderStatus(); renderJson();
   if (commit) scheduleCommit();
 }
@@ -60,10 +70,10 @@ const optLabel = (f, o) => f.option_labels?.[o] || o.replace(/_/g, ' ');
 
 function renderForm() {
   const form = $('form'); form.replaceChildren(); inputs.clear();
-  const schema = SCHEMAS[state.kind], open = store.get().open || CFG.open_groups;
+  const schema = SCHEMAS[state.kind], open = store.get().open || [...CFG.open_groups, ...CFG.town.open_groups];
   for (const g of schema.groups) {
     const det = el('details', { class: 'group', id: `g_${g.id}` }); det.open = open.includes(g.id);
-    det.addEventListener('toggle', () => { const cur = new Set(store.get().open || CFG.open_groups); det.open ? cur.add(g.id) : cur.delete(g.id); store.set({ open: [...cur] }); });
+    det.addEventListener('toggle', () => { const cur = new Set(store.get().open || [...CFG.open_groups, ...CFG.town.open_groups]); det.open ? cur.add(g.id) : cur.delete(g.id); store.set({ open: [...cur] }); });
     const body = el('div', { class: 'group-body' });
     for (const f of g.fields) body.append(fieldRow({ ...f, group: g.id }));
     det.append(el('summary', {}, g.label), body); form.append(det);
@@ -123,15 +133,18 @@ function syncForm() { for (const [path, it] of inputs) it.set(getPath(state.spec
 // Validation panel
 
 function renderStatus() {
-  const { ok, errors } = validate(state.spec), box = $('status');
+  const { ok, errors } = validate(state.spec, { library }), box = $('status');
   for (const it of inputs.values()) { it.row.classList.remove('bad'); it.err.hidden = true; }
   for (const g of document.querySelectorAll('.group')) g.classList.remove('has-bad');
-  if (ok) { box.className = 'status ok'; box.textContent = 'Valid spec. Save writes exactly what the preview shows.'; return; }
+  if (ok) { box.className = 'status ok'; box.textContent = 'Valid spec. Save writes exactly what the preview shows.'; townEd?.clearHighlight(); return; }
   box.className = 'status bad'; box.replaceChildren(el('strong', {}, `${errors.length} thing${errors.length === 1 ? '' : 's'} to fix`));
   const ul = el('ul');
   for (const e of errors) {
     const it = inputs.get(e.path), li = el('li');
-    if (it) {
+    if (!it && state.kind === 'town' && (e.cells?.length || e.lot)) {
+      const go = el('button', { type: 'button' }, 'Show'); go.addEventListener('click', () => { setTownView('map'); townEd.highlight(e); $('view').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+      li.append(go);
+    } else if (it) {
       it.row.classList.add('bad'); it.err.hidden = false; it.err.textContent = e.message;
       $(`g_${it.field.group}`)?.classList.add('has-bad');
       const go = el('button', { type: 'button' }, it.field.label); go.addEventListener('click', () => { const g = $(`g_${it.field.group}`); g.open = true; it.row.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
@@ -162,7 +175,7 @@ const sun = new THREE.DirectionalLight(CFG.sun.color, CFG.sun.intensity); sun.ca
 sun.shadow.mapSize.setScalar(phone ? CFG.shadows.phone : CFG.shadows.desktop); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 const camera = new THREE.PerspectiveCamera(CFG.camera.fov, 1, 0.1, 800);
-const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 3; controls.maxDistance = 250;
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 3; controls.maxDistance = 600;
 
 // ground: grass, a street in front, a sidewalk around the lot
 const ground = new THREE.Group(); scene.add(ground);
@@ -203,9 +216,21 @@ function signMesh(a) {
 }
 
 let built = null, signObj = null, raf = 0, lastSize = '', fitRadius = 0;
-function schedulePreview() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; rebuild(); }); }
+function schedulePreview() {
+  if (state.kind === 'town') { townDirty = true; if (townView !== '3d') return; clearTimeout(townTimer); townTimer = setTimeout(rebuild, CFG.town.rebuild_ms); return; }
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; rebuild(); });
+}
+function clearPreview() {
+  if (built) { scene.remove(built.group); built.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); built = null; }
+  if (signObj) { scene.remove(signObj); releaseScene(signObj); signObj = null; }
+  if (town) { scene.remove(town.group); town.dispose(); town = null; }
+  for (const m of townSigns) { scene.remove(m); releaseScene(m); } townSigns = [];
+}
 function rebuild() {
+  if (state.kind === 'town') return rebuildTown();
   if (state.kind !== 'building') return;
+  if (town) clearPreview();
+  ground.visible = true;
   if (built) { scene.remove(built.group); built.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
   if (signObj) { scene.remove(signObj); releaseScene(signObj); signObj = null; }
   built = buildBuilding(state.spec, materials, null, { device: phone ? 'phone' : 'desktop' });
@@ -221,12 +246,49 @@ function rebuild() {
   $('tris').textContent = `${st.tris.toLocaleString()} / ${st.budget.toLocaleString()} tris (${st.device})${st.detail < BUILDING.detail_levels - 1 ? ` · detail ${st.detail}` : ''}`;
   $('tris').classList.toggle('over', st.over);
 }
-function placeSun(w, d, h) {
+// the town: the same buildTown a game calls; signs drawn here (the engine has no DOM)
+let town = null, townSigns = [], townDirty = true, townTimer = 0, townView = CFG.town.view, townFitted = false, lodAt = null;
+function rebuildTown() {
+  clearPreview(); townDirty = false; ground.visible = false;
+  town = buildTown(state.spec, materials, null, { device: phone ? 'phone' : 'desktop', library });
+  scene.add(town.group);
+  for (const a of town.signs) { const m = signMesh(a); townSigns.push(m); scene.add(m); }
+  const P = town.plan, size = `${P.size.x}x${P.size.z}`;
+  if (size !== lastSize) { const r = Math.hypot(P.size.x, P.size.z) / 2; placeSun(r, r, 12, P.center); lastSize = size; townFitted = false; }
+  if (!townFitted) { fit(); townFitted = true; }
+  lodAt = null; townStats();
+}
+function townStats() {
+  if (!town) return;
+  const st = town.stats;
+  $('name').textContent = state.spec.name || state.spec.id;
+  $('tris').textContent = `${st.tris.toLocaleString()} / ${st.budget.toLocaleString()} tris · ${st.buildings} bldgs${st.boxed ? `, ${st.boxed} boxed` : ''}`;
+  $('tris').title = `${st.device} budget; ${st.templates} distinct buildings, instanced`;
+  $('tris').classList.toggle('over', st.over);
+}
+function setTownView(v) {
+  townView = v; store.set({ town_view: v });
+  $('mode_2d').setAttribute('aria-pressed', String(v === 'map')); $('mode_3d').setAttribute('aria-pressed', String(v === '3d'));
+  const map = v === 'map' && state.kind === 'town';
+  $('map').hidden = !map; $('map_tools').hidden = !map; renderer.domElement.hidden = map; $('spin').hidden = state.kind === 'town';
+  if (map) { townEd.resize(); $('tris').textContent = 'Map: 1 cell = ' + state.spec.grid.cell + ' m'; $('name').textContent = state.spec.name || state.spec.id; }
+  else if (state.kind === 'town') { if (townDirty || !town) rebuildTown(); else townStats(); resize(); }
+}
+function placeSun(w, d, h, c = { x: 0, z: 0 }) {
   const r = Math.max(w, d, h) * 0.9 + 6, [x, y, z] = CFG.sun.dir;
-  sun.position.set(x * r * 1.5, y * r * 1.5, z * r * 1.5); sun.target.position.set(0, 0, 0);
+  sun.position.set(c.x + x * r * 1.5, y * r * 1.5, c.z + z * r * 1.5); sun.target.position.set(c.x, 0, c.z);
   const cam = sun.shadow.camera; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 0.5; cam.far = r * 4; cam.updateProjectionMatrix();
 }
 function fit() {
+  if (state.kind === 'town') {
+    if (townView === 'map') { townEd.fit(); return; }
+    if (!town) return;
+    const P = town.plan, C = CFG.town.camera, r = Math.hypot(P.size.x, P.size.z) / 2;
+    const dist = (r * C.margin * 2) / Math.sin((CFG.camera.fov * Math.PI) / 360) / Math.min(1, camera.aspect * 1.1) / 2;
+    controls.target.set(P.center.x, 0, P.center.z);
+    camera.position.set(P.center.x + Math.sin(C.angle) * dist, dist * C.lift, P.center.z + Math.cos(C.angle) * dist);
+    controls.update(); return;
+  }
   if (!built) return;
   const { w, d, height } = built.footprint, C = CFG.camera, r = Math.hypot(w, d, height) / 2; fitRadius = r * 2;
   const dist = (r * C.margin) / Math.sin((C.fov * Math.PI) / 360) / Math.min(1, camera.aspect * 1.1);
@@ -239,13 +301,17 @@ function fit() {
 function resize() {
   const { clientWidth: w, clientHeight: h } = view; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  townEd?.resize();
 }
 new ResizeObserver(() => { resize(); }).observe(view);
 let spinning = false, lastT = performance.now();
 renderer.setAnimationLoop((t) => {
   const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
   if (spinning && built) { built.group.rotation.y += CFG.spin_speed * dt; if (signObj) { signObj.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), CFG.spin_speed * dt); signObj.rotation.y += CFG.spin_speed * dt; } }
-  controls.update(); renderer.render(scene, camera);
+  controls.update();
+  if (town && (!lodAt || lodAt.distanceTo(controls.target) > CFG.town.lod_step)) { lodAt = controls.target.clone(); town.update({ x: lodAt.x, z: lodAt.z }); townStats(); }
+  if (state.kind === 'town' && townView === 'map') return;
+  renderer.render(scene, camera);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -261,9 +327,25 @@ async function loadPresetList() {
 async function loadPreset(name) {
   if (!name) return;
   try {
-    const spec = await (await fetch(`${CFG.presets}${name}.json`)).json();
-    state.preset = name; lastSize = ''; setSpec(withDefaults(migrate(spec)), { reform: true }); resetHistory(); store.set({ preset: name });
+    let spec = await (await fetch(`${CFG.presets}${name}.json`)).json();
+    if (spec.kind === 'town') spec = embedLibrary(spec);
+    state.preset = name; lastSize = ''; townFitted = false; setSpec(withDefaults(migrate(spec)), { reform: true }); resetHistory(); store.set({ [`preset_${state.kind}`]: name });
+    if (state.kind === 'town') townEd.refresh({ refit: true });
   } catch (e) { showMessage(`Couldn't load the ${name} preset: ${e.message}`); }
+}
+// building presets by spec id: town lots can refer to them; a town keeps a copy of each one it uses (self-contained saves)
+const library = {}, presetList = [];
+async function loadLibrary() {
+  try {
+    const idx = await (await fetch(`${CFG.presets}index.json`)).json();
+    await Promise.all((idx.building || []).map(async (n) => { const s = await (await fetch(`${CFG.presets}${n}.json`)).json(); library[s.id] = s; presetList.push({ id: s.id, label: s.name || n, file: n }); }));
+    presetList.sort((a, b) => (idx.building.indexOf(a.file) - idx.building.indexOf(b.file)));
+  } catch { /* no library: lots can still use the town's own buildings */ }
+}
+function embedLibrary(spec) {
+  const buildings = { ...(spec.buildings || {}) };
+  for (const l of spec.lots || []) if (typeof l?.building === 'string' && !buildings[l.building] && library[l.building]) buildings[l.building] = library[l.building];
+  return { ...spec, buildings };
 }
 function showMessage(msg) { const box = $('status'); box.className = 'status bad'; box.textContent = msg; }
 
@@ -277,9 +359,13 @@ function loadFile(file) {
   r.onload = () => {
     let spec; try { spec = JSON.parse(r.result); } catch (e) { showMessage(`${file.name} isn't valid JSON: ${e.message}`); return; }
     if (!spec || typeof spec !== 'object' || !KINDS.includes(spec.kind)) { const v = validate(spec); showMessage(`${file.name}: ${v.errors[0]?.message || 'not a design spec.'}`); return; }
-    if (spec.kind !== 'building') { showMessage(`${file.name} is a ${spec.kind} design; the ${spec.kind} designer comes in phase ${SCHEMAS[spec.kind].phase}.`); return; }
-    state.kind = spec.kind; $('kind').value = spec.kind; lastSize = '';
-    scheduleCommit(true); setSpec(withDefaults(migrate(spec)), { reform: true }); scheduleCommit(true);
+    if (SCHEMAS[spec.kind].status !== 'ready') { showMessage(`${file.name} is a ${spec.kind} design; the ${spec.kind} designer comes in phase ${SCHEMAS[spec.kind].phase}.`); return; }
+    const switching = spec.kind !== state.kind;
+    if (switching) { setKind(spec.kind, { load: false }); }
+    lastSize = ''; townFitted = false;
+    scheduleCommit(true); setSpec(withDefaults(migrate(spec.kind === 'town' ? embedLibrary(spec) : spec)), { reform: true }); scheduleCommit(true);
+    if (switching) resetHistory();
+    if (state.kind === 'town') townEd.refresh({ refit: true });
     $('preset').value = '';
   };
   r.readAsText(file);
@@ -289,7 +375,40 @@ function loadFile(file) {
 // Wire up
 
 for (const k of KINDS) { const s = SCHEMAS[k]; const o = new Option(s.status === 'ready' ? s.label : `${s.label} (phase ${s.phase})`, k); o.disabled = s.status !== 'ready'; $('kind').append(o); }
-$('kind').addEventListener('change', () => { state.kind = $('kind').value; });
+$('kind').addEventListener('change', () => setKind($('kind').value));
+/** Switch the designer to another kind: its presets, its form, its view. */
+async function setKind(kind, { load = true } = {}) {
+  clearPreview(); state.kind = kind; $('kind').value = kind; lastSize = ''; store.set({ kind });
+  document.body.classList.toggle('kind-town', kind === 'town');
+  $('town_panel').hidden = kind !== 'town'; $('mode').hidden = kind !== 'town';
+  if (kind !== 'town') { $('map').hidden = true; $('map_tools').hidden = true; renderer.domElement.hidden = false; $('spin').hidden = false; }
+  if (kind === 'town' && !townEd) initTown();
+  if (!load) return;
+  await loadPresetList();
+  const first = store.get()[`preset_${kind}`] || [...$('preset').options][1]?.value;
+  if (first) { $('preset').value = first; await loadPreset(first); } else { setSpec(newSpec(kind), { reform: true }); resetHistory(); }
+  if (kind === 'town') setTownView(townView);
+}
+let townEd = null;
+function initTown() {
+  townEd = createTownEditor(
+    { getSpec: () => state.spec, setSpec: (sp, o) => setSpec(sp, o), commit: () => scheduleCommit(true), library: () => library, presets: () => presetList },
+    { canvas: $('map'), tools: $('map_tools'), panel: $('town_panel'), el, buildingFile: $('bfile') },
+  );
+  new ResizeObserver(() => townEd.resize()).observe($('map'));
+}
+$('mode_2d').addEventListener('click', () => setTownView('map'));
+$('mode_3d').addEventListener('click', () => setTownView('3d'));
+$('bfile').addEventListener('change', () => {
+  const f = $('bfile').files[0]; $('bfile').value = ''; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let b; try { b = JSON.parse(r.result); } catch (e) { showMessage(`${f.name} isn't valid JSON: ${e.message}`); return; }
+    if (!b || b.kind !== 'building' || typeof b.id !== 'string') { showMessage(`${f.name} isn't a building spec (it needs "kind": "building" and an id).`); return; }
+    townEd.assign(b.id, migrate(b));
+  };
+  r.readAsText(f);
+});
 $('preset').addEventListener('change', () => loadPreset($('preset').value));
 $('undo').addEventListener('click', undo); $('redo').addEventListener('click', redo);
 $('save').addEventListener('click', save);
@@ -305,11 +424,18 @@ addEventListener('keydown', (e) => {
 });
 
 resize();
+await loadLibrary();
+const qs = new URLSearchParams(location.search);
+const startKind = SCHEMAS[qs.get('kind')]?.status === 'ready' ? qs.get('kind') : SCHEMAS[store.get().kind]?.status === 'ready' ? store.get().kind : 'building';
+townView = ['map', '3d'].includes(qs.get('view')) ? qs.get('view') : store.get().town_view || CFG.town.view;
+await setKind(startKind, { load: false });
 await loadPresetList();
-const qs = new URLSearchParams(location.search), first = qs.get('preset') || store.get().preset || 'bank';
-state.spec = newSpec('building'); renderForm();
+const first = qs.get('preset') || store.get()[`preset_${startKind}`] || store.get().preset || (startKind === 'building' ? 'bank' : '');
+state.spec = newSpec(startKind); renderForm();
 if ([...$('preset').options].some((o) => o.value === first)) { $('preset').value = first; await loadPreset(first); }
+else if ($('preset').options[1]) { $('preset').value = $('preset').options[1].value; await loadPreset($('preset').value); }
 else { setSpec(state.spec, { reform: true }); resetHistory(); }
+if (startKind === 'town') setTownView(townView);
 if (qs.has('open')) for (const g of qs.get('open').split(',')) { const d = $(`g_${g}`); if (d) d.open = true; }
-window.__studio = { state, validate, rebuild: () => rebuild(), get built() { return built; }, setSpec, undo, redo };
+window.__studio = { state, validate, rebuild: () => rebuild(), get built() { return built; }, get town() { return town; }, get townEd() { return townEd; }, setSpec, undo, redo, setKind, setTownView };
 window.__ready = true;
