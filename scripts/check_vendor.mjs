@@ -25,7 +25,7 @@ export function listFiles(dir) {
 }
 
 /** Check a vendored folder (path or file URL). Returns {ok, problems: [string], version, commit, kits, kitsLeftOut}.
- * kits / kitsLeftOut (0.10.0+) must account for every kits/<name>/ folder in the manifest; left-out kits are stubs. */
+ * kits / kitsLeftOut (0.11.0+) must account for every kits/<name>/ folder in the manifest; left-out kits are stubs. */
 export function checkVendor(dir) {
   dir = typeof dir === 'string' ? dir : fileURLToPath(dir);
   const mf = join(dir, VENDOR.manifest);

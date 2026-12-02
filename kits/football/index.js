@@ -13,6 +13,7 @@ export * from './uniform.js';
 export * from './bodies.js';
 export * from './outfit.js';
 export * from './helmet.js';
+export * from './motions.js';
 
 const here = new URL('./assets/players/', import.meta.url).href;
 export const footballKit = {
@@ -25,5 +26,6 @@ export const footballKit = {
     skins: { light: `${here}skin_light.webp`, medium: `${here}skin_medium.webp`, dark: `${here}skin_dark.webp` },
     normal: `${here}skin_normal.webp`,
   },
+  motions: { gltf: `${here}motions.gltf`, meta: `${here}motions.json` },
 };
 export default footballKit;
