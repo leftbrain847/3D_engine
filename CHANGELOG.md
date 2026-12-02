@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.10.0 (2026-12-02)
+
+Football motion: a motion set from CMU motion capture and a controller a game drives from its sim each frame.
+
+- **`src/motion_state.js`** (pure, no three.js): `createMotionState(table)`, `requestAction(st, name, params)`,
+  `stepMotion(st, dt)` -> `{ samples, facing, ik, events }`. Cross-fades, one-shots that hold or hand over to `next`,
+  locomotion blends (`blendAt`) phase-locked to the ground speed so planted feet don't slide, facing at `MOTION.turnRate`,
+  events (a throw's release), reach windows for IK, an upper-body layer over another action's legs.
+- **`src/motion.js`**: `loadMotionLibrary` (clips by name, loops closed), `createMotion(figure, lib)` with
+  `setAction(player, action, params)` and `update(dt)`; bone masks (upper / lower), two-bone arm IK (`twoBoneIK`: catch
+  at the ball, handoff, the tucked ball, a hand on the turf), hip height scaled to the body's size, `maskClip`.
+- **`kits/football/motions.js`**: `FOOTBALL_ACTIONS` (stances, idle, run / jog / sprint, backpedal, QB drop, shuffles,
+  carry, cut, juke, spin, throw, handoff, catches at three heights, block / engage / drive, pass rush, tackle wrap and
+  dive, fall, down, get up, celebrate), labels, `footballMotionTable(meta)`; `assets/players/motions.gltf` (22 clips,
+  rotations quantized to 16 bits, 230 KB plus JSON).
+- **`tools/football/players.py motions`**: the clips retargeted to the player rig (loops found, feet locked, one-shots
+  by frame range); **`tools/football_preview.html?view=motions`**: a dressed player in every action.
+
 ## 0.9.0 (2026-12-02)
 
 Football players: a realistic body in football gear, for 22 players and the officials on a phone.

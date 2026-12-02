@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
-import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults } from '../kits/football/index.js';
+import { loadMotionLibrary, createMotion } from '../src/motion.js';
+import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS } from '../kits/football/index.js';
 
 const Q = new URLSearchParams(location.search);
 const view = Q.get('view') || 'one', device = Q.get('device') || 'phone';
@@ -44,7 +45,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshSta
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 200);
-let yaw = { front: 0, back: Math.PI, side: Math.PI / 2, three: 0.6 }[Q.get('cam') || 'three'] ?? 0.6, pitch = Number(Q.get('pitch') ?? 0.12), dist = Number(Q.get('dist') ?? (view === 'one' ? 3.6 : 9)), target = new THREE.Vector3(0, Number(Q.get('ty') ?? 1.05), 0);
+let yaw = Q.get('yaw') != null ? Number(Q.get('yaw')) : { front: 0, back: Math.PI, side: Math.PI / 2, three: 0.6 }[Q.get('cam') || 'three'] ?? 0.6, pitch = Number(Q.get('pitch') ?? 0.12), dist = Number(Q.get('dist') ?? (view === 'one' ? 3.6 : 9)), target = new THREE.Vector3(0, Number(Q.get('ty') ?? 1.05), 0);
 function place() { camera.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * Math.cos(pitch) * dist); camera.lookAt(target); }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -68,10 +69,29 @@ function add(o, x, z, heading = 0) {
   const f = makeFigure(assets, { spec: bodySpec(o.type), skin: o.skin, outfit, team: teams[o.uniform] || teams.home, names: o.names, device, level: Number(Q.get('level') ?? 0) });
   f.root.position.set(x, f.ground, z); f.root.rotation.y = heading; scene.add(f.root); figs.push(f); return f;
 }
+const motionMeta = await (await fetch(footballKit.motions.meta)).json();
+const lib = await loadMotionLibrary(footballKit.motions.gltf, footballMotionTable(motionMeta));
+const movers = [];
+/** Play an action on a figure: locomotion travels (wrapping), one-shots restart every `every` s. */
+function animate(f, action, params = {}) {
+  const m = createMotion(f, lib); m.setAction(action, params); movers.push({ f, m, action, params, x0: f.root.position.clone(), age: 0 }); return m;
+}
+const TRAVEL = { run: 1, jog: 1, sprint: 1, carry: 1, backpedal: -1, qb_drop: -1, shuffle_left: 'L', shuffle_right: 'R', pass_rush: 1, tackle_wrap: 1, block_drive: 1, block: 1 };
 const NAMES = ['Okafor', 'Reyes', 'Lindqvist', 'Tanaka', 'Brooks', 'Moreau', 'Haddad', 'Kowalski', 'Mensah', 'Novak', 'Silva'];
 if (view === 'one') {
   const u = Q.get('uniform') || 'home';
-  add({ type: Q.get('type') || 'big', number: Number(Q.get('number') ?? 84), name: Q.get('name') || 'Okafor', skin: Q.get('skin') || 'dark', uniform: u, names: [Q.get('name') || 'Okafor'] }, 0, 0);
+  const f = add({ type: Q.get('type') || 'big', number: Number(Q.get('number') ?? 84), name: Q.get('name') || 'Okafor', skin: Q.get('skin') || 'dark', uniform: u, names: [Q.get('name') || 'Okafor'] }, 0, 0);
+  if (Q.get('action')) animate(f, Q.get('action'), { speed: Number(Q.get('speed') ?? 3), heading: 0, target: Q.get('target') ? Q.get('target').split(',').map(Number) : undefined });
+} else if (view === 'motions') {
+  // every action, a player each, in rows of four
+  const list = (Q.get('actions') || Object.keys(FOOTBALL_ACTION_LABELS).join(',')).split(',');
+  const speeds = { run: 6, jog: 3, sprint: 7.5, carry: 6, backpedal: 2.5, qb_drop: 3, shuffle_left: 2.5, shuffle_right: 2.5, pass_rush: 5, tackle_wrap: 5, block_drive: 1, block: 0.5 };
+  list.forEach((a, k) => {
+    const types = ['skill', 'lineman', 'back', 'qb', 'big'];
+    const f = add({ type: types[k % types.length], number: 10 + k, name: NAMES[k % NAMES.length], skin: ['dark', 'light', 'medium'][k % 3], uniform: k % 2 ? 'away' : 'home', names: NAMES }, (k % 4 - 1.5) * 1.6, -Math.floor(k / 4) * 2.4, 0);
+    f.label = a; animate(f, a, { speed: speeds[a] ?? 0, heading: 0, target: a === 'catch' ? [0, 1.7, 0.5] : a === 'handoff' ? [-0.05, 1.05, 0.42] : undefined });
+  });
+  dist = Number(Q.get('dist') ?? 14); target.set(0, 1, -Math.floor(list.length / 4) * 1.2);
 } else if (view === 'team') {
   const roster = [['T', 72, 'dark'], ['QB', 7, 'light'], ['WR', 11, 'medium'], ['RB', 28, 'dark'], ['LB', 54, 'light'], ['REF', 0, 'medium']];
   roster.forEach(([pos, n, skin], k) => add({ type: POSITION_BODY[pos], number: pos === 'REF' ? null : n, name: NAMES[k], skin, uniform: pos === 'REF' ? 'official' : k % 2 ? 'away' : 'home', names: NAMES }, (k - (roster.length - 1) / 2) * 1.15, 0, 0));
@@ -83,8 +103,22 @@ if (view === 'one') {
   dist = Number(Q.get('dist') ?? 26); pitch = Number(Q.get('pitch') ?? 0.35);
 }
 place();
-let frames = 0;
+let frames = 0, last = performance.now();
+const freeze = Q.get('t') != null ? Number(Q.get('t')) : null;
+function step(dt) {
+  for (const mv of movers) {
+    mv.age += dt;
+    const dir = TRAVEL[mv.action], v = mv.params.speed || 0;
+    if (dir && v && view === 'motions' && Q.get('travel') !== '0') { const d = (mv.age * v) % 6 - 3; if (dir === 'L' || dir === 'R') mv.f.root.position.x = mv.x0.x + (dir === 'L' ? 1 : -1) * d * 0.25; else mv.f.root.position.z = mv.x0.z + dir * d; }
+    const out = mv.m.update(dt);
+    if (out.events.some((e) => e.event === 'end') && !mv.params.hold) { /* one-shots restart after a beat */ mv.restartIn = 0.8; }
+    if (mv.restartIn != null && (mv.restartIn -= dt) <= 0) { mv.restartIn = null; mv.m.setAction(mv.action, { ...mv.params, restart: true }); }
+  }
+}
+if (freeze != null) { for (let t = 0; t < freeze; t += 1 / 30) step(Math.min(1 / 30, freeze - t)); }
 function frame() {
+  const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (freeze == null) step(dt);
   place();
   if (Q.get('level') == null) for (const f of figs) f.update(camera.position);
   renderer.render(scene, camera);

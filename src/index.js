@@ -22,3 +22,5 @@ export * from './stadiums.js';
 export * from './broadcast.js';
 export * from './gear.js';
 export * from './figures.js';
+export * from './motion_state.js';
+export * from './motion.js';
