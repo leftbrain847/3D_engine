@@ -9,8 +9,8 @@ world_builder (Boomtown 1924) is the first game on it.
 | `src/look.js` | The finished-frame look: AO, bloom, output, colour grade with vignette, SMAA. |
 | `src/camera.js` | Camera rig: `behind` (raised chase), `vehicle` (the chase further back and higher, for driving or riding), `pov` (their eyes), `explore` (bodiless). Keeps the player's angle; optional wall clamp. |
 | `src/pick.js` | Taps to meaning: a person (column pick), or a spot on the ground. |
-| `src/nav.js` | Tap-to-go movement with Walk / Run / Stop, crowd avoidance (no walking through each other), bounds. Agents have a height `y` and a `level` (both default 0); bounds can be per level. Pure, deterministic per step. |
-| `src/vehicles.js` | Arcade driving (kinematic bicycle model): cars, trucks, horse carts with 1920s speeds. Tap-to-drive or manual input, stops for people and vehicles ahead, never enters building rects, traffic on road polylines that keeps right and queues, board / alight with doors, wheel spin and steer for animation. Pure, deterministic. |
+| `src/nav.js` | Tap-to-go movement with Walk / Run / Stop, crowd avoidance (no walking through each other), bounds. Agents have a height `y` and a `level` (both default 0); bounds can be per level. Neighbours come from a spatial hash (`NAV_GRID`), so a crowd costs about n per step, with results bit-for-bit those of checking every pair. Pure, deterministic per step. |
+| `src/vehicles.js` | Arcade driving (kinematic bicycle model): cars, trucks, horse carts with 1920s speeds. Tap-to-drive or manual input, stops for people and vehicles ahead, never enters building rects, traffic on road polylines that keeps right and queues, board / alight with doors, wheel spin and steer for animation. Building rects are boxed and gridded once per array (`prepareObstacles`, cached, re-checked each step so edits are seen). Pure, deterministic. |
 | `src/ladders.js` | Climbing between levels: up a ladder onto a roof (new level and bounds) and back down, with a climb phase for animation. Pure, deterministic. |
 | `src/verbs.js` | Things with verbs: people (look, follow, talk), doors (go in, knock), ladders (climb), vehicles (drive, ride, get out), furniture (sit, use counter, lie down, go up). Menu entries carry `data` (the seat and door, the climb direction). Games add their own. |
 | `src/interiors.js` | Procedural room kits: `buildInterior(kind, spec, materials, rng)` makes a shop, diner, bar, office (bank, city hall, precinct, newspaper), home, church or workshop from simple geometry, with walkable bounds, the door, named spots for people and a few lights. Deterministic per seed; the game passes its materials. |
@@ -181,7 +181,10 @@ npm install
 ## Test
 ```
 npm test
+node tools/bench_nav.mjs          # ms per crowd step, 50/200/500 agents: all-pairs (v0.1) vs spatial hash
+node tools/bench_vehicles.mjs     # ms per stepVehicles, 10/40 vehicles among 200 buildings: v0.1 vs prepared obstacles
 ```
+`tests/ref/` holds frozen v0.1 copies of nav's step and vehicles.js: the equivalence tests and the benchmarks run against them.
 
 ## Preview
 ```
