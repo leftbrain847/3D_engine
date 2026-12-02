@@ -190,6 +190,8 @@ const report = applyCharacter(root, spec, { materials: { skin: [bodyMat] }, join
   and the studio form cover every slider. `clampCharacter`, `characterDiff` (what a save needs), `characterValues`.
 - **Randomise**: `randomCharacter(rand, { wildness, groups, from, options })` with a seeded rand: wildness 0 stays near
   ordinary, 1 reaches the slider ends.
+- **Without three.js**: `src/character_spec.js` holds the spec functions alone (defaults, clamping, diffs, weights,
+  bone shapes, randomise), for a UI, a server or a 2D game that must not carry three.js.
 
 ## Specs (the design format)
 Everything is generated from a description. A designer edits the description; saving writes the spec, never a mesh, so a game can keep player designs inside its world save and rebuild them anywhere.

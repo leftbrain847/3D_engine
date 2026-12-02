@@ -11,6 +11,7 @@ Characters: a slider for every facial and physical feature, from ordinary to not
 - **`src/characters.js`**: `applyCharacter(root, spec, { morphIndex, bones, joints, materials, controls })`;
   `morphWeights`, `boneShapes`, `shapeBones`/`resetBones`, `bakeMorphs`/`bakeGeometry` (sparse CPU morphs),
   `tintable`/`setTint` (`TINT`), `randomCharacter`, `characterDefaults`, `clampCharacter`, `characterDiff`.
+- **`src/character_spec.js`**: the spec functions without three.js (re-exported by characters.js), for UIs and 2D games.
 - **Specs**: `character` and `outfit` move to version 2 and status ready, their fields built from the controls
   (`values.*`, `colors.*`, `choices.*`); `migrate` brings version 1 stubs over (height, build, skin and hair colour map
   to controls; the rest stays in `extra.character_v1`). `OUTFIT_SLOTS`.
