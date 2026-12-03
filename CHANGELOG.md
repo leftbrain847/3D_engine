@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.19.0 (2026-12-03)
+
+Lots: build on a plot of land, game-agnostic, upstreamed from a life-sim game's build mode.
+
+- **`src/lot.js`** (with `lot_config`, `lot_geom`, `lot_model`, `lot_rooms`, `lot_place`, `lot_walk`, `lot_roof`,
+  `lot_value`; pure, no three.js): walls straight or at 45 degrees (split at junctions, merged when collinear, openings
+  re-homed), doors and windows, floors, paint per wall side or per room, rooms by flood fill over four triangles a tile,
+  two levels with straight stairs, a roof plan (gable, hip, flat, wings), `canPlace` furniture rules, a 0.5 m walk grid
+  with A* (no corner cutting, routes up stairs), `editCost` / `lotValue`. Edits return a new lot and throw
+  `LotError(reason)`; `check*()` twins. No prices or finish ids until `configureLot()`; `useCatalog()` for furniture.
+- **`src/lot_cutaway.js`**: walls Up / Cutaway / Down for free-form walls (`lotWallCuts`), with `WALLS`,
+  `nextWallMode`, `wallModeOf`, `easeTo` ported from world_builder's walls.js.
+- **`src/lot_view.js`**: `createLotView(lot, { materials, device })`: thick walls with real openings, two finishes per
+  wall, trims, doors and windows, stairs and rails, slabs, roofs, lawn, fences, trees. Walls merged per material per
+  level and lowered by eased vertex clamping (after world_builder's room_cut.js), no rebuilds; `pickWall` finds the
+  wall and side.
+- **`src/lot_materials.js`**: `createLotMaterials({ device, finishes })`, procedural canvas finishes with normal maps,
+  no image files; plain colours in node.
+- **`kits/modern/finishes.js`**: wall and floor finishes and `LOT_SETTINGS`, on `modernKit.lot` (not registered by
+  `useKit`: pass them to `configureLot` and `createLotMaterials`).
+- **`tools/lot_preview.html`**: a sample house with the modern kit's furniture.
+- Tests (`tests/lot.test.mjs`, `tests/lot_view.test.mjs`, fixtures `lot_setup.mjs`, `lot_catalog.mjs`): wall rules,
+  merges and splits, rooms and diagonals, openings, paint, floors, upper-level support, stairs, roof plans, placement,
+  rotation, walking and routes, costs and value, cutaway rules, easing, merged walls lowered without rebuilding,
+  picking, a two-storey build within the phone triangle budget, dispose, and the lot files staying free of game words,
+  prices and (for the pure ones) three.js.
+
 ## 0.18.0 (2026-12-03)
 
 Furniture: a hundred good-looking contemporary pieces from recipes, as a kit (`kits/modern/`), on a new furniture module.
