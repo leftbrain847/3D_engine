@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.17.0 (2026-12-03)
+
+Loading with no request code: a game that has its files' bytes bundles none of three's loaders.
+
+- **`src/gltf.js`**: `parseGltf(bytes | json, { read, base, bin })` builds the scene and clips with three's core classes
+  (nodes, skins with Bones and binds, quantized and interleaved attributes, sparse accessors, TRS animations; names as
+  GLTFLoader makes them). Tested equal to GLTFLoader's output on the body and the motion set.
+- **`readFigureAssets(o)`**: the figure assets from `read`, an already-parsed `gltf` (+ `morphs.set`) or an injected
+  `parse`; skins and normal map from bytes, Blob, ImageBitmap, image, data: URL or a path through `read`
+  (`textureFrom`, `createImageBitmap` or `decode`). `loadFigureAssets` now wraps it with the URL defaults and parses
+  with `parseGltf` too.
+- **`readMotionLibrary(path, table, { read, parse })`** and **`motionLibrary(gltf, table)`** (sync);
+  `loadMotionLibrary` keeps loading URLs with GLTFLoader.
+- **`src/asset_urls.js`**: the only module with URL loading (FileLoader, TextureLoader, GLTFLoader); a test holds
+  every other module free of loaders and `fetch(`.
+- **`KIT_THREE`**: outfit hooks get a named list of three classes as `T.THREE` instead of the namespace object (which
+  kept every class of three, request code included, in any bundle that used figures).
+
 ## 0.16.0 (2026-12-02)
 
 Faces, quality pass: beards, brows, skin, eyes and hair read as hair and skin, not paint (FACES.version 2,

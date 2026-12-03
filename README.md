@@ -35,6 +35,7 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `tools/venue_preview.html` | Preview of fields from the kits' presets through look.js, from fixed broadcast-like cameras (see Fields below). |
 | `src/gear.js` | Gear over a rigged body: a garment is a field (inside >= 0), an offset and shader coordinates; `garmentShell` builds its skinned shell (hems clipped exactly, the body's bone weights), `coverBody` drops skin it hides, `garmentMaterial` paints a whole outfit in one draw (slot colours, stripes, prints from a `textAtlas`), `paintedShellMaterial` paints a rigid shell (stripes, decals), `attachToBone` hangs it on a bone. Budgets and detail distances in `GEAR`. |
 | `src/figures.js` | Crowds of dressed people: `loadFigureAssets` (a rigged body with detail levels and a sparse morph set), `makeFigure(assets, { spec, skin, outfit, team })` shapes it by a character spec, dresses it in a kit's outfit and switches detail by distance (`update(eye)`). Geometry is shared per body spec and outfit shape, materials per team. |
+| `src/gltf.js` | glTF from bytes with three's core classes only (`parseGltf(bytes, { read, base })`): the subset the engine's own assets use (nodes, skins, quantized meshes, animations). No request code: `readFigureAssets` and `readMotionLibrary` use it, so an offline build bundles no loader. `src/asset_urls.js` holds the only URL loading (FileLoader, TextureLoader, GLTFLoader), used by the `load...` defaults. |
 | `src/faces.js` | Faces from seeds (pure): `faceSpec(seed, { age, build })` gives a plausible, unique face as a character spec (editable with the same sliders), `faceKey`, `faceDistance`. See Faces below. |
 | `src/portrait.js` | Broadcast headshots to a canvas: `createPortraitStudio`, `renderPortrait`, `portraitKey`. |
 | `src/face_render.js` | A face on a figure: the skin's face layers, eye colour, hair and beards as fur shells, locs as tubes (`makeFigure(assets, { face })` uses it). |
@@ -232,6 +233,17 @@ for (const p of roster) {
   // every frame (or when the camera moves): fig.update(camera.position)  -> detail level 0 near, 1 mid, 2 far
 }
 ```
+- **Offline / no request code**: a game that bundles its files and must ship no request code (an app store build
+  checked for `fetch(`) calls `readFigureAssets({ body: 'players/body.gltf', read, skins: { dark: bytes }, normal: bytes })`
+  instead: `read(path) => ArrayBuffer` supplies the .gltf, .bin and morph set; skins and the normal map may be bytes,
+  a Blob, an ImageBitmap or image, a data: URL, a `THREE.Texture` or a path through `read` (decoded with
+  `createImageBitmap`, or `decode(bytes, mime)`); `gltf` (already parsed) or `parse(bytes, { read, base })` (e.g.
+  three's GLTFLoader) replace the built-in parser. Likewise `readMotionLibrary(path, table, { read })`, or
+  `motionLibrary(parsedGltf, table)`. Neither reaches `src/asset_urls.js`, so a bundler drops three's FileLoader and
+  GLTFLoader (checked: an esbuild or Vite bundle of makeFigure + createMotion over these has no `fetch(` or
+  `XMLHttpRequest`; three core itself still holds the XHTML namespace string and a forum link in a warning).
+  `loadFigureAssets` / `loadMotionLibrary` are unchanged for URL callers. Outfit hooks get `KIT_THREE` (a named list
+  of three classes) as `T.THREE`, not the whole namespace, which would pin all of three.
 - **Uniform** (plain JSON, agreed with the team editor): `helmet { shell, facemask, finish: matte|gloss|metallic, mask:
   2bar|3bar|cage, stripe { style: none|single|double|triple|tiger, colors[] }, decal { kind: none|letters|star|bolt|stripe|number,
   text, color, placement: sides|sides_back } }`, `jersey { body, sleeve, yoke, collar, pattern: solid|vstripes,
