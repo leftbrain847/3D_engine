@@ -93,9 +93,9 @@ export const FOOTBALL_ACTION_LABELS = {
   get_up_back: 'Get up (from the back)', celebrate: 'Celebrate',
 };
 
-/** The motion table for src/motion_state.js, given the clip facts from motions.json ({ clips: { name: { frames, fps, speed, loop } } }). */
+/** The motion table for src/motion_state.js, given the clip facts from motions.json ({ clips: { name: { frames, fps, speed, loop, contact } } }; contact: the feet's windows, for planting). */
 export function footballMotionTable(meta) {
   const clips = {};
-  for (const [n, c] of Object.entries(meta.clips)) clips[n] = { duration: c.frames / c.fps, speed: c.speed, loop: c.loop !== false };
+  for (const [n, c] of Object.entries(meta.clips)) clips[n] = { duration: c.frames / c.fps, speed: c.speed, loop: c.loop !== false, ...(c.contact ? { contact: c.contact } : {}) };
   return { clips, actions: FOOTBALL_ACTIONS };
 }

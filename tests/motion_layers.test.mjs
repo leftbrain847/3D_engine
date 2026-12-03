@@ -1,12 +1,14 @@
-// Planted feet and lean: the pure decisions (stance, lock and release, blends, the ground, lean math) and the layers
-// on a dressed player (a planted toe holds still on a circle, the body leans into the turn, no toe goes through the
+// Planted feet and lean: the pure decisions (stance by the clips' contact windows or by height, lock and release,
+// blends, the ground, lean math) and the layers on a dressed player (a planted toe holds still on a circle and on the
+// captured walk, jog and run, the hand-keyed stance plants, the body leans into the turn, no toe goes through the
 // ground, layers switch off by detail level or per figure). SHOW_COST=1 prints the per-figure cost.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { MOTION } from '../src/motion_state.js';
-import { createFoot, inContact, trackGround, stepFoot, footTarget, createLean, leanTarget, stepLean } from '../src/motion_layers.js';
+import { createFoot, inContact, inWindow, windowContact, trackGround, stepFoot, footTarget, createLean, leanTarget, stepLean } from '../src/motion_layers.js';
+import { AUTHOR } from '../src/motion_author.js';
 import { readFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { readMotionLibrary, createMotion } from '../src/motion.js';
 import { footballKit, footballMotionTable, footballOutfit, bodySpec, DEFAULT_UNIFORM } from '../kits/football/index.js';
@@ -66,6 +68,34 @@ test('lock: a foot landing while the last lock blends out lands where it is show
   assert.equal(footTarget([0, 0.01, 0], { at: null, weight: 0 }, 0.07)[1], 0.07, 'a free foot is lifted out of the ground');
 });
 
+test('contact windows: a window across a loop\'s seam, the leg clips voting by weight, upper-body clips left out, none -> null', () => {
+  assert.equal(inWindow(0.95, [0.9, 0.1]), true); assert.equal(inWindow(0.05, [0.9, 0.1]), true); assert.equal(inWindow(0.5, [0.9, 0.1]), false);
+  assert.equal(inWindow(0.2, [0.1, 0.3]), true); assert.equal(inWindow(0.35, [0.1, 0.3]), false);
+  const clips = { a: { duration: 1, loop: true, contact: { left: [[0, 0.3]], right: [[0.5, 0.8]] } }, b: { duration: 2, loop: true, contact: { left: [[0.1, 0.4]], right: [[0.6, 0.9]] } },
+    once: { duration: 1, loop: false, contact: { left: [[0, 1]], right: [[0.5, 1]] } }, bare: { duration: 1, loop: true } };
+  assert.equal(windowContact([{ clip: 'a', time: 0.2, weight: 1, mask: 'all' }], clips, 'left', P), true);
+  assert.equal(windowContact([{ clip: 'a', time: 1.2, weight: 1, mask: 'all' }], clips, 'left', P), true, 'a loop wraps its time');
+  assert.equal(windowContact([{ clip: 'a', time: 0.2, weight: 1, mask: 'all' }], clips, 'right', P), false);
+  // a at 0.35 (left up) and b at 0.7 of 2 s (0.35: left down): the heavier decides
+  assert.equal(windowContact([{ clip: 'a', time: 0.35, weight: 0.7, mask: 'all' }, { clip: 'b', time: 0.7, weight: 0.3, mask: 'all' }], clips, 'left', P), false);
+  assert.equal(windowContact([{ clip: 'a', time: 0.35, weight: 0.3, mask: 'all' }, { clip: 'b', time: 0.7, weight: 0.7, mask: 'all' }], clips, 'left', P), true);
+  assert.equal(windowContact([{ clip: 'once', time: 5, weight: 1, mask: 'all' }], clips, 'right', P), true, 'a finished one-shot holds its last frame');
+  assert.equal(windowContact([{ clip: 'a', time: 0.6, weight: 1, mask: 'lower' }, { clip: 'once', time: 0, weight: 1, mask: 'upper' }], clips, 'left', P), false, 'an upper-body clip has no say');
+  assert.equal(windowContact([{ clip: 'bare', time: 0.2, weight: 1, mask: 'all' }], clips, 'left', P), null, 'no windows: the height test decides');
+  assert.equal(windowContact([{ clip: 'bare', time: 0.2, weight: 0.6, mask: 'all' }, { clip: 'a', time: 0.2, weight: 0.4, mask: 'all' }], clips, 'left', { ...P, windows: 0.5 }), null, 'too little of the weight has windows');
+  assert.equal(windowContact([], clips, 'left', P), null);
+});
+
+test('lock: the clips\' windows decide over the height test (a toe high in its window plants; a low one out of it does not)', () => {
+  const f = createFoot();
+  stepFoot(f, { toe: [0, 0.2, 0], height: 0.15, vy: 2, contact: true }, dt, P);
+  assert.equal(f.reason, 'plant'); assert.deepEqual(f.at, [0, 0.2, 0]);
+  stepFoot(f, { toe: [0, 0.08, 0.1], height: 0, vy: 0, contact: false }, dt, P);
+  assert.equal(f.reason, 'lift', 'out of its window the foot lets go, however low');
+  const g = createFoot(); stepFoot(g, { toe: [0, 0.08, 0], height: 0, vy: 0, contact: null }, dt, P);
+  assert.equal(g.planted, true, 'null: the height test');
+});
+
 test('lean: into the turn (atan(v w / g) x side), forward with acceleration, capped both ways', () => {
   const t = leanTarget(6, 0.5, 0, L);
   assert.ok(Math.abs(t.side - Math.atan(3 / L.g) * L.side) < 1e-12 && t.side > 0, 'turning left leans left');
@@ -118,6 +148,7 @@ test('on a player: running a circle, a planted toe holds still (and slides witho
   const held = [];
   for (let k = 31; k < A.length; k++) for (const i of [0, 1]) if (A[k].planted[i] && A[k - 1].planted[i]) held.push(A[k].toes[i].distanceTo(A[k - 1].toes[i]) / dt);
   held.sort((a, b) => a - b);
+  if (process.env.SHOW_COST) console.log("circle: planted frames", held.length, "median planted-toe speed", held[held.length >> 1]);
   assert.ok(held.length > 40, `planted frames: ${held.length}`);
   assert.ok(held[held.length >> 1] < 0.05, `median planted-toe speed ${held[held.length >> 1]} m/s`);
   // without the layer, the same lowest frames slide (the reference the layer improves on)
@@ -138,12 +169,55 @@ test('on a player: running a circle, a planted toe holds still (and slides witho
 });
 
 test('on a player: a cut (a sharp heading change) keeps every bone finite and the feet on or above the ground', async () => {
-  const { f, m } = await player(); const v = 6; let x = 0, z = 0;
-  for (let k = 0; k < 150; k++) {
-    const h = k < 60 ? 0 : 1.2; m.setAction('run', { speed: v, heading: h }); x += Math.sin(m.state.facing) * v * dt; z += Math.cos(m.state.facing) * v * dt; f.root.position.set(x, f.ground, z); m.update(dt);
-    for (const b of f.skeleton.bones) assert.ok(b.quaternion.toArray().every(Number.isFinite) && b.position.toArray().every(Number.isFinite), `${b.name} at frame ${k}`);
+  // the ground: the toe joint's own radius (AUTHOR.radius: the sole under it on the turf), and never below where the
+  // clips themselves put it (the same cut without the layers)
+  const cut = (p) => {
+    const { f, m } = p, v = 6, ys = []; let x = 0, z = 0;
+    for (let k = 0; k < 150; k++) {
+      const h = k < 60 ? 0 : 1.2; m.setAction('run', { speed: v, heading: h }); x += Math.sin(m.state.facing) * v * dt; z += Math.cos(m.state.facing) * v * dt; f.root.position.set(x, f.ground, z); m.update(dt);
+      for (const b of f.skeleton.bones) assert.ok(b.quaternion.toArray().every(Number.isFinite) && b.position.toArray().every(Number.isFinite), `${b.name} at frame ${k}`);
+      ys.push(TOES.map((t) => bone(f, t).getWorldPosition(new THREE.Vector3()).y));
+    }
+    return ys;
+  };
+  const on = cut(await player()), off = cut(await player({ plant: false, lean: false })), floor = Math.min(...off.flat());
+  on.forEach((y, k) => y.forEach((t, i) => {
+    assert.ok(t >= AUTHOR.radius[TOES[i]], `frame ${k}: ${TOES[i]} at ${t.toFixed(3)} m, its sole under the turf`);
+    assert.ok(t > floor - 0.005, `frame ${k}: ${TOES[i]} at ${t.toFixed(3)} m, below the clips' lowest ${floor.toFixed(3)}`);
+  }));
+});
+
+/** Run straight at speed v for n frames (dt); per frame the toes and whether each is fully locked. */
+function straight(f, m, n, v, action = 'run') {
+  const out = []; let z = 0;
+  for (let k = 0; k < n; k++) { m.setAction(action, { speed: v, heading: 0 }); z += v * dt; f.root.position.set(0, f.ground, z); m.update(dt); out.push({ toes: TOES.map((t) => bone(f, t).getWorldPosition(new THREE.Vector3())), planted: ['left', 'right'].map((s) => m.feet[s].planted && m.feet[s].weight >= 1) }); }
+  return out;
+}
+
+test('on a player: the captured walk, jog and run plant each foot for most of its stance, and a planted toe holds still', async () => {
+  const meta = JSON.parse(await readFile(new URL(footballKit.motions.meta), 'utf8')).clips;
+  for (const [clip, v] of [['walk', meta.walk.speed], ['jog', meta.jog.speed], ['run', meta.run.speed]]) {
+    const { f, m } = await player(), A = straight(f, m, 240, v), held = [];
+    const stance = (w) => w.reduce((s, [a, b]) => s + ((b - a + 1) % 1 || 1), 0);
+    for (let k = 61; k < A.length; k++) for (const i of [0, 1]) if (A[k].planted[i] && A[k - 1].planted[i]) held.push(A[k].toes[i].distanceTo(A[k - 1].toes[i]) / dt);
+    held.sort((a, b) => a - b);
+    // locked for at least 70% of the frames the clip has the foot down (the lock blends in over MOTION.plant.blendIn)
+    const want = 0.7 * (stance(meta[clip].contact.left) + stance(meta[clip].contact.right)) * (A.length - 61);
+    if (process.env.SHOW_COST) console.log(clip, held.length, want.toFixed(0), held[Math.floor(held.length * 0.9)]);
+    assert.ok(held.length > want, `${clip}: ${held.length} locked frames, want ${want.toFixed(0)}`);
+    assert.ok(held[Math.floor(held.length * 0.9)] < 0.05, `${clip}: 90% of locked frames under 0.05 m/s (${held[Math.floor(held.length * 0.9)]})`);
   }
-  for (const t of TOES) assert.ok(bone(f, t).getWorldPosition(new THREE.Vector3()).y > 0.05);
+});
+
+test('on a player: the hand-keyed stances plant both feet and hold them', async () => {
+  for (const [type, action] of [['lineman', 'stance3'], ['skill', 'stance2']]) {
+    const { f, m } = await player({}, type); f.root.position.set(0, f.ground, 0);
+    for (let k = 0; k < 40; k++) { m.setAction(action, {}); m.update(dt); }
+    assert.ok(m.feet.left.planted && m.feet.right.planted && m.feet.left.weight === 1 && m.feet.right.weight === 1, `${type} ${action}: both feet planted`);
+    const before = TOES.map((t) => bone(f, t).getWorldPosition(new THREE.Vector3()));
+    for (let k = 0; k < 20; k++) { m.setAction(action, {}); m.update(dt); }
+    TOES.forEach((t, i) => assert.ok(bone(f, t).getWorldPosition(new THREE.Vector3()).distanceTo(before[i]) < 0.005, `${type} ${action}: ${t} holds`));
+  }
 });
 
 test('on a player: layers off per figure, and by detail level (MOTION.plant.maxLevel, MOTION.lean.maxLevel)', async () => {

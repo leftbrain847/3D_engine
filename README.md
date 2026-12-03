@@ -312,7 +312,8 @@ catch_over, rush_swim, tackle_wrap, ...) ride on the run's legs. The state machi
 server can step it.
 
 **Planted feet and lean** (presentation only; `MOTION.plant`, `MOTION.lean`; decisions in the pure
-`src/motion_layers.js`): a toe that lands stays where it landed in world space while the game moves the body (two-bone
+`src/motion_layers.js`): a foot is down while its clip's contact windows say so (measured at the bake into
+motions.json; the height of the toe decides for clips without them), and a toe that lands stays where it landed in world space while the game moves the body (two-bone
 leg IK, the foot keeping its animated rotation so the heel still rolls up), blending in and out, letting go on lift-off,
 when dragged past `maxSlip` (the game moved the body further than the clip stepped: pass the real `speed`) or on a
 teleport; no toe goes below the lowest the clips put it. The body leans into turns (`atan(speed x turn rate / g)`,

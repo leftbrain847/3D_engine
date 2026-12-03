@@ -4,7 +4,8 @@
 
 Feet that stay planted, and a lean into turns (presentation only).
 
-- **Planted feet** (`MOTION.plant`, `src/motion_layers.js` pure, applied in `src/motion.js`): stance from the toe's
+- **Planted feet** (`MOTION.plant`, `src/motion_layers.js` pure, applied in `src/motion.js`): stance from each clip's
+  own contact windows (`windowContact`: the leg clips vote by weight), or, for clips without them, from the toe's
   height over its tracked ground height and its vertical speed (hysteresis); the toe locks where it landed while the
   game moves the body (two-bone leg IK, knee kept in its plane, foot rotation as animated), blends in and out, lets go
   on lift, past `maxSlip` (then waits for the next step) or on a teleport; toes never go below the lowest the clips put
@@ -16,6 +17,16 @@ Feet that stay planted, and a lean into turns (presentation only).
 - `twoBoneIK` brings its chain's matrices up to date once and reads them, instead of walking the parents for every
   position (same results, fewer matrix updates).
 - **Preview**: `tools/football_preview.html?view=path&path=circle|cut|zigzag` (`&layers=0` to compare, footprints).
+- **Contact windows at the bake** (`footContacts` in `src/motion_author.js`): when each toe is down in every clip that
+  stands (toe low, and over the ground slower than `AUTHOR.contact.slip` in a travelling loop), stored as `contact` in
+  motions.json (`NO_CONTACT` lists the lying and leaping clips that get none).
+- **The run blend steps in phase**: the captured walk, jog and run were cut at the ankle's way down to a strike, so
+  their stance came 0.15-0.3 of a cycle after the sprint's and a blend (6 m/s: run + sprint) mixed a planted foot with a
+  swinging one (toe 3 cm into the turf, 9 planted frames on a circle). The bake now starts them the whole frames later
+  that put the left mid-stance on the sprint's (`ALIGN`, `alignLoops`, `shiftLoop`).
+- **Fix: the motions.gltf rig is the rest pose** (`poser.rest()` before writing): it held whichever clip baked last, so
+  `restHipsY` (and every figure's hip scale) moved with the clip list: 0.897 m with the keyed set, 0.867 m once the
+  captured get-up baked last (hips 7% too high, toes 4-7 cm up, a lineman's stance toe at 0.105 m). Now 0.929 m, the rig's.
 
 ## 0.18.0 (2026-12-03)
 

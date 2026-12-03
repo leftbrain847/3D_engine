@@ -3,7 +3,8 @@
 // Config: MOTION.plant and MOTION.lean (src/motion_state.js).
 //
 //   const foot = createFoot();
-//   const t = stepFoot(foot, { toe: [x, y, z], height, vy }, dt, MOTION.plant);   // -> { at: [x, y, z] | null, weight }
+//   const down = windowContact(plan.samples, table.clips, 'left', MOTION.plant);  // the clips' contact windows (null: none)
+//   const t = stepFoot(foot, { toe: [x, y, z], height, vy, contact: down }, dt, MOTION.plant);   // -> { at: [x, y, z] | null, weight }
 //   const lean = createLean();
 //   stepLean(lean, { speed, turnRate, accel }, dt, MOTION.lean);                  // -> { side, forward } (rad)
 import { MOTION } from './motion_state.js';
@@ -32,15 +33,40 @@ export function inContact(height, vy, planted, cfg = MOTION.plant) {
   return height < (planted ? cfg.heightOff : cfg.heightOn) && Math.abs(vy) < cfg.vyMax * (planted ? 1.5 : 1);
 }
 
+/** Is u (0..1 of a clip) inside a window [on, off] (on > off: across a loop's seam)? */
+export const inWindow = (u, [a, b]) => (a <= b ? u >= a && u <= b : u >= a || u <= b);
+
 /**
- * One frame of a foot. s: { toe: [x, y, z] the animated toe in world space, height, vy, jump: true when the body
+ * Is the foot down by the clips' own contact windows (measured at the bake: when each clip's toe is on the ground)?
+ * samples: what stepMotion plays ({ clip, time, weight, mask }); clips: the table's clips ({ duration, loop, contact:
+ * { left: [[on, off], ...], right } as fractions of the clip }); side 'left' | 'right'. The leg samples (not 'upper')
+ * vote by weight. -> true / false, or null when less than cfg.windows of their weight has windows (the height test
+ * decides then).
+ */
+export function windowContact(samples, clips, side, cfg = MOTION.plant) {
+  let total = 0, known = 0, down = 0;
+  for (const s of samples) {
+    if (s.mask === 'upper' || !(s.weight > 0)) continue;
+    total += s.weight;
+    const c = clips[s.clip], w = c?.contact?.[side]; if (!w) continue;
+    known += s.weight;
+    const f = c.duration > 0 ? s.time / c.duration : 0, u = c.loop ? f - Math.floor(f) : Math.min(1, Math.max(0, f));
+    if (w.some((x) => inWindow(u, x))) down += s.weight;
+  }
+  if (!total || known < cfg.windows * total) return null;
+  return down >= known / 2;
+}
+
+/**
+ * One frame of a foot. s: { toe: [x, y, z] the animated toe in world space, height, vy, contact: true / false from the
+ * clips' windows (windowContact; null or absent: the height test, inContact, decides), jump: true when the body
  * teleported, floor: the lowest y the toe may have (default 0) }. -> { at: where the toe should be (world; null when free), weight: 0..1 how much of it }. The planted
  * position is where the toe landed, never below the floor.
  */
 export function stepFoot(foot, s, dt, cfg = MOTION.plant) {
   foot.reason = null;
   if (s.jump) { Object.assign(foot, { planted: false, at: null, weight: 0, reason: 'jump', needLift: true }); return { at: null, weight: 0 }; }
-  const contact = inContact(s.height, s.vy, foot.planted, cfg);
+  const contact = s.contact ?? inContact(s.height, s.vy, foot.planted, cfg);
   if (!contact) foot.needLift = false;
   if (foot.planted) {
     const slip = Math.hypot(s.toe[0] - foot.at[0], s.toe[2] - foot.at[2]);

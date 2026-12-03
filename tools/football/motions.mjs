@@ -1,7 +1,8 @@
 // Bake the football motion set on the player rig (kits/football/assets/players/body.gltf) ->
 // kits/football/assets/players/motions.gltf + .bin + .json: the captured clips staged in tools/football/capture/
 // (CMU takes retargeted by tools/football/capture.py) and the clips written in kits/football/motion/ (poses and gaits,
-// posed with IK by src/motion_author.js).
+// posed with IK by src/motion_author.js); the run blend's loops stepped in phase (ALIGN) and each clip's foot contact
+// windows measured into motions.json (footContacts).
 //
 //   node tools/football/motions.mjs            # write the assets
 //   node tools/football/motions.mjs --check    # exit 1 if the committed assets differ from a fresh bake
@@ -10,9 +11,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadFigureAssets } from '../../src/figures.js';
-import { createPoser, bakeClips, motionGltf, keyedClip, frameClips } from '../../src/motion_author.js';
+import { createPoser, bakeClips, motionGltf, keyedClip, frameClips, alignLoops, footContacts } from '../../src/motion_author.js';
 import { footballKit } from '../../kits/football/index.js';
-import { GAIT_CLIPS, KEYED_CLIPS, CAPTURED, BASE_POSE, OVERLAP } from '../../kits/football/motion/index.js';
+import { GAIT_CLIPS, KEYED_CLIPS, CAPTURED, BASE_POSE, OVERLAP, ALIGN, NO_CONTACT } from '../../kits/football/motion/index.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const STAGE = new URL('./capture/', import.meta.url);
@@ -27,8 +28,10 @@ export const footballClipDefs = () => [...GAIT_CLIPS, ...KEYED_CLIPS.map((k) => 
 export async function bakeFootballMotions(o = {}) {
   const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
   const poser = createPoser(assets.skeleton);
-  const all = footballClipDefs(), defs = o.only ? all.filter((d) => o.only.includes(d.name)) : all;
+  const all = alignLoops(footballClipDefs(), poser, ALIGN), defs = o.only ? all.filter((d) => o.only.includes(d.name)) : all;
   const { clips, meta } = bakeClips(defs, poser);
+  // when each foot is down (fractions of the clip): src/motion.js plants feet by these windows
+  for (const d of defs) if (!NO_CONTACT.includes(d.name)) meta.clips[d.name].contact = footContacts(d, poser);
   const { json, bin } = motionGltf(clips, poser);
   meta.source = 'kits/football/motion (authored in this repo) and CMU motion capture (tools/football/capture; mocap.cs.cmu.edu); baked by tools/football/motions.mjs';
   return { json, bin, meta, poser, clips };

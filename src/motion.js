@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { parseGltf } from './gltf.js';
 import { gltfUrl } from './asset_urls.js';
 import { createMotionState, requestAction, stepMotion, MOTION } from './motion_state.js';
-import { createFoot, stepFoot, footTarget, trackGround, createLean, stepLean } from './motion_layers.js';
+import { createFoot, stepFoot, footTarget, trackGround, createLean, stepLean, windowContact } from './motion_layers.js';
 
 export { MOTION };
 
@@ -181,7 +181,7 @@ export function createMotion(figure, lib, o = {}) {
         stepLean(lean, { speed, facing: root.rotation.y }, dt, MOTION.lean);
         if (Math.abs(lean.side) > 1e-4 || Math.abs(lean.forward) > 1e-4) leanBody(rootAt);
       }
-      if (doPlant) plantFeet(dt, jump, doLean); else for (const f of Object.values(feet)) Object.assign(f, createFoot());
+      if (doPlant) plantFeet(dt, jump, doLean, plan.samples); else for (const f of Object.values(feet)) Object.assign(f, createFoot());
       lastRoot = rootAt.clone();
       if (plan.ik && plan.ik.at && plan.ik.weight > 0) reach(plan.ik);
       return { events: plan.events, plan };
@@ -197,7 +197,7 @@ export function createMotion(figure, lib, o = {}) {
     hips.position.copy(hp.applyMatrix4(inv)); hips.quaternion.copy(wquat(hips.parent, _q7).invert().multiply(hq));
     hips.updateMatrixWorld(true);
   }
-  function plantFeet(dt, jump, leaning) {
+  function plantFeet(dt, jump, leaning, samples) {
     const floor = floorY; // the toe joint's lowest: the sole under it on the ground
     for (const [side, [up, knee, ankle, toe]] of Object.entries(legs)) {
       const T = wpos(toe, _v1), A = wpos(ankle, _v2), foot = feet[side];
@@ -206,7 +206,9 @@ export function createMotion(figure, lib, o = {}) {
       // the ground stays where the clip put it, a foot high in its swing rides the lean (MOTION.plant.leanFeet m)
       const g = leaning ? Math.max(0, Math.min(1, 1 - foot.h / MOTION.plant.leanFeet)) : 0;
       const base = [T.x + (foot.clipPos.x - T.x) * g, T.y + (foot.clipPos.y - T.y) * g, T.z + (foot.clipPos.z - T.z) * g];
-      const lock = stepFoot(foot, { toe: base, height: foot.h, vy, jump, floor }, dt, MOTION.plant);
+      // down by the clips' own contact windows where they have them (the bake measured them), else by the height test
+      const contact = windowContact(samples, lib.table.clips, side, MOTION.plant);
+      const lock = stepFoot(foot, { toe: base, height: foot.h, vy, contact, jump, floor }, dt, MOTION.plant);
       const goal = footTarget(base, lock, floor);
       if (lock.weight <= 0 && g === 0 && T.y >= floor) continue;
       // the ankle goes where the toe's goal puts it, the foot keeping its animated rotation (heel lifts as it rolls)
