@@ -1,6 +1,6 @@
 // Authored motion: poses written as anatomical joint angles (degrees) and body-space targets (metres), keyframed or
-// generated, turned into bone rotations on the rig and baked to clips. No capture data: every clip a kit ships is
-// written as data or code (kits/football/motion/ is the football set) and baked here.
+// generated, turned into bone rotations on the rig and baked to clips; captured clips (frames already on the rig, see
+// frameClips) bake alongside them. kits/football/motion/ is the football set.
 //
 //   const keys = [{ t: 0, hips: [0, 0.95, 0], legL: [20, 0, 0] }, { t: 0.5, ... }]     // keys carry forward
 //   const ch = sampleKeys(keys, 0.25)                                                    // pure: channels at a time
@@ -259,9 +259,17 @@ export function createPoser(skeleton, o = {}) {
     frame(name) { return wq(bones[name]).multiply(N[name].clone().invert()); },
     /** Channels -> { hips: [x, y, z] (local to the rig), q: { bone: [x, y, z, w] } } (the rig is left in the pose). */
     pose(ch) {
+      if (ch._frame) return poser.apply(ch._frame);
       fk(ch);
       if (ch.ground) ground(ch.ground, ch);
       legIK('Left', ch); legIK('Right', ch); armIK('Left', ch); armIK('Right', ch);
+      const q = {}; for (const b of order) q[b.name] = b.quaternion.toArray();
+      return { hips: bones.Hips.position.toArray(), q };
+    },
+    /** Put the rig in a pose given as bone rotations (local, [x, y, z, w]) and the Hips position (a captured frame). */
+    apply(f) {
+      for (const b of order) if (f.q[b.name]) b.quaternion.fromArray(f.q[b.name]);
+      bones.Hips.position.fromArray(f.hips); top.updateMatrixWorld(true);
       const q = {}; for (const b of order) q[b.name] = b.quaternion.toArray();
       return { hips: bones.Hips.position.toArray(), q };
     },
@@ -274,16 +282,47 @@ export function createPoser(skeleton, o = {}) {
   return poser;
 }
 
+// ---------------------------------------------------------------- captured clips
+
+/**
+ * Clip definitions (for bakeClips) from staged frames: meta { fps, bones, clips: { name: { frames, loop, duration,
+ * speed, hips, rot, ... } } } and the binary they point into (hips: float32 x, y, z per frame; rot: int16 quaternions,
+ * frames x bones x 4). A frame's pose goes to the rig as it is (poser.apply); between frames rotations slerp. A loop's
+ * frames span its duration (frame n is frame 0 again); a one-shot's are 1 / fps apart.
+ */
+export function frameClips(meta, bin) {
+  const buf = bin instanceof ArrayBuffer ? bin : bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+  const J = meta.bones.length, defs = [];
+  for (const [name, c] of Object.entries(meta.clips)) {
+    const n = c.frames, hips = new Float32Array(buf, c.hips, n * 3), raw = new Int16Array(buf, c.rot, n * J * 4);
+    const rot = new Float32Array(raw.length); for (let i = 0; i < raw.length; i++) rot[i] = raw[i] / 32767;
+    const at = (t) => {
+      let x = c.loop ? ((t / c.duration) * n) % n : Math.min(n - 1, Math.max(0, t * meta.fps));
+      if (Math.abs(x - Math.round(x)) < 1e-6) x = Math.round(x) % (c.loop ? n : Infinity);
+      const a = Math.floor(x), b = c.loop ? (a + 1) % n : Math.min(n - 1, a + 1), k = x - a, q = {}, out = [0, 0, 0, 0];
+      meta.bones.forEach((bn, j) => {
+        THREE.Quaternion.slerpFlat(out, 0, rot, (a * J + j) * 4, rot, (b * J + j) * 4, k);
+        const l = Math.hypot(...out); q[bn] = out.map((v) => v / l);
+      });
+      const h = [0, 1, 2].map((i) => hips[a * 3 + i] + (hips[b * 3 + i] - hips[a * 3 + i]) * k);
+      return { _frame: { hips: h, q } };
+    };
+    const { frames, hips: _h, rot: _r, duration, loop, speed, ...info } = c; void frames; void _h; void _r;
+    defs.push({ name, loop: !!loop, frames: loop ? n : n - 1, duration: loop ? duration : (n - 1) / meta.fps, speed: speed ?? 0, info: { ...info, captured: true }, sample: at });
+  }
+  return defs;
+}
+
 // ---------------------------------------------------------------- bake
 
 /**
  * Bake clip definitions on a poser. def: { name, duration, loop, speed (m/s of ground the cycle covers; 0 in place),
- * sample(t) -> channels }. -> { clips: { name: AnimationClip }, meta: { clips: { name: { frames, fps, speed, loop } } } }.
+ * sample(t) -> channels, frames (optional: how many; default duration x fps) }. -> { clips: { name: AnimationClip }, meta: { clips: { name: { frames, fps, speed, loop } } } }.
  */
 export function bakeClips(defs, poser, o = {}) {
   const fps0 = o.fps ?? AUTHOR.fps, clips = {}, meta = { clips: {} };
   for (const d of defs) {
-    const frames = Math.max(2, Math.round(d.duration * fps0)), fps = d.loop ? frames / d.duration : fps0, n = d.loop ? frames : frames + 1;
+    const frames = d.frames ?? Math.max(2, Math.round(d.duration * fps0)), fps = d.loop ? frames / d.duration : fps0, n = d.loop ? frames : frames + 1;
     const times = new Float32Array(n), hips = new Float32Array(n * 3), rot = {};
     for (const b of poser.order) rot[b.name] = new Float32Array(n * 4);
     let prev = {};

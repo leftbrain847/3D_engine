@@ -324,12 +324,17 @@ desktop core, running a circle): mixer 0.055 ms, lean +0.004 ms, planting +0.025
 that. Preview: `tools/football_preview.html?view=path&path=circle|cut|zigzag` (`&layers=0` to compare; footprints mark
 planted toes).
 
-**The clips are this repo's own work**: `kits/football/motion/keys.js` (poses keyed by hand as joint angles and
-body-space targets) and `kits/football/motion/gait.js` (gait cycles generated from the ground speed: cadence, contact
-time and stride, heel recovery, hip bob, pelvis and arm swing), posed on the rig with IK by `src/motion_author.js` and
-baked by `node tools/football/motions.mjs` into `assets/players/motions.gltf`. Change a key or a table, re-bake, commit
-the three files; `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
-feet at sim speeds, the throw's release, lying poses on the turf, and that the committed files are exactly a fresh bake.
+**Where the clips come from**: walk, jog, run, the shuffles, cut, juke, fall and both get-ups are CMU motion capture
+(mocap.cs.cmu.edu), retargeted bone for bone onto the rig by `tools/football/capture.py` (loops cut strike to strike so
+they blend in phase, travel taken out and measured as the clip's speed, planted feet locked by IK, grounded) and staged
+in `tools/football/capture/`; `python3 tools/football/players.py fetch-motions` then `motions` rebuilds the stage
+(trials and ranges: `kits/football/CREDITS.md`). The rest is written here: `kits/football/motion/keys.js` (poses keyed
+by hand as joint angles and body-space targets) and `kits/football/motion/gait.js` (gait cycles generated from the
+ground speed: the sprint over the captured run, burst, backpedal, QB drop, block steps, pass set), posed on the rig with
+IK by `src/motion_author.js`. `node tools/football/motions.mjs` bakes both into `assets/players/motions.gltf`; commit
+the three files. `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
+feet at sim speeds, captured clips' sources and measured speeds, the throw's release, lying poses on the turf, and that
+the committed files are exactly a fresh bake.
 
 ## Specs (the design format)
 Everything is generated from a description. A designer edits the description; saving writes the spec, never a mesh, so a game can keep player designs inside its world save and rebuild them anywhere.

@@ -1,5 +1,6 @@
-// The football motion set is authored in this repo (kits/football/motion/: keyed poses and speed-driven gaits) and
-// baked by tools/football/motions.mjs. These check the authored data itself: every action has its clip, angles stay in
+// The football motion set: CMU motion capture retargeted to the rig (tools/football/capture.py, staged in
+// tools/football/capture/) where a take does it best, the rest authored in this repo (kits/football/motion/: keyed poses
+// and speed-driven gaits), all baked by tools/football/motions.mjs. These check: every action has its clip, angles stay in
 // joint limits, knees and elbows never bend backwards, loops close, feet stay planted at sim speeds, the throw
 // releases with the hand whipping forward over the shoulder, lying poses rest on the turf, the committed assets are
 // exactly a fresh bake, and they fit the phone budget.
@@ -12,7 +13,7 @@ import { AUTHOR, limitsOf, isAngleChannel, keyTracks, sampleTracks } from '../sr
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { loadFigureAssets, makeFigure, teamCache, glb } from '../src/figures.js';
 import { bakeFootballMotions, footballClipDefs } from '../tools/football/motions.mjs';
-import { KEYED, BASE_POSE, GAIT_CLIPS, FOOTBALL_CLIP_NAMES, THROW_RELEASE_AT, gaitParams, footAt } from '../kits/football/motion/index.js';
+import { KEYED, BASE_POSE, GAIT_CLIPS, FOOTBALL_CLIP_NAMES, THROW_RELEASE_AT, CAPTURED, gaitParams, footAt } from '../kits/football/motion/index.js';
 import { footballKit, footballOutfit, bodySpec, footballMotionTable, FOOTBALL_ACTIONS, DEFAULT_UNIFORM } from '../kits/football/index.js';
 
 const bakeP = bakeFootballMotions();
@@ -30,6 +31,27 @@ test('every football action has its authored clip: gaits, stances, the throw, ha
     'pass_rush', 'rush_swim', 'rush_rip', 'bull_rush', 'tackle_wrap', 'tackle_dive', 'fall', 'get_up', 'get_up_back', 'celebrate', 'backpedal', 'shuffle_left', 'shuffle_right'])
     assert.ok(FOOTBALL_ACTIONS[want], want);
   assert.equal(meta.source.includes('authored'), true);
+  assert.equal(meta.source.includes('CMU'), true);
+});
+
+test('captured clips: each staged from its CMU take, credited with its trial and time range, loops measured and phased', async () => {
+  const { meta, poser } = await bakeP; const credits = await readFile(new URL('../kits/football/CREDITS.md', import.meta.url), 'utf8');
+  assert.ok(credits.includes('The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.'), 'CMU credit line');
+  for (const n of CAPTURED) {
+    const c = meta.clips[n]; assert.ok(c?.captured && /^\d+_\d+$/.test(c.src), `${n}: captured from a CMU trial`);
+    assert.ok(credits.includes(`\`${n}\``) && credits.includes(c.src), `${n} (${c.src}) is in CREDITS.md`);
+    if (!c.loop) continue;
+    // the speed in motions.json is the ground the planted foot covers: the lowest toe moves back at it
+    const d = defs.find((x) => x.name === n), N = c.frames, axis = Math.abs(c.turn) === 90 ? 0 : 2;
+    const toes = Array.from({ length: N }, (_, k) => { poser.pose(d.sample((k / N) * d.duration)); const J = poser.joints(); return [J.LeftToeBase, J.RightToeBase]; });
+    const v = [];
+    for (let k = 0; k < N; k++) for (const s of [0, 1]) {
+      const a = toes[k][s], b = toes[(k + 1) % N][s], lo = Math.min(...toes.map((t) => t[s][1]));
+      if (a[1] < lo + 0.015 && b[1] < lo + 0.015) v.push(Math.abs(b[axis] - a[axis]) * N / d.duration);
+    }
+    v.sort((x, y) => x - y); const med = v[Math.floor(v.length / 2)];
+    assert.ok(v.length >= 2 && Math.abs(med - c.speed) < 0.15 * c.speed, `${n}: planted toe at ${med?.toFixed(2)} m/s, clip speed ${c.speed}`);
+  }
 });
 
 test('joint limits: every authored key and every generated gait frame keeps each angle inside AUTHOR.limits', () => {

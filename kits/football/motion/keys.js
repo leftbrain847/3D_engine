@@ -1,4 +1,5 @@
-// Keyed football actions, written by hand for this repo from how athletes move (no capture data, nothing traced).
+// Keyed football actions, written by hand for this repo from how athletes move (nothing traced). Clips named in
+// index.js CAPTURED are baked from motion capture instead; their keyed versions here stay as a fallback, unbaked.
 // Each clip is a list of keys ({ t: seconds, ...channels }); a key's values carry forward to later keys that leave
 // them out, and src/motion_author.js interpolates them with a monotone cubic (a held value stays held: planted feet
 // don't drift). Channels and their signs: src/motion_author.js. Body space: +x the body's left, +y up, +z forward (m);
