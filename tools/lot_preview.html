@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lot preview</title>
+<!--
+  A sample house on a lot from the lot engine (src/lot*.js), drawn by src/lot_view.js with the modern kit's finishes
+  (kits/modern/finishes.js) and furniture. ES modules don't load from file://, so serve the repo root:
+    npm install && python3 -m http.server 8000      # from the repo root
+    open http://localhost:8000/tools/lot_preview.html   (?walls=up|cutaway|down &roof=gable|hip|flat &level=0|1
+         &device=phone &post=0 &az=30 &el=40 &dist=30)
+  three comes from ../node_modules (the repo's pinned 0.160.0); nothing loads from the network.
+-->
+<link rel="stylesheet" href="./lot_preview.css">
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="bar"></div>
+<div id="stats"></div>
+<script type="module" src="./lot_preview.js"></script>
+</body>
+</html>

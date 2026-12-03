@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.0 (2026-12-03)
+## 0.23.0 (2026-12-03)
 
 Contact: paired tackles, hit-reactive falls, trucking, a broken tackle's stumble, and linemen locked up.
 
@@ -41,7 +41,7 @@ Contact: paired tackles, hit-reactive falls, trucking, a broken tackle's stumble
   body's surface, the measured bounds on body overlap and turf, the trucked defender's feet stay under his hips, the
   dive stays low, and the stumble's feet hold when moved along its travel.
 
-## 0.19.0 (2026-12-03)
+## 0.22.0 (2026-12-03)
 
 Feet that stay planted, and a lean into turns (presentation only).
 
@@ -69,7 +69,7 @@ Feet that stay planted, and a lean into turns (presentation only).
   `restHipsY` (and every figure's hip scale) moved with the clip list: 0.897 m with the keyed set, 0.867 m once the
   captured get-up baked last (hips 7% too high, toes 4-7 cm up, a lineman's stance toe at 0.105 m). Now 0.929 m, the rig's.
 
-## 0.18.0 (2026-12-03)
+## 0.21.0 (2026-12-03)
 
 Motion capture back in the football set, where a CMU take moves better than a keyed clip.
 
@@ -94,6 +94,74 @@ Motion capture back in the football set, where a CMU take moves better than a ke
 - **Size**: motions.bin 177 KB (was 133 KB), under the 320 KB budget (unchanged).
 - **Tests**: captured clips carry their CMU trial and are credited, and each captured loop's planted toe moves at the
   clip's measured speed; every other motion test now covers the captured clips too.
+## 0.20.0 (2026-12-03)
+
+- **`src/dollhouse_camera.js`**: the dollhouse camera from life_simulator: `createDollhouseRig` (orbit round a ground
+  focus with pan, rotate, tilt and zoom limits, bounds, follow, easing and a save state), `createDollhouseGestures`
+  (pan, right-drag rotate and tilt, two-finger pinch / twist / pan, tap and long press), `bindPointer`, `dollhouseKeys`
+  and `DOLLHOUSE` defaults. Wall-cutaway aware: `rig.setWalls(mode)` keeps the camera above the walls when they are up,
+  and `rig.eye` is the camera point for `lotWallCuts`.
+
+## 0.19.1 (2026-12-03)
+
+- **Lots read catalog flags:** `layerOf` puts items with `ceiling: true` (or `rug: true`) on the ceiling (rug) layer, and
+  `isSurface` reads an item's `isSurface` flag (true or false wins over the category), so a catalog that marks these
+  with flags instead of tags places correctly. Tags `ceiling`, `rug` and `surface` and category `surfaces` still work.
+  `isSurface` is now exported. Test: flagged items' layers, surfaces and placement.
+
+## 0.19.0 (2026-12-03)
+
+Lots: build on a plot of land, game-agnostic, upstreamed from a life-sim game's build mode.
+
+- **`src/lot.js`** (with `lot_config`, `lot_geom`, `lot_model`, `lot_rooms`, `lot_place`, `lot_walk`, `lot_roof`,
+  `lot_value`; pure, no three.js): walls straight or at 45 degrees (split at junctions, merged when collinear, openings
+  re-homed), doors and windows, floors, paint per wall side or per room, rooms by flood fill over four triangles a tile,
+  two levels with straight stairs, a roof plan (gable, hip, flat, wings), `canPlace` furniture rules, a 0.5 m walk grid
+  with A* (no corner cutting, routes up stairs), `editCost` / `lotValue`. Edits return a new lot and throw
+  `LotError(reason)`; `check*()` twins. No prices or finish ids until `configureLot()`; `useCatalog()` for furniture.
+- **`src/lot_cutaway.js`**: walls Up / Cutaway / Down for free-form walls (`lotWallCuts`), with `WALLS`,
+  `nextWallMode`, `wallModeOf`, `easeTo` ported from world_builder's walls.js.
+- **`src/lot_view.js`**: `createLotView(lot, { materials, device })`: thick walls with real openings, two finishes per
+  wall, trims, doors and windows, stairs and rails, slabs, roofs, lawn, fences, trees. Walls merged per material per
+  level and lowered by eased vertex clamping (after world_builder's room_cut.js), no rebuilds; `pickWall` finds the
+  wall and side.
+- **`src/lot_materials.js`**: `createLotMaterials({ device, finishes })`, procedural canvas finishes with normal maps,
+  no image files; plain colours in node.
+- **`kits/modern/finishes.js`**: wall and floor finishes and `LOT_SETTINGS`, on `modernKit.lot` (not registered by
+  `useKit`: pass them to `configureLot` and `createLotMaterials`).
+- **`tools/lot_preview.html`**: a sample house with the modern kit's furniture.
+- Tests (`tests/lot.test.mjs`, `tests/lot_view.test.mjs`, fixtures `lot_setup.mjs`, `lot_catalog.mjs`): wall rules,
+  merges and splits, rooms and diagonals, openings, paint, floors, upper-level support, stairs, roof plans, placement,
+  rotation, walking and routes, costs and value, cutaway rules, easing, merged walls lowered without rebuilding,
+  picking, a two-storey build within the phone triangle budget, dispose, and the lot files staying free of game words,
+  prices and (for the pure ones) three.js.
+
+## 0.18.0 (2026-12-03)
+
+Furniture: a hundred good-looking contemporary pieces from recipes, as a kit (`kits/modern/`), on a new furniture module.
+
+- **`src/furniture.js`**: `buildFurniture(id, { color, device, shape, ceilingHeight })` builds a registered recipe:
+  origin at the footprint's north-west corner, front +z, parts merged per material (at most `FURNITURE.maxDrawCalls`
+  meshes), within `FURNITURE.quality[device].maxTris`; prototypes cached per id, colour, device and shape, clones
+  share geometry and materials. `furnitureTransform(footprint, x, z, rot)`, `furnitureColor`, `ghostOf`,
+  `triangleCount`, `furnitureRecipe`, `furnitureIds`, `clearFurnitureCache`.
+- **`src/furniture_parts.js`**: the toolkit a recipe models with (`FurnitureToolkit`: box, cyl, sphere, lathe, torus,
+  tube, bar, extrude, bentBox, plane, cushion, legs, light; box-projected UVs in metres; named parts for states);
+  `FURNITURE` settings and `FURNITURE_THREE`, the three classes recipes get as `k.THREE`.
+- **`src/furniture_materials.js`**: cached PBR kinds (wood, velvet, leather, brushed, chrome, brass, marble, glass,
+  ceramic, ...) with canvas textures; no DOM, no textures (node tests). `wood_gloss` now gets its wood grain.
+- **`src/furniture_state.js`**: `furnitureState(obj, { on, dirty, broken, fire, water, unmade, cooking })` and
+  `animateFurniture(t, camera)`: glowing lamps with a nearest-lamps light budget, animated screens, grime and dishes,
+  sparks or leaks, flames, running water, unmade beds, fish and clock hands. Deterministic (the fire flicker is a
+  function of time).
+- **`src/content.js`**: `registerFurnitureRecipes`, `registerFurnitureTextures`, and a kit's `furniture: { recipes,
+  textures }` slice; `clearContent()` empties them.
+- **`kits/modern/`**: the recipes (`SHAPES`, `GROUPS`), pictures, furniture verbs by kind and the `modern` palette.
+  Not applied by default: `useKit(modernKit)`.
+- **`tools/furniture_preview.html`**: the showroom.
+- Tests: every recipe builds within budget and footprint on phone and desktop, wall, ceiling and opening mounts,
+  placement for all four turns, states, the light budget, the registry, and the kit importing neither `src/` nor
+  three. The vendor test now counts four kits.
 
 ## 0.17.0 (2026-12-03)
 
