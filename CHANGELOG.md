@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0 (2026-12-03)
+
+- **`src/dollhouse_camera.js`**: the dollhouse camera from life_simulator: `createDollhouseRig` (orbit round a ground
+  focus with pan, rotate, tilt and zoom limits, bounds, follow, easing and a save state), `createDollhouseGestures`
+  (pan, right-drag rotate and tilt, two-finger pinch / twist / pan, tap and long press), `bindPointer`, `dollhouseKeys`
+  and `DOLLHOUSE` defaults. Wall-cutaway aware: `rig.setWalls(mode)` keeps the camera above the walls when they are up,
+  and `rig.eye` is the camera point for `lotWallCuts`.
+
 ## 0.19.1 (2026-12-03)
 
 - **Lots read catalog flags:** `layerOf` puts items with `ceiling: true` (or `rug: true`) on the ceiling (rug) layer, and
