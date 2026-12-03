@@ -124,7 +124,7 @@ test('outfit hooks get a named list of three classes (not the namespace, which p
   const used = new Set();
   const walk = async (dir) => {
     for (const e of await readdir(dir, { withFileTypes: true })) {
-      if (e.isDirectory()) await walk(new URL(`${e.name}/`, dir));
+      if (e.isDirectory()) { if (e.name !== 'modern') await walk(new URL(`${e.name}/`, dir)); } // furniture recipes get FURNITURE_THREE (furniture.test.mjs)
       else if (e.name.endsWith('.js')) for (const m of (await readFile(new URL(e.name, dir), 'utf8')).matchAll(/\bTHREE\.([A-Za-z0-9_]+)/g)) used.add(m[1]);
     }
   };
