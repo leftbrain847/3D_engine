@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Furniture preview</title>
+<!--
+  The furniture showroom: every recipe of the modern kit (src/furniture.js + kits/modern/) in a grid under soft light.
+  ES modules don't load from file://, so serve the repo root:
+    npm install && python3 -m http.server 8000      # from the repo root
+    open http://localhost:8000/tools/furniture_preview.html   (?group=seating|surfaces|kitchen|tech|decor|all
+         &item=sofa_3,bed_double &state=on,dirty,broken,fire,water,unmade &night=1 &device=phone &color=1
+         &labels=0 &angle=30 &yaw=18 &zoom=1)
+  three comes from ../node_modules (the repo's pinned 0.160.0); nothing loads from the network.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #e9e5de; font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; }
+  #bar { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 5; }
+  #bar button { border: 0; border-radius: 999px; padding: 8px 12px; background: rgba(255, 255, 255, .85); cursor: pointer; font: inherit; }
+  #bar button.on { background: #2f5d62; color: #fff; }
+  .tag { position: absolute; transform: translate(-50%, 0); font-size: 11px; color: #2a2a2a; background: rgba(255, 255, 255, .8); padding: 2px 6px; border-radius: 6px; white-space: nowrap; pointer-events: none; }
+  #stats { position: fixed; bottom: 8px; left: 8px; background: rgba(0, 0, 0, .55); color: #fff; padding: 4px 8px; border-radius: 6px; font-size: 11px; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="bar"></div>
+<div id="stats"></div>
+<script type="module" src="./furniture_preview.js"></script>
+</body>
+</html>

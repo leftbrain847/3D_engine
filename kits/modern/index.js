@@ -10,6 +10,7 @@ import { furnitureVerbs } from './verbs.js';
 import { colors } from './colors.js';
 
 export { SHAPES } from './furniture/shapes.js';
+export { GROUPS } from './furniture/index.js';
 
 export const modernKit = {
   name: 'modern',
