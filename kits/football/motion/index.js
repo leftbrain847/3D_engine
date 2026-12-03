@@ -11,7 +11,7 @@ export { KEYED, BASE_POSE, OVERLAP, HOLD, THROW_RELEASE_AT } from './keys.js';
 export { CONTACT_KEYED, CONTACT_PAIRS } from './contact.js';
 
 /** Clips that come from motion capture (tools/football/capture.py CLIPS; sources in kits/football/CREDITS.md). */
-export const CAPTURED = ['walk', 'jog', 'run', 'shuffle_left', 'shuffle_right', 'cut', 'juke', 'fall', 'getup', 'getup_back', 'knocked_back', 'stumble'];
+export const CAPTURED = ['walk', 'jog', 'run', 'shuffle_left', 'shuffle_right', 'cut', 'juke', 'fall', 'getup', 'getup_back', 'stumble'];
 
 /** Looping gaits: [name, style, ground speed (m/s)]. The sprint tops the captured walk, jog and run (phase 0: left foot down). */
 export const GAIT_CLIPS = [

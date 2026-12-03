@@ -4,6 +4,7 @@
 //   const pc = pairedContact('tackle', tackler, carrier, { speed: 6.5 })    // tackler / carrier: { x, z, heading }
 //   setAction(tacklerMotion, pc.a.action); setAction(carrierMotion, pc.b.action)   // at pc.b.delay for b
 //   each frame t (s since the pair began): const at = placeAt(pc, t, { a: whereSimPutA, b: whereSimPutB })
+//       (a body whose clip records its own travel, the broken tackle's stumble, moves by it when meta is given)
 //       -> { a: { x, z, heading }, b: { x, z, heading } }: set each figure's root there (src/motion.js createMotion with
 //          { facing: false }, or the pair's actions, which never turn: turn: false)
 //   when it ends and he gets up: restAt(pc, 'a', meta) -> { x, z, heading, action: 'down' | 'down_back' }
@@ -38,6 +39,9 @@ export const CONTACT = {
   skid: 0.22,
   /** Which bodies the skid carries, by pair: 'both', 'b' (the carrier runs on; a stays down), 'none'. */
   carry: { tackle_front: 'both', tackle_side_l: 'both', tackle_side_r: 'both', tackle_behind: 'both', tackle_dive: 'both', truck: 'b', broken: 'b', block: 'none', block_shove: 'none' },
+  /** A carried body whose clip records its own travel (motions.json clips[clip].travel: the stumble) moves by that
+   *  instead of the skid, so its feet plant; past the clip's end it keeps the clip's last speed for this long (s). */
+  travelCoast: 0.3,
   /** Clip lengths (s) when no motions meta is given (motions.json's own win): the time each pair's longer half takes. */
   fallbackDuration: 1.1,
 };
@@ -96,6 +100,12 @@ export function pairedContact(kind, a, b, o = {}) {
     start: { a: { x: A.x, z: A.z, heading: A.heading ?? placedA.heading }, b: { x: B.x, z: B.z, heading: B.heading ?? 0 } },
     cfg,
   };
+  // a carried body's clip with its own travel: { fps, path: [[x, z]...] } (body space), from motions.json
+  out.travel = {};
+  for (const who of ['a', 'b']) {
+    const c = o.meta?.clips?.[who === 'a' ? p.a : p.b];
+    if (c?.travel && (out.carry === 'both' || out.carry === who)) out.travel[who] = { fps: c.fps, path: c.travel };
+  }
   // where the two meet: the anchor splits the slide between them (0: b stays put)
   const k = cfg.anchor;
   if (k > 0) {
@@ -121,10 +131,21 @@ export function skidAt(pc, t) {
 export function placeAt(pc, t, from = pc.start) {
   const w = ease(t / Math.max(1e-6, pc.cfg.warp)), d = skidAt(pc, t), hx = Math.sin(pc.start.b.heading), hz = Math.cos(pc.start.b.heading);
   const at = (who) => {
-    const to = pc[who], f = from[who] || to, carried = pc.carry === 'both' || pc.carry === who;
-    return { x: f.x + (to.x - f.x) * w + (carried ? hx * d : 0), z: f.z + (to.z - f.z) * w + (carried ? hz * d : 0), heading: wrap(f.heading + wrap(to.heading - f.heading) * w) };
+    const to = pc[who], f = from[who] || to, carried = pc.carry === 'both' || pc.carry === who, tr = pc.travel?.[who];
+    let mx = carried ? hx * d : 0, mz = carried ? hz * d : 0;
+    if (tr) { const [x, z] = travelAt(tr, t - (who === 'b' ? pc.b.delay : 0), pc.cfg), c = Math.cos(to.heading), s = Math.sin(to.heading); mx = c * x + s * z; mz = -s * x + c * z; }
+    return { x: f.x + (to.x - f.x) * w + mx, z: f.z + (to.z - f.z) * w + mz, heading: wrap(f.heading + wrap(to.heading - f.heading) * w) };
   };
   return { a: at('a'), b: at('b') };
+}
+
+/** Where a clip's own travel has taken the root at time t (body space [x, z], m): interpolated, coasting on past the end. */
+export function travelAt(tr, t, cfg = CONTACT) {
+  const n = tr.path.length, u = Math.max(0, t) * tr.fps;
+  if (u <= n - 1) { const k = Math.min(n - 2, Math.floor(u)), f = u - k, a = tr.path[k], b = tr.path[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
+  const last = tr.path[n - 1], back = tr.path[Math.max(0, n - 1 - Math.round(0.2 * tr.fps))], span = (n - 1 - Math.max(0, n - 1 - Math.round(0.2 * tr.fps))) / tr.fps;
+  const over = Math.min(u / tr.fps - (n - 1) / tr.fps, cfg.travelCoast);
+  return [last[0] + ((last[0] - back[0]) / span) * over, last[1] + ((last[1] - back[1]) / span) * over];
 }
 
 /**

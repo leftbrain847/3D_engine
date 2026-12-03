@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { createBroadcast } from '../src/broadcast.js';
-import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS, CONTACT_PAIRS, pairAction } from '../kits/football/index.js';
+import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS, CONTACT_PAIRS, pairAction, travelAt } from '../kits/football/index.js';
 
 const Q = new URLSearchParams(location.search);
 const view = Q.get('view') || 'one', device = Q.get('device') || 'phone';
@@ -187,6 +187,9 @@ window.__seekPair = (name, t, cam = {}) => {
   let started = !p.delay;
   for (let s = 0; s < t - 1e-6; s += 1 / 60) { if (!started && s >= p.delay) { started = true; ms[0].setAction(ab, { restart: true, fade: 0.06 }); } for (const m of ms) m.update(Math.min(1 / 60, t - s)); }
   for (const m of ms) m.update(0);
+  // a clip that records its own travel (the stumble) moves its root by it, as the game does (kits/football/contact.js placeAt)
+  const tr = motionMeta.clips[p.b]?.travel;
+  if (tr) { const [x, z] = travelAt({ fps: motionMeta.clips[p.b].fps, path: tr }, t - (p.delay ?? 0)); fb.root.position.x = x; fb.root.position.z = z; }
   if (cam.yaw != null) yaw = cam.yaw; if (cam.pitch != null) pitch = cam.pitch; if (cam.dist != null) dist = cam.dist; if (cam.ty != null) target.y = cam.ty;
   const hp = (f) => f.skeleton.bones.find((b) => b.name === 'Hips').getWorldPosition(new THREE.Vector3());
   const c = hp(fa).add(hp(fb)).multiplyScalar(0.5); target.x = c.x; target.z = c.z;

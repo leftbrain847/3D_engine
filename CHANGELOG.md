@@ -10,21 +10,31 @@ Contact: paired tackles, hit-reactive falls, trucking, a broken tackle's stumble
   over `CONTACT.warp` and skids the pile on with the carrier's momentum (`CONTACT.skid`); `restAt` puts the root under
   his hips for getting up; `fallAction(angle)` is the fall away from a hit on its own. Settings in `CONTACT`.
 - **Pairs** (`kits/football/motion/contact.js` `CONTACT_PAIRS`): each a's root in b's body space, the contact time,
-  and a's grabbing hands. **Captured** (CMU): knocked_back (90_17, the trucked defender), stumble (104_13); the
-  head-on tackle's carrier plays the captured fall (90_18). **Keyed here** (no CMU take has a tackle or a block):
-  tk_front, tk_side_l/r, tk_behind, tk_dive, tk_miss, fall_right/left, fall_forward, block_lock (a loop),
-  block_shove, block_shoved. Actions for each in `FOOTBALL_ACTIONS` (they hold their facing; one-shots hold the
+  and a's grabbing hands. **Captured** (CMU): stumble (104_13, mirrored, its travel kept as `travel` for the root);
+  the head-on tackle's carrier plays the captured fall (90_18). **Keyed here** (no CMU take has a tackle, a block or
+  a man knocked backward): knocked_back (driven back two steps, sits down hard, rolls onto his back; the feet never
+  over the hips), tk_front, tk_side_l/r, tk_behind, tk_dive (low: knees down within 0.25 s of the take-off),
+  tk_miss, fall_right/left, fall_forward, block_lock (a loop; one hand high, one low, heads aside), block_shove,
+  block_shoved. Actions for each in `FOOTBALL_ACTIONS` (they hold their facing; one-shots hold the
   last frame).
 - **`src/motion_author.js`**: `pairedClip` solves a clip's hands (or hips) onto the partner's bones at bake time, so a
   wrap closes on the carrier's thighs wherever his fall takes them; `mirrorChannels` / `mirrorKeyed` (the right-side
   tackle and fall are the left ones mirrored); `windowWeight`, `toOwnSpace`.
-- **`src/motion_contact_check.js`**: the two bodies as capsules, for overlap, grab and turf checks.
+- **`src/motion_contact_check.js`**: the two bodies as capsules, for overlap, grab and turf checks; `clearedClip`
+  moves a pair's initiator out of the other body at bake time (the deepest overlap pushes his hips out, a few passes,
+  smoothed; planted feet slide with him; a grabbing hand keeps its reach while it closes; settings in `CLEAR`).
+  Grabs land on the body's surface, a hand's thickness out (`grabPoint`, `AUTHOR.grip`); a grounded body is lifted out
+  of the turf after IK (`AUTHOR.floor`). Worst overlap 0.128 m (was 0.189), settled 0.045 (was 0.125), under the turf
+  0.055 (was 0.16).
+- **Travel**: a carried body whose clip records its own travel (the stumble) moves by it (`travelAt`, `CONTACT.travelCoast`)
+  instead of the skid, so its feet plant.
 - **motions.json**: each contact clip's `end` (where the hips rest and which way up he lies).
 - **Preview**: `football_preview.html?view=pair&pair=...` and `__seekPair(name, t)`.
-- **Size**: motions.bin 235 KB (was 177 KB), under the unchanged 320 KB budget.
+- **Size**: motions.bin 239 KB (was 177 KB), under the unchanged 320 KB budget.
 - **Tests** (`tests/football_contact.test.mjs`): variants by angle, falls away from the hit, placement, warp and skid,
-  rest, mirrored pairs are true mirrors, every pair's clips and actions, grabbing hands land within 5 cm, and the
-  measured bounds on body overlap and turf.
+  rest, mirrored pairs are true mirrors, every pair's clips and actions, grabbing hands land within 5 cm and on the
+  body's surface, the measured bounds on body overlap and turf, the trucked defender's feet stay under his hips, the
+  dive stays low, and the stumble's feet hold when moved along its travel.
 
 ## 0.17.0 (2026-12-03)
 

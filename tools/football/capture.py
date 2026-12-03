@@ -47,7 +47,8 @@ RADIUS = {'Hips': 0.13, 'LowerBack': 0.13, 'Spine': 0.13, 'Spine1': 0.12, 'Neck'
 # kind: 'loop' | 'once'; mirror: left and right swapped; turn: degrees the body faces away from its travel (a loop) or
 # from its first frame's facing (a one-shot); cycles: whole gait cycles in a loop; ground: 'feet' (the lowest foot point
 # on the turf each frame) | 'body' (the lowest body surface, for lying and diving) | 'start' (one offset, by the first
-# frame's feet); keep_yaw: keep the clip's own turning; smooth: travel smoothing (s) for one-shots; rate: playback speed.
+# frame's feet); keep_yaw: keep the clip's own turning; smooth: travel smoothing (s) for one-shots; rate: playback speed;
+# root_travel: a one-shot's travel (taken out) recorded per frame as info.travel, for the game to move the root by.
 # Picked by measuring the takes (hip speed and heading, foot contacts, head height), not by their names alone.
 CLIPS = {
     # locomotion: one gait cycle each, phase 0 at the left foot strike, speeds measured on the take (player scale)
@@ -64,9 +65,9 @@ CLIPS = {
     # to the ground and up again
     'fall': {'file': '90_18', 't': [0.6, 1.75], 'kind': 'once', 'face': 'start', 'ground': 'body', 'lock': False},   # legs taken out, down on the back
     'getup': {'file': '140_01', 't': [1.0, 4.4], 'kind': 'once', 'face': 'lying', 'ground': 'body'},                    # from face down
-    # contact: a defender trucked onto his back (a slip: the feet go out from under him), a broken tackle's stumble
-    'knocked_back': {'file': '90_17', 't': [2.7, 4.0], 'kind': 'once', 'face': 'start', 'ground': 'body', 'lock': False},
-    'stumble': {'file': '104_13', 't': [0.9, 2.3], 'kind': 'once'},
+    # contact: a broken tackle's stumble (its travel kept as root motion: the game moves the root along `travel`, so the
+    # feet plant instead of skating)
+    'stumble': {'file': '104_13', 't': [0.9, 2.3], 'kind': 'once', 'root_travel': True, 'face': 'start', 'mirror': True, 'vmax': 1.3},
     'getup_back': {'file': '140_08', 't': [1.2, 5.6], 'kind': 'once', 'face': 'lying', 'back': True, 'ground': 'body'},               # from the back
 }
 
@@ -425,6 +426,8 @@ def make_once(rig, path, c):
     if c.get('lock', True): lock_feet(rig, W, hips, back, cyclic=False, ramp=c.get('ramp', 2), hmax=c.get('contact', 0.05))
     ground(rig, W, hips, c.get('ground', 'feet'))
     info = {'speed': 0.0, 'loop': False, 'duration': (F - 1) / FPS, 'src': c['file'], 't': [t0, t1]}
+    if c.get('root_travel'):  # where the clip's own travel takes the root, frame by frame (body space x, z; m)
+        info['travel'] = [[round(float((trend[f, 0] - trend[0, 0]) * (1 - keep)), 3), round(float((trend[f, 2] - trend[0, 2]) * (1 - keep)), 3)] for f in range(F)]
     return W, hips, info
 
 

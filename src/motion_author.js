@@ -21,6 +21,7 @@
 //                              in over the FK ankle (1: flat on the turf whatever the shin does)
 //   handL/R [x, y, z] | null   the wrist's target (IK through the arm); poleL/R [x, y, z]: the elbow's direction from the shoulder
 //   ground 0..1                rest the lowest body part on the turf (lying, diving): the hips move by that much of the gap
+//   floor 0 | 1                (and whenever ground > 0) nothing under the turf: after IK the body is lifted out (AUTHOR.floor)
 import * as THREE from 'three';
 import { MOTION_RIG, twoBoneIK } from './motion.js';
 
@@ -47,6 +48,10 @@ export const AUTHOR = {
     arm: [[-70, 185], [-25, 185], [-100, 110]], elbow: [[-2, 150], [-80, 90]], wrist: [[-70, 80], [-30, 35]], grip: [[0, 1]],
     leg: [[-40, 135], [-35, 70], [-45, 50]], knee: [[-2, 155]], ankle: [[-55, 35], [-25, 25]], toe: [[-15, 60]],
   },
+  /** How far (m) a grounded body (ground > 0) may sink its surface under the turf before the whole body is lifted out. */
+  floor: 0.02,
+  /** How far (m) a grabbing hand's joint (the wrist) stays off the surface of the body it grabs: the hand's own thickness. */
+  grip: 0.05,
   /** Body radius at each joint (m): grounding rests the body's surface, not its joints, on the turf. */
   radius: { Hips: 0.13, LowerBack: 0.13, Spine: 0.13, Spine1: 0.12, Neck: 0.07, Neck1: 0.07, Head: 0.13, LeftShoulder: 0.08, RightShoulder: 0.08,
     LeftArm: 0.07, RightArm: 0.07, LeftForeArm: 0.05, RightForeArm: 0.05, LeftHand: 0.035, RightHand: 0.035, LeftUpLeg: 0.1, RightUpLeg: 0.1,
@@ -253,6 +258,12 @@ export function createPoser(skeleton, o = {}) {
     for (const b of order) { const r = AUTHOR.radius[b.name]; if (r == null || skip(b.name)) continue; low = Math.min(low, wp(b).y - r); const kid = childOf(b); if (kid && AUTHOR.radius[kid.name] != null && !skip(kid.name)) low = Math.min(low, wp(b).lerp(wp(kid), 0.5).y - (r + AUTHOR.radius[kid.name]) / 2); }
     if (Number.isFinite(low)) { const p = wp(bones.Hips); p.y -= low * k; bones.Hips.position.copy(p.applyMatrix4(topMInv)); top.updateMatrixWorld(true); }
   }
+  // a body on or going to the turf never passes through it: after IK, anything under the turf lifts the whole body
+  function floor() {
+    let low = Infinity;
+    for (const b of order) { const r = AUTHOR.radius[b.name]; if (r != null) low = Math.min(low, wp(b).y - r); }
+    if (low < -AUTHOR.floor) { const p = wp(bones.Hips); p.y -= low + AUTHOR.floor; bones.Hips.position.copy(p.applyMatrix4(topMInv)); top.updateMatrixWorld(true); }
+  }
   const poser = {
     bones, order, top, restPos, neutralWorld: N,
     /** The anatomical frame each bone carries in the current pose (world rotation x neutral^-1): +x is a knee's or elbow's hinge. */
@@ -263,6 +274,7 @@ export function createPoser(skeleton, o = {}) {
       fk(ch);
       if (ch.ground) ground(ch.ground, ch);
       legIK('Left', ch); legIK('Right', ch); armIK('Left', ch); armIK('Right', ch);
+      if (ch.ground || ch.floor) floor(ch);
       const q = {}; for (const b of order) q[b.name] = b.quaternion.toArray();
       return { hips: bones.Hips.position.toArray(), q };
     },
@@ -446,6 +458,11 @@ export function mirrorKeyed(k, name) {
   return { ...k, name, base: k.base && mirrorChannels(k.base), keys: k.keys.map((key) => ({ ...mirrorChannels(key), t: key.t })) };
 }
 
+/** Any clip definition mirrored left for right as it samples, under a new name (a solved pair clip's other side). */
+export function mirrorClip(def, name) {
+  return { ...def, name, sample: (t) => mirrorChannels(def.sample(t)) };
+}
+
 /** Weight of a contact window at time t: 0 before `from`, eased up to 1 by `to`, held to `until`, eased out over `out`. */
 export function windowWeight(t, { from = 0, to = from, until = Infinity, out = 0.1 }) {
   const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -463,6 +480,23 @@ export function toOwnSpace([x, y, z], align) {
 }
 
 /**
+ * Where a grabbing hand goes on a posed body (world): the contact's spot (`at`, in the bone's anatomical frame), pushed
+ * out of the body to its surface (the bone's capsule: AUTHOR.radius, tapering to its child's) plus AUTHOR.grip, so the
+ * hand closes on the body instead of inside it. c: { on, at, surface (false: the spot as given) }.
+ */
+export function grabPoint(poser, c) {
+  const b = poser.bones[c.on], o = b.getWorldPosition(new THREE.Vector3());
+  const p = o.clone().add(new THREE.Vector3(...(c.at || [0, 0, 0])).applyQuaternion(poser.frame(c.on)));
+  const r = AUTHOR.radius[c.on]; if (r == null || c.surface === false) return p;
+  const kid = b.children.find((k) => k.isBone && AUTHOR.radius[k.name] != null);
+  const d = kid ? kid.getWorldPosition(new THREE.Vector3()).sub(o) : new THREE.Vector3(), L2 = d.lengthSq();
+  const s = L2 > 1e-9 ? Math.min(1, Math.max(0, p.clone().sub(o).dot(d) / L2)) : 0;
+  const axis = o.clone().addScaledVector(d, s), out = p.clone().sub(axis), len = out.length();
+  const want = r + ((kid ? AUTHOR.radius[kid.name] : r) - r) * s + AUTHOR.grip;
+  return len < want && len > 1e-6 ? axis.addScaledVector(out, want / len) : p;
+}
+
+/**
  * One body of a paired clip: its own definition (keyed or captured), with contacts solved against its partner's clip at
  * bake time, so hands land on the partner's body and stay there as both move. pair: { partner: def, align: { x, z, yaw }
  * (this body's root in the partner's body space; both roots hold still while the pair plays), contacts: [{ hand: 'L' |
@@ -474,9 +508,8 @@ export function pairedClip(def, pair, poser) {
   const contacts = pair.contacts || [];
   const partnerAt = (t, c) => {
     poser.pose(pair.partner.sample(Math.min(Math.max(0, t - (pair.delay ?? 0)), pair.partner.duration)));
-    const b = poser.bones[c.on]; if (!b) throw new Error(`pairedClip ${def.name}: no partner bone "${c.on}"`);
-    const p = b.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...(c.at || [0, 0, 0])).applyQuaternion(poser.frame(c.on)));
-    return toOwnSpace(p.toArray(), pair.align);
+    if (!poser.bones[c.on]) throw new Error(`pairedClip ${def.name}: no partner bone "${c.on}"`);
+    return toOwnSpace(grabPoint(poser, c).toArray(), pair.align);
   };
   return {
     ...def, info: { ...def.info, pair: pair.partner.name },

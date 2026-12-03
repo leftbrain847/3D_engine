@@ -7,11 +7,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
-import { createPoser, mirrorChannels, mirrorKeyed, toOwnSpace, windowWeight } from '../src/motion_author.js';
-import { pairAt, overlap, lowest } from '../src/motion_contact_check.js';
+import { AUTHOR, createPoser, grabPoint, mirrorChannels, mirrorKeyed, toOwnSpace, windowWeight } from '../src/motion_author.js';
+import { pairAt, overlap, lowest, capsules } from '../src/motion_contact_check.js';
 import { loadFigureAssets } from '../src/figures.js';
 import { footballClipDefs } from '../tools/football/motions.mjs';
-import { footballKit, FOOTBALL_ACTIONS, CONTACT, CONTACT_PAIRS, pairedContact, hitAngle, hitSide, fallAction, alignedRoot, placeAt, skidAt, restAt, pairAction } from '../kits/football/index.js';
+import { footballKit, FOOTBALL_ACTIONS, CONTACT, CONTACT_PAIRS, pairedContact, hitAngle, hitSide, fallAction, alignedRoot, placeAt, skidAt, restAt, pairAction, travelAt } from '../kits/football/index.js';
 
 const meta = JSON.parse(await readFile(new URL('../kits/football/assets/players/motions.json', import.meta.url), 'utf8'));
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -132,7 +132,7 @@ test('grabs land: inside each contact window a solved hand is on the spot it gra
     for (const c of (p.contacts || []).filter((x) => x.hand !== 'hips')) {
       const t = Math.min((c.to ?? c.from) + 0.02, c.until ?? Infinity, defs[p.a].duration); if (windowWeight(t, c) < 0.99) continue;
       poser.pose(defs[p.b].sample(Math.min(Math.max(0, t - (p.delay ?? 0)), defs[p.b].duration)));
-      const want = poser.bones[c.on].getWorldPosition(v.set(0, 0, 0)).clone().add(new THREE.Vector3(...c.at).applyQuaternion(poser.frame(c.on)));
+      const want = grabPoint(poser, c);
       const { jointsA } = pairAt(poser, { a: defs[p.a], b: defs[p.b] }, p.align, t, p.delay);
       const hand = jointsA[c.hand === 'L' ? 'LeftHand' : 'RightHand'], gap = want.distanceTo(new THREE.Vector3(...hand));
       assert.ok(gap < 0.05, `${name} @${t.toFixed(2)}: ${c.hand} hand ${gap.toFixed(3)} m from ${c.on}`);
@@ -140,10 +140,11 @@ test('grabs land: inside each contact window a solved hand is on the spot it gra
   }
 });
 
-// Measured bounds (m), by pair: the deepest the two bodies (hands and forearms left out: they grab) pass into each other
-// over the clip and once settled, and how far any body part dips under the turf. Keyed collisions are approximate;
-// these hold the set where it is now so a change that makes it worse fails.
-const BOUNDS = { overlap: 0.22, settled: 0.13, turf: 0.17 };
+// Measured bounds (m), over every pair: the deepest the two bodies (hands and forearms left out: they grab) pass into
+// each other over the clip and once settled, and how far any body part dips under the turf. Measured after the bake's
+// clearing (src/motion_contact_check.js clearedClip) and floor: worst 0.128 (a side tackle's far shoulder against the
+// carrier's tucked arm), settled 0.045, turf 0.055. Keyed collisions are approximate; these hold the set where it is.
+const BOUNDS = { overlap: 0.14, settled: 0.06, turf: 0.07 };
 test('bodies: the pair never passes deep into each other, settles clean, and stays on top of the turf', async () => {
   const poser = await poserP, hands = /Hand|ForeArm|Thumb|Finger/;
   for (const [name, p] of Object.entries(CONTACT_PAIRS)) {
@@ -157,5 +158,63 @@ test('bodies: the pair never passes deep into each other, settles clean, and sta
     // a carrier who runs on (truck, broken tackle) has left by then: the skid carries him (CONTACT.carry)
     if (CONTACT.carry[name] !== 'b') assert.ok(settled < BOUNDS.settled, `${name}: settled overlap ${settled.toFixed(3)} m`);
     assert.ok(low > -BOUNDS.turf, `${name}: ${low.toFixed(3)} m under the turf`);
+  }
+});
+
+test('trucked: driven back on his heels, he sits down and rolls onto his back; his feet never come up over his hips', async () => {
+  const poser = await poserP, d = defs.knocked_back;
+  assert.ok(!meta.clips.knocked_back.captured, 'keyed (the captured slip threw the legs over the head)');
+  let back = 0, sat = false;
+  for (let t = 0; t <= d.duration + 1e-9; t += 1 / 30) {
+    poser.pose(d.sample(t)); const J = poser.joints();
+    for (const f of ['LeftFoot', 'RightFoot']) assert.ok(J[f][1] <= J.Hips[1], `@${t.toFixed(2)}: ${f} ${J[f][1].toFixed(2)} m over the hips ${J.Hips[1].toFixed(2)}`);
+    back = Math.min(back, J.Hips[2]); if (J.Hips[1] < 0.25) sat = true;
+  }
+  assert.ok(back < -0.8 && sat, `driven back ${back.toFixed(2)} m and down`);
+  assert.equal(meta.clips.knocked_back.end.lying, 'back');
+});
+
+test('the shoestring dive stays low: never more than a few cm off the turf, the knees down soon after the take-off', async () => {
+  const poser = await poserP, d = defs.tk_dive; let air = 0, off = null, knees = null;
+  for (let t = 0; t <= d.duration + 1e-9; t += 1 / 30) {
+    poser.pose(d.sample(t)); const J = poser.joints(), low = lowest(capsules(poser, J)); air = Math.max(air, low);
+    if (off == null && t > 0.15 && low > 0.01) off = t;
+    if (off != null && knees == null && J.LeftLeg[1] < 0.12 && J.RightLeg[1] < 0.12) knees = t;
+  }
+  assert.ok(air < 0.05, `off the turf ${air.toFixed(3)} m`);
+  assert.ok(off != null && knees != null && knees - off <= 0.25, `knees down ${knees?.toFixed(2)} s, ${(knees - off).toFixed(2)} s after the take-off at ${off?.toFixed(2)}`);
+});
+
+test('the stumble keeps its travel: moved along it, its planted feet hold far better than played in place', async () => {
+  const poser = await poserP, d = defs.stumble, m = meta.clips.stumble, tr = { fps: m.fps, path: m.travel };
+  assert.ok(m.travel?.length === m.frames + 1 || m.travel?.length === m.frames, 'a travel point per frame');
+  assert.deepEqual(m.travel[0], [0, 0]); const [ex, ez] = m.travel.at(-1); assert.ok(Math.hypot(ex, ez) > 1, 'it covers ground');
+  // the slower foot's speed over the turf, frame to frame, with and without the root moving along the travel
+  const slip = (moving) => {
+    const v = []; let prev = null;
+    for (let k = 0; k <= m.frames; k++) {
+      const t = Math.min(k / m.fps, d.duration); poser.pose(d.sample(t)); const J = poser.joints(), [x, z] = moving ? travelAt(tr, t) : [0, 0];
+      const f = ['LeftFoot', 'RightFoot'].map((n) => [J[n][0] + x, J[n][2] + z]);
+      if (prev) v.push(Math.min(...f.map((p, i) => Math.hypot(p[0] - prev[i][0], p[1] - prev[i][1]) * m.fps)));
+      prev = f;
+    }
+    return v.sort((a, b) => a - b)[Math.floor(v.length / 2)];
+  };
+  const moving = slip(true), still = slip(false);
+  assert.ok(moving < 0.65 && moving < still * 0.7, `median slip ${moving.toFixed(2)} m/s moving, ${still.toFixed(2)} in place`);
+  // and the pair moves him along it (in his facing), not by the skid
+  const pc = pairedContact('broken', { x: 1, z: 0, heading: -Math.PI / 2 }, { x: 0, z: 0, heading: 0.5 }, { speed: 7, meta });
+  const at = placeAt(pc, 1).b, want = travelAt(tr, 1), c = Math.cos(0.5), s = Math.sin(0.5);
+  assert.ok(near(at.x, c * want[0] + s * want[1], 1e-9) && near(at.z, -s * want[0] + c * want[1], 1e-9));
+});
+
+test('a grab closes on the body, not inside it: the solved spot sits on the bone\'s surface, a hand\'s thickness out', async () => {
+  const poser = await poserP, v = new THREE.Vector3();
+  poser.pose(defs.fall.sample(0.2));
+  for (const c of CONTACT_PAIRS.tackle_front.contacts) {
+    const b = poser.bones[c.on], k = b.children.find((x) => x.isBone), o = b.getWorldPosition(v.set(0, 0, 0)).clone(), kid = k.getWorldPosition(new THREE.Vector3());
+    const p = grabPoint(poser, c), axis = new THREE.Line3(o, kid).closestPointToPoint(p, true, new THREE.Vector3()), s = o.distanceTo(axis) / o.distanceTo(kid);
+    const r = AUTHOR.radius[c.on] + (AUTHOR.radius[k.name] - AUTHOR.radius[c.on]) * s; // the capsule tapers to the child's radius
+    assert.ok(p.distanceTo(axis) >= r + AUTHOR.grip - 1e-6, `${c.on}: ${p.distanceTo(axis).toFixed(3)} m from the bone`);
   }
 });

@@ -11,7 +11,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { loadFigureAssets } from '../../src/figures.js';
-import { createPoser, bakeClips, motionGltf, keyedClip, frameClips, pairedClip, mirrorKeyed } from '../../src/motion_author.js';
+import { clearedClip } from '../../src/motion_contact_check.js';
+import { createPoser, bakeClips, motionGltf, keyedClip, frameClips, pairedClip, mirrorKeyed, mirrorClip } from '../../src/motion_author.js';
 import { footballKit } from '../../kits/football/index.js';
 import { GAIT_CLIPS, KEYED_CLIPS, CAPTURED, BASE_POSE, OVERLAP, CONTACT_PAIRS } from '../../kits/football/motion/index.js';
 
@@ -33,7 +34,12 @@ export function footballClipDefs() {
   const solved = {};
   for (const [name, p] of Object.entries(CONTACT_PAIRS)) {
     if (!by[p.a] || !by[p.b]) throw new Error(`contact pair ${name}: no clip ${by[p.a] ? p.b : p.a}`);
-    if (p.contacts?.length) solved[p.a] = pairedClip(by[p.a], { partner: by[p.b], align: p.align, contacts: p.contacts, delay: p.delay }, contactPoser);
+    // a mirrored pair is its other side solved once and reflected, so the two stay true mirrors
+    if (p.mirror) { solved[p.a] = mirrorClip(solved[CONTACT_PAIRS[p.mirror].a], p.a); continue; }
+    let d = by[p.a];
+    if (p.contacts?.length) d = pairedClip(d, { partner: by[p.b], align: p.align, contacts: p.contacts, delay: p.delay }, contactPoser);
+    if (!p.loop && p.clear !== false) d = clearedClip(d, { partner: by[p.b], align: p.align, delay: p.delay, contacts: p.contacts }, contactPoser);
+    if (d !== by[p.a]) solved[p.a] = d;
   }
   return plain.map((d) => solved[d.name] || d);
 }

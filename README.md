@@ -325,10 +325,11 @@ fallAction(angle);   // a hit with no partner clip: fall_back, fall_right, fall_
 ```
 The pairs (`kits/football/motion/contact.js` `CONTACT_PAIRS`): tackle_front (form tackle, the carrier driven onto his
 back), tackle_side_l / tackle_side_r (he goes down away from the hit), tackle_behind (dragged down forward),
-tackle_dive (a shoestring dive trips him), truck (the defender knocked onto his back), broken (a stumble that
-recovers), block (locked up, hands on the breastplate), block_shove. The tacklers' grabbing hands are solved against
-the carrier's clip at bake time (`src/motion_author.js` `pairedClip`); `src/motion_contact_check.js` measures how far
-the bodies pass into each other, and `tests/football_contact.test.mjs` holds the bounds. Preview a pair:
+tackle_dive (a shoestring dive trips him), truck (the defender driven back onto his seat and his back), broken (a
+stumble that recovers; he moves along the stumble's own travel), block (locked up, hands on the breastplate), block_shove. The tacklers' grabbing hands are solved against
+the carrier's clip at bake time (`src/motion_author.js` `pairedClip`, on the body's surface) and the tackler is moved
+out of the carrier's body (`src/motion_contact_check.js` `clearedClip`), which also measures how far the bodies pass
+into each other, and `tests/football_contact.test.mjs` holds the bounds. Preview a pair:
 `tools/football_preview.html?view=pair&pair=tackle_side_l` (`__seekPair(name, t)` poses one moment).
 
 ## Specs (the design format)

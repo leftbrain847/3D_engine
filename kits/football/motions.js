@@ -86,7 +86,7 @@ export const FOOTBALL_ACTIONS = {
   fall_forward: { clip: 'fall_forward', once: true, fade: 0.06, turn: false }, // from behind (or tripped): on the belly
   fall_right: { clip: 'fall_right', once: true, fade: 0.06, turn: false },     // from his left: away to the right
   fall_left: { clip: 'fall_left', once: true, fade: 0.06, turn: false },       // from his right: away to the left
-  knocked_back: { clip: 'knocked_back', once: true, fade: 0.06, turn: false }, // trucked: the feet go, down on the back
+  knocked_back: { clip: 'knocked_back', once: true, fade: 0.06, turn: false }, // trucked: driven back, sits down hard, onto the back
   stumble: { clip: 'stumble', once: true, next: 'carry', fade: 0.08, turn: false, ik: { ...tuck, to: 0.15 } }, // a broken tackle: stumble and run on
   block_lock: { clip: 'block_lock', fade: 0.15, turn: false },
   block_shove: { clip: 'block_shove', once: true, next: 'block_drive', fade: 0.08, turn: false },
