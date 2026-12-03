@@ -20,6 +20,16 @@ export const GAIT_CLIPS = [
   gaitCycle('block', 'block', 0.5), gaitCycle('drive', 'drive', 1.5), gaitCycle('pass_set', 'set', 1.2),
 ];
 
+/**
+ * The run blend's loops step in phase: the bake starts walk, jog and run the whole frames later that put the left
+ * foot's mid-stance where the sprint's is (src/motion_author.js alignLoops), so a blend never mixes a planted foot with
+ * a swinging one. (The captures are cut at the ankle's way down to a strike; the sprint's phase 0 is its foot down.)
+ */
+export const ALIGN = { to: 'sprint', clips: ['walk', 'jog', 'run'] };
+
+/** Clips whose feet leave the ground for the body (lying, diving, sliding, leaping): the bake gives them no contact windows. */
+export const NO_CONTACT = ['fall', 'getup', 'getup_back', 'dive', 'slide', 'hurdle'];
+
 /** Keyed clips the set bakes (those a capture replaces are left out). */
 export const KEYED_CLIPS = [...KEYED.filter((k) => !CAPTURED.includes(k.name)), ...CONTACT_KEYED];
 

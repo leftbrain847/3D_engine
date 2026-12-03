@@ -35,6 +35,7 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `tools/venue_preview.html` | Preview of fields from the kits' presets through look.js, from fixed broadcast-like cameras (see Fields below). |
 | `src/gear.js` | Gear over a rigged body: a garment is a field (inside >= 0), an offset and shader coordinates; `garmentShell` builds its skinned shell (hems clipped exactly, the body's bone weights), `coverBody` drops skin it hides, `garmentMaterial` paints a whole outfit in one draw (slot colours, stripes, prints from a `textAtlas`), `paintedShellMaterial` paints a rigid shell (stripes, decals), `attachToBone` hangs it on a bone. Budgets and detail distances in `GEAR`. |
 | `src/figures.js` | Crowds of dressed people: `loadFigureAssets` (a rigged body with detail levels and a sparse morph set), `makeFigure(assets, { spec, skin, outfit, team })` shapes it by a character spec, dresses it in a kit's outfit and switches detail by distance (`update(eye)`). Geometry is shared per body spec and outfit shape, materials per team. |
+| `src/gltf.js` | glTF from bytes with three's core classes only (`parseGltf(bytes, { read, base })`): the subset the engine's own assets use (nodes, skins, quantized meshes, animations). No request code: `readFigureAssets` and `readMotionLibrary` use it, so an offline build bundles no loader. `src/asset_urls.js` holds the only URL loading (FileLoader, TextureLoader, GLTFLoader), used by the `load...` defaults. |
 | `src/faces.js` | Faces from seeds (pure): `faceSpec(seed, { age, build })` gives a plausible, unique face as a character spec (editable with the same sliders), `faceKey`, `faceDistance`. See Faces below. |
 | `src/portrait.js` | Broadcast headshots to a canvas: `createPortraitStudio`, `renderPortrait`, `portraitKey`. |
 | `src/face_render.js` | A face on a figure: the skin's face layers, eye colour, hair and beards as fur shells, locs as tubes (`makeFigure(assets, { face })` uses it). |
@@ -232,6 +233,17 @@ for (const p of roster) {
   // every frame (or when the camera moves): fig.update(camera.position)  -> detail level 0 near, 1 mid, 2 far
 }
 ```
+- **Offline / no request code**: a game that bundles its files and must ship no request code (an app store build
+  checked for `fetch(`) calls `readFigureAssets({ body: 'players/body.gltf', read, skins: { dark: bytes }, normal: bytes })`
+  instead: `read(path) => ArrayBuffer` supplies the .gltf, .bin and morph set; skins and the normal map may be bytes,
+  a Blob, an ImageBitmap or image, a data: URL, a `THREE.Texture` or a path through `read` (decoded with
+  `createImageBitmap`, or `decode(bytes, mime)`); `gltf` (already parsed) or `parse(bytes, { read, base })` (e.g.
+  three's GLTFLoader) replace the built-in parser. Likewise `readMotionLibrary(path, table, { read })`, or
+  `motionLibrary(parsedGltf, table)`. Neither reaches `src/asset_urls.js`, so a bundler drops three's FileLoader and
+  GLTFLoader (checked: an esbuild or Vite bundle of makeFigure + createMotion over these has no `fetch(` or
+  `XMLHttpRequest`; three core itself still holds the XHTML namespace string and a forum link in a warning).
+  `loadFigureAssets` / `loadMotionLibrary` are unchanged for URL callers. Outfit hooks get `KIT_THREE` (a named list
+  of three classes) as `T.THREE`, not the whole namespace, which would pin all of three.
 - **Uniform** (plain JSON, agreed with the team editor): `helmet { shell, facemask, finish: matte|gloss|metallic, mask:
   2bar|3bar|cage, stripe { style: none|single|double|triple|tiger, colors[] }, decal { kind: none|letters|star|bolt|stripe|number,
   text, color, placement: sides|sides_back } }`, `jersey { body, sleeve, yoke, collar, pattern: solid|vstripes,
@@ -288,6 +300,7 @@ setAction(player, 'run', { speed: sim.speed, heading: sim.heading });  // locomo
 setAction(player, 'catch', { target: [0, 1.6, 0.5] });                 // body space (m): the hands reach the ball
 const { events } = player.update(dt);                                  // [{ action, event: 'release' | 'secure' | 'end' }]
 fig.root.position.set(sim.x, fig.ground, sim.z);                       // the game moves the body; facing follows heading
+// planted feet hold while it does and the body leans into turns (MOTION.plant, MOTION.lean): see below
 ```
 Actions (`FOOTBALL_ACTIONS`, labels in `FOOTBALL_ACTION_LABELS`): idle; stances stance2, stance3, stance_qb_center,
 stance_qb_gun; run (walk, jog, run and sprint mixed by speed), jog, sprint, burst, backpedal, qb_drop, shuffle_left/right;
@@ -297,6 +310,20 @@ block_drive, pass_set, pass_rush, rush_swim, rush_rip, bull_rush; tackle_wrap, t
 get_up, get_up_back, celebrate. One-shots hold their last frame or hand over to `next`; upper-body moves (stiff_arm,
 catch_over, rush_swim, tackle_wrap, ...) ride on the run's legs. The state machine (`src/motion_state.js`) is pure, so a
 server can step it.
+
+**Planted feet and lean** (presentation only; `MOTION.plant`, `MOTION.lean`; decisions in the pure
+`src/motion_layers.js`): a foot is down while its clip's contact windows say so (measured at the bake into
+motions.json; the height of the toe decides for clips without them), and a toe that lands stays where it landed in world space while the game moves the body (two-bone
+leg IK, the foot keeping its animated rotation so the heel still rolls up), blending in and out, letting go on lift-off,
+when dragged past `maxSlip` (the game moved the body further than the clip stepped: pass the real `speed`) or on a
+teleport; no toe goes below the lowest the clips put it. The body leans into turns (`atan(speed x turn rate / g)`,
+capped at about 22 degrees) and forward with acceleration, pivoting at the ground. Off per figure
+(`createMotion(fig, lib, { plant: false, lean: false })`, or later `player.layers.plant = false`) and by detail level
+(`MOTION.plant.maxLevel` 1, `MOTION.lean.maxLevel` 2, read from `fig.level`). Cost per figure per frame (node, one
+desktop core, running a circle): mixer 0.055 ms, lean +0.004 ms, planting +0.025 ms, so 22 players about 1.8 ms
+(`SHOW_COST=1 node --test tests/motion_layers.test.mjs` prints it); budget a phone at 3-5 times
+that. Preview: `tools/football_preview.html?view=path&path=circle|cut|zigzag` (`&layers=0` to compare; footprints mark
+planted toes).
 
 **Where the clips come from**: walk, jog, run, the shuffles, cut, juke, fall and both get-ups are CMU motion capture
 (mocap.cs.cmu.edu), retargeted bone for bone onto the rig by `tools/football/capture.py` (loops cut strike to strike so
@@ -493,7 +520,7 @@ python3 -m http.server 8000     # from the repo root (ES modules don't load from
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
 # open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
-# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip|pair (&pair=tackle_front), &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind)
+# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip|pair (&pair=tackle_front), &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind, view=path&path=circle|cut)
 ```
 
 ## Deployed

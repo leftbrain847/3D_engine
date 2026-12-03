@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.18.0 (2026-12-03)
+## 0.20.0 (2026-12-03)
 
 Contact: paired tackles, hit-reactive falls, trucking, a broken tackle's stumble, and linemen locked up.
 
@@ -30,13 +30,46 @@ Contact: paired tackles, hit-reactive falls, trucking, a broken tackle's stumble
   instead of the skid, so its feet plant.
 - **motions.json**: each contact clip's `end` (where the hips rest and which way up he lies).
 - **Preview**: `football_preview.html?view=pair&pair=...` and `__seekPair(name, t)`.
+- **With planted feet** (0.19.0): the contact clips get the bake's foot contact windows (they stand until they go
+  down), and `__seekPlay(kind, t, { from, speed, dive })` in the preview plays a contact as a game would (a run-up,
+  then `pairedContact` and `placeAt` each frame with planted feet and lean on). The preview's seek hooks stop every
+  motion on a figure and put the rig back in its rest pose first (a new mixer took the pose another motion's layers left
+  as its original state: hips 4 cm low, toes in the turf).
 - **Size**: motions.bin 239 KB (was 177 KB), under the unchanged 320 KB budget.
 - **Tests** (`tests/football_contact.test.mjs`): variants by angle, falls away from the hit, placement, warp and skid,
   rest, mirrored pairs are true mirrors, every pair's clips and actions, grabbing hands land within 5 cm and on the
   body's surface, the measured bounds on body overlap and turf, the trucked defender's feet stay under his hips, the
   dive stays low, and the stumble's feet hold when moved along its travel.
 
-## 0.17.0 (2026-12-03)
+## 0.19.0 (2026-12-03)
+
+Feet that stay planted, and a lean into turns (presentation only).
+
+- **Planted feet** (`MOTION.plant`, `src/motion_layers.js` pure, applied in `src/motion.js`): stance from each clip's
+  own contact windows (`windowContact`: the leg clips vote by weight), or, for clips without them, from the toe's
+  height over its tracked ground height and its vertical speed (hysteresis); the toe locks where it landed while the
+  game moves the body (two-bone leg IK, knee kept in its plane, foot rotation as animated), blends in and out, lets go
+  on lift, past `maxSlip` (then waits for the next step) or on a teleport; toes never go below the lowest the clips put
+  them.
+- **Lean** (`MOTION.lean`): roll into turns from speed x turn rate (capped), pitch with acceleration, smoothed, about
+  the ground under the body.
+- Per figure (`createMotion(fig, lib, { plant, lean })`, `player.layers`) and by detail level (`maxLevel`). About
+  0.03 ms per figure per frame on top of the mixer (node); `SHOW_COST=1` prints it.
+- `twoBoneIK` brings its chain's matrices up to date once and reads them, instead of walking the parents for every
+  position (same results, fewer matrix updates).
+- **Preview**: `tools/football_preview.html?view=path&path=circle|cut|zigzag` (`&layers=0` to compare, footprints).
+- **Contact windows at the bake** (`footContacts` in `src/motion_author.js`): when each toe is down in every clip that
+  stands (toe low, and over the ground slower than `AUTHOR.contact.slip` in a travelling loop), stored as `contact` in
+  motions.json (`NO_CONTACT` lists the lying and leaping clips that get none).
+- **The run blend steps in phase**: the captured walk, jog and run were cut at the ankle's way down to a strike, so
+  their stance came 0.15-0.3 of a cycle after the sprint's and a blend (6 m/s: run + sprint) mixed a planted foot with a
+  swinging one (toe 3 cm into the turf, 9 planted frames on a circle). The bake now starts them the whole frames later
+  that put the left mid-stance on the sprint's (`ALIGN`, `alignLoops`, `shiftLoop`).
+- **Fix: the motions.gltf rig is the rest pose** (`poser.rest()` before writing): it held whichever clip baked last, so
+  `restHipsY` (and every figure's hip scale) moved with the clip list: 0.897 m with the keyed set, 0.867 m once the
+  captured get-up baked last (hips 7% too high, toes 4-7 cm up, a lineman's stance toe at 0.105 m). Now 0.929 m, the rig's.
+
+## 0.18.0 (2026-12-03)
 
 Motion capture back in the football set, where a CMU take moves better than a keyed clip.
 
@@ -61,6 +94,24 @@ Motion capture back in the football set, where a CMU take moves better than a ke
 - **Size**: motions.bin 177 KB (was 133 KB), under the 320 KB budget (unchanged).
 - **Tests**: captured clips carry their CMU trial and are credited, and each captured loop's planted toe moves at the
   clip's measured speed; every other motion test now covers the captured clips too.
+
+## 0.17.0 (2026-12-03)
+
+Loading with no request code: a game that has its files' bytes bundles none of three's loaders.
+
+- **`src/gltf.js`**: `parseGltf(bytes | json, { read, base, bin })` builds the scene and clips with three's core classes
+  (nodes, skins with Bones and binds, quantized and interleaved attributes, sparse accessors, TRS animations; names as
+  GLTFLoader makes them). Tested equal to GLTFLoader's output on the body and the motion set.
+- **`readFigureAssets(o)`**: the figure assets from `read`, an already-parsed `gltf` (+ `morphs.set`) or an injected
+  `parse`; skins and normal map from bytes, Blob, ImageBitmap, image, data: URL or a path through `read`
+  (`textureFrom`, `createImageBitmap` or `decode`). `loadFigureAssets` now wraps it with the URL defaults and parses
+  with `parseGltf` too.
+- **`readMotionLibrary(path, table, { read, parse })`** and **`motionLibrary(gltf, table)`** (sync);
+  `loadMotionLibrary` keeps loading URLs with GLTFLoader.
+- **`src/asset_urls.js`**: the only module with URL loading (FileLoader, TextureLoader, GLTFLoader); a test holds
+  every other module free of loaders and `fetch(`.
+- **`KIT_THREE`**: outfit hooks get a named list of three classes as `T.THREE` instead of the namespace object (which
+  kept every class of three, request code included, in any bundle that used figures).
 
 ## 0.16.0 (2026-12-02)
 

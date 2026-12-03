@@ -5,145 +5,487 @@
    "fps": 30.800000000000004,
    "speed": 8,
    "loop": true,
-   "style": "run"
+   "style": "run",
+   "contact": {
+    "left": [
+     [
+      0.063,
+      0.188
+     ]
+    ],
+    "right": [
+     [
+      0.563,
+      0.688
+     ]
+    ]
+   }
   },
   "burst": {
    "frames": 19,
    "fps": 30.4,
    "speed": 6.5,
    "loop": true,
-   "style": "burst"
+   "style": "burst",
+   "contact": {
+    "left": [
+     [
+      0.053,
+      0.263
+     ]
+    ],
+    "right": [
+     [
+      0.526,
+      0.737
+     ]
+    ]
+   }
   },
   "backpedal": {
    "frames": 18,
    "fps": 30.599999999999998,
    "speed": 2.5,
    "loop": true,
-   "style": "pedal"
+   "style": "pedal",
+   "contact": {
+    "left": [
+     [
+      0,
+      0.444
+     ]
+    ],
+    "right": [
+     [
+      0.5,
+      0.944
+     ]
+    ]
+   }
   },
   "qb_drop": {
    "frames": 17,
    "fps": 29.75,
    "speed": 3,
    "loop": true,
-   "style": "drop"
+   "style": "drop",
+   "contact": {
+    "left": [
+     [
+      0,
+      0.412
+     ]
+    ],
+    "right": [
+     [
+      0.529,
+      0.941
+     ]
+    ]
+   }
   },
   "block": {
    "frames": 21,
    "fps": 29.4,
    "speed": 0.5,
    "loop": true,
-   "style": "block"
+   "style": "block",
+   "contact": {
+    "left": [
+     [
+      0,
+      0.619
+     ]
+    ],
+    "right": [
+     [
+      0.476,
+      0.143
+     ]
+    ]
+   }
   },
   "drive": {
    "frames": 20,
    "fps": 30,
    "speed": 1.5,
    "loop": true,
-   "style": "drive"
+   "style": "drive",
+   "contact": {
+    "left": [
+     [
+      0,
+      0.55
+     ]
+    ],
+    "right": [
+     [
+      0.5,
+      0.05
+     ]
+    ]
+   }
   },
   "pass_set": {
    "frames": 22,
    "fps": 29.479999999999997,
    "speed": 1.2,
    "loop": true,
-   "style": "set"
+   "style": "set",
+   "contact": {
+    "left": [
+     [
+      0,
+      0.591
+     ]
+    ],
+    "right": [
+     [
+      0.5,
+      0.091
+     ]
+    ]
+   }
   },
   "idle": {
    "frames": 120,
    "fps": 30,
    "speed": 0,
-   "loop": true
+   "loop": true,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "stance2": {
    "frames": 17,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "stance3": {
    "frames": 23,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "stance_qb_center": {
    "frames": 18,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "stance_qb_gun": {
    "frames": 15,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "throw": {
    "frames": 44,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.136
+     ],
+     [
+      0.318,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      0.432
+     ],
+     [
+      0.659,
+      1
+     ]
+    ]
+   }
   },
   "handoff": {
    "frames": 33,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "catch": {
    "frames": 30,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0.233,
+      1
+     ]
+    ]
+   }
   },
   "catch_high": {
    "frames": 33,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.182
+     ],
+     [
+      0.545,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0.152,
+      0.182
+     ],
+     [
+      0.576,
+      1
+     ]
+    ]
+   }
   },
   "catch_low": {
    "frames": 30,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0.267,
+      1
+     ]
+    ]
+   }
   },
   "catch_over": {
    "frames": 30,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "handoff_take": {
    "frames": 27,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "spin": {
    "frames": 26,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0.731,
+      1
+     ]
+    ]
+   }
   },
   "stiff_arm": {
    "frames": 27,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "protect": {
    "frames": 15,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "truck": {
    "frames": 24,
    "fps": 30,
    "speed": 0,
    "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.583
+     ],
+     [
+      0.875,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0.542,
+      0.708
+     ]
+    ]
+   },
    "end": {
     "hips": [
      0,
@@ -168,25 +510,81 @@
    "frames": 15,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "rush_swim": {
    "frames": 23,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "rush_rip": {
    "frames": 21,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "wrap": {
    "frames": 18,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "dive": {
    "frames": 30,
@@ -198,13 +596,44 @@
    "frames": 51,
    "fps": 30,
    "speed": 0,
-   "loop": false
+   "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.137
+     ],
+     [
+      0.431,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      0.137
+     ],
+     [
+      0.431,
+      1
+     ]
+    ]
+   }
   },
   "fall_forward": {
    "frames": 32,
    "fps": 30,
    "speed": 0,
    "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.156
+     ]
+    ],
+    "right": []
+   },
    "end": {
     "hips": [
      0,
@@ -218,6 +647,15 @@
    "fps": 30,
    "speed": 0,
    "loop": false,
+   "contact": {
+    "left": [],
+    "right": [
+     [
+      0.121,
+      0.242
+     ]
+    ]
+   },
    "end": {
     "hips": [
      -0.64,
@@ -231,6 +669,15 @@
    "fps": 30,
    "speed": 0,
    "loop": false,
+   "contact": {
+    "left": [
+     [
+      0.121,
+      0.242
+     ]
+    ],
+    "right": []
+   },
    "end": {
     "hips": [
      0.64,
@@ -245,6 +692,24 @@
    "speed": 0,
    "loop": false,
    "cleared": true,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.179
+     ],
+     [
+      0.231,
+      0.333
+     ]
+    ],
+    "right": [
+     [
+      0,
+      0.205
+     ]
+    ]
+   },
    "end": {
     "hips": [
      0,
@@ -260,6 +725,20 @@
    "loop": false,
    "pair": "fall",
    "cleared": true,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.2
+     ]
+    ],
+    "right": [
+     [
+      0.114,
+      0.314
+     ]
+    ]
+   },
    "end": {
     "hips": [
      0.148,
@@ -275,6 +754,24 @@
    "loop": false,
    "pair": "fall_right",
    "cleared": true,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.212
+     ]
+    ],
+    "right": [
+     [
+      0.121,
+      0.152
+     ],
+     [
+      0.242,
+      0.364
+     ]
+    ]
+   },
    "end": {
     "hips": [
      0.213,
@@ -290,6 +787,24 @@
    "loop": false,
    "pair": "fall_right",
    "cleared": true,
+   "contact": {
+    "left": [
+     [
+      0.121,
+      0.152
+     ],
+     [
+      0.242,
+      0.364
+     ]
+    ],
+    "right": [
+     [
+      0,
+      0.212
+     ]
+    ]
+   },
    "end": {
     "hips": [
      -0.213,
@@ -305,6 +820,20 @@
    "loop": false,
    "pair": "fall_forward",
    "cleared": true,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.242
+     ]
+    ],
+    "right": [
+     [
+      0.152,
+      0.394
+     ]
+    ]
+   },
    "end": {
     "hips": [
      0.006,
@@ -320,6 +849,19 @@
    "loop": false,
    "pair": "fall_forward",
    "cleared": true,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.233
+     ],
+     [
+      0.367,
+      0.4
+     ]
+    ],
+    "right": []
+   },
    "end": {
     "hips": [
      -0.059,
@@ -335,6 +877,15 @@
    "loop": false,
    "pair": "stumble",
    "cleared": true,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.25
+     ]
+    ],
+    "right": []
+   },
    "end": {
     "hips": [
      0,
@@ -348,7 +899,21 @@
    "fps": 30,
    "speed": 0,
    "loop": true,
-   "pair": "block_lock"
+   "pair": "block_lock",
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      1
+     ]
+    ]
+   }
   },
   "block_shove": {
    "frames": 27,
@@ -357,6 +922,24 @@
    "loop": false,
    "pair": "block_shoved",
    "cleared": true,
+   "contact": {
+    "left": [
+     [
+      0,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      0.185
+     ],
+     [
+      0.37,
+      1
+     ]
+    ]
+   },
    "end": {
     "hips": [
      0,
@@ -370,6 +953,28 @@
    "fps": 30,
    "speed": 0,
    "loop": false,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.185
+     ],
+     [
+      0.444,
+      1
+     ]
+    ],
+    "right": [
+     [
+      0,
+      0.444
+     ],
+     [
+      0.519,
+      1
+     ]
+    ]
+   },
    "end": {
     "hips": [
      0,
@@ -389,7 +994,22 @@
     2.2
    ],
    "turn": 0,
-   "captured": true
+   "captured": true,
+   "shift": 12,
+   "contact": {
+    "left": [
+     [
+      0.853,
+      0.382
+     ]
+    ],
+    "right": [
+     [
+      0.324,
+      0.794
+     ]
+    ]
+   }
   },
   "jog": {
    "frames": 24,
@@ -402,7 +1022,22 @@
     0.917
    ],
    "turn": 0,
-   "captured": true
+   "captured": true,
+   "shift": 5,
+   "contact": {
+    "left": [
+     [
+      0.958,
+      0.292
+     ]
+    ],
+    "right": [
+     [
+      0.458,
+      0.75
+     ]
+    ]
+   }
   },
   "run": {
    "frames": 20,
@@ -415,7 +1050,22 @@
     1.183
    ],
    "turn": 0,
-   "captured": true
+   "captured": true,
+   "shift": 5,
+   "contact": {
+    "left": [
+     [
+      0,
+      0.3
+     ]
+    ],
+    "right": [
+     [
+      0.5,
+      0.8
+     ]
+    ]
+   }
   },
   "shuffle_left": {
    "frames": 12,
@@ -428,7 +1078,21 @@
     2
    ],
    "turn": -90,
-   "captured": true
+   "captured": true,
+   "contact": {
+    "left": [
+     [
+      0.167,
+      0.5
+     ]
+    ],
+    "right": [
+     [
+      0.75,
+      0.25
+     ]
+    ]
+   }
   },
   "shuffle_right": {
    "frames": 12,
@@ -442,7 +1106,21 @@
    ],
    "turn": 90,
    "mirror": true,
-   "captured": true
+   "captured": true,
+   "contact": {
+    "left": [
+     [
+      0.75,
+      0.25
+     ]
+    ],
+    "right": [
+     [
+      0.167,
+      0.5
+     ]
+    ]
+   }
   },
   "cut": {
    "frames": 26,
@@ -454,7 +1132,33 @@
     0.45,
     1.3
    ],
-   "captured": true
+   "captured": true,
+   "contact": {
+    "left": [
+     [
+      0.154,
+      0.231
+     ],
+     [
+      0.615,
+      0.808
+     ]
+    ],
+    "right": [
+     [
+      0.231,
+      0.538
+     ],
+     [
+      0.808,
+      0.846
+     ],
+     [
+      0.923,
+      1
+     ]
+    ]
+   }
   },
   "juke": {
    "frames": 32,
@@ -466,7 +1170,25 @@
     0.2,
     1.25
    ],
-   "captured": true
+   "captured": true,
+   "contact": {
+    "left": [
+     [
+      0.469,
+      0.625
+     ]
+    ],
+    "right": [
+     [
+      0.156,
+      0.313
+     ],
+     [
+      0.656,
+      0.938
+     ]
+    ]
+   }
   },
   "fall": {
    "frames": 34,
@@ -685,6 +1407,28 @@
    ],
    "mirror": true,
    "captured": true,
+   "contact": {
+    "left": [
+     [
+      0.31,
+      0.381
+     ]
+    ],
+    "right": [
+     [
+      0,
+      0.214
+     ],
+     [
+      0.452,
+      0.595
+     ],
+     [
+      0.762,
+      0.952
+     ]
+    ]
+   },
    "end": {
     "hips": [
      -0.135,

@@ -52,6 +52,8 @@ export const AUTHOR = {
   floor: 0.02,
   /** How far (m) a grabbing hand's joint (the wrist) stays off the surface of the body it grabs: the hand's own thickness. */
   grip: 0.05,
+  /** Foot contact (footContacts): a toe within `height` m of its lowest, moving over the ground slower than `slip` m/s (a travelling loop) or up and down slower than `vy` m/s, for `minFrames` frames or more. */
+  contact: { height: 0.03, slip: 0.8, vy: 0.3, minFrames: 2 },
   /** Body radius at each joint (m): grounding rests the body's surface, not its joints, on the turf. */
   radius: { Hips: 0.13, LowerBack: 0.13, Spine: 0.13, Spine1: 0.12, Neck: 0.07, Neck1: 0.07, Head: 0.13, LeftShoulder: 0.08, RightShoulder: 0.08,
     LeftArm: 0.07, RightArm: 0.07, LeftForeArm: 0.05, RightForeArm: 0.05, LeftHand: 0.035, RightHand: 0.035, LeftUpLeg: 0.1, RightUpLeg: 0.1,
@@ -187,10 +189,10 @@ export function createPoser(skeleton, o = {}) {
   if (rigRoot) { rigRoot.updateMatrixWorld(true); rigRoot.matrixWorld.decompose(top.position, top.quaternion, top.scale); }
   for (const b of src) (b.parent && bones[b.parent.name] ? bones[b.parent.name] : top).add(bones[b.name]);
   top.updateMatrixWorld(true);
-  const rest = {}, restLocal = {}, N = {}, C = {}, restPos = {};
+  const rest = {}, restLocal = {}, restLocalPos = {}, N = {}, C = {}, restPos = {};
   const wq = (b) => b.getWorldQuaternion(new THREE.Quaternion()), wp = (b) => b.getWorldPosition(new THREE.Vector3());
   const childOf = (b) => b.children.find((k) => k.isBone);
-  for (const b of order) { rest[b.name] = wq(b); restLocal[b.name] = b.quaternion.clone(); restPos[b.name] = wp(b); }
+  for (const b of order) { rest[b.name] = wq(b); restLocal[b.name] = b.quaternion.clone(); restLocalPos[b.name] = b.position.clone(); restPos[b.name] = wp(b); }
   const neutral = { ...AUTHOR.neutral, ...o.neutral };
   for (const [n, d] of Object.entries(neutral)) if (n.startsWith('Left')) { const r = `Right${n.slice(4)}`; if (!neutral[r]) neutral[r] = [-d[0], d[1], d[2]]; }
   for (const b of order) {
@@ -285,12 +287,14 @@ export function createPoser(skeleton, o = {}) {
       const q = {}; for (const b of order) q[b.name] = b.quaternion.toArray();
       return { hips: bones.Hips.position.toArray(), q };
     },
+    /** Put the rig back in its rest pose (the skeleton it was made from). */
+    rest() { for (const b of order) { b.quaternion.copy(restLocal[b.name]); b.position.copy(restLocalPos[b.name]); } top.updateMatrixWorld(true); return poser; },
     /** World (body-space) positions of every joint in the current pose. */
     joints() { top.updateMatrixWorld(true); const out = {}; for (const b of order) out[b.name] = wp(b).toArray(); return out; },
     /** The neutral pose's joints (channels all zero). */
     neutralJoints() { fk({}); return poser.joints(); },
   };
-  void topInv; void restLocal; void topM;
+  void topInv; void topM;
   return poser;
 }
 
@@ -323,6 +327,92 @@ export function frameClips(meta, bin) {
     defs.push({ name, loop: !!loop, frames: loop ? n : n - 1, duration: loop ? duration : (n - 1) / meta.fps, speed: speed ?? 0, info: { ...info, captured: true }, sample: at });
   }
   return defs;
+}
+
+// ---------------------------------------------------------------- foot contacts
+
+/**
+ * When each foot is planted in a clip definition, measured on the poser: the toe joint (what the capture pipeline locks
+ * and src/motion_layers.js plants) within `height` m of its lowest in the clip and, in a loop that travels, moving over
+ * the ground slower than `slip` m/s (the clip stays put while the ground runs back under it at the clip's speed, along
+ * whichever way its low toes move: forward, back or sideways); in a one-shot or a loop in place, moving up or down slower
+ * than `vy` m/s. o: { height, slip, vy, minFrames, frames (default the def's own, or duration x AUTHOR.fps) }.
+ * -> { left: [[on, off], ...], right: [...] }: fractions of the clip's duration in time order; a loop's window across
+ * its seam has on > off, a foot down all through a loop is [[0, 1]]. Runs shorter than `minFrames` frames are dropped.
+ */
+export function footContacts(def, poser, o = {}) {
+  const cfg = { ...AUTHOR.contact, ...o }, loop = !!def.loop;
+  const n = o.frames ?? def.frames ?? Math.max(2, Math.round(def.duration * AUTHOR.fps)), count = loop ? n : n + 1, dtf = def.duration / n;
+  const toes = { left: [], right: [] };
+  for (let k = 0; k < count; k++) {
+    poser.pose(def.sample(loop ? k * dtf : Math.min(def.duration, k * dtf)));
+    const j = poser.joints(); toes.left.push(j.LeftToeBase); toes.right.push(j.RightToeBase);
+  }
+  const out = {}, r3 = (x) => Math.round(x * 1000) / 1000, m = count;
+  const lowOf = (P) => Math.min(...P.map((p) => p[1]));
+  const velOf = (P, k) => {
+    const a = loop ? (k - 1 + m) % m : Math.max(0, k - 1), b = loop ? (k + 1) % m : Math.min(m - 1, k + 1), span = loop ? 2 : b - a;
+    return span ? [0, 1, 2].map((c) => (P[b][c] - P[a][c]) / (dtf * span)) : [0, 0, 0];
+  };
+  // the way the ground runs under a travelling loop (forward, back or sideways): the mean heading of the low toe
+  // frames that move at about the clip's speed (mostly the planted ones), then each frame is held to that velocity
+  const v = loop ? def.speed ?? 0 : 0, mean = [0, 0];
+  for (const P of Object.values(toes)) {
+    const low = lowOf(P);
+    P.forEach((p, k) => { const u = velOf(P, k), s = Math.hypot(u[0], u[2]); if (p[1] - low < cfg.height && Math.abs(s - v) < cfg.slip && s > 0) { mean[0] += u[0] / s; mean[1] += u[2] / s; } });
+  }
+  const len = Math.hypot(...mean) || 1, g = [(mean[0] / len) * v, (mean[1] / len) * v];
+  for (const [side, P] of Object.entries(toes)) {
+    const low = lowOf(P), vel = (k) => velOf(P, k);
+    const on = P.map((p, k) => {
+      if (p[1] - low >= cfg.height) return false;
+      const u = vel(k);
+      return v > 0 ? Math.hypot(u[0] - g[0], u[2] - g[1]) < cfg.slip : Math.abs(u[1]) < cfg.vy;
+    });
+    const runs = [];
+    if (loop && on.every(Boolean)) runs.push([0, m]);
+    else {
+      const start = loop ? on.findIndex((x) => !x) : 0;
+      for (let i = 0; i < m;) {
+        if (!on[(start + i) % m]) { i++; continue; }
+        let j = i; while (j < m && on[(start + j) % m]) j++;
+        runs.push([start + i, start + j]); i = j;
+      }
+    }
+    out[side] = runs.filter(([a, b]) => b - a >= cfg.minFrames)
+      .map(([a, b]) => (loop ? (b - a >= m ? [0, 1] : [r3((a % m) / m), r3((b % m) / m)]) : [r3(a / (m - 1)), r3(Math.min(1, (b - 1) / (m - 1)))]))
+      .sort((x, y) => x[0] - y[0]);
+  }
+  return out;
+}
+
+/** A loop definition started k frames (of its n) later: the same cycle, phase 0 moved (frames stay on the bake's grid). */
+export function shiftLoop(def, k) {
+  const n = def.frames ?? Math.max(2, Math.round(def.duration * AUTHOR.fps)), off = (((k % n) + n) % n) * (def.duration / n);
+  if (!def.loop || !off) return def;
+  return { ...def, frames: n, sample: (t) => def.sample((t + off) % def.duration), info: { ...(def.info || {}), shift: ((k % n) + n) % n } };
+}
+
+/** The middle of a foot's first window (fraction of the cycle; a window across the seam wraps), or null. */
+export function stanceMiddle(windows) {
+  const w = windows?.[0]; if (!w) return null;
+  const [a, b] = w; return (b >= a ? (a + b) / 2 : (a + b + 1) / 2) % 1;
+}
+
+/**
+ * Loops shifted so they step in phase with a reference loop: each of o.clips starts the whole frames later that put
+ * its left foot's mid-stance (footContacts) where the reference's (o.to) is, so a blend between them never mixes a
+ * planted foot with a swinging one. -> the defs, those shifted (shiftLoop; info.shift says by how many frames).
+ */
+export function alignLoops(defs, poser, o = {}) {
+  const ref = defs.find((d) => d.name === o.to); if (!ref || !o.clips?.length) return defs;
+  const at = stanceMiddle(footContacts(ref, poser).left); if (at == null) return defs;
+  return defs.map((d) => {
+    if (!d.loop || !o.clips.includes(d.name)) return d;
+    const mid = stanceMiddle(footContacts(d, poser).left); if (mid == null) return d;
+    const n = d.frames ?? Math.max(2, Math.round(d.duration * AUTHOR.fps));
+    return shiftLoop(d, Math.round((((mid - at) % 1) + 1) % 1 * n));
+  });
 }
 
 // ---------------------------------------------------------------- bake
@@ -402,6 +492,8 @@ export function motionGltf(clips, poser, o = {}) {
     if (type === 'SCALAR') { acc.min = [Math.min(...typed)]; acc.max = [Math.max(...typed)]; }
     g.accessors.push(acc); seen.set(key, g.accessors.length - 1); return g.accessors.length - 1;
   };
+  // the rig's nodes hold its rest pose, whatever clip the poser baked last (a library's restHipsY is measured on it)
+  poser.rest?.();
   const idx = {}; g.nodes.push({ name: 'rig', children: [] });
   const r6 = (v) => Math.round(v * 1e6) / 1e6;
   for (const b of poser.order) { idx[b.name] = g.nodes.length; g.nodes.push({ name: b.name, translation: b.position.toArray().map(r6), rotation: b.quaternion.toArray().map(r6) }); }

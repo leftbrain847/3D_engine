@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { createBroadcast } from '../src/broadcast.js';
-import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS, CONTACT_PAIRS, pairAction, travelAt } from '../kits/football/index.js';
+import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS, CONTACT_PAIRS, pairAction, travelAt, pairedContact, placeAt } from '../kits/football/index.js';
 
 const Q = new URLSearchParams(location.search);
 const view = Q.get('view') || 'one', device = Q.get('device') || 'phone';
@@ -74,6 +74,26 @@ function add(o, x, z, heading = 0) {
 const motionMeta = await (await fetch(footballKit.motions.meta)).json();
 const lib = await loadMotionLibrary(footballKit.motions.gltf, footballMotionTable(motionMeta));
 const movers = [];
+let pathRunner = null;
+/** view=path: heading by the path, position integrated along the facing (as a sim does); footprints where a toe is planted. */
+function stepPath(dt) {
+  const p = pathRunner; p.t += dt;
+  const h = p.kind === 'circle' ? (p.v / p.R) * p.t : p.kind === 'cut' ? (Math.floor(p.t / 1.6) % 2 ? 1.1 : -0.2) : Math.sin(p.t * 2.2) * 0.9;
+  p.m.setAction('run', { speed: p.v, heading: h });
+  p.x += Math.sin(p.m.state.facing) * p.v * dt; p.z += Math.cos(p.m.state.facing) * p.v * dt;
+  p.f.root.position.set(p.x, p.f.ground, p.z); p.m.update(dt);
+  if (Q.get('follow') !== '0') target.set(p.x, 0.9, p.z);
+  if (Q.get('marks') === '0') return;
+  for (const [i, side] of [[0, 'left'], [1, 'right']]) {
+    const toe = p.f.skeleton.bones.find((b) => b.name === (i ? 'RightToeBase' : 'LeftToeBase')).getWorldPosition(new THREE.Vector3());
+    p.low = Math.min(p.low, toe.y);
+    const down = p.m.layers.plant ? p.m.feet[side].planted && p.m.feet[side].weight >= 1 : toe.y < p.low + 0.012;
+    if (!down) continue;
+    const dot = new THREE.Mesh(markGeo, i ? markR : markL); dot.position.set(toe.x, 0.004, toe.z); dot.rotation.x = -Math.PI / 2; scene.add(dot); p.marks.push(dot);
+    if (p.marks.length > 600) scene.remove(p.marks.shift());
+  }
+}
+const markGeo = new THREE.CircleGeometry(0.03, 10), markL = new THREE.MeshBasicMaterial({ color: '#ffd23f' }), markR = new THREE.MeshBasicMaterial({ color: '#ff4f9a' });
 /** Play an action on a figure: locomotion travels (wrapping), one-shots restart every `every` s. */
 function animate(f, action, params = {}) {
   const m = createMotion(f, lib); m.setAction(action, params); movers.push({ f, m, action, params, x0: f.root.position.clone(), age: 0 }); return m;
@@ -113,6 +133,14 @@ if (view === 'one') {
   const [aa, ab] = (Q.get('actions') || `${pairAction(p.a)},${pairAction(p.b)}`).split(',');
   animate(fb, ab, { hold: true }); animate(fa, aa, { hold: true });
   dist = Number(Q.get('dist') ?? 5); target.set(p.align.x / 2, Number(Q.get('ty') ?? 0.8), p.align.z / 2);
+} else if (view === 'path') {
+  // one runner on a path the preview moves him along (as a game would): &path=circle|cut|zigzag &speed=6 &radius=5,
+  // &layers=0 turns off planted feet and lean (MOTION.plant, MOTION.lean) to compare; &marks=0 hides the footprints,
+  // &follow=0 keeps the camera on &tx, &tz
+  const f = add({ type: Q.get('type') || 'skill', number: Number(Q.get('number') ?? 22), name: 'Okafor', skin: Q.get('skin') || 'medium', uniform: Q.get('uniform') || 'home', names: ['Okafor'] }, 0, 0, 0);
+  const on = Q.get('layers') !== '0', m = createMotion(f, lib, { plant: on, lean: on });
+  pathRunner = { f, m, kind: Q.get('path') || 'circle', v: Number(Q.get('speed') ?? 6), R: Number(Q.get('radius') ?? 5), t: 0, x: 0, z: 0, marks: [], low: Infinity };
+  dist = Number(Q.get('dist') ?? 6); pitch = Number(Q.get('pitch') ?? 0.5); target.set(Number(Q.get('tx') ?? 0), 0, Number(Q.get('tz') ?? 0));
 } else if (view === 'team') {
   const roster = [['T', 72, 'dark'], ['QB', 7, 'light'], ['WR', 11, 'medium'], ['RB', 28, 'dark'], ['LB', 54, 'light'], ['REF', 0, 'medium']];
   roster.forEach(([pos, n, skin], k) => add({ type: POSITION_BODY[pos], number: pos === 'REF' ? null : n, name: NAMES[k], skin, uniform: pos === 'REF' ? 'official' : k % 2 ? 'away' : 'home', names: NAMES }, (k - (roster.length - 1) / 2) * 1.15, 0, 0));
@@ -140,6 +168,7 @@ place();
 let frames = 0, last = performance.now();
 const freeze = Q.get('t') != null ? Number(Q.get('t')) : null;
 function step(dt) {
+  if (pathRunner) stepPath(dt);
   for (const mv of movers) {
     mv.age += dt;
     const dir = TRAVEL[mv.action], v = mv.params.speed || 0;
@@ -149,7 +178,7 @@ function step(dt) {
     if (mv.restartIn != null && (mv.restartIn -= dt) <= 0) { mv.restartIn = null; mv.m.setAction(mv.action, { ...mv.params, restart: true }); }
   }
 }
-if (freeze != null) { for (let t = 0; t < freeze; t += 1 / 30) step(Math.min(1 / 30, freeze - t)); }
+if (freeze != null) { const fdt = pathRunner ? 1 / 60 : 1 / 30; for (let t = 0; t < freeze; t += fdt) step(Math.min(fdt, freeze - t)); }
 function frame() {
   if (window.__paused) { requestAnimationFrame(frame); return; }
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -165,11 +194,18 @@ function frame() {
 }
 frame();
 window.__figs = figs;
+// tooling below poses figures with fresh motions: stop every motion on them first and put the rig back in its rest pose,
+// or a new mixer takes a pose another motion's layers (planted feet, lean, hip scale) left as its original state
+function stopMotions() {
+  for (const mv of movers) mv.m.dispose(); movers.length = 0;
+  window.__m?.dispose(); window.__m = null; for (const m of window.__pm || []) m.dispose(); window.__pm = null;
+  for (const f of figs) f.skeleton.pose();
+}
 // tooling: pose the first figure at a moment of an action and draw it (a headless browser takes a frame per call)
 // __seek('throw', { heading: 0 }, 0.6, { from: 'idle', fromT: 0.5, cam: { yaw, pitch, dist, ty } })
 window.__seek = (action, params, t, o = {}) => {
-  window.__paused = true; const f = figs[0]; movers.length = 0; f.root.position.x = 0; f.root.position.z = 0;
-  window.__m?.dispose(); const m = window.__m = createMotion(f, lib);
+  window.__paused = true; const f = figs[0]; stopMotions(); f.root.position.x = 0; f.root.position.z = 0;
+  const m = window.__m = createMotion(f, lib);
   if (o.from) { m.setAction(o.from, params); for (let s = 0; s < (o.fromT ?? 0.5); s += 1 / 60) m.update(1 / 60); }
   m.setAction(action, { ...params, restart: true }); for (let s = 0; s < t - 1e-6; s += 1 / 60) m.update(Math.min(1 / 60, t - s)); m.update(0);
   if (o.cam) { if (o.cam.yaw != null) yaw = o.cam.yaw; if (o.cam.pitch != null) pitch = o.cam.pitch; if (o.cam.dist != null) dist = o.cam.dist; if (o.cam.ty != null) target.y = o.cam.ty; }
@@ -178,10 +214,9 @@ window.__seek = (action, params, t, o = {}) => {
 };
 // a contact pair at a moment: __seekPair('tackle_front', 0.4, { yaw, pitch, dist, ty })
 window.__seekPair = (name, t, cam = {}) => {
-  window.__paused = true; const p = CONTACT_PAIRS[name]; movers.length = 0;
+  window.__paused = true; const p = CONTACT_PAIRS[name]; stopMotions();
   const [fb, fa] = figs; fb.root.position.set(0, fb.root.position.y, 0); fb.root.rotation.y = 0;
   fa.root.position.set(p.align.x, fa.root.position.y, p.align.z); fa.root.rotation.y = p.align.yaw;
-  for (const m of window.__pm || []) m.dispose();
   const [aa, ab] = cam.actions || [pairAction(p.a), pairAction(p.b)];
   const ms = window.__pm = [[fb, p.delay ? (cam.before || 'carry') : ab], [fa, aa]].map(([f, a]) => { const m = createMotion(f, lib); m.setAction(a, { restart: true, fade: 0, speed: a === 'carry' ? 6 : 0 }); return m; });
   let started = !p.delay;
@@ -194,5 +229,36 @@ window.__seekPair = (name, t, cam = {}) => {
   const hp = (f) => f.skeleton.bones.find((b) => b.name === 'Hips').getWorldPosition(new THREE.Vector3());
   const c = hp(fa).add(hp(fb)).multiplyScalar(0.5); target.x = c.x; target.z = c.z;
   place(); for (const f of figs) f.update(camera.position); renderer.render(scene, camera);
+};
+// a contact as a game plays it, with planted feet and lean on: the carrier runs at `speed` m/s along +z, the tackler
+// comes in from `from` (radians, the hit's angle on the carrier: 0 head-on, +pi/2 his left, pi behind) and the pair
+// begins when they meet; placeAt moves both roots each frame (warp, skid, travel). t: seconds since the pair began
+// (negative: the run-up). __seekPlay('tackle', 0.4, { from: 0, speed: 6, dive, layers: false, cam: { yaw, pitch, dist, ty } })
+// -> { feet: lowest toe (m) and planted per figure, hips: the two hips' distance (m) }
+window.__seekPlay = (kind, t, o = {}) => {
+  window.__paused = true; stopMotions();
+  const [fb, fa] = figs, v = o.speed ?? 6, from = o.from ?? 0, gap = o.gap ?? 1.0, runUp = o.runUp ?? 0.8, dt = 1 / 60;
+  const on = o.layers !== false, ms = window.__pm = [fb, fa].map((f) => createMotion(f, lib, { plant: on, lean: on }));
+  // where the sim has each at time s (s < 0 the run-up; the carrier is at the origin facing +z when they meet)
+  const hb = 0, ax = Math.sin(from) * gap, az = Math.cos(from) * gap, ha = Math.atan2(-ax, -az), va = o.speedA ?? 5;
+  const simB = (s) => ({ x: 0, z: v * Math.min(s, 0), heading: hb });
+  const simA = (s) => ({ x: ax - Math.sin(ha) * va * Math.min(s, 0), z: az - Math.cos(ha) * va * Math.min(s, 0), heading: ha });
+  const pc = pairedContact(kind, simA(0), simB(0), { speed: v, dive: o.dive, meta: motionMeta });
+  ms[0].setAction('carry', { speed: v, heading: hb }); ms[1].setAction('run', { speed: va, heading: ha });
+  let started = false, bStarted = false;
+  const put = (f, p) => { f.root.position.x = p.x; f.root.position.z = p.z; f.root.rotation.y = p.heading; };
+  for (let s = -runUp; s < t - 1e-6; s += dt) {
+    const h = Math.min(dt, t - s);
+    if (s >= 0 && !started) { started = true; ms[1].setAction(pc.a.action, { restart: true, fade: 0.06 }); }
+    if (s >= pc.b.delay && !bStarted) { bStarted = true; ms[0].setAction(pc.b.action, { restart: true, fade: 0.06 }); }
+    if (s < 0) { put(fb, simB(s)); put(fa, simA(s)); } else { const at = placeAt(pc, s); put(fb, at.b); put(fa, at.a); }
+    for (const m of ms) m.update(h);   // no update(0) after: a zero step lets planted feet go
+  }
+  if (o.cam?.yaw != null) yaw = o.cam.yaw; if (o.cam?.pitch != null) pitch = o.cam.pitch; if (o.cam?.dist != null) dist = o.cam.dist; if (o.cam?.ty != null) target.y = o.cam.ty;
+  const bone = (f, n) => f.skeleton.bones.find((b) => b.name === n).getWorldPosition(new THREE.Vector3());
+  const c = bone(fa, 'Hips').add(bone(fb, 'Hips')).multiplyScalar(0.5); target.x = c.x; target.z = c.z;
+  place(); for (const f of figs) f.update(camera.position); renderer.render(scene, camera);
+  const feet = [fb, fa].map((f, k) => ({ toe: Math.min(bone(f, 'LeftToeBase').y, bone(f, 'RightToeBase').y), planted: [ms[k].feet.left.planted, ms[k].feet.right.planted] }));
+  return { pair: pc.pair, feet, hips: bone(fa, 'Hips').distanceTo(bone(fb, 'Hips')) };
 };
 window.__ready = true;
