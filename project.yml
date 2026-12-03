@@ -5,4 +5,4 @@ what: "Reusable, game-agnostic 3D layer for J's games (content comes from kits; 
 next: "football_game vendors the field, stadium, camera and players and drives setAction from its sim; left-handed throws and more route-running cuts"
 active: true          # true pulls this repo's tasks into J's queue
 public: true          # informational; each sprint day's snapshot decides publishing
-settings_done: false  # J sets the repo settings listed in CLAUDE.md, then this flips to true
+settings_done: true   # J set the repo settings listed in CLAUDE.md (2026-12-03)
