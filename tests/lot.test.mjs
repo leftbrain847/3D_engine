@@ -231,6 +231,34 @@ test('lot: canPlace rules', () => {
   assert.equal(L.canPlace(d, [], 'plant_floor', 5, 6, 0, 0).ok, true);
 });
 
+test('lot: layers and surfaces read catalog flags (ceiling: true, isSurface) as well as tags', () => {
+  // a catalog with flags and no tags, the way a real one marks them
+  const flagged = [
+    { id: 'desk', footprint: [2, 1], spots: [], isSurface: true },
+    { id: 'shelf_low', footprint: [1, 1], spots: [], category: 'surfaces', isSurface: false },
+    { id: 'pendant', footprint: [1, 1], spots: [], ceiling: true },
+    { id: 'mat', footprint: [2, 1], spots: [], rug: true },
+    { id: 'kettle', footprint: [1, 1], spots: [], onSurface: true },
+    { id: 'crate', footprint: [1, 1], spots: [] },
+  ];
+  const it = (id) => L.itemOf(id, flagged);
+  assert.equal(L.layerOf(it('pendant')), 'ceiling');
+  assert.equal(L.layerOf(it('mat')), 'rug');
+  assert.equal(L.layerOf(it('desk')), 'floor');
+  assert.equal(L.isSurface(it('desk')), true);
+  assert.equal(L.isSurface(it('shelf_low')), false, 'an explicit flag wins over the category');
+  assert.equal(L.isSurface(it('crate')), false);
+  // tags still work
+  assert.equal(L.layerOf(L.itemOf('ceiling_light')), 'ceiling');
+  assert.equal(L.isSurface(L.itemOf('counter_kitchen')), true);
+  // and placement follows: a lamp under the ceiling light is fine, a kettle needs the flagged desk
+  const lot = box();
+  const objs = [{ id: 'p', item: 'pendant', x: 4, z: 4, rot: 0, level: 0 }, { id: 'd', item: 'desk', x: 3, z: 5, rot: 0, level: 0 }];
+  assert.equal(L.canPlace(lot, objs, 'crate', 4, 4, 0, 0, { catalog: flagged }).ok, true);
+  assert.equal(L.canPlace(lot, objs, 'kettle', 3, 5, 0, 0, { catalog: flagged }).ok, true);
+  assert.match(L.canPlace(lot, objs, 'kettle', 6, 3, 0, 0, { catalog: flagged }).reason, /table or counter/);
+});
+
 test('lot: rotation helpers follow three.js (rot 1 faces +x)', () => {
   const it = L.itemOf('fridge_basic');
   const s0 = L.spotsWorld(it, { x: 3, z: 3, rot: 0 })[0];

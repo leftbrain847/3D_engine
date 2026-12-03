@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.1 (2026-12-03)
+
+- **Lots read catalog flags:** `layerOf` puts items with `ceiling: true` (or `rug: true`) on the ceiling (rug) layer, and
+  `isSurface` reads an item's `isSurface` flag (true or false wins over the category), so a catalog that marks these
+  with flags instead of tags places correctly. Tags `ceiling`, `rug` and `surface` and category `surfaces` still work.
+  `isSurface` is now exported. Test: flagged items' layers, surfaces and placement.
+
 ## 0.19.0 (2026-12-03)
 
 Lots: build on a plot of land, game-agnostic, upstreamed from a life-sim game's build mode.

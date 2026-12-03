@@ -10,7 +10,7 @@ _setRoomsImpl((lot, level) => rooms(lot, level));
 export { LOT, configureLot } from './lot_config.js';
 export {
   LotError, useCatalog, catalogMap, itemOf, wallLen, wallDir, sideNormal, unitsOf, wallUnits, unitMap, projectOnWall,
-  solidPieces, openingSpec, openingSpan, footprintRect, localToWorld, spotsWorld, rotDims, rotFace, edgeOf, layerOf,
+  solidPieces, openingSpec, openingSpan, footprintRect, localToWorld, spotsWorld, rotDims, rotFace, edgeOf, layerOf, isSurface,
   tileKey, parseKey, listObjects, catalogMap as _catalogMap,
 } from './lot_geom.js';
 export {
