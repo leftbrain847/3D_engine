@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.22.0 (2026-12-03)
+
+Feet that stay planted, and a lean into turns (presentation only).
+
+- **Planted feet** (`MOTION.plant`, `src/motion_layers.js` pure, applied in `src/motion.js`): stance from each clip's
+  own contact windows (`windowContact`: the leg clips vote by weight), or, for clips without them, from the toe's
+  height over its tracked ground height and its vertical speed (hysteresis); the toe locks where it landed while the
+  game moves the body (two-bone leg IK, knee kept in its plane, foot rotation as animated), blends in and out, lets go
+  on lift, past `maxSlip` (then waits for the next step) or on a teleport; toes never go below the lowest the clips put
+  them.
+- **Lean** (`MOTION.lean`): roll into turns from speed x turn rate (capped), pitch with acceleration, smoothed, about
+  the ground under the body.
+- Per figure (`createMotion(fig, lib, { plant, lean })`, `player.layers`) and by detail level (`maxLevel`). About
+  0.03 ms per figure per frame on top of the mixer (node); `SHOW_COST=1` prints it.
+- `twoBoneIK` brings its chain's matrices up to date once and reads them, instead of walking the parents for every
+  position (same results, fewer matrix updates).
+- **Preview**: `tools/football_preview.html?view=path&path=circle|cut|zigzag` (`&layers=0` to compare, footprints).
+- **Contact windows at the bake** (`footContacts` in `src/motion_author.js`): when each toe is down in every clip that
+  stands (toe low, and over the ground slower than `AUTHOR.contact.slip` in a travelling loop), stored as `contact` in
+  motions.json (`NO_CONTACT` lists the lying and leaping clips that get none).
+- **The run blend steps in phase**: the captured walk, jog and run were cut at the ankle's way down to a strike, so
+  their stance came 0.15-0.3 of a cycle after the sprint's and a blend (6 m/s: run + sprint) mixed a planted foot with a
+  swinging one (toe 3 cm into the turf, 9 planted frames on a circle). The bake now starts them the whole frames later
+  that put the left mid-stance on the sprint's (`ALIGN`, `alignLoops`, `shiftLoop`).
+- **Fix: the motions.gltf rig is the rest pose** (`poser.rest()` before writing): it held whichever clip baked last, so
+  `restHipsY` (and every figure's hip scale) moved with the clip list: 0.897 m with the keyed set, 0.867 m once the
+  captured get-up baked last (hips 7% too high, toes 4-7 cm up, a lineman's stance toe at 0.105 m). Now 0.929 m, the rig's.
+
+## 0.21.0 (2026-12-03)
+
+Motion capture back in the football set, where a CMU take moves better than a keyed clip.
+
+- **`tools/football/capture.py`** (numpy, scipy): CMU BVH retargeted onto the rig read from the shipped body.gltf (MakeHuman's
+  `cmu_mb` skeleton maps CMU bone for bone; each bone takes its source bone's world rotation, aligned by rest
+  direction), with mirroring, facing, and clean-up: loops are whole gait cycles from left foot strike to left foot
+  strike (so walk, jog, run and the authored sprint blend in phase), cross-faded closed, travel taken out and measured
+  as the clip's speed, planted feet (the ball of the foot) locked to the ground by two-bone IK; one-shots have travel and
+  turning taken out smoothly (the game moves the root) and are grounded by the feet, or by the lowest body surface when
+  lying. Trials 141_* and 143_* were captured at 60 fps though their BVH says 120 (their walks stepped at twice a walking
+  cadence); they are read at 60. Takes were picked by measuring hip speed and heading, foot strikes and head height.
+- **Captured**: walk (35_01, 1.3 m/s), jog (35_18, 3.16 m/s), run (127_07, 4.6 m/s), shuffle_left / shuffle_right (a
+  basketball defensive slide, 78_30, the right one mirrored, 2.9 m/s), cut (127_11), juke (127_13), fall (90_18),
+  getup (140_01), getup_back (140_08). **Kept authored** (no take did it better): the sprint (8 m/s, no CMU take is that
+  fast), burst, backpedal (CMU's backward walks are upright and slow), QB drop, stances, the throw, handoffs, catches,
+  the spin (the CMU spins dribble a basketball), stiff-arm, truck, hurdle, slide, blocks, rush moves, wrap, the dive
+  (the CMU dives are gymnastic leaps), celebrate, idle.
+- **`src/motion_author.js`**: `frameClips(meta, bin)` turns staged frames into clip definitions; `poser.apply(frame)`
+  (and `pose({ _frame })`) puts a captured pose on the rig; `bakeClips` takes a def's `frames`.
+- **`tools/football/motions.mjs`** bakes the staged capture with the authored clips; nothing is fetched to bake.
+  `players.py fetch-motions` and `players.py motions` rebuild the stage.
+- **Size**: motions.bin 177 KB (was 133 KB), under the 320 KB budget (unchanged).
+- **Tests**: captured clips carry their CMU trial and are credited, and each captured loop's planted toe moves at the
+  clip's measured speed; every other motion test now covers the captured clips too.
 ## 0.20.0 (2026-12-03)
 
 - **`src/dollhouse_camera.js`**: the dollhouse camera from life_simulator: `createDollhouseRig` (orbit round a ground

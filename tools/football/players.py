@@ -4,8 +4,12 @@
   python3 tools/football/players.py body             # build/body.glb -> kits/football/assets/players/body.gltf + .bin + body.morphs.*
   python3 tools/football/players.py morphs           # only body.morphs.* (body and face targets), against the shipped body.gltf
   python3 tools/football/players.py skins <dir>      # skin textures from world_builder's packed people (CC0 MakeHuman skins)
+  python3 tools/football/players.py fetch-motions    # the CMU takes tools/football/capture.py CLIPS uses, into $FOOTBALL_WORK/cmu
+  python3 tools/football/players.py motions [clip..] # retarget them onto the rig -> tools/football/capture/ (then: node tools/football/motions.mjs)
 
-The motion set is not built here: it is authored in kits/football/motion/ and baked with node tools/football/motions.mjs.
+The motion set: captured clips are retargeted by capture.py (numpy and scipy; the rig is read from the shipped
+body.gltf) and staged in tools/football/capture/; node tools/football/motions.mjs bakes them with the clips authored in
+kits/football/motion/ into the assets.
 
 Needs: a venv with bpy, numpy, scipy, pillow ($BLENDER_PY, default $FOOTBALL_WORK/blv/bin/python) and node (npx
 @gltf-transform/cli for quantizing). Nothing here runs in CI; commit the packed folder. Sources and licences: kits/football/CREDITS.md.
@@ -156,6 +160,19 @@ def pack(stem, morphs=False):
     shutil.copyfile(os.path.join(WORK, 'build', stem + '.json'), os.path.join(OUT, stem + '.json'))
     if morphs: pack_morphs(stem)
 
+def fetch_motions():
+    """The CMU takes capture.py CLIPS names (BVH, github.com/una-dinosauria/cmu-mocap at capture.CMU_REV), into $FOOTBALL_WORK/cmu."""
+    import urllib.request
+    q = "import json, capture; print(json.dumps([capture.CMU_REV, sorted({c['file'] for c in capture.CLIPS.values()})]))"
+    rev, files = json.loads(subprocess.run([PY, '-c', q], cwd=HERE, capture_output=True, text=True, check=True).stdout)
+    for f in files:
+        rel = f'{int(f.split("_")[0]):03d}/{f}.bvh'; dst = os.path.join(WORK, 'cmu', rel)
+        if os.path.exists(dst): continue
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with urllib.request.urlopen(f'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/{rev}/data/{rel}', timeout=120) as r, open(dst + '.part', 'wb') as fh: fh.write(r.read())
+        os.replace(dst + '.part', dst); print('fetched', rel)
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
     if cmd == 'fetch': fetch()
@@ -163,6 +180,10 @@ if __name__ == '__main__':
     elif cmd == 'pack-body': pack('body', morphs=True)
     elif cmd == 'morphs': blender(body_spec(), 'body'); pack_morphs('body')   # the morph set only, against the shipped body
     elif cmd == 'pack-morphs': pack_morphs('body')
+    elif cmd == 'fetch-motions': fetch_motions()
+    elif cmd == 'motions':
+        r = subprocess.run([PY, '-I', os.path.join(HERE, 'capture.py'), os.path.join(WORK, 'cmu'), *sys.argv[2:]])
+        if r.returncode: sys.exit(r.returncode)
     elif cmd == 'skins':
         src = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
         for tone, who in (('light', 'walter'), ('medium', 'dandy'), ('dark', 'amos')):

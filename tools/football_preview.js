@@ -74,6 +74,26 @@ function add(o, x, z, heading = 0) {
 const motionMeta = await (await fetch(footballKit.motions.meta)).json();
 const lib = await loadMotionLibrary(footballKit.motions.gltf, footballMotionTable(motionMeta));
 const movers = [];
+let pathRunner = null;
+/** view=path: heading by the path, position integrated along the facing (as a sim does); footprints where a toe is planted. */
+function stepPath(dt) {
+  const p = pathRunner; p.t += dt;
+  const h = p.kind === 'circle' ? (p.v / p.R) * p.t : p.kind === 'cut' ? (Math.floor(p.t / 1.6) % 2 ? 1.1 : -0.2) : Math.sin(p.t * 2.2) * 0.9;
+  p.m.setAction('run', { speed: p.v, heading: h });
+  p.x += Math.sin(p.m.state.facing) * p.v * dt; p.z += Math.cos(p.m.state.facing) * p.v * dt;
+  p.f.root.position.set(p.x, p.f.ground, p.z); p.m.update(dt);
+  if (Q.get('follow') !== '0') target.set(p.x, 0.9, p.z);
+  if (Q.get('marks') === '0') return;
+  for (const [i, side] of [[0, 'left'], [1, 'right']]) {
+    const toe = p.f.skeleton.bones.find((b) => b.name === (i ? 'RightToeBase' : 'LeftToeBase')).getWorldPosition(new THREE.Vector3());
+    p.low = Math.min(p.low, toe.y);
+    const down = p.m.layers.plant ? p.m.feet[side].planted && p.m.feet[side].weight >= 1 : toe.y < p.low + 0.012;
+    if (!down) continue;
+    const dot = new THREE.Mesh(markGeo, i ? markR : markL); dot.position.set(toe.x, 0.004, toe.z); dot.rotation.x = -Math.PI / 2; scene.add(dot); p.marks.push(dot);
+    if (p.marks.length > 600) scene.remove(p.marks.shift());
+  }
+}
+const markGeo = new THREE.CircleGeometry(0.03, 10), markL = new THREE.MeshBasicMaterial({ color: '#ffd23f' }), markR = new THREE.MeshBasicMaterial({ color: '#ff4f9a' });
 /** Play an action on a figure: locomotion travels (wrapping), one-shots restart every `every` s. */
 function animate(f, action, params = {}) {
   const m = createMotion(f, lib); m.setAction(action, params); movers.push({ f, m, action, params, x0: f.root.position.clone(), age: 0 }); return m;
@@ -104,6 +124,14 @@ if (view === 'one') {
     f.label = a; animate(f, a, { speed: speeds[a] ?? 0, heading: 0, target: a === 'catch' ? [0, 1.7, 0.5] : a === 'handoff' ? [-0.05, 1.05, 0.42] : undefined });
   });
   dist = Number(Q.get('dist') ?? 14); target.set(0, 1, -Math.floor(list.length / 4) * 1.2);
+} else if (view === 'path') {
+  // one runner on a path the preview moves him along (as a game would): &path=circle|cut|zigzag &speed=6 &radius=5,
+  // &layers=0 turns off planted feet and lean (MOTION.plant, MOTION.lean) to compare; &marks=0 hides the footprints,
+  // &follow=0 keeps the camera on &tx, &tz
+  const f = add({ type: Q.get('type') || 'skill', number: Number(Q.get('number') ?? 22), name: 'Okafor', skin: Q.get('skin') || 'medium', uniform: Q.get('uniform') || 'home', names: ['Okafor'] }, 0, 0, 0);
+  const on = Q.get('layers') !== '0', m = createMotion(f, lib, { plant: on, lean: on });
+  pathRunner = { f, m, kind: Q.get('path') || 'circle', v: Number(Q.get('speed') ?? 6), R: Number(Q.get('radius') ?? 5), t: 0, x: 0, z: 0, marks: [], low: Infinity };
+  dist = Number(Q.get('dist') ?? 6); pitch = Number(Q.get('pitch') ?? 0.5); target.set(Number(Q.get('tx') ?? 0), 0, Number(Q.get('tz') ?? 0));
 } else if (view === 'team') {
   const roster = [['T', 72, 'dark'], ['QB', 7, 'light'], ['WR', 11, 'medium'], ['RB', 28, 'dark'], ['LB', 54, 'light'], ['REF', 0, 'medium']];
   roster.forEach(([pos, n, skin], k) => add({ type: POSITION_BODY[pos], number: pos === 'REF' ? null : n, name: NAMES[k], skin, uniform: pos === 'REF' ? 'official' : k % 2 ? 'away' : 'home', names: NAMES }, (k - (roster.length - 1) / 2) * 1.15, 0, 0));
@@ -131,6 +159,7 @@ place();
 let frames = 0, last = performance.now();
 const freeze = Q.get('t') != null ? Number(Q.get('t')) : null;
 function step(dt) {
+  if (pathRunner) stepPath(dt);
   for (const mv of movers) {
     mv.age += dt;
     const dir = TRAVEL[mv.action], v = mv.params.speed || 0;
@@ -140,7 +169,7 @@ function step(dt) {
     if (mv.restartIn != null && (mv.restartIn -= dt) <= 0) { mv.restartIn = null; mv.m.setAction(mv.action, { ...mv.params, restart: true }); }
   }
 }
-if (freeze != null) { for (let t = 0; t < freeze; t += 1 / 30) step(Math.min(1 / 30, freeze - t)); }
+if (freeze != null) { const fdt = pathRunner ? 1 / 60 : 1 / 30; for (let t = 0; t < freeze; t += fdt) step(Math.min(fdt, freeze - t)); }
 function frame() {
   if (window.__paused) { requestAnimationFrame(frame); return; }
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;

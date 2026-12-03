@@ -1,6 +1,6 @@
 {
   "name": "3d_engine",
-  "version": "0.20.0",
+  "version": "0.22.0",
   "private": true,
   "description": "A reusable 3D layer for J's games: device budgets, look, cameras, picking, tap-to-go movement with crowd avoidance, and things-with-verbs interactions.",
   "type": "module",

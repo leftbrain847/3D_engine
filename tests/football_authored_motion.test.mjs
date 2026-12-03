@@ -1,5 +1,6 @@
-// The football motion set is authored in this repo (kits/football/motion/: keyed poses and speed-driven gaits) and
-// baked by tools/football/motions.mjs. These check the authored data itself: every action has its clip, angles stay in
+// The football motion set: CMU motion capture retargeted to the rig (tools/football/capture.py, staged in
+// tools/football/capture/) where a take does it best, the rest authored in this repo (kits/football/motion/: keyed poses
+// and speed-driven gaits), all baked by tools/football/motions.mjs. These check: every action has its clip, angles stay in
 // joint limits, knees and elbows never bend backwards, loops close, feet stay planted at sim speeds, the throw
 // releases with the hand whipping forward over the shoulder, lying poses rest on the turf, the committed assets are
 // exactly a fresh bake, and they fit the phone budget.
@@ -8,11 +9,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { AUTHOR, limitsOf, isAngleChannel, keyTracks, sampleTracks } from '../src/motion_author.js';
-import { loadMotionLibrary, createMotion } from '../src/motion.js';
+import { AUTHOR, limitsOf, isAngleChannel, keyTracks, sampleTracks, shiftLoop, stanceMiddle } from '../src/motion_author.js';
+import { loadMotionLibrary, readMotionLibrary, createMotion, hipHeight } from '../src/motion.js';
 import { loadFigureAssets, makeFigure, teamCache, glb } from '../src/figures.js';
 import { bakeFootballMotions, footballClipDefs } from '../tools/football/motions.mjs';
-import { KEYED, BASE_POSE, GAIT_CLIPS, FOOTBALL_CLIP_NAMES, THROW_RELEASE_AT, gaitParams, footAt } from '../kits/football/motion/index.js';
+import { KEYED, BASE_POSE, GAIT_CLIPS, FOOTBALL_CLIP_NAMES, THROW_RELEASE_AT, CAPTURED, ALIGN, NO_CONTACT, gaitParams, footAt } from '../kits/football/motion/index.js';
 import { footballKit, footballOutfit, bodySpec, footballMotionTable, FOOTBALL_ACTIONS, DEFAULT_UNIFORM } from '../kits/football/index.js';
 
 const bakeP = bakeFootballMotions();
@@ -30,6 +31,27 @@ test('every football action has its authored clip: gaits, stances, the throw, ha
     'pass_rush', 'rush_swim', 'rush_rip', 'bull_rush', 'tackle_wrap', 'tackle_dive', 'fall', 'get_up', 'get_up_back', 'celebrate', 'backpedal', 'shuffle_left', 'shuffle_right'])
     assert.ok(FOOTBALL_ACTIONS[want], want);
   assert.equal(meta.source.includes('authored'), true);
+  assert.equal(meta.source.includes('CMU'), true);
+});
+
+test('captured clips: each staged from its CMU take, credited with its trial and time range, loops measured and phased', async () => {
+  const { meta, poser } = await bakeP; const credits = await readFile(new URL('../kits/football/CREDITS.md', import.meta.url), 'utf8');
+  assert.ok(credits.includes('The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.'), 'CMU credit line');
+  for (const n of CAPTURED) {
+    const c = meta.clips[n]; assert.ok(c?.captured && /^\d+_\d+$/.test(c.src), `${n}: captured from a CMU trial`);
+    assert.ok(credits.includes(`\`${n}\``) && credits.includes(c.src), `${n} (${c.src}) is in CREDITS.md`);
+    if (!c.loop) continue;
+    // the speed in motions.json is the ground the planted foot covers: the lowest toe moves back at it
+    const d = defs.find((x) => x.name === n), N = c.frames, axis = Math.abs(c.turn) === 90 ? 0 : 2;
+    const toes = Array.from({ length: N }, (_, k) => { poser.pose(d.sample((k / N) * d.duration)); const J = poser.joints(); return [J.LeftToeBase, J.RightToeBase]; });
+    const v = [];
+    for (let k = 0; k < N; k++) for (const s of [0, 1]) {
+      const a = toes[k][s], b = toes[(k + 1) % N][s], lo = Math.min(...toes.map((t) => t[s][1]));
+      if (a[1] < lo + 0.015 && b[1] < lo + 0.015) v.push(Math.abs(b[axis] - a[axis]) * N / d.duration);
+    }
+    v.sort((x, y) => x - y); const med = v[Math.floor(v.length / 2)];
+    assert.ok(v.length >= 2 && Math.abs(med - c.speed) < 0.15 * c.speed, `${n}: planted toe at ${med?.toFixed(2)} m/s, clip speed ${c.speed}`);
+  }
 });
 
 test('joint limits: every authored key and every generated gait frame keeps each angle inside AUTHOR.limits', () => {
@@ -157,6 +179,47 @@ test('keys: a held value stays exactly held between keys (planted feet do not dr
   const tr = keyTracks([{ t: 0, a: [0, 0, 0], b: [1, 1, 1] }, { t: 0.2, a: [0, 0, 1] }, { t: 0.5, a: [0, 0, 1], b: null }, { t: 1, a: [0, 0, 3] }]);
   for (const t of [0.25, 0.3, 0.45]) assert.equal(sampleTracks(tr, t).a[2], 1);
   const w = [0, 0.25, 0.5].map((t) => sampleTracks(tr, t)['b.w']); assert.deepEqual([w[0], w[2]], [1, 0]); assert.ok(w[1] > 0 && w[1] < 1);
+});
+
+test('the rig in motions.gltf is its rest pose (not whichever clip baked last), so a library measures the rest hip height on it', async () => {
+  const { json, poser } = await bakeP; poser.rest();
+  for (const b of poser.order) {
+    const n = json.nodes.find((x) => x.name === b.name);
+    assert.ok(n.translation.every((v, i) => Math.abs(v - b.position.getComponent(i)) < 1e-5) && n.rotation.every((v, i) => Math.abs(v - b.quaternion.toArray()[i]) < 1e-5), `${b.name} in its rest pose`);
+  }
+  const lib = await readMotionLibrary(footballKit.motions.gltf, footballMotionTable(JSON.parse(await readFile(new URL(footballKit.motions.meta), 'utf8'))), { read });
+  assert.ok(Math.abs(lib.restHipsY - hipHeight(poser.top)) < 1e-4, `restHipsY ${lib.restHipsY} = the rest rig's ${hipHeight(poser.top)}`);
+});
+
+test('foot contact windows: measured on the rig for every clip that stands; the run blend\'s loops step in phase with the sprint', async () => {
+  const { meta } = await bakeP;
+  for (const [n, c] of Object.entries(meta.clips)) {
+    if (NO_CONTACT.includes(n)) { assert.equal(c.contact, undefined, `${n}: no windows`); continue; }
+    for (const s of ['left', 'right']) {
+      assert.ok(Array.isArray(c.contact?.[s]), `${n}: ${s} windows`);
+      for (const w of c.contact[s]) assert.ok(w.length === 2 && w.every((x) => x >= 0 && x <= 1) && (c.loop || w[0] <= w[1]), `${n}: ${s} window ${w}`);
+    }
+  }
+  for (const n of ['idle', 'stance2', 'stance3']) assert.deepEqual(meta.clips[n].contact, { left: [[0, 1]], right: [[0, 1]] }, `${n} stands on both feet`);
+  const len = ([a, b]) => (b - a + 1) % 1 || 1;
+  for (const n of ['walk', 'jog', 'run', 'sprint']) {
+    const c = meta.clips[n].contact; assert.equal(c.left.length, 1, `${n}: one left stance`); assert.equal(c.right.length, 1, `${n}: one right stance`);
+    for (const s of ['left', 'right']) assert.ok(len(c[s][0]) >= 0.1 && len(c[s][0]) <= 0.7, `${n}: ${s} stance ${len(c[s][0]).toFixed(2)} of the cycle`);
+    const apart = (stanceMiddle(c.right) - stanceMiddle(c.left) + 1) % 1; assert.ok(Math.abs(apart - 0.5) < 0.1, `${n}: feet ${apart.toFixed(2)} of a cycle apart`);
+  }
+  assert.ok(meta.clips.walk.contact.left[0] && len(meta.clips.walk.contact.left[0]) > 0.45, 'a walk has both feet down for a while');
+  const at = stanceMiddle(meta.clips[ALIGN.to].contact.left);
+  for (const n of ALIGN.clips) {
+    const c = meta.clips[n], off = Math.abs(((stanceMiddle(c.contact.left) - at + 1.5) % 1) - 0.5);
+    assert.ok(off <= 1 / c.frames + 1e-3, `${n}: left mid-stance ${off.toFixed(3)} of a cycle from the sprint's`);
+    assert.ok(Number.isInteger(c.shift), `${n}: shifted by whole frames (${c.shift})`);
+  }
+});
+
+test('shiftLoop: the same cycle started k frames later, on the bake\'s frame grid', () => {
+  const d = defs.find((x) => x.name === 'run'), n = d.frames, s = shiftLoop(d, 5);
+  for (const k of [0, 3, n - 1]) assert.deepEqual(s.sample((k * d.duration) / n), d.sample((((k + 5) % n) * d.duration) / n));
+  assert.equal(shiftLoop(d, 0), d); assert.equal(shiftLoop(d, n), d); assert.equal(s.info.shift, 5);
 });
 
 test('the committed motions.gltf, .bin and .json are exactly a fresh bake of the authored set, within the phone budget', async () => {

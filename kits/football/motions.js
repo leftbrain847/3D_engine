@@ -1,6 +1,6 @@
 // The football motion set: actions a game asks for (setAction(player, action, params)) over the clips in
-// assets/players/motions.gltf, which tools/football/motions.mjs bakes from motion/ (poses keyed by hand and gaits
-// generated from speed, all written in this repo). Plain data: src/motion_state.js reads it, src/motion.js applies
+// assets/players/motions.gltf, which tools/football/motions.mjs bakes: CMU motion capture retargeted to the rig
+// (locomotion, shuffles, cut, juke, fall, get-ups) and motion/ (poses keyed by hand and gaits generated from speed). Plain data: src/motion_state.js reads it, src/motion.js applies
 // it. Body space: +z forward, +y up, +x the body's left; metres; feet at y = 0.
 //
 // params every action takes: speed (m/s, locomotion), heading (radians, the way to face), target ([x, y, z] in body
@@ -28,7 +28,7 @@ export const FOOTBALL_ACTIONS = {
   stance3: { clip: 'stance3', once: true, fade: 0.3, turn: false, ik: { hand: 'right', at: MOTION_POINTS.ground3, from: 0.62, to: 0.8 } },
   stance_qb_center: { clip: 'stance_qb_center', once: true, fade: 0.3, turn: false },
   stance_qb_gun: { clip: 'stance_qb_gun', once: true, fade: 0.3, turn: false },
-  // locomotion: one action per style; the clip mix follows params.speed (walk 1.4, jog 3.2, run 5.5, sprint 8 m/s at rate 1)
+  // locomotion: one action per style; the clip mix follows params.speed (walk 1.3, jog 3.16, run 4.6, sprint 8 m/s at rate 1; motions.json has the measured speeds)
   run: { blend: RUN, fade: 0.25 },
   jog: { blend: ['walk', 'jog'], fade: 0.25 },
   sprint: { blend: ['run', 'sprint'], fade: 0.2 },
@@ -93,9 +93,9 @@ export const FOOTBALL_ACTION_LABELS = {
   get_up_back: 'Get up (from the back)', celebrate: 'Celebrate',
 };
 
-/** The motion table for src/motion_state.js, given the clip facts from motions.json ({ clips: { name: { frames, fps, speed, loop } } }). */
+/** The motion table for src/motion_state.js, given the clip facts from motions.json ({ clips: { name: { frames, fps, speed, loop, contact } } }; contact: the feet's windows, for planting). */
 export function footballMotionTable(meta) {
   const clips = {};
-  for (const [n, c] of Object.entries(meta.clips)) clips[n] = { duration: c.frames / c.fps, speed: c.speed, loop: c.loop !== false };
+  for (const [n, c] of Object.entries(meta.clips)) clips[n] = { duration: c.frames / c.fps, speed: c.speed, loop: c.loop !== false, ...(c.contact ? { contact: c.contact } : {}) };
   return { clips, actions: FOOTBALL_ACTIONS };
 }
