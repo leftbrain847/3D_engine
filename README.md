@@ -7,7 +7,7 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 
 | Module | What it does |
 | --- | --- |
-| `src/content.js` | The content registries a kit fills: `useKit(kit)`, `registerVehicleKinds`, `registerInteriorKinds`, `defineFurnitureVerbs`, `registerColorTokens`, `registerPalettes`, `patchSchema`, `registerPresets`, `clearContent()`. Applies the default kit once at load. |
+| `src/content.js` | The content registries a kit fills: `useKit(kit)`, `registerVehicleKinds`, `registerInteriorKinds`, `defineFurnitureVerbs`, `registerColorTokens`, `registerPalettes`, `patchSchema`, `registerPresets`, `registerFurnitureRecipes`, `registerFurnitureTextures`, `clearContent()`. Applies the default kit once at load. |
 | `src/defaults.js` | The one place the default kit (1924) is chosen; the only file in `src/` that may name an era (a test checks). |
 | `src/core.js` | The engine with every registry emptied: import it instead of `index.js` for a clean core. |
 | `kits/1924/` | The 1924 kit: vehicle kinds (car, truck, horse cart), interior kinds and their layouts (shop, diner, bar, office with bank / city hall / precinct / newspaper, home, church, workshop) and `interiorFor` words, furniture verbs (sit, use counter, lie down), colour tokens and palettes, schema patches (seed, colour defaults, period hats) and the building and town presets (`presets/`). Plain data plus small layout functions; imports nothing from `src/`. |
@@ -43,6 +43,9 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
 | `tools/gpumem.js` | Counts WebGL texture/buffer bytes and live 2D canvas memory in a page, for memory budget tests. |
 | `tools/phone_assets.py` | Makes the pre-scaled phone copy of a glTF/texture asset folder. |
+| `src/furniture.js` | Procedural furniture from the recipes a kit registers: `buildFurniture(id, { color, device, shape, ceilingHeight })` -> a group with its origin at the footprint's north-west corner, front +z (cached prototypes, clones share geometry and materials; phone and desktop triangle budgets in `FURNITURE.quality`); `furnitureTransform(footprint, x, z, rot)` puts it on its tiles; `ghostOf` for placement previews. With `src/furniture_parts.js` (the modelling toolkit a recipe gets: rounded boxes, cushions with puff, legs, lathes, tubes, extrusions, bent boxes, light anchors; parts merge per material), `src/furniture_materials.js` (cached PBR kinds from wood to chrome, glass and velvet, with canvas textures: grain, weave, leather, brushed metal, marble, tiles, rugs; kits add pictures) and `src/furniture_state.js` (`furnitureState(obj, { on, dirty, broken, fire, water, unmade })`, `animateFurniture(t, camera)` with a nearest-lamps light budget). Game-agnostic: no names, prices or needs. |
+| `kits/modern/` | The modern kit: a hundred contemporary furniture recipes keyed by id (`SHAPES`: kind, mount, footprint, height, swatches, light; `GROUPS`: seating, surfaces and beds, kitchen and bath, tech and lighting, decor, doors, windows and stairs), picture textures (art, chessboard, clock face, aquarium), furniture verbs by kind (sit, sleep, cook, watch, switch on/off, ...) and the `modern` palette. Imports nothing from `src/` or three: recipes get three's classes from the toolkit (`FURNITURE_THREE`). |
+| `tools/furniture_preview.html` | The furniture showroom: every recipe of the modern kit in a grid, with states, night and phone budgets (see Preview below). |
 | `tools/interiors_preview.html` | Preview of every interior kind with plain colours and an orbit camera (see Preview below). |
 
 Rules live in a game's own engine (world_builder's mold); this repo stages them in 3D. A verb the player picks becomes the game's own action.
@@ -64,6 +67,9 @@ export const spaceKit = {
     rules: [{ words: ['science'], kind: 'lab' }], fallback: 'lab', verbs: ['research'],   // interiorFor() and INTERIOR.verbs
   },
   furnitureVerbs: { console: [{ id: 'operate', label: 'Operate', range: 1.2 }] },
+  furniture: { recipes: { crate: { kind: 'crate', mount: 'floor', footprint: [1, 1], height: 0.6, colors: ['#8a5a3b'],     // buildFurniture('crate')
+                         build(k, shape, color) { k.box(k.m('wood', color), 0.9, 0.6, 0.9); } } },
+               textures: { poster: { paint(T, size, arg) { const c = T.canvas(size, size); /* draw */ return c; } } } },
   colors: { tokens: { hull: '#8a8f99' }, palettes: { goods: [0x8a8f99] } },
   schema: { building: { 'roof.color': { default: 'hull' } }, '*': { seed: { default: 2187 } } },   // field patches per spec kind
   presets: { url: new URL('./presets/', import.meta.url).href },                                 // folder with index.json
@@ -74,6 +80,7 @@ Two ways to use one:
   ```js
   import { useKit } from './vendor/3d_engine/index.js';
   useKit(spaceKit);                 // or one slice: registerVehicleKinds({ rover }), registerInteriorKinds({ lab }), defineFurnitureVerbs(...), registerColorTokens(...)
+  useKit(modernKit);                // kits stack: the modern kit's furniture on top of the default kit
   ```
 - **On a clean core** (no 1924 content at all):
   ```js
@@ -476,6 +483,7 @@ node tools/football/motions.mjs   # re-bake the football motion set after changi
 npm install
 python3 -m http.server 8000     # from the repo root (ES modules don't load from file://)
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
+# open http://localhost:8000/tools/furniture_preview.html   (the modern kit's furniture; ?group=seating|surfaces|kitchen|tech|decor|all &item=sofa_3,bed_double &state=on,dirty,broken,fire,water,unmade &night=1 &device=phone &color=1)
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
 # open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
 # open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip, &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind)

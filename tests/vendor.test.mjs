@@ -96,11 +96,11 @@ test('vendor copies only the kits a game names, records them, and a left-out kit
     const manifest = () => JSON.parse(readFileSync(join(s.out, 'VERSION.json'), 'utf8'));
     // no flag, no config: every kit, as before the filter
     assert.equal(s.vendor().status, 0);
-    assert.deepEqual(manifest().kits, ['1924', 'football', 'soccer']); assert.deepEqual(manifest().kitsLeftOut, []);
+    assert.deepEqual(manifest().kits, ['1924', 'football', 'modern', 'soccer']); assert.deepEqual(manifest().kitsLeftOut, []);
     // the flag: soccer asked for, the default kit added, football left out as stubs (no assets)
     let r = s.vendor('--kits=soccer'); assert.equal(r.status, 0, r.stderr);
     let v = manifest();
-    assert.deepEqual(v.kits, ['1924', 'soccer']); assert.deepEqual(v.kitsLeftOut, ['football']);
+    assert.deepEqual(v.kits, ['1924', 'soccer']); assert.deepEqual(v.kitsLeftOut, ['football', 'modern']);
     assert.ok(!Object.keys(v.files).some((f) => f.startsWith('kits/football/') && !f.endsWith('.js')), 'no football assets');
     assert.ok(v.files['kits/football/index.js'] && v.files['kits/soccer/index.js'] && v.files['kits/1924/index.js']);
     assert.deepEqual(checkVendor(s.out).problems, []);
@@ -112,14 +112,14 @@ test('vendor copies only the kits a game names, records them, and a left-out kit
     await assert.rejects(import(new URL(`file://${join(s.out, 'kits/football/uniform.js')}`).href), /kit 'football' was not vendored/);
     // the game's package.json names the kits; the flag still wins
     writeFileSync(join(s.game, 'package.json'), JSON.stringify({ '3d_engine': { kits: ['football'] } }));
-    assert.equal(s.vendor().status, 0); assert.deepEqual(manifest().kits, ['1924', 'football']); assert.deepEqual(manifest().kitsLeftOut, ['soccer']);
+    assert.equal(s.vendor().status, 0); assert.deepEqual(manifest().kits, ['1924', 'football']); assert.deepEqual(manifest().kitsLeftOut, ['modern', 'soccer']);
     assert.ok(Object.keys(manifest().files).some((f) => f.startsWith('kits/football/assets/')));
-    assert.equal(s.vendor('--kits=all').status, 0); assert.deepEqual(manifest().kits, ['1924', 'football', 'soccer']);
+    assert.equal(s.vendor('--kits=all').status, 0); assert.deepEqual(manifest().kits, ['1924', 'football', 'modern', 'soccer']);
     // an unknown kit is refused and nothing changes
-    r = s.vendor('--kits=rugby'); assert.equal(r.status, 1); assert.match(r.stderr, /unknown kit in the --kits flag: rugby \(kits: 1924, football, soccer\)/);
-    assert.deepEqual(manifest().kits, ['1924', 'football', 'soccer']);
+    r = s.vendor('--kits=rugby'); assert.equal(r.status, 1); assert.match(r.stderr, /unknown kit in the --kits flag: rugby \(kits: 1924, football, modern, soccer\)/);
+    assert.deepEqual(manifest().kits, ['1924', 'football', 'modern', 'soccer']);
     // check_vendor catches a kit folder the kit lists don't account for
     const m = manifest(); m.kits = ['1924', 'football']; writeFileSync(join(s.out, 'VERSION.json'), JSON.stringify(m));
-    assert.deepEqual(checkVendor(s.out).problems, ['kit not in VERSION.json kits: soccer']);
+    assert.deepEqual(checkVendor(s.out).problems, ['kit not in VERSION.json kits: modern', 'kit not in VERSION.json kits: soccer']);
   } finally { rmSync(s.base, { recursive: true, force: true }); }
 });
