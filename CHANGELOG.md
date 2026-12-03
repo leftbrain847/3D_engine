@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.18.0 (2026-12-03)
+
+Feet that stay planted, and a lean into turns (presentation only).
+
+- **Planted feet** (`MOTION.plant`, `src/motion_layers.js` pure, applied in `src/motion.js`): stance from the toe's
+  height over its tracked ground height and its vertical speed (hysteresis); the toe locks where it landed while the
+  game moves the body (two-bone leg IK, knee kept in its plane, foot rotation as animated), blends in and out, lets go
+  on lift, past `maxSlip` (then waits for the next step) or on a teleport; toes never go below the lowest the clips put
+  them.
+- **Lean** (`MOTION.lean`): roll into turns from speed x turn rate (capped), pitch with acceleration, smoothed, about
+  the ground under the body.
+- Per figure (`createMotion(fig, lib, { plant, lean })`, `player.layers`) and by detail level (`maxLevel`). About
+  0.03 ms per figure per frame on top of the mixer (node); `SHOW_COST=1` prints it.
+- `twoBoneIK` brings its chain's matrices up to date once and reads them, instead of walking the parents for every
+  position (same results, fewer matrix updates).
+- **Preview**: `tools/football_preview.html?view=path&path=circle|cut|zigzag` (`&layers=0` to compare, footprints).
+
 ## 0.17.0 (2026-12-03)
 
 Loading with no request code: a game that has its files' bytes bundles none of three's loaders.

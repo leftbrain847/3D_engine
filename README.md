@@ -300,6 +300,7 @@ setAction(player, 'run', { speed: sim.speed, heading: sim.heading });  // locomo
 setAction(player, 'catch', { target: [0, 1.6, 0.5] });                 // body space (m): the hands reach the ball
 const { events } = player.update(dt);                                  // [{ action, event: 'release' | 'secure' | 'end' }]
 fig.root.position.set(sim.x, fig.ground, sim.z);                       // the game moves the body; facing follows heading
+// planted feet hold while it does and the body leans into turns (MOTION.plant, MOTION.lean): see below
 ```
 Actions (`FOOTBALL_ACTIONS`, labels in `FOOTBALL_ACTION_LABELS`): idle; stances stance2, stance3, stance_qb_center,
 stance_qb_gun; run (walk, jog, run and sprint mixed by speed), jog, sprint, burst, backpedal, qb_drop, shuffle_left/right;
@@ -309,6 +310,19 @@ block_drive, pass_set, pass_rush, rush_swim, rush_rip, bull_rush; tackle_wrap, t
 get_up, get_up_back, celebrate. One-shots hold their last frame or hand over to `next`; upper-body moves (stiff_arm,
 catch_over, rush_swim, tackle_wrap, ...) ride on the run's legs. The state machine (`src/motion_state.js`) is pure, so a
 server can step it.
+
+**Planted feet and lean** (presentation only; `MOTION.plant`, `MOTION.lean`; decisions in the pure
+`src/motion_layers.js`): a toe that lands stays where it landed in world space while the game moves the body (two-bone
+leg IK, the foot keeping its animated rotation so the heel still rolls up), blending in and out, letting go on lift-off,
+when dragged past `maxSlip` (the game moved the body further than the clip stepped: pass the real `speed`) or on a
+teleport; no toe goes below the lowest the clips put it. The body leans into turns (`atan(speed x turn rate / g)`,
+capped at about 22 degrees) and forward with acceleration, pivoting at the ground. Off per figure
+(`createMotion(fig, lib, { plant: false, lean: false })`, or later `player.layers.plant = false`) and by detail level
+(`MOTION.plant.maxLevel` 1, `MOTION.lean.maxLevel` 2, read from `fig.level`). Cost per figure per frame (node, one
+desktop core, running a circle): mixer 0.055 ms, lean +0.004 ms, planting +0.025 ms, so 22 players about 1.8 ms
+(`SHOW_COST=1 node --test tests/motion_layers.test.mjs` prints it); budget a phone at 3-5 times
+that. Preview: `tools/football_preview.html?view=path&path=circle|cut|zigzag` (`&layers=0` to compare; footprints mark
+planted toes).
 
 **The clips are this repo's own work**: `kits/football/motion/keys.js` (poses keyed by hand as joint angles and
 body-space targets) and `kits/football/motion/gait.js` (gait cycles generated from the ground speed: cadence, contact
@@ -478,7 +492,7 @@ python3 -m http.server 8000     # from the repo root (ES modules don't load from
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
 # open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
-# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip, &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind)
+# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip, &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind, view=path&path=circle|cut)
 ```
 
 ## Deployed
