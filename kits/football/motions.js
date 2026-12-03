@@ -5,7 +5,9 @@
 //
 // params every action takes: speed (m/s, locomotion), heading (radians, the way to face), target ([x, y, z] in body
 // space: where a hand should reach: the ball for a catch, the runner for a handoff), rate (playback multiplier).
-import { HOLD, THROW_RELEASE_AT } from './motion/index.js';
+import { HOLD, THROW_RELEASE_AT, CONTACT_PAIRS } from './motion/index.js';
+
+export { CONTACT_PAIRS };
 
 /** Hand targets the actions use when the game gives none (body space, metres). */
 export const MOTION_POINTS = {
@@ -72,6 +74,23 @@ export const FOOTBALL_ACTIONS = {
   wrap_arms: { clip: 'wrap', once: true },
   tackle_dive: { clip: 'dive', once: true, next: 'down', fade: 0.1, turn: false },
   fall: { clip: 'fall', once: true, next: 'down', fade: 0.1, turn: false },
+  // contact (motion/contact.js CONTACT_PAIRS; src/motion_contact.js picks the pair and places both players): each half
+  // plays once and holds its last frame (on the turf) until the game moves on; the roots hold still while it plays
+  tk_front: { clip: 'tk_front', once: true, fade: 0.08, turn: false },
+  tk_side_l: { clip: 'tk_side_l', once: true, fade: 0.08, turn: false },
+  tk_side_r: { clip: 'tk_side_r', once: true, fade: 0.08, turn: false },
+  tk_behind: { clip: 'tk_behind', once: true, fade: 0.08, turn: false },
+  tk_dive: { clip: 'tk_dive', once: true, fade: 0.08, turn: false },
+  tk_miss: { clip: 'tk_miss', once: true, fade: 0.08, turn: false },
+  fall_back: { clip: 'fall', once: true, fade: 0.06, turn: false },          // hit from the front: down on the back
+  fall_forward: { clip: 'fall_forward', once: true, fade: 0.06, turn: false }, // from behind (or tripped): on the belly
+  fall_right: { clip: 'fall_right', once: true, fade: 0.06, turn: false },     // from his left: away to the right
+  fall_left: { clip: 'fall_left', once: true, fade: 0.06, turn: false },       // from his right: away to the left
+  knocked_back: { clip: 'knocked_back', once: true, fade: 0.06, turn: false }, // trucked: driven back, sits down hard, onto the back
+  stumble: { clip: 'stumble', once: true, next: 'carry', fade: 0.08, turn: false, ik: { ...tuck, to: 0.15 } }, // a broken tackle: stumble and run on
+  block_lock: { clip: 'block_lock', fade: 0.15, turn: false },
+  block_shove: { clip: 'block_shove', once: true, next: 'block_drive', fade: 0.08, turn: false },
+  block_shoved: { clip: 'block_shoved', once: true, next: 'block', fade: 0.08, turn: false },
   down: { clip: 'getup', fade: 0.2, rate: 0, turn: false },               // lying face down (the get-up's first frame)
   down_back: { clip: 'getup_back', fade: 0.2, rate: 0, turn: false },     // lying on the back (where a slide ends)
   get_up: { clip: 'getup', once: true, next: 'idle', fade: 0.15, turn: false },
@@ -91,6 +110,10 @@ export const FOOTBALL_ACTION_LABELS = {
   rush_swim_arms: 'Rush: swim (arms only)', rush_rip: 'Rush: rip', rush_rip_arms: 'Rush: rip (arms only)', bull_rush: 'Rush: bull', tackle_wrap: 'Tackle: wrap',
   wrap_arms: 'Tackle: wrap (arms only)', tackle_dive: 'Tackle: dive', fall: 'Fall', down: 'On the ground', down_back: 'On the back', get_up: 'Get up',
   get_up_back: 'Get up (from the back)', celebrate: 'Celebrate',
+  tk_front: 'Tackle head-on (paired)', tk_side_l: 'Tackle from his left (paired)', tk_side_r: 'Tackle from his right (paired)', tk_behind: 'Drag down from behind (paired)',
+  tk_dive: 'Shoestring dive (paired)', tk_miss: 'Missed tackle (paired)', fall_back: 'Hit: fall on the back', fall_forward: 'Hit: fall forward', fall_right: 'Hit: fall to the right',
+  fall_left: 'Hit: fall to the left', knocked_back: 'Trucked onto the back', stumble: 'Stumble and recover', block_lock: 'Block: locked up', block_shove: 'Block: shove',
+  block_shoved: 'Block: shoved back',
 };
 
 /** The motion table for src/motion_state.js, given the clip facts from motions.json ({ clips: { name: { frames, fps, speed, loop, contact } } }; contact: the feet's windows, for planting). */
