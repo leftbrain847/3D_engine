@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { createBroadcast } from '../src/broadcast.js';
-import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS } from '../kits/football/index.js';
+import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS, CONTACT_PAIRS, pairAction } from '../kits/football/index.js';
 
 const Q = new URLSearchParams(location.search);
 const view = Q.get('view') || 'one', device = Q.get('device') || 'phone';
@@ -104,6 +104,15 @@ if (view === 'one') {
     f.label = a; animate(f, a, { speed: speeds[a] ?? 0, heading: 0, target: a === 'catch' ? [0, 1.7, 0.5] : a === 'handoff' ? [-0.05, 1.05, 0.42] : undefined });
   });
   dist = Number(Q.get('dist') ?? 14); target.set(0, 1, -Math.floor(list.length / 4) * 1.2);
+} else if (view === 'pair') {
+  // a contact pair (kits/football/motion/contact.js): b at the origin facing +z, a placed by the pair's align
+  // &pair=tackle_front&t=0.3 (freeze) &actions=a,b (the actions each plays; default the pair's clips)
+  const p = CONTACT_PAIRS[Q.get('pair') || 'tackle_front'];
+  const fb = add({ type: Q.get('typeB') || 'back', number: 28, name: 'Okafor', skin: 'dark', uniform: 'home', names: ['Okafor'] }, 0, 0, 0);
+  const fa = add({ type: Q.get('typeA') || 'big', number: 54, name: 'Reyes', skin: 'light', uniform: 'away', names: ['Reyes'] }, p.align.x, p.align.z, p.align.yaw);
+  const [aa, ab] = (Q.get('actions') || `${pairAction(p.a)},${pairAction(p.b)}`).split(',');
+  animate(fb, ab, { hold: true }); animate(fa, aa, { hold: true });
+  dist = Number(Q.get('dist') ?? 5); target.set(p.align.x / 2, Number(Q.get('ty') ?? 0.8), p.align.z / 2);
 } else if (view === 'team') {
   const roster = [['T', 72, 'dark'], ['QB', 7, 'light'], ['WR', 11, 'medium'], ['RB', 28, 'dark'], ['LB', 54, 'light'], ['REF', 0, 'medium']];
   roster.forEach(([pos, n, skin], k) => add({ type: POSITION_BODY[pos], number: pos === 'REF' ? null : n, name: NAMES[k], skin, uniform: pos === 'REF' ? 'official' : k % 2 ? 'away' : 'home', names: NAMES }, (k - (roster.length - 1) / 2) * 1.15, 0, 0));
@@ -166,5 +175,21 @@ window.__seek = (action, params, t, o = {}) => {
   if (o.cam) { if (o.cam.yaw != null) yaw = o.cam.yaw; if (o.cam.pitch != null) pitch = o.cam.pitch; if (o.cam.dist != null) dist = o.cam.dist; if (o.cam.ty != null) target.y = o.cam.ty; }
   if (o.cam?.follow) { const h = f.skeleton.bones.find((b) => b.name === 'Hips').getWorldPosition(new THREE.Vector3()); target.x = h.x; target.z = h.z; } else { target.x = 0; target.z = 0; }
   place(); f.update(camera.position); renderer.render(scene, camera);
+};
+// a contact pair at a moment: __seekPair('tackle_front', 0.4, { yaw, pitch, dist, ty })
+window.__seekPair = (name, t, cam = {}) => {
+  window.__paused = true; const p = CONTACT_PAIRS[name]; movers.length = 0;
+  const [fb, fa] = figs; fb.root.position.set(0, fb.root.position.y, 0); fb.root.rotation.y = 0;
+  fa.root.position.set(p.align.x, fa.root.position.y, p.align.z); fa.root.rotation.y = p.align.yaw;
+  for (const m of window.__pm || []) m.dispose();
+  const [aa, ab] = cam.actions || [pairAction(p.a), pairAction(p.b)];
+  const ms = window.__pm = [[fb, p.delay ? (cam.before || 'carry') : ab], [fa, aa]].map(([f, a]) => { const m = createMotion(f, lib); m.setAction(a, { restart: true, fade: 0, speed: a === 'carry' ? 6 : 0 }); return m; });
+  let started = !p.delay;
+  for (let s = 0; s < t - 1e-6; s += 1 / 60) { if (!started && s >= p.delay) { started = true; ms[0].setAction(ab, { restart: true, fade: 0.06 }); } for (const m of ms) m.update(Math.min(1 / 60, t - s)); }
+  for (const m of ms) m.update(0);
+  if (cam.yaw != null) yaw = cam.yaw; if (cam.pitch != null) pitch = cam.pitch; if (cam.dist != null) dist = cam.dist; if (cam.ty != null) target.y = cam.ty;
+  const hp = (f) => f.skeleton.bones.find((b) => b.name === 'Hips').getWorldPosition(new THREE.Vector3());
+  const c = hp(fa).add(hp(fb)).multiplyScalar(0.5); target.x = c.x; target.z = c.z;
+  place(); for (const f of figs) f.update(camera.position); renderer.render(scene, camera);
 };
 window.__ready = true;

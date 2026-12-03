@@ -310,6 +310,27 @@ the three files. `tests/football_authored_motion.test.mjs` checks joint limits, 
 feet at sim speeds, captured clips' sources and measured speeds, the throw's release, lying poses on the turf, and that
 the committed files are exactly a fresh bake.
 
+**Contact** (`kits/football/contact.js`, pure): two players play matching halves of one collision, placed against each
+other so the hit lands. The game calls it when its sim says they meet:
+```js
+import { pairedContact, placeAt, restAt, fallAction } from './vendor/3d_engine/kits/football/index.js';
+const pc = pairedContact('tackle', tackler, carrier, { speed: sim.carrierSpeed, meta }); // tackler, carrier: { x, z, heading }
+// 'tackle' picks head-on, from his left, his right or behind by where the tackler is (or { angle }); { dive: true }: shoestring
+// 'truck' (a = the defender), 'broken' (the carrier stumbles and runs on), 'block' ({ winner: 'a' | 'b' } for the shove)
+setAction(tacklerMotion, pc.a.action); setAction(carrierMotion, pc.b.action);   // b after pc.b.delay s
+// each frame, t s since it began: the roots slide into place over CONTACT.warp, then skid on with the carrier's momentum
+const at = placeAt(pc, t, { a: tacklerSimSpot, b: carrierSimSpot });             // { a: { x, z, heading }, b: ... }
+// when he gets up: restAt(pc, 'a', meta) -> root under his hips and 'down' | 'down_back'
+fallAction(angle);   // a hit with no partner clip: fall_back, fall_right, fall_left, fall_forward (away from the hit)
+```
+The pairs (`kits/football/motion/contact.js` `CONTACT_PAIRS`): tackle_front (form tackle, the carrier driven onto his
+back), tackle_side_l / tackle_side_r (he goes down away from the hit), tackle_behind (dragged down forward),
+tackle_dive (a shoestring dive trips him), truck (the defender knocked onto his back), broken (a stumble that
+recovers), block (locked up, hands on the breastplate), block_shove. The tacklers' grabbing hands are solved against
+the carrier's clip at bake time (`src/motion_author.js` `pairedClip`); `src/motion_contact_check.js` measures how far
+the bodies pass into each other, and `tests/football_contact.test.mjs` holds the bounds. Preview a pair:
+`tools/football_preview.html?view=pair&pair=tackle_side_l` (`__seekPair(name, t)` poses one moment).
+
 ## Specs (the design format)
 Everything is generated from a description. A designer edits the description; saving writes the spec, never a mesh, so a game can keep player designs inside its world save and rebuild them anywhere.
 ```json
@@ -471,7 +492,7 @@ python3 -m http.server 8000     # from the repo root (ES modules don't load from
 # open http://localhost:8000/tools/interiors_preview.html   (query: ?kind=bar&w=9&d=12&seed=1)
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
 # open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
-# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip, &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind)
+# open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip|pair (&pair=tackle_front), &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind)
 ```
 
 ## Deployed

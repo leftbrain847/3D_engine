@@ -64,6 +64,9 @@ CLIPS = {
     # to the ground and up again
     'fall': {'file': '90_18', 't': [0.6, 1.75], 'kind': 'once', 'face': 'start', 'ground': 'body', 'lock': False},   # legs taken out, down on the back
     'getup': {'file': '140_01', 't': [1.0, 4.4], 'kind': 'once', 'face': 'lying', 'ground': 'body'},                    # from face down
+    # contact: a defender trucked onto his back (a slip: the feet go out from under him), a broken tackle's stumble
+    'knocked_back': {'file': '90_17', 't': [2.7, 4.0], 'kind': 'once', 'face': 'start', 'ground': 'body', 'lock': False},
+    'stumble': {'file': '104_13', 't': [0.9, 2.3], 'kind': 'once'},
     'getup_back': {'file': '140_08', 't': [1.2, 5.6], 'kind': 'once', 'face': 'lying', 'back': True, 'ground': 'body'},               # from the back
 }
 

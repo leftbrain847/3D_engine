@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.18.0 (2026-12-03)
+
+Contact: paired tackles, hit-reactive falls, trucking, a broken tackle's stumble, and linemen locked up.
+
+- **`kits/football/contact.js`** (pure): `pairedContact(kind, a, b, { angle, speed, dive, winner, meta })` picks the
+  pair (a tackle by where the tackler comes from: head-on, the carrier's left or right, behind, or a shoestring dive;
+  truck; broken; block and the shove) and places both players; `placeAt` slides each from his sim spot into the pair
+  over `CONTACT.warp` and skids the pile on with the carrier's momentum (`CONTACT.skid`); `restAt` puts the root under
+  his hips for getting up; `fallAction(angle)` is the fall away from a hit on its own. Settings in `CONTACT`.
+- **Pairs** (`kits/football/motion/contact.js` `CONTACT_PAIRS`): each a's root in b's body space, the contact time,
+  and a's grabbing hands. **Captured** (CMU): knocked_back (90_17, the trucked defender), stumble (104_13); the
+  head-on tackle's carrier plays the captured fall (90_18). **Keyed here** (no CMU take has a tackle or a block):
+  tk_front, tk_side_l/r, tk_behind, tk_dive, tk_miss, fall_right/left, fall_forward, block_lock (a loop),
+  block_shove, block_shoved. Actions for each in `FOOTBALL_ACTIONS` (they hold their facing; one-shots hold the
+  last frame).
+- **`src/motion_author.js`**: `pairedClip` solves a clip's hands (or hips) onto the partner's bones at bake time, so a
+  wrap closes on the carrier's thighs wherever his fall takes them; `mirrorChannels` / `mirrorKeyed` (the right-side
+  tackle and fall are the left ones mirrored); `windowWeight`, `toOwnSpace`.
+- **`src/motion_contact_check.js`**: the two bodies as capsules, for overlap, grab and turf checks.
+- **motions.json**: each contact clip's `end` (where the hips rest and which way up he lies).
+- **Preview**: `football_preview.html?view=pair&pair=...` and `__seekPair(name, t)`.
+- **Size**: motions.bin 235 KB (was 177 KB), under the unchanged 320 KB budget.
+- **Tests** (`tests/football_contact.test.mjs`): variants by angle, falls away from the hit, placement, warp and skid,
+  rest, mirrored pairs are true mirrors, every pair's clips and actions, grabbing hands land within 5 cm, and the
+  measured bounds on body overlap and turf.
+
 ## 0.17.0 (2026-12-03)
 
 Motion capture back in the football set, where a CMU take moves better than a keyed clip.
