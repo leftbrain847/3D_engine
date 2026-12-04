@@ -503,3 +503,5 @@ const idle = {
 export const KEYED = [idle, stance2, stance3, qbCenter, qbGun, throwClip, handoff, catchChest, catchHigh, catchLow, catchOver, handoffTake,
   juke, cut, spin, stiffArm, protect, truck, hurdle, slide, engage, rushSwim, rushRip, wrap, dive, fall, getUp, getUpBack, celebrate];
 export const THROW_RELEASE_AT = THROW_RELEASE / throwClip.duration;
+/** Poses other keyed sets start from (motion/contact.js): a running stride, the carry, lying face down and on the back. */
+export const POSES = { RUN, RUN2, CARRY, DOWN, DOWN_BACK };

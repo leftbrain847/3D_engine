@@ -10,10 +10,12 @@
 // Nothing is fetched here: the staged capture is committed, so a bake needs only this repo.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import * as THREE from 'three';
 import { loadFigureAssets } from '../../src/figures.js';
-import { createPoser, bakeClips, motionGltf, keyedClip, frameClips, alignLoops, footContacts } from '../../src/motion_author.js';
+import { clearedClip } from '../../src/motion_contact_check.js';
+import { createPoser, bakeClips, motionGltf, keyedClip, frameClips, pairedClip, mirrorKeyed, mirrorClip, alignLoops, footContacts } from '../../src/motion_author.js';
 import { footballKit } from '../../kits/football/index.js';
-import { GAIT_CLIPS, KEYED_CLIPS, CAPTURED, BASE_POSE, OVERLAP, ALIGN, NO_CONTACT } from '../../kits/football/motion/index.js';
+import { GAIT_CLIPS, KEYED_CLIPS, CAPTURED, BASE_POSE, OVERLAP, CONTACT_PAIRS, ALIGN, NO_CONTACT } from '../../kits/football/motion/index.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const STAGE = new URL('./capture/', import.meta.url);
@@ -21,8 +23,27 @@ const captureMeta = JSON.parse(await readFile(new URL('clips.json', STAGE), 'utf
 const captured = frameClips(captureMeta, await read(new URL('clips.bin', STAGE)));
 for (const n of CAPTURED) if (!captured.some((d) => d.name === n)) throw new Error(`capture: no staged clip "${n}" (run tools/football/players.py motions)`);
 
-/** Every clip definition of the set, ready to bake. */
-export const footballClipDefs = () => [...GAIT_CLIPS, ...KEYED_CLIPS.map((k) => keyedClip(k, { base: BASE_POSE, lag: OVERLAP })), ...captured.filter((d) => CAPTURED.includes(d.name))];
+// a pair's grabbing hands are solved against the other body (src/motion_author.js pairedClip), on a poser of their own
+const rig = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+const contactPoser = createPoser(rig.skeleton);
+
+/** Every clip definition of the set, ready to bake: a pair's initiator (CONTACT_PAIRS a) solved against its partner (b). */
+export function footballClipDefs() {
+  const keyed = KEYED_CLIPS.map((k) => (k.mirrorOf ? mirrorKeyed(KEYED_CLIPS.find((m) => m.name === k.mirrorOf), k.name) : k));
+  const plain = [...GAIT_CLIPS, ...keyed.map((k) => keyedClip(k, { base: BASE_POSE, lag: OVERLAP })), ...captured.filter((d) => CAPTURED.includes(d.name))];
+  const by = Object.fromEntries(plain.map((d) => [d.name, d]));
+  const solved = {};
+  for (const [name, p] of Object.entries(CONTACT_PAIRS)) {
+    if (!by[p.a] || !by[p.b]) throw new Error(`contact pair ${name}: no clip ${by[p.a] ? p.b : p.a}`);
+    // a mirrored pair is its other side solved once and reflected, so the two stay true mirrors
+    if (p.mirror) { solved[p.a] = mirrorClip(solved[CONTACT_PAIRS[p.mirror].a], p.a); continue; }
+    let d = by[p.a];
+    if (p.contacts?.length) d = pairedClip(d, { partner: by[p.b], align: p.align, contacts: p.contacts, delay: p.delay }, contactPoser);
+    if (!p.loop && p.clear !== false) d = clearedClip(d, { partner: by[p.b], align: p.align, delay: p.delay, contacts: p.contacts }, contactPoser);
+    if (d !== by[p.a]) solved[p.a] = d;
+  }
+  return plain.map((d) => solved[d.name] || d);
+}
 
 /** The football motion set baked: { json, bin, meta } (what the three files hold). */
 export async function bakeFootballMotions(o = {}) {
@@ -33,6 +54,15 @@ export async function bakeFootballMotions(o = {}) {
   // when each foot is down (fractions of the clip): src/motion.js plants feet by these windows
   for (const d of defs) if (!NO_CONTACT.includes(d.name)) meta.clips[d.name].contact = footContacts(d, poser);
   const { json, bin } = motionGltf(clips, poser);
+  // where each contact clip leaves the body: the hips over the turf (body space) and which way up he lies, so a game can
+  // move the root under him before he gets up (src/motion_contact.js restAt)
+  const contactClips = new Set(Object.values(CONTACT_PAIRS).flatMap((p) => [p.a, p.b]));
+  for (const d of defs) {
+    if (!contactClips.has(d.name) || d.loop) continue;
+    poser.pose(d.sample(d.duration)); const J = poser.joints(), front = new THREE.Vector3(0, 0, 1).applyQuaternion(poser.frame('Spine1'));
+    const r = (v) => Math.round(v * 1000) / 1000;
+    meta.clips[d.name].end = { hips: [r(J.Hips[0]), r(J.Hips[2])], lying: J.Hips[1] > 0.6 ? null : front.y > 0.4 ? 'back' : front.y < -0.4 ? 'front' : 'side' };
+  }
   meta.source = 'kits/football/motion (authored in this repo) and CMU motion capture (tools/football/capture; mocap.cs.cmu.edu); baked by tools/football/motions.mjs';
   return { json, bin, meta, poser, clips };
 }

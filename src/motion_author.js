@@ -21,6 +21,7 @@
 //                              in over the FK ankle (1: flat on the turf whatever the shin does)
 //   handL/R [x, y, z] | null   the wrist's target (IK through the arm); poleL/R [x, y, z]: the elbow's direction from the shoulder
 //   ground 0..1                rest the lowest body part on the turf (lying, diving): the hips move by that much of the gap
+//   floor 0 | 1                (and whenever ground > 0) nothing under the turf: after IK the body is lifted out (AUTHOR.floor)
 import * as THREE from 'three';
 import { MOTION_RIG, twoBoneIK } from './motion.js';
 
@@ -47,6 +48,10 @@ export const AUTHOR = {
     arm: [[-70, 185], [-25, 185], [-100, 110]], elbow: [[-2, 150], [-80, 90]], wrist: [[-70, 80], [-30, 35]], grip: [[0, 1]],
     leg: [[-40, 135], [-35, 70], [-45, 50]], knee: [[-2, 155]], ankle: [[-55, 35], [-25, 25]], toe: [[-15, 60]],
   },
+  /** How far (m) a grounded body (ground > 0) may sink its surface under the turf before the whole body is lifted out. */
+  floor: 0.02,
+  /** How far (m) a grabbing hand's joint (the wrist) stays off the surface of the body it grabs: the hand's own thickness. */
+  grip: 0.05,
   /** Foot contact (footContacts): a toe within `height` m of its lowest, moving over the ground slower than `slip` m/s (a travelling loop) or up and down slower than `vy` m/s, for `minFrames` frames or more. */
   contact: { height: 0.03, slip: 0.8, vy: 0.3, minFrames: 2 },
   /** Body radius at each joint (m): grounding rests the body's surface, not its joints, on the turf. */
@@ -255,6 +260,12 @@ export function createPoser(skeleton, o = {}) {
     for (const b of order) { const r = AUTHOR.radius[b.name]; if (r == null || skip(b.name)) continue; low = Math.min(low, wp(b).y - r); const kid = childOf(b); if (kid && AUTHOR.radius[kid.name] != null && !skip(kid.name)) low = Math.min(low, wp(b).lerp(wp(kid), 0.5).y - (r + AUTHOR.radius[kid.name]) / 2); }
     if (Number.isFinite(low)) { const p = wp(bones.Hips); p.y -= low * k; bones.Hips.position.copy(p.applyMatrix4(topMInv)); top.updateMatrixWorld(true); }
   }
+  // a body on or going to the turf never passes through it: after IK, anything under the turf lifts the whole body
+  function floor() {
+    let low = Infinity;
+    for (const b of order) { const r = AUTHOR.radius[b.name]; if (r != null) low = Math.min(low, wp(b).y - r); }
+    if (low < -AUTHOR.floor) { const p = wp(bones.Hips); p.y -= low + AUTHOR.floor; bones.Hips.position.copy(p.applyMatrix4(topMInv)); top.updateMatrixWorld(true); }
+  }
   const poser = {
     bones, order, top, restPos, neutralWorld: N,
     /** The anatomical frame each bone carries in the current pose (world rotation x neutral^-1): +x is a knee's or elbow's hinge. */
@@ -265,6 +276,7 @@ export function createPoser(skeleton, o = {}) {
       fk(ch);
       if (ch.ground) ground(ch.ground, ch);
       legIK('Left', ch); legIK('Right', ch); armIK('Left', ch); armIK('Right', ch);
+      if (ch.ground || ch.floor) floor(ch);
       const q = {}; for (const b of order) q[b.name] = b.quaternion.toArray();
       return { hips: bones.Hips.position.toArray(), q };
     },
@@ -508,4 +520,103 @@ export function motionGltf(clips, poser, o = {}) {
   g.buffers.push({ byteLength: size, uri: o.uri ?? 'motions.bin' });
   void restQ;
   return { json: g, bin };
+}
+
+// ---------------------------------------------------------------- mirrored and paired clips
+
+const SIDE_SWAP = (n) => (/[LR]$/.test(n) ? n.slice(0, -1) + (n.endsWith('L') ? 'R' : 'L') : n);
+const TRUNK = new Set(['pelvis', 'back', 'spine', 'chest', 'neck', 'head']);
+const POSITION = /^(hips|foot[LR]|hand[LR]|pole[LR])$/;
+/**
+ * Channels mirrored left for right (pure): side channels swap (armL <-> armR), positions flip x, the trunk's turn and
+ * tilt change sign, a planted sole's yaw too. Side channels are written per side already (the right arm mirrors the
+ * left), so their values carry over as they are.
+ */
+export function mirrorChannels(ch) {
+  const out = {};
+  for (const [k, v] of Object.entries(ch)) {
+    const [base, w] = k.split('.'), n = SIDE_SWAP(base), key = w ? `${n}.${w}` : n;
+    if (w || v == null || typeof v === 'number' || !Array.isArray(v)) { out[key] = v; continue; }
+    if (POSITION.test(base)) out[key] = [-v[0], v[1], v[2]];
+    else if (TRUNK.has(base)) out[key] = [v[0], -(v[1] ?? 0), -(v[2] ?? 0)];
+    else if (/^sole[LR]$/.test(base)) out[key] = [v[0], -(v[1] ?? 0), v[2] ?? 1];
+    else out[key] = v;
+  }
+  return out;
+}
+
+/** A keyed clip (keys: [{ t, ...channels }]) mirrored left for right, under a new name. */
+export function mirrorKeyed(k, name) {
+  return { ...k, name, base: k.base && mirrorChannels(k.base), keys: k.keys.map((key) => ({ ...mirrorChannels(key), t: key.t })) };
+}
+
+/** Any clip definition mirrored left for right as it samples, under a new name (a solved pair clip's other side). */
+export function mirrorClip(def, name) {
+  return { ...def, name, sample: (t) => mirrorChannels(def.sample(t)) };
+}
+
+/** Weight of a contact window at time t: 0 before `from`, eased up to 1 by `to`, held to `until`, eased out over `out`. */
+export function windowWeight(t, { from = 0, to = from, until = Infinity, out = 0.1 }) {
+  const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+  if (t < from) return 0;
+  if (t < to) return ease((t - from) / Math.max(1e-6, to - from));
+  if (t <= until) return 1;
+  return 1 - ease((t - until) / Math.max(1e-6, out));
+}
+
+/** A point given in a partner's body space, in this body's: align is this body's root in the partner's ({ x, z, yaw }). */
+export function toOwnSpace([x, y, z], align) {
+  const dx = x - align.x, dz = z - align.z, c = Math.cos(align.yaw), s = Math.sin(align.yaw);
+  // a body's yaw turns its +z toward +x: own = R(-yaw) (p - root)
+  return [c * dx - s * dz, y, s * dx + c * dz];
+}
+
+/**
+ * Where a grabbing hand goes on a posed body (world): the contact's spot (`at`, in the bone's anatomical frame), pushed
+ * out of the body to its surface (the bone's capsule: AUTHOR.radius, tapering to its child's) plus AUTHOR.grip, so the
+ * hand closes on the body instead of inside it. c: { on, at, surface (false: the spot as given) }.
+ */
+export function grabPoint(poser, c) {
+  const b = poser.bones[c.on], o = b.getWorldPosition(new THREE.Vector3());
+  const p = o.clone().add(new THREE.Vector3(...(c.at || [0, 0, 0])).applyQuaternion(poser.frame(c.on)));
+  const r = AUTHOR.radius[c.on]; if (r == null || c.surface === false) return p;
+  const kid = b.children.find((k) => k.isBone && AUTHOR.radius[k.name] != null);
+  const d = kid ? kid.getWorldPosition(new THREE.Vector3()).sub(o) : new THREE.Vector3(), L2 = d.lengthSq();
+  const s = L2 > 1e-9 ? Math.min(1, Math.max(0, p.clone().sub(o).dot(d) / L2)) : 0;
+  const axis = o.clone().addScaledVector(d, s), out = p.clone().sub(axis), len = out.length();
+  const want = r + ((kid ? AUTHOR.radius[kid.name] : r) - r) * s + AUTHOR.grip;
+  return len < want && len > 1e-6 ? axis.addScaledVector(out, want / len) : p;
+}
+
+/**
+ * One body of a paired clip: its own definition (keyed or captured), with contacts solved against its partner's clip at
+ * bake time, so hands land on the partner's body and stay there as both move. pair: { partner: def, align: { x, z, yaw }
+ * (this body's root in the partner's body space; both roots hold still while the pair plays), contacts: [{ hand: 'L' |
+ * 'R' | 'hips', on: partner bone, at: [x, y, z] (m, in that bone's anatomical frame: body space in the neutral pose),
+ * pole, from, to, until, out (s: the window) }], delay (s: the partner's clip starts this much later) }. poser: one of its own (posing the partner moves it). The result
+ * samples to channels like any keyed clip.
+ */
+export function pairedClip(def, pair, poser) {
+  const contacts = pair.contacts || [];
+  const partnerAt = (t, c) => {
+    poser.pose(pair.partner.sample(Math.min(Math.max(0, t - (pair.delay ?? 0)), pair.partner.duration)));
+    if (!poser.bones[c.on]) throw new Error(`pairedClip ${def.name}: no partner bone "${c.on}"`);
+    return toOwnSpace(grabPoint(poser, c).toArray(), pair.align);
+  };
+  return {
+    ...def, info: { ...def.info, pair: pair.partner.name },
+    sample(t) {
+      const ch = { ...def.sample(t) };
+      for (const c of contacts) {
+        const w = windowWeight(t, c); if (w <= 0) continue;
+        const p = partnerAt(t, c);
+        if (c.hand === 'hips') { const h = ch.hips || [0, 0.975, 0]; ch.hips = h.map((v, k) => v + (p[k] - v) * w); continue; }
+        const n = `hand${c.hand}`, have = ch[n], hw = ch[`${n}.w`] ?? (have ? 1 : 0);
+        ch[n] = have ? have.map((v, k) => v + (p[k] - v) * w) : p;
+        ch[`${n}.w`] = Math.max(hw, w);
+        if (c.pole) ch[`pole${c.hand}`] = c.pole;
+      }
+      return ch;
+    },
+  };
 }
