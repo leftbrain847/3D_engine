@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.24.0 (2026-12-04)
+
+Bodies from measures: a player's height and weight shape his figure.
+
+- **`kits/football/bodies.js` `bodyOf({ heightIn, weightLb, position })`** (pure): the position's body type moved by
+  his measures: `scale` (overall, heightIn over the type's typical height, clamped 0.6-1.4) and the build from BMI
+  against the type's typical BMI (`BODY_MEASURES.perBmi`; past `softFrom` a softer middle), each value clamped
+  (`limits`) and snapped (`step`) so close bodies share a bake. A typical player is exactly `bodySpec(type)`.
+  `bodyScale`, `bmiOf`.
+- **Contact** (`pairedContact(..., { scale: { a, b } })`): the pair's offset scales by the two bodies' mean scale, a
+  carried body's travel and `restAt`'s hips by his own; a block's winner swap carries the scales. Default 1: as before.
+- **Tests** (`tests/football_bodies.test.mjs`): typical = type, monotone in height and weight, clamped at the sandbox
+  extremes, a 6'6" 330 lb tackle, 6'4" 250 lb tight end and 5'9" 180 lb corner measure apart (height, shoulder span,
+  waist width and depth), extremes dress and stand on the ground, contact scaling.
+
 ## 0.23.0 (2026-12-03)
 
 Contact: paired tackles, hit-reactive falls, trucking, a broken tackle's stumble, and linemen locked up.
