@@ -141,3 +141,27 @@ test('state: an upper-body one-shot over locomotion (a swim move on the run) han
   for (let k = 0; k < 6; k++) stepMotion(st, 0.1);
   assert.equal(currentAction(st), 'rush');
 });
+
+test('state: a one-shot asked for every frame plays once: after it hands over, asking again keeps the next (a slide stays down)', () => {
+  const st = createMotionState(toy);
+  const seen = [];
+  for (let k = 0; k < 30; k++) { requestAction(st, 'shot'); seen.push(currentAction(st)); stepMotion(st, 0.05); }
+  // shot (0.5 s), then idle for good: never back to shot
+  assert.equal(seen.findIndex((c, i) => i > 0 && c === 'shot' && seen[i - 1] === 'idle'), -1, seen.join(','));
+  assert.equal(currentAction(st), 'idle');
+  // restart replays it; asking for something else first, then the one-shot again, plays it again
+  requestAction(st, 'shot', { restart: true }); assert.equal(currentAction(st), 'shot');
+  for (let k = 0; k < 12; k++) stepMotion(st, 0.05);
+  requestAction(st, 'idle'); stepMotion(st, 0.05); requestAction(st, 'shot'); assert.equal(currentAction(st), 'shot');
+});
+
+test('state: `from` starts a one-shot that far into its clip (a loop ignores it), and its next starts from the top', () => {
+  const st = createMotionState(toy); requestAction(st, 'shot', { from: 0.3 });
+  const s = stepMotion(st, 0.05).samples.find((x) => x.clip === 'once');
+  assert.ok(Math.abs(s.time - 0.35) < 1e-9, `${s.time}`);
+  const l = createMotionState(toy); requestAction(l, 'idle', { from: 0.3 });
+  assert.ok(Math.abs(stepMotion(l, 0.05).samples[0].time - 0.05) < 1e-9);
+  const n = createMotionState({ ...toy, actions: { ...toy.actions, idle: { clip: 'once', once: true } } }); requestAction(n, 'shot', { from: 0.45 });
+  stepMotion(n, 0.1); stepMotion(n, 0.01);
+  assert.equal(currentAction(n), 'idle'); assert.ok(n.entries[n.entries.length - 1].t < 0.05);
+});
