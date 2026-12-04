@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.25.0 (2026-12-04)
+
+Moves that read: a one-shot plays once however often a game asks, a move can start mid-clip, and the juke cuts both ways.
+
+- **`src/motion_state.js`**: a game that asks every frame for a one-shot that has finished and handed over to its
+  `next` keeps the next (before, the ask restarted the one-shot: a slide flipped up and down until the next play);
+  `restart` still replays it, and asking for anything else first ends the hold. `requestAction(..., { from })` starts
+  a one-shot that many seconds into its clip (a move cut to where its effect begins); the next starts from the top.
+- **`juke_r`** (clip and action): the captured juke (plant the right foot, break left) reflected through the body's
+  midplane, so a runner breaking right plays a right cut. `src/motion_author.js` `mirrorFrame(poser, frame)` reflects
+  a captured frame (each bone takes its twin's world rotation, carried onto its own rest frame); `mirrorClip(def, name,
+  poser)` uses it for captured clips; `MIRRORED_CLIPS` in `kits/football/motion/index.js` lists what the bake mirrors.
+- **Tests**: the hold after a hand-over, restart and `from` (`tests/football_motion.test.mjs`); juke_r's joints are the
+  juke's mirrored (`tests/football_contact.test.mjs`).
+
 ## 0.24.0 (2026-12-04)
 
 Bodies from measures: a player's height and weight shape his figure.

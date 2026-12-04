@@ -218,3 +218,21 @@ test('a grab closes on the body, not inside it: the solved spot sits on the bone
     assert.ok(p.distanceTo(axis) >= r + AUTHOR.grip - 1e-6, `${c.on}: ${p.distanceTo(axis).toFixed(3)} m from the bone`);
   }
 });
+
+test('juke_r is the captured juke reflected: every joint mirrored through the midplane, left for right', async () => {
+  const poser = await poserP, L = defs.juke, R = defs.juke_r;
+  assert.ok(R && Math.abs(R.duration - L.duration) < 1e-9);
+  const twin = (n) => n.replace(/^(Left|Right|L|R)(?=[A-Z])/, (s) => ({ Left: 'Right', Right: 'Left', L: 'R', R: 'L' })[s]);
+  for (const t of [0, 0.2, 0.45, 0.8, L.duration]) {
+    poser.pose(L.sample(t)); const a = poser.joints();
+    poser.pose(R.sample(t)); const b = poser.joints();
+    for (const [n, p] of Object.entries(a)) {
+      const q = b[twin(n)];
+      assert.ok(Math.hypot(p[0] + q[0], p[1] - q[1], p[2] - q[2]) < 0.01, `t ${t}: ${n} mirrors ${twin(n)}`);
+    }
+  }
+  // the juke plants the right foot outside and breaks to his left (+x); juke_r plants the left and breaks right
+  poser.pose(L.sample(0.2)); assert.ok(poser.joints().RightToeBase[0] < -0.3);
+  poser.pose(R.sample(0.2)); assert.ok(poser.joints().LeftToeBase[0] > 0.3);
+  assert.ok(FOOTBALL_ACTIONS.juke_r.once && FOOTBALL_ACTIONS.juke_r.clip === 'juke_r');
+});
