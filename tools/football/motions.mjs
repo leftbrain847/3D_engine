@@ -58,6 +58,7 @@ export async function bakeFootballMotions(o = {}) {
   // where each contact clip leaves the body: the hips over the turf (body space) and which way up he lies, so a game can
   // move the root under him before he gets up (src/motion_contact.js restAt)
   const contactClips = new Set(Object.values(CONTACT_PAIRS).flatMap((p) => [p.a, p.b]));
+  for (const [name, src] of Object.entries(MIRRORED_CLIPS)) if (contactClips.has(src)) contactClips.add(name);   // stumble_l, as the stumble
   for (const d of defs) {
     if (!contactClips.has(d.name) || d.loop) continue;
     poser.pose(d.sample(d.duration)); const J = poser.joints(), front = new THREE.Vector3(0, 0, 1).applyQuaternion(poser.frame('Spine1'));

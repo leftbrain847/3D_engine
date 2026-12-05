@@ -11,7 +11,7 @@ import { AUTHOR, createPoser, grabPoint, mirrorChannels, mirrorKeyed, toOwnSpace
 import { pairAt, overlap, lowest, capsules } from '../src/motion_contact_check.js';
 import { loadFigureAssets } from '../src/figures.js';
 import { footballClipDefs } from '../tools/football/motions.mjs';
-import { footballKit, FOOTBALL_ACTIONS, CONTACT, CONTACT_PAIRS, pairedContact, hitAngle, hitSide, fallAction, alignedRoot, placeAt, skidAt, restAt, pairAction, travelAt } from '../kits/football/index.js';
+import { footballKit, FOOTBALL_ACTIONS, FOOTBALL_BALL_HAND, CONTACT, CONTACT_PAIRS, pairedContact, hitAngle, hitSide, fallAction, alignedRoot, placeAt, skidAt, restAt, pairAction, travelAt } from '../kits/football/index.js';
 
 const meta = JSON.parse(await readFile(new URL('../kits/football/assets/players/motions.json', import.meta.url), 'utf8'));
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -235,4 +235,42 @@ test('juke_r is the captured juke reflected: every joint mirrored through the mi
   poser.pose(L.sample(0.2)); assert.ok(poser.joints().RightToeBase[0] < -0.3);
   poser.pose(R.sample(0.2)); assert.ok(poser.joints().LeftToeBase[0] > 0.3);
   assert.ok(FOOTBALL_ACTIONS.juke_r.once && FOOTBALL_ACTIONS.juke_r.clip === 'juke_r');
+});
+
+test('spin_l, stiff_arm_l, rush_rip_l and stumble_l are their moves reflected: every joint mirrored, left for right', async () => {
+  const poser = await poserP;
+  const twin = (n) => n.replace(/^(Left|Right|L|R)(?=[A-Z])/, (s) => ({ Left: 'Right', Right: 'Left', L: 'R', R: 'L' })[s]);
+  for (const [r, l] of [['spin', 'spin_l'], ['stiff_arm', 'stiff_arm_l'], ['rush_rip', 'rush_rip_l'], ['stumble', 'stumble_l']]) {
+    const A = defs[r], B = defs[l];
+    assert.ok(B && Math.abs(B.duration - A.duration) < 1e-9, l);
+    for (const k of [0, 0.15, 0.3, 0.5, 0.75, 1]) {
+      const t = k * A.duration;
+      poser.pose(A.sample(t)); const a = poser.joints();
+      poser.pose(B.sample(t)); const b = poser.joints();
+      for (const [n, p] of Object.entries(a)) {
+        const q = b[twin(n)];
+        assert.ok(Math.hypot(p[0] + q[0], p[1] - q[1], p[2] - q[2]) < 0.01, `${l} t ${t.toFixed(2)}: ${n} mirrors ${twin(n)}`);
+      }
+    }
+    assert.ok(FOOTBALL_ACTIONS[l], `action ${l}`);
+  }
+  // the spin turns him to his right (his chest toward -x early on), spin_l to his left
+  const chest = (d, t) => { poser.pose(d.sample(t)); return new THREE.Vector3(0, 0, 1).applyQuaternion(poser.frame('Spine1')).x; };
+  assert.ok(chest(defs.spin, 0.22) < -0.5 && chest(defs.spin_l, 0.22) > 0.5);
+  // the stiff-arm shoots the right arm out, the ball tucked in the left; stiff_arm_l the left, the ball in the right
+  poser.pose(defs.stiff_arm.sample(0.5)); let J = poser.joints();
+  assert.ok(J.RightHand[2] > 0.55 && J.LeftHand[2] < 0.3);
+  poser.pose(defs.stiff_arm_l.sample(0.5)); J = poser.joints();
+  assert.ok(J.LeftHand[2] > 0.55 && J.RightHand[2] < 0.3);
+  // the rip uppercuts with the right arm, rush_rip_l with the left
+  poser.pose(defs.rush_rip_l.sample(0.5)); J = poser.joints(); assert.ok(J.LeftHand[1] > 1.5 && J.RightHand[1] < 1.2);
+  // the stumble staggers off to his right, stumble_l to his left: the recorded travel (and where the hips end) mirrored
+  const end = (c) => meta.clips[c].travel.at(-1);
+  assert.ok(end('stumble')[0] < -1 && near(end('stumble_l')[0], -end('stumble')[0]) && near(end('stumble_l')[1], end('stumble')[1]));
+  assert.ok(near(meta.clips.stumble_l.end.hips[0], -meta.clips.stumble.end.hips[0]) && meta.clips.stumble_l.end.lying === meta.clips.stumble.end.lying);
+  // the mirrored moves carry the ball in the right arm (the left arm works); a game reads which hand from FOOTBALL_BALL_HAND
+  assert.equal(FOOTBALL_ACTIONS.stiff_arm_l.upper, 'stiff_arm_l_arms'); assert.equal(FOOTBALL_ACTIONS.stiff_arm_l_arms.clip, 'stiff_arm_l');
+  for (const a of ['spin_l', 'stiff_arm_l', 'stumble_l']) assert.equal(FOOTBALL_BALL_HAND[a], 'right', a);
+  for (const a of ['carry', 'juke', 'juke_r', 'spin', 'stiff_arm', 'truck', 'stumble']) assert.equal(FOOTBALL_BALL_HAND[a], 'left', a);
+  assert.deepEqual(FOOTBALL_ACTIONS.spin_l.ik.at, [-FOOTBALL_ACTIONS.spin.ik.at[0], FOOTBALL_ACTIONS.spin.ik.at[1], FOOTBALL_ACTIONS.spin.ik.at[2]]);
 });

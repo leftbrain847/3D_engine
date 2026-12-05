@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.26.0 (2026-12-05)
+
+Every move both ways: the spin, the stiff-arm and the reactions to it get their mirrors, as the juke did.
+
+- **`spin_l`, `stiff_arm_l`, `rush_rip_l`** (keyed, `KEYED_MIRRORS` in `kits/football/motion/index.js`, baked by
+  `mirrorKeyed`): the spin turns him to his right (planted on the left foot), spin_l to his left; the stiff-arm shoots the
+  right arm, stiff_arm_l the left (actions `stiff_arm_l` / `stiff_arm_l_arms` over the run); the rip uppercuts with the
+  right arm, rush_rip_l with the left (a man ripping through a stiff-arm on his left side).
+- **`stumble_l`** (captured, `MIRRORED_CLIPS`): the stumble staggers off to his right, stumble_l to his left (a man
+  stiff-armed the other way). `mirrorClip` now mirrors a clip's recorded travel (`info.travel`) with it, and the bake
+  writes a mirrored contact clip's `end` as its source's.
+- **The ball in the right arm**: the mirrored carrier moves (spin_l, stiff_arm_l, stumble_l) tuck it in the right arm so
+  the left arm works (`MOTION_POINTS.tuckR`, `tuckPoleR`); `FOOTBALL_BALL_HAND` gives the hand each carrying action holds
+  it in, for a game that draws the ball itself.
+- **Tests**: each mirror's joints are its source's reflected; the spin turns right and spin_l left, the stiff-arm's arm
+  and the ball's hand, the rip's arm, the stumble's travel (`tests/football_contact.test.mjs`).
+
 ## 0.25.0 (2026-12-04)
 
 Moves that read: a one-shot plays once however often a game asks, a move can start mid-clip, and the juke cuts both ways.

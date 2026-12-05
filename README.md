@@ -325,10 +325,12 @@ fig.root.position.set(sim.x, fig.ground, sim.z);                       // the ga
 ```
 Actions (`FOOTBALL_ACTIONS`, labels in `FOOTBALL_ACTION_LABELS`): idle; stances stance2, stance3, stance_qb_center,
 stance_qb_gun; run (walk, jog, run and sprint mixed by speed), jog, sprint, burst, backpedal, qb_drop, shuffle_left/right;
-carry and the carrier's moves juke, spin, cut, stiff_arm, protect, truck, hurdle, slide; throw (`release` event),
+carry and the carrier's moves juke, spin, cut, stiff_arm, protect, truck, hurdle, slide, each move both ways (juke breaks
+left and juke_r right, spin turns right and spin_l left, stiff_arm uses the right arm and stiff_arm_l the left: the
+mirrored ones carry the ball in the right arm, `FOOTBALL_BALL_HAND` says which hand each action holds it in); throw (`release` event),
 handoff (`exchange`), handoff_take; catch (at the ball), catch_high, catch_low, catch_over; block, block_engage,
-block_drive, pass_set, pass_rush, rush_swim, rush_rip, bull_rush; tackle_wrap, tackle_dive, fall, down, down_back,
-get_up, get_up_back, celebrate. One-shots hold their last frame or hand over to `next`; upper-body moves (stiff_arm,
+block_drive, pass_set, pass_rush, rush_swim, rush_rip (and rush_rip_l, the left arm), bull_rush; tackle_wrap, tackle_dive, fall, down, down_back,
+get_up, get_up_back, celebrate; stumble and stumble_l (off to his right, to his left). One-shots hold their last frame or hand over to `next`; upper-body moves (stiff_arm,
 catch_over, rush_swim, tackle_wrap, ...) ride on the run's legs. The state machine (`src/motion_state.js`) is pure, so a
 server can step it.
 
