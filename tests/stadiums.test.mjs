@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { useKit, validate, planField, planStadium, bowlPath, runLength, buildStadium, STADIUM, VENUE_LIGHT, SCHEMAS } from '../src/index.js';
+import { useKit, validate, planField, planStadium, bowlPath, runLength, buildStadium, lightVenue, STADIUM, VENUE_LIGHT, SCHEMAS } from '../src/index.js';
 import { footballKit } from '../kits/football/index.js';
 import { soccerKit } from '../kits/soccer/index.js';
 
@@ -93,6 +93,30 @@ test('buildStadium in node: within the phone budget, one crowd draw, cheer eases
   assert.ok(st.crowdUniforms.uCheer.value > 0.9 && st.crowdUniforms.uTime.value > 1.9);
   let freed = 0; st.group.traverse((o) => o.geometry?.addEventListener('dispose', () => freed++));
   const n = []; st.group.traverse((o) => o.geometry && n.push(o)); st.dispose(); assert.equal(freed, n.length);
-  assert.deepEqual(Object.keys(VENUE_LIGHT), ['day', 'golden', 'overcast', 'night']);
+  assert.deepEqual(Object.keys(VENUE_LIGHT), ['day', 'golden', 'overcast', 'studio', 'night']);
   assert.equal(SCHEMAS.stadium.status, 'ready');
+});
+
+test('buildStadium with stands: false builds only the goals, keeps the full plan, and its crowd calls are no-ops', () => {
+  const { s, f } = withField('football', 'pro_bowl'), full = buildStadium(s, { field: f, device: 'phone' }), bare = buildStadium(s, { field: f, device: 'phone', stands: false });
+  assert.deepEqual(bare.plan, full.plan, 'the camera rig reads the same plan');
+  const names = []; bare.group.traverse((o) => o.isMesh && names.push(o.name));
+  assert.deepEqual(names, ['stadium_goals']);
+  assert.equal(bare.boards.length, 0); assert.equal(bare.crowdUniforms, null); assert.equal(bare.stats.crowd, 0); assert.equal(bare.stands, false); assert.equal(full.stands, true);
+  assert.ok(bare.stats.tris < full.stats.tris / 10);
+  assert.doesNotThrow(() => { bare.cheer(1, true); bare.update(1 / 30); bare.lampsOn(true); bare.dispose(); });
+});
+
+test('the studio light: a flat background color, no environment map, one white key light with shadows', async () => {
+  const THREE = await import('three');
+  assert.deepEqual(Object.keys(VENUE_LIGHT), ['day', 'golden', 'overcast', 'studio', 'night']);
+  const scene = new THREE.Scene(), renderer = { shadowMap: {}, toneMapping: 0, toneMappingExposure: 1 };
+  const L = lightVenue(scene, renderer, 'studio', null, { device: 'phone' });
+  assert.ok(scene.background.isColor); assert.equal(scene.background.getHex(), VENUE_LIGHT.studio.background);
+  assert.equal(scene.environment, null); assert.equal(renderer.toneMappingExposure, VENUE_LIGHT.studio.exposure);
+  assert.equal(L.lights.length, 1); assert.ok(L.sun.castShadow); assert.equal(L.sun.color.getHex(), 0xffffff);
+  const hemi = scene.children.find((o) => o.isHemisphereLight);
+  assert.equal(hemi.color.getHex(), 0xffffff); assert.equal(hemi.groundColor.getHex(), 0xffffff);
+  const gray = new THREE.Scene(); lightVenue(gray, renderer, { ...VENUE_LIGHT.studio, background: 0x1b1d21 }); assert.equal(gray.background.getHex(), 0x1b1d21);
+  L.dispose(); assert.equal(scene.background, null); assert.equal(scene.children.length, 0);
 });

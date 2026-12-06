@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.27.0 (2026-12-06)
+
+A studio venue: a game can drop the stands and light a field like a board game (light figures on a dark field).
+
+- **`VENUE_LIGHT.studio`** (`src/stadiums.js`): a flat background color (`background`, 0x07080a; pass
+  `{ ...VENUE_LIGHT.studio, background }` for another shade), no sky or environment map (nothing tints the field or the
+  figures), a neutral white hemisphere fill and one white key light with shadows (`key`: color, intensity, elevation,
+  azimuth). It makes no PMREM, so it lights a scene without WebGL. `dispose()` clears the flat background too.
+- **`buildStadium(spec, { stands: false })`**: no bowl: no ground, apron, stands, crowd, roof, lights, boards or
+  benches, only the goals. `plan` is still the full plan, so a broadcast rig built from it frames exactly as with the
+  stands; `cheer`, `update` and `lampsOn` are no-ops, `boards` is empty, `crowdUniforms` null, `stands` false.
+- **Tests**: `tests/stadiums.test.mjs` (the bare stadium's meshes, plan and no-op calls; the studio light in node).
+
 ## 0.26.0 (2026-12-05)
 
 Every move both ways: the spin, the stiff-arm and the reactions to it get their mirrors, as the juke did.
