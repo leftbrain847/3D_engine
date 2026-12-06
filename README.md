@@ -367,7 +367,9 @@ import { pairedContact, placeAt, restAt, fallAction } from './vendor/3d_engine/k
 const pc = pairedContact('tackle', tackler, carrier, { speed: sim.carrierSpeed, meta }); // tackler, carrier: { x, z, heading }
 // 'tackle' picks head-on, from his left, his right or behind by where the tackler is (or { angle }); { dive: true }: shoestring
 // 'truck' (a = the defender), 'broken' (the carrier stumbles and runs on), 'block' ({ winner: 'a' | 'b' } for the shove)
-setAction(tacklerMotion, pc.a.action); setAction(carrierMotion, pc.b.action);   // b after pc.b.delay s
+setAction(tacklerMotion, pc.a.action); setAction(carrierMotion, pc.b.action);   // a after pc.a.delay s, b after pc.b.delay s
+// a tackle fired with the tackler short of his place: he lunges, running at pc.lead.mps for pc.lead.s (CONTACT.lunge; pass
+// { lungeMps } for his own speed) before his clip, so his steps cover the gap; with no gap the pair is as before
 // each frame, t s since it began: the roots slide into place over CONTACT.warp, then skid on with the carrier's momentum
 const at = placeAt(pc, t, { a: tacklerSimSpot, b: carrierSimSpot });             // { a: { x, z, heading }, b: ... }
 // when he gets up: restAt(pc, 'a', meta) -> root under his hips and 'down' | 'down_back'
