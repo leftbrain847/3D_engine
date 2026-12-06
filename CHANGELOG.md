@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.28.0 (2026-12-06)
+
+The stiff-arm pushes out to the side: the arm shoots straight out from the shoulder toward the man at his side, not up
+in front of him.
+
+- **`stiff_arm`** (keyed, `kits/football/motion/keys.js`): loads the right arm at the chest, then shoves it out to his
+  right and a little forward at shoulder height, elbow locked, the heel of the hand leading and the palm out; the trunk
+  turns slightly into it. Before, the arm crossed in front of him to his left (a Heisman pose). `stiff_arm_l` is its
+  mirror, so the left arm goes out to his left.
+- **Tests**: `tests/football_contact.test.mjs` holds each stiff-arm's hand out past its shoulder to its own side, ahead
+  of it and at its height.
+
 ## 0.27.0 (2026-12-06)
 
 A studio venue: a game can drop the stands and light a field like a board game (light figures on a dark field).
