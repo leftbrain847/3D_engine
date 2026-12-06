@@ -257,11 +257,12 @@ test('spin_l, stiff_arm_l, rush_rip_l and stumble_l are their moves reflected: e
   // the spin turns him to his right (his chest toward -x early on), spin_l to his left
   const chest = (d, t) => { poser.pose(d.sample(t)); return new THREE.Vector3(0, 0, 1).applyQuaternion(poser.frame('Spine1')).x; };
   assert.ok(chest(defs.spin, 0.22) < -0.5 && chest(defs.spin_l, 0.22) > 0.5);
-  // the stiff-arm shoots the right arm out, the ball tucked in the left; stiff_arm_l the left, the ball in the right
+  // the stiff-arm shoves the right arm straight out from the shoulder to his right (+x is his left), a little forward,
+  // at shoulder height, the ball tucked in the left; stiff_arm_l the left arm to his left, the ball in the right
   poser.pose(defs.stiff_arm.sample(0.5)); let J = poser.joints();
-  assert.ok(J.RightHand[2] > 0.55 && J.LeftHand[2] < 0.3);
+  assert.ok(J.RightHand[0] - J.RightArm[0] < -0.4 && J.RightHand[2] > J.RightArm[2] && Math.abs(J.RightHand[1] - J.RightArm[1]) < 0.2 && J.LeftHand[2] < 0.3);
   poser.pose(defs.stiff_arm_l.sample(0.5)); J = poser.joints();
-  assert.ok(J.LeftHand[2] > 0.55 && J.RightHand[2] < 0.3);
+  assert.ok(J.LeftHand[0] - J.LeftArm[0] > 0.4 && J.LeftHand[2] > J.LeftArm[2] && Math.abs(J.LeftHand[1] - J.LeftArm[1]) < 0.2 && J.RightHand[2] < 0.3);
   // the rip uppercuts with the right arm, rush_rip_l with the left
   poser.pose(defs.rush_rip_l.sample(0.5)); J = poser.joints(); assert.ok(J.LeftHand[1] > 1.5 && J.RightHand[1] < 1.2);
   // the stumble staggers off to his right, stumble_l to his left: the recorded travel (and where the hips end) mirrored
