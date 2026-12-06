@@ -68,7 +68,8 @@ test('placement: a goes where the pair puts him on b; the warp eases from the si
   assert.ok(near(c * dx - s * dz, align.x, 1e-9) && near(s * dx + c * dz, align.z, 1e-9) && near(r.heading, ((b.heading + align.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI, 1e-9));
   const own = toOwnSpace([b.x, 1, b.z], { x: 0, z: 0, yaw: 0 }); assert.deepEqual(own, [b.x, 1, b.z]);
   const sim = { x: b.x + 1.6, z: b.z - 0.4, heading: b.heading - 1 };
-  const pc = pairedContact('tackle', sim, b, { speed: 6 }), still = pairedContact('tackle', sim, b, { speed: 0 });
+  // the warp (the lunge lead-in off: see the lunge test)
+  const cfg = { ...CONTACT, lunge: null }, pc = pairedContact('tackle', sim, b, { speed: 6, cfg }), still = pairedContact('tackle', sim, b, { speed: 0, cfg });
   const p0 = placeAt(still, 0), p1 = placeAt(still, CONTACT.warp);
   assert.ok(near(p0.a.x, sim.x) && near(p0.a.z, sim.z), 'starts where the sim had him');
   assert.ok(near(p1.a.x, still.a.x) && near(p1.a.z, still.a.z), 'in his place once the warp is done');
@@ -82,6 +83,48 @@ test('placement: a goes where the pair puts him on b; the warp eases from the si
   // a broken tackle carries only the carrier on; the missed tackler stays
   const br = pairedContact('broken', sim, b, { speed: 6 }), pb = placeAt(br, 1);
   assert.ok(near(pb.a.x, br.a.x, 1e-9) && Math.hypot(pb.b.x - br.b.x, pb.b.z - br.b.z) > 1);
+});
+
+test('the lunge: a tackler short of his place covers the gap with his own steps at one speed, and the pair waits for him', () => {
+  const b = { x: 4, z: -2, heading: 1.1 }, hx = Math.sin(b.heading), hz = Math.cos(b.heading);
+  const vel = (pc, t0, t1, n = 8) => { const v = []; for (let k = 0; k < n; k++) { const ta = t0 + ((t1 - t0) * k) / n, tb = t0 + ((t1 - t0) * (k + 1)) / n, pa = placeAt(pc, ta).a, pb = placeAt(pc, tb).a; v.push([(pb.x - pa.x) / (tb - ta), (pb.z - pa.z) / (tb - ta)]); } return v; };
+  for (const dive of [false, true]) for (const [deg, speed] of [[0, 6], [80, 6], [-80, 0], [180, 5]]) {
+    const at0 = pairedContact('tackle', { x: 0, z: 0 }, b, { angle: deg * DEG, dive, speed });
+    // gap 0: the sim had him in his place: today's pair exactly
+    const sim0 = { x: at0.a.x, z: at0.a.z, heading: at0.a.heading }, z0 = pairedContact('tackle', sim0, b, { angle: deg * DEG, dive, speed });
+    const off = pairedContact('tackle', sim0, b, { angle: deg * DEG, dive, speed, cfg: { ...CONTACT, lunge: null } });
+    assert.equal(z0.lead.s, 0); assert.equal(z0.a.delay, 0);
+    assert.equal(z0.contactAt, off.contactAt); assert.equal(z0.duration, off.duration); assert.equal(z0.b.delay, off.b.delay);
+    for (const t of [0, 0.05, 0.3, 1, 2]) assert.deepEqual(placeAt(z0, t), placeAt(off, t));
+    for (const gapYd of [1, 2.2]) {
+      // the sim fires the hit with him gapYd short of his place, back along the hit line
+      const g = gapYd * 0.9144, ux = at0.a.x - b.x, uz = at0.a.z - b.z, u = Math.hypot(ux, uz);
+      const sim = { x: at0.a.x + (ux / u) * g, z: at0.a.z + (uz / u) * g, heading: at0.a.heading };
+      const pc = pairedContact('tackle', sim, b, { angle: deg * DEG, dive, speed }), L = pc.lead, tag = `${dive ? 'dive' : deg} ${gapYd} yd, ${speed} m/s`;
+      assert.ok(near(L.gap, g, 1e-9) && L.s > 0 && L.s <= CONTACT.lunge.maxS, tag);
+      assert.equal(pc.a.delay, L.s); assert.ok(near(pc.b.delay, off.b.delay + L.s) && near(pc.contactAt, off.contactAt + L.s) && near(pc.duration, off.duration + L.s), tag);
+      // starts where the sim had him, and is in his place (carried by the skid) when his clip starts
+      const p0 = placeAt(pc, 0).a, pL = placeAt(pc, L.s).a, d = skidAt(pc, L.s);
+      assert.ok(near(p0.x, sim.x) && near(p0.z, sim.z), tag);
+      assert.ok(near(pL.x, pc.a.x + hx * d, 1e-9) && near(pL.z, pc.a.z + hz * d, 1e-9), tag);
+      // the whole gap is his travel, at one velocity (the steps a gait at lead.mps plants), at the speed he's shown at
+      const v = vel(pc, 0, L.s);
+      for (const [x, z] of v) assert.ok(Math.hypot(x - v[0][0], z - v[0][1]) < 1e-6 && near(Math.hypot(x, z), L.mps, 1e-6), tag);
+      // the gap covered by him, not by the warp: nothing slides him once his clip starts beyond today's pair
+      const late = vel(pc, L.s + CONTACT.warp, L.s + CONTACT.warp + 0.1), base = vel(z0, CONTACT.warp, CONTACT.warp + 0.1);
+      for (let k = 0; k < late.length; k++) assert.ok(Math.hypot(late[k][0] - base[k][0], late[k][1] - base[k][1]) < 1e-6, tag);
+      // and the carrier holds his own run until the clip's (the skid at his speed: his feet as before)
+      const b0 = placeAt(pc, 0).b, bL = placeAt(pc, L.s).b;
+      assert.ok(near(Math.hypot(bL.x - b0.x, bL.z - b0.z), speed * L.s, 1e-9), tag);
+    }
+  }
+  // his own speed into the hit sets the lead; head-on, the carrier running at him closes part of it
+  const sim = { x: b.x + hx * 2, z: b.z + hz * 2 }, slow = pairedContact('tackle', sim, b, { angle: 0, lungeMps: 4 }), fast = pairedContact('tackle', sim, b, { angle: 0, lungeMps: 8 });
+  assert.ok(slow.lead.s > fast.lead.s && near(slow.lead.mps, 4, 1e-9));
+  const run = pairedContact('tackle', sim, b, { angle: 0, speed: 6 });
+  assert.ok(run.lead.s < pairedContact('tackle', sim, b, { angle: 0, speed: 0 }).lead.s && near(run.lead.mps, CONTACT.lunge.mps, 1e-9));
+  // other kinds have none
+  for (const kind of ['truck', 'broken', 'block']) assert.equal(pairedContact(kind, sim, b, { speed: 6 }).lead.s, 0);
 });
 
 test('rest: after a pair, the root goes under his hips and he lies the way the clip left him', () => {

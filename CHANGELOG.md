@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.29.0 (2026-12-06)
+
+The tackler lunges into the hit: a tackle the game fires with the two still apart no longer slides the pair together
+over the start of the hit.
+
+- **`CONTACT.lunge`** (`kits/football/contact.js`): when the tackler (a) is short of his place in the pair, he covers the
+  gap himself before his clip starts: his root runs straight to his place at one world speed (`pc.lead.mps`, the skid
+  included), meeting it as the carrier's skid carries it, and the whole pair waits for him (`pc.a.delay` new,
+  `pc.b.delay`, `contactAt` and `duration` move by `pc.lead.s`). The lead is the intercept at `o.lungeMps` (his own speed;
+  default `mps` 6.5), held under `maxS` 0.35 s; a gap under `minGap` (5 cm) is the pair as before, exactly. Tackles only
+  (`kinds`). The game plays his run at `pc.lead.mps` until `pc.a.delay`, so the gait's feet plant.
+- **Tests**: `tests/football_contact.test.mjs`: gap 0 equals the pair without the lunge; 1 and 2.2 yd gaps (every side,
+  the dive, carrier still or running) are covered by his own travel at one velocity equal to `lead.mps`, he is in his
+  place when his clip starts, and nothing slides him after.
+
 ## 0.28.0 (2026-12-06)
 
 The stiff-arm pushes out to the side: the arm shoots straight out from the shoulder toward the man at his side, not up
