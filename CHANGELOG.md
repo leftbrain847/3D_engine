@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.40.0 (2026-12-07)
+
+- Cloth that moves: `src/cloth.js` (`createClothSim`, `CLOTH`) runs a small Verlet sim over a skinned garment's loose
+  vertices (gravity, per-vertex pins, edge stretch limits, bone capsules sized from the skin, a max-deviation leash)
+  and writes `clothOff`/`clothN`, which the gear shader applies after skinning. About 4 ms a frame for one figure.
+- `src/casual_outfit.js`: a plain blue t-shirt, jeans and sneakers that cover the body without reshaping it, with pins
+  on the shirt's hem and sleeves and the jeans' hems. `fig.stepCloth(dt)` steps it (near level only).
+- The gear material gains a knit and denim weave (`gWv`, `gThr`); cache key `gear-outfit-3`.
+- Close-up lab: Clothes → outfit "casual"; the HUD shows the cloth cost while it plays.
+
 ## 0.39.0 (2026-12-07)
 
 - Every morph slider in the close-up lab moves the figure: the 55 controls that showed "not drawn yet" (age, gender,
