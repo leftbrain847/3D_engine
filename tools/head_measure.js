@@ -68,7 +68,7 @@ export function measureHead(P, set, F = HEAD_FEATURES) {
   const nose = pts(featureVerts(set, F.nose)), mid = nose.filter((q) => Math.abs(q[0]) < 0.003);
   const nasion = by(mid, 1, 1), subn = by(mid.filter((q) => q[2] < by(mid, 2, 1)[2] - 0.004), 1, -1);
   // mouth: the corners are its widest points; stomion between them
-  const mouth = pts(featureVerts(set, F.mouth)), chL = by(mouth, 0, 1), chR = by(mouth, 0, -1), sto = [0, (chL[1] + chR[1]) / 2, (chL[2] + chR[2]) / 2];
+  const mouth = pts(featureVerts(set, F.mouth)), chL = by(mouth, 0, 1), chR = by(mouth, 0, -1), sto = [0, (chL[1] + chR[1]) / 2, (chL[2] + chR[2]) / 2]; // refined below
   // chin: menton is the bottom of the chin in profile. Walk the face's midline outline (the frontmost vertex at each
   // height, from 10 to 100 mm below the mouth and no more than 60 mm behind the subnasale, so the neck and the mouth's inside are out)
   // and take the point furthest down-and-forward, weighting down 2:1, where the chin turns under toward the neck.
@@ -83,12 +83,13 @@ export function measureHead(P, set, F = HEAD_FEATURES) {
   const eL = pts(featureVerts(set, F.eyeL)), eR = pts(featureVerts(set, F.eyeR));
   const exL = by(eL, 0, 1), enL = by(eL, 0, -1), exR = by(eR, 0, -1), enR = by(eR, 0, 1);
   const ear = pts(featureVerts(set, F.ear));
-  // face widths, soft tissue: the widest the face gets in front of the ears, at the cheekbones (between the eye corners'
+  // face widths, soft tissue: the widest the face gets in front of the ears (5 mm clear of the ear's front, so not the ear itself), at the cheekbones (between the eye corners'
   // height and the subnasale) and at the jaw angles (between
   // 12 mm below the mouth and 12 mm above the chin, behind the ear's middle: approximate, it can miss the angle itself)
   const earFront = by(ear, 2, 1)[2], earMid = (earFront + by(ear, 2, -1)[2]) / 2, eyeY = (exL[1] + exR[1]) / 2;
-  const n = P.length / 3, band = (y0, y1, z0) => { let lo = 0, hi = 0; for (let i = 0; i < n; i++) { const y = P[3 * i + 1]; if (y < y0 || y > y1 || P[3 * i + 2] < z0) continue; const x = P[3 * i]; if (x > hi) hi = x; if (x < lo) lo = x; } return hi - lo; };
-  const zy = band(subn[1], eyeY, earFront), go = band(me[1] + 0.012, sto[1] - 0.012, earMid);
+  const n = P.length / 3, band = (y0, y1, z0) => { let lo = [0, 0, 0], hi = [0, 0, 0]; for (let i = 0; i < n; i++) { const y = P[3 * i + 1]; if (y < y0 || y > y1 || P[3 * i + 2] < z0) continue; const q = [P[3 * i], y, P[3 * i + 2]]; if (q[0] > hi[0]) hi = q; if (q[0] < lo[0]) lo = q; } return [hi, lo]; };
+  const [zyL, zyR] = band(subn[1], eyeY, earFront + 0.005), [goL, goR] = band(me[1] + 0.012, sto[1] - 0.012, earMid);
+  const alL = by(nose, 0, 1), alR = by(nose, 0, -1);
   // profile angles on the midline outline (the frontmost vertex each millimetre, from the chin to the nasion)
   const out = new Map(), under = new Map();
   for (let i = 0; i < n0; i++) {
@@ -97,7 +98,11 @@ export function measureHead(P, set, F = HEAD_FEATURES) {
     if (y >= me[1] - 0.002 && y <= nasion[1]) { const k = Math.round(y * 1000); if (!out.has(k) || out.get(k)[2] < z) out.set(k, [x, y, z]); }
   }
   const line = outline(out.values()), top = (y0, y1, dir = 1) => line.filter((q) => q[1] > y0 && q[1] < y1).reduce((m, q) => (m == null || dir * q[2] > dir * m[2] ? q : m), null);
-  const prn = top(subn[1], nasion[1]), ls = top(sto[1], subn[1]), li = top(sto[1] - 0.025, sto[1]);
+  // stomion: where the lips meet on the midline (the deepest point of the outline between the lips), not the corners'
+  // height, which a smile or a frown moves
+  let ls = top(sto[1], subn[1]), li = top(sto[1] - 0.025, sto[1]);
+  const gap = top(li[1] - 1e-4, ls[1] + 1e-4, -1); if (gap) { sto[1] = gap[1]; sto[2] = gap[2]; ls = top(sto[1], subn[1]); li = top(sto[1] - 0.025, sto[1]); }
+  const prn = top(subn[1], nasion[1]);
   // soft pogonion: the chin's most forward point (at least 15 mm under the lower lip); the labiomental fold: the
   // deepest point between them
   const pog = top(me[1] - 1e-4, li[1] - 0.015) || me, sm = top(pog[1], li[1], -1) || pog;
@@ -117,8 +122,8 @@ export function measureHead(P, set, F = HEAD_FEATURES) {
   return {
     ns: mm(nasion[1] - subn[1]), sme: mm(subn[1] - me[1]), ssto: mm(subn[1] - sto[1]),
     enen: mm(enL[0] - enR[0]), exen: mm((d(exL, enL) + d(exR, enR)) / 2), exex: mm(exL[0] - exR[0]),
-    alal: mm(ext(nose, 0)), chch: mm(chL[0] - chR[0]), zyzy: mm(zy), gogo: mm(go), stosl: mm(sto[1] - sm[1]), nla: +nla.toFixed(1), lma: +lma.toFixed(1), ear: mm(ext(ear, 1)), earW: mm(ext(ear, 2)),
-    at: { nasion, subn, sto, me, prn, ls, li, sm, pog, exL, enL, exR, enR, chL, chR, earTop: by(ear, 1, 1), earBottom: by(ear, 1, -1) },
+    alal: mm(alL[0] - alR[0]), chch: mm(chL[0] - chR[0]), zyzy: mm(zyL[0] - zyR[0]), gogo: mm(goL[0] - goR[0]), stosl: mm(sto[1] - sm[1]), nla: +nla.toFixed(1), lma: +lma.toFixed(1), ear: mm(ext(ear, 1)), earW: mm(ext(ear, 2)),
+    at: { nasion, subn, sto, me, prn, ls, li, sm, pog, exL, enL, exR, enR, chL, chR, alL, alR, zyL, zyR, goL, goR, earTop: by(ear, 1, 1), earBottom: by(ear, 1, -1), earFront: by(ear, 2, 1), earBack: by(ear, 2, -1) },
   };
 }
 
