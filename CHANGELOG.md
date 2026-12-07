@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.39.0 (2026-12-07)
+
+- Every morph slider in the close-up lab moves the figure: the 55 controls that showed "not drawn yet" (age, gender,
+  proportions, the torso, arm, hand, leg and foot shapes, bust, the faun, donkey and equine heads, pig snout, elf, cat
+  and floppy ears) now have their targets in an optional second morph set, `body.morphs_full.json/.bin`
+  (`footballKit.morphSets.full`, 1.82 MB .bin + 51 KB .json). The game's `body.morphs.*` is byte-for-byte unchanged.
+- `readFigureAssets` / `loadFigureAssets` take `morphs.extra` (sets packed against the same body), merged by the new
+  `mergeMorphSets` (src/gear.js).
+- `tools/football/players.py` reads every morph control's targets from src/character_controls.js and packs them into
+  the two sets; adds the age, gender, proportions and bust macro composites (world_builder's, male side), the elf-tip
+  synth target, and six CC0 community targets (animal01, ears01) fetched sha256-pinned (credits in kits/football/CREDITS.md).
+
 ## 0.38.0 (2026-12-07)
 
 - Hair from follicles (src/face_render.js `FACE_RENDER.follicles`): shaved and buzz cuts and every face's stubble are

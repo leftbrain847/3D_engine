@@ -265,6 +265,11 @@ for (const p of roster) {
   kicker, official; `POSITION_BODY` maps positions). The body ships a morph set for weight, muscle, height, belly,
   shoulders, neck, upper arms, thighs and waist; bone controls (`b_*`) work as on any body. The gear is built over the
   shaped body, so it fits every build.
+- **Every morph slider (designers)**: `footballKit.morphSets.full` (`body.morphs_full.json/.bin`, about 1.9 MB) holds
+  every other target the character controls name (age, gender, proportions, torso, arms, hands, legs, feet, the animal
+  heads and ears). Pass it as `morphs: { extra: [footballKit.morphSets.full] }` to `loadFigureAssets` /
+  `readFigureAssets` (merged by `mergeMorphSets`, src/gear.js); the close-up lab does. Games need not load it: the
+  game's own `body.morphs.*` is unchanged and `tests/morph_sets.test.mjs` holds it under its budget.
 - **A player's own body**: `bodyOf({ heightIn, weightLb, position })` -> `{ type, spec, scale, bmi }`. The position
   picks the type; height is the figure's overall `scale` (on the type's typical height), weight for that height (BMI)
   moves the build (weight, shoulders, neck, arms, thighs, waist, trunk and limb girth; past `softFrom` the belly). A
@@ -276,8 +281,8 @@ for (const p of roster) {
   draw for the body, one for all the cloth, three or four for the helmet. A full field (22 players and 7 officials)
   with 3 players near, 11 mid and 15 far is about 305k triangles and 140 draws; `tests/football_gear.test.mjs` holds it
   under the phone budget (360k, 150 draws).
-- **Assets**: `tools/football/players.py` rebuilds `kits/football/assets/players/` from MPFB2 data (CC0) in headless
-  Blender; credits and licences in `kits/football/CREDITS.md`.
+- **Assets**: `tools/football/players.py` rebuilds `kits/football/assets/players/` from MPFB2 data (CC0) and six
+  CC0 MakeHuman community targets (sha256-pinned) in headless Blender; credits and licences in `kits/football/CREDITS.md`.
 
 ### Faces
 ```js

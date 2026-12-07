@@ -11,7 +11,7 @@ not motion data) with its weights, hands relaxed, arms reposed down from the A-p
   - a morph set: `morphs` lists targets (MakeHuman's, or composites, optionally masked to some bones' skin) written as dense deltas in the final rest space,
     with each target's joint moves, to <out>.morphs.npz; players.py packs them sparse against the shipped vertices.
 Motion is not built here: the clips are authored in kits/football/motion/ and baked by tools/football/motions.mjs.
-Inputs: MPFB2 data (github makehumancommunity/mpfb2, assets CC0).
+Inputs: MPFB2 data (github makehumancommunity/mpfb2, assets CC0) and a few CC0 community targets (players.py COMMUNITY).
 """
 import sys, os, json, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -177,11 +177,22 @@ MS = spec.get('morphs')
 if MS:
     N = len(H.v); BODY_IDS = np.array(sorted({i for f in faces for i in f}))
     def tfile(name):
-        for ext in ('.target.gz', '.target'):
-            f = os.path.join(spec['mpfb_data'], 'targets', name + ext)
-            if os.path.exists(f): return f
+        for base in [os.path.join(spec['mpfb_data'], 'targets'), *MS.get('dirs', [])]:  # MPFB2's, then community targets
+            for ext in ('.target.gz', '.target'):
+                f = os.path.join(base, name + ext)
+                if os.path.exists(f): return f
         raise FileNotFoundError(name)
+    def synth(name, sy):
+        # elf tips (world_builder build_human.py): each ear's upper rim drawn up and back by `move` (MakeHuman units),
+        # more toward the top, over the vertices the `from` target moves
+        out = np.zeros((N, 3))
+        for sd in 'lr':
+            ids = load_target(tfile(sy['from'].replace('{s}', sd)))[0]; P = H.v_mh[ids]; c = P.mean(0)
+            h = np.clip((P[:, 1] - c[1]) / max(1e-6, P[:, 1].max() - c[1]), 0, 1) ** 2
+            out[ids] += h[:, None] * np.array(sy['move'])
+        return out
     def dense(name):
+        if name in MS.get('synth', {}): return synth(name, MS['synth'][name])
         if name in MS.get('composite', {}):
             out = sum(w * dense(t) for w, t in MS['composite'][name])
             mask = MS.get('masks', {}).get(name)  # {bone: weight}: keep the delta only where those bones move the skin (a face-only blend)

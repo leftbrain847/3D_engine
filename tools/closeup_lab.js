@@ -102,7 +102,8 @@ let composer = null;
 
 // ---------------------------------------------------------------- assets and the subject
 wait.textContent = 'Loading the body and motions…';
-const assets = await loadFigureAssets(footballKit.figures);
+// the game's morph set plus the full one, so every morph slider draws (football_game ships only the first)
+const assets = await loadFigureAssets({ ...footballKit.figures, morphs: { extra: [footballKit.morphSets.full] } });
 const targets = new Set(assets.morphs?.targets || []);
 const motionMeta = await (await fetch(footballKit.motions.meta)).json();
 const table = footballMotionTable(motionMeta);

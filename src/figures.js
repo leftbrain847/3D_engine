@@ -18,7 +18,7 @@ import { readUrl, textureUrl } from './asset_urls.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
 import {
-  GEAR, dequantizeSkinned, readMorphSet, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
+  GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
   weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
 } from './gear.js';
 
@@ -84,6 +84,8 @@ export function loadFigureAssets(o) {
  *   gltf: an already-parsed glTF ({ scene }) instead of reading `body`; parse: async (bytes, { read, base }) => { scene }
  *     (default: src/gltf.js parseGltf; pass three's GLTFLoader.parseAsync if you prefer it),
  *   morphs: { json, bin } paths (default: <body>.morphs.json / .bin beside it) or { set } (a readMorphSet result),
+ *     plus extra: [{ json, bin }, ...] optional sets packed against the same body, merged in (gear.js mergeMorphSets;
+ *     e.g. a kit's morphSets.full, every control's targets for a designer, which a game need not download),
  *   skins: { tone: image }, normal: image, where an image is a THREE.Texture, an ImageBitmap / image / canvas, bytes
  *     (ArrayBuffer, typed array, Blob), a data: URL, or a path read through `read`,
  *   texture: async (url) => THREE.Texture for images given as paths (loadFigureAssets sets TextureLoader's),
@@ -92,11 +94,13 @@ export function loadFigureAssets(o) {
 export async function readFigureAssets(o) {
   const read = o.read || (() => { throw new Error('readFigureAssets needs read (or gltf and morphs.set)'); });
   const body = o.body || '', base = body.replace(/[^/]*$/, ''), stem = body.replace(/^.*\//, '').replace(/\.gltf$/, '');
-  const [gltf, set] = await Promise.all([
+  const readSet = (json, bin) => Promise.all([read(json), read(bin)]).then(([mj, mb]) => readMorphSet(JSON.parse(new TextDecoder().decode(mj)), mb));
+  const [gltf, own, ...extra] = await Promise.all([
     o.gltf || read(body).then((bytes) => (o.parse || parseGltf)(bytes, { read, base })),
-    o.morphs?.set || Promise.all([read(o.morphs?.json || `${base}${stem}.morphs.json`), read(o.morphs?.bin || `${base}${stem}.morphs.bin`)])
-      .then(([mj, mb]) => readMorphSet(JSON.parse(new TextDecoder().decode(mj)), mb)),
+    o.morphs?.set || readSet(o.morphs?.json || `${base}${stem}.morphs.json`, o.morphs?.bin || `${base}${stem}.morphs.bin`),
+    ...(o.morphs?.extra || []).map((e) => e.set || readSet(e.json, e.bin)),
   ]);
+  const set = extra.length ? mergeMorphSets(own, ...extra) : own;
   const meshes = {}; let skeleton = null;
   gltf.scene.traverse((m) => { if (m.isSkinnedMesh) { meshes[m.name] = m; skeleton ||= m.skeleton; } });
   const unitOf = (n) => set.meshes[n] || set.meshes.body || { unit: [1, 1, 1], offset: [0, 0, 0] };
