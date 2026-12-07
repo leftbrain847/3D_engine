@@ -1,11 +1,14 @@
-// The engine holds mechanisms; a kit supplies content. A made-up kit works on a clean core, and src/ names no era.
+// The engine holds mechanisms; a kit supplies content. The engine starts empty, a made-up kit works on it, and src/
+// names no era.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
-  CONTENT, useKit, useDefaultKit, clearContent, VEHICLES, INTERIOR, COLOR_TOKENS, SCHEMAS, makeVehicle, driveTo, stepVehicles, buildInterior,
+  CONTENT, useKit, clearContent, VEHICLES, INTERIOR, COLOR_TOKENS, SCHEMAS, makeVehicle, driveTo, stepVehicles, buildInterior,
   interiorFor, defaultVerbs, newSpec, validate, withDefaults, buildBuilding, fieldsOf,
-} from '../src/core.js';
+} from '../src/index.js';
+import * as core from '../src/core.js';
+import { kit1924 } from '../kits/1924/index.js';
 
 // words of the default (1924) kit that must not appear in the core
 const ERA = /church|diner|\bpews?\b|model ?t\b|horse|1924|1920s|speakeasy|saloon|tenement|fedora|boater|cloche|bowler|oxblood|precinct|newspaper|priest|altar|\bbanks?\b|teller|city_hall|boomtown/i;
@@ -38,7 +41,8 @@ const SPACE = {
   schema: { building: { 'roof.color': { default: 'hull' }, 'interior.kind': { default: 'lab' } } },
 };
 
-test('a clean core has no content, and its own defaults still validate', () => {
+test('the engine starts with no content, and its own defaults still validate', () => {
+  assert.equal(core.useKit, useKit, 'core.js is the same engine as index.js');
   assert.deepEqual(VEHICLES.kinds, {}); assert.deepEqual(INTERIOR.kinds, []); assert.deepEqual(COLOR_TOKENS, {}); assert.deepEqual(CONTENT.kits, []);
   assert.throws(() => makeVehicle({}), /unknown vehicle kind/);
   assert.throws(() => buildInterior('shop', {}, {}, 1), /unknown interior kind/);
@@ -90,17 +94,17 @@ test('buildInterior and defaultVerbs take kinds as options without registering t
   assert.deepEqual(interiorFor({ tags: ['science'] }, { rules: SPACE.interiors.rules }), { kind: 'lab' });
 });
 
-test('useDefaultKit puts the default kit back', () => {
-  clearContent(); useDefaultKit();
+test('the 1924 kit is opt-in: useKit(kit1924) gives its content', () => {
+  clearContent(); useKit(kit1924);
   assert.deepEqual(Object.keys(VEHICLES.kinds), ['car', 'truck', 'cart']);
   assert.equal(withDefaults({ kind: 'building' }).trim, 'cream');
   clearContent();
 });
 
-test('src/ names no era: only src/defaults.js may', () => {
+test('src/ names no era and imports no kit', () => {
   const dir = new URL('../src/', import.meta.url), hits = [];
-  for (const f of readdirSync(dir).filter((n) => n.endsWith('.js') && n !== 'defaults.js')) {
-    readFileSync(new URL(f, dir), 'utf8').split('\n').forEach((line, i) => { const m = line.match(ERA); if (m) hits.push(`${f}:${i + 1}: ${m[0]}`); });
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+    readFileSync(new URL(f, dir), 'utf8').split('\n').forEach((line, i) => { const m = line.match(ERA) || line.match(/from '\.\.\/kits\//); if (m) hits.push(`${f}:${i + 1}: ${m[0]}`); });
   }
   assert.deepEqual(hits, []);
 });

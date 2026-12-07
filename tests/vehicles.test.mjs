@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { useKit } from '../src/content.js';
+import { kit1924 } from '../kits/1924/index.js';
+
+useKit(kit1924); // the engine starts empty; these tests use the 1924 kit's content
 import {
   makeVehicle, driveTo, driveInput, park, stepVehicles, makeTraffic, board, alight, aboard, wheelSpin, steerAngle,
   vehicleBox, boxOverlap, turnRadius, specOf, laneAt, laneProject, VEHICLES,
