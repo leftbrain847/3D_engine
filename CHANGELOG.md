@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.43.0 (2026-12-07)
+
+- Upper lashes (`FACE_RENDER.lashes`): about 100 thin curved cards per eye along the upper lid's edge, found on the
+  shaped head as the skin that touches the eyeball and turns in toward it, moved just past the lid's bulge, spaced
+  by length along the lid. They give the eye the dark upper line a real one has. A `lashes` mesh on the Head bone,
+  near level only, in the hair's colour (× 0.5).
+
 ## 0.42.0 (2026-12-07)
 
 Realism pass, round two (fair head against a second public-domain portrait):
