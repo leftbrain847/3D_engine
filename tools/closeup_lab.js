@@ -20,7 +20,7 @@ import { faceSpec, FACES } from '../src/faces.js';
 import { CHARACTER, CHARACTER_CONTROLS, controlGroups } from '../src/character_controls.js';
 import { clampCharacter, characterDiff, controlValue, randomCharacter } from '../src/character_spec.js';
 import { footballKit, footballOutfit, withUniformDefaults, bodySpec, footballMotionTable, FOOTBALL_ACTION_LABELS } from '../kits/football/index.js';
-import { LAB, parseState, stateQuery, lensFov, frameDistance, supersample, needsRebuild, drawn } from './lab_state.js';
+import { LAB, parseState, stateQuery, lensFov, frameDistance, supersample, needsRebuild, drawn, outlineEdges } from './lab_state.js';
 import { INSPECT, readLegs, scanFlags, nextFlag, leftSide } from './lab_inspect_math.js';
 
 // ---------------------------------------------------------------- settings for this page
@@ -165,7 +165,7 @@ const durationOf = (a) => { const t = table.actions[a]; const clip = t?.clip ?? 
 const span = () => Math.max(0.2, durationOf(I.action));
 const frames = () => Math.max(1, Math.round(span() * INSPECT.fps));
 const frameAt = (T) => Math.round(T * INSPECT.fps) % frames();
-function newMotion(F) { const m = createMotion(lib, F, { facing: false }); m.layers.plant = I.plant; m.layers.lean = I.lean; return m; }
+function newMotion(F) { const m = createMotion(F, lib, { facing: false }); m.layers.plant = I.plant; m.layers.lean = I.lean; return m; }
 /** Motion from the start: the transition's first action for `phase` seconds, then the action. */
 function startMotion() {
   motion?.dispose(); motionTwin?.dispose();
@@ -550,6 +550,29 @@ function syncAll() {
 
 // ---------------------------------------------------------------- the frame loop
 let last = 0, ms = 0;
+
+// "No polygons": project the visible skin's outline edges and measure them in device pixels. Segments past
+// LAB.facets.maxPx are where facets show. Occlusion is ignored, so it errs toward flagging.
+let facetRead = null, facetAt = 0;
+function facets() {
+  const m = fig && ['body', 'body_lod1', 'body_lod2'].map((k) => fig.meshes[k]).find((x) => x && x.visible !== false && x.geometry);
+  if (!m) return null;
+  m.updateWorldMatrix(true, false);
+  const g = m.geometry, n = g.attributes.position.count, pos = new Float32Array(n * 3), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z; }
+  const index = g.index ? g.index.array : Uint32Array.from({ length: n }, (_, i) => i);
+  const W = stageEl.clientWidth * devicePixelRatio, H = stageEl.clientHeight * devicePixelRatio, a = new THREE.Vector3(), b = new THREE.Vector3();
+  const lens = [];
+  for (const [i, j] of outlineEdges(pos, index, camera.position.toArray())) {
+    a.fromArray(pos, 3 * i).project(camera); b.fromArray(pos, 3 * j).project(camera);
+    if (Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(b.x), Math.abs(b.y)) > 1 || a.z > 1 || b.z > 1) continue;
+    lens.push(Math.hypot(((a.x - b.x) * W) / 2, ((a.y - b.y) * H) / 2));
+  }
+  lens.sort((x, y) => x - y);
+  const q = (f) => (lens.length ? lens[Math.min(lens.length - 1, Math.floor(f * lens.length))] : 0);
+  return { edges: lens.length, p90: +q(0.9).toFixed(1), max: +q(1).toFixed(1), over: lens.filter((x) => x > LAB.facets.maxPx).length, limit: LAB.facets.maxPx };
+}
+
 function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   applyRenderer();
@@ -561,6 +584,8 @@ function frame(now) {
   gpuEnd(began); ms = ms * 0.9 + (performance.now() - t0) * 0.1;
   const info = renderer.info.render;
   hud.textContent = `${(info.triangles / 1000).toFixed(0)}k tris · ${info.calls} draws · cpu ${ms.toFixed(1)} ms${gpuMs != null ? ` · gpu ${gpuMs.toFixed(1)} ms` : ''} · ${ssUsed.toFixed(2)}× pixels · build ${buildMs.toFixed(0)} ms · ${LAB.cameras[S.cam].label}, ${S.mm || LAB.cameras[S.cam].mm} mm`;
+  if (now - facetAt > 1000 && fig) { facetAt = now; facetRead = facets(); }
+  if (facetRead) hud.textContent += ` · outline ${facetRead.p90} px p90${facetRead.over ? ` · ${facetRead.over} faceted` : ''}`;
   requestAnimationFrame(frame);
 }
 new ResizeObserver(() => applyRenderer()).observe(stageEl);
@@ -572,6 +597,7 @@ window.__lab = {
   action: (a, from = '') => { I.action = a; I.from = from; I.T = 0; scan(); syncAll(); }, frame: (f) => inspectUI.gotoFrame(f), pause: () => { I.playing = false; syncAll(); },
   xray: (x) => { I.xray = x; applyLook(); syncAll(); }, skeleton: (on) => { I.skel = !!on; applyLook(); syncAll(); }, masks: (m) => { I.masks = m; rebuild(); }, hide: (keys) => { I.hidden = new Set(keys); applyLook(); syncAll(); }, ui: (u) => setUi(u),
   reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer, built: () => built,
+  facets: () => facets(),
   undrawn: () => CONTROLS.filter((c) => !drawn(c, targets)).map((c) => c.id), counts: () => ({ controls: CONTROLS.length, drawn: CONTROLS.filter((c) => drawn(c, targets)).length }),
 };
 wait.textContent = 'Building the figure…';

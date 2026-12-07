@@ -45,6 +45,7 @@ export const LAB = {
   bg: { def: '#3a3d42' },
   exposure: { min: 0.2, max: 3, def: 1 },
   ages: { min: 18, max: 70 },
+  facets: { maxPx: 3 }, // an outline segment longer than this many screen pixels shows as a polygon edge
   maxSs: 3, // the supersampling factor is capped by the device pixel ratio budget below
   maxPixels: 3840 * 2160 * 2, // render target pixels at most (supersampling backs off past this)
 };
@@ -122,3 +123,34 @@ export function drawn(c, targets) {
 /** Which keys need the figure rebuilt (not just the camera, lights or renderer changed). */
 export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'detail'];
 export const needsRebuild = (a, b) => REBUILD_KEYS.some((k) => a[k] !== b[k]);
+
+/**
+ * Outline edges of a mesh seen from `eye`: edges between a triangle facing the eye and one facing away. pos is world
+ * xyz per vertex; vertices at the same spot (UV seams) are welded first, so seams don't count as outline. Returns
+ * [[a, b], ...] vertex indices. The lab projects them: segments longer than LAB.facets.maxPx on screen are where
+ * polygons show ("no polygons" rule: every skin outline reads as a curve).
+ */
+export function outlineEdges(pos, index, eye) {
+  const n = pos.length / 3, weld = new Int32Array(n), seen = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(pos[3 * i] * 1e5)},${Math.round(pos[3 * i + 1] * 1e5)},${Math.round(pos[3 * i + 2] * 1e5)}`;
+    if (!seen.has(k)) seen.set(k, i); weld[i] = seen.get(k);
+  }
+  const facing = (a, b, c) => {
+    const ux = pos[3 * b] - pos[3 * a], uy = pos[3 * b + 1] - pos[3 * a + 1], uz = pos[3 * b + 2] - pos[3 * a + 2];
+    const vx = pos[3 * c] - pos[3 * a], vy = pos[3 * c + 1] - pos[3 * a + 1], vz = pos[3 * c + 2] - pos[3 * a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    return nx * (eye[0] - pos[3 * a]) + ny * (eye[1] - pos[3 * a + 1]) + nz * (eye[2] - pos[3 * a + 2]) > 0;
+  };
+  const edges = new Map(), out = [];
+  for (let t = 0; t < index.length; t += 3) {
+    const f = facing(index[t], index[t + 1], index[t + 2]);
+    for (let e = 0; e < 3; e++) {
+      const a = weld[index[t + e]], b = weld[index[t + (e + 1) % 3]];
+      if (a === b) continue;
+      const k = a < b ? `${a}_${b}` : `${b}_${a}`, prev = edges.get(k);
+      if (prev === undefined) edges.set(k, f); else if (prev !== f) out.push([a, b]);
+    }
+  }
+  return out;
+}
