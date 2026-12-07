@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.37.0 (2026-12-07)
+
+- Fix: the ethnic face blends (face_african / face_asian / face_european) no longer raise or drop the head. The
+  MakeHuman composites kept the macro body-height lift (+88 / -108 / +19 mm at full weight), which the face mask turned
+  into a stretched or squashed neck that sank into the collar. `levelFaceBlends` (src/figures.js, settings in
+  `FIGURES.faceBlends`) subtracts that lift at load and drops the blends' joint moves; the face shape is unchanged.
+
 ## 0.36.0 (2026-12-07)
 
 - **Lip protrusion** (`tools/head_measure.js`): each lip's distance ahead of the subnasale-to-chin line, against Legan

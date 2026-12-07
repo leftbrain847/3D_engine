@@ -46,6 +46,13 @@ export const FIGURES = {
     },
   },
   /** Which region (SKIN_REGIONS) a bone's skin is in: the first pattern its name matches (anything else: torso). */
+  /**
+   * MakeHuman's ethnic face blends are its whole-body ethnic targets cut down to the head (tools/football/players.py
+   * FACE_MASK: these bones' skin weights). The cut kept each body's height change, so at full strength the head rode
+   * up or down on a stretched neck (African +88 mm, Asian -108 mm). levelFaceBlends takes that lift out at load, anchored
+   * at the bottom of the head (`anchor` m up from its lowest full-weight vertex), and zeroes their joint moves.
+   */
+  faceBlends: { targets: ['macro/face-african', 'macro/face-asian', 'macro/face-caucasian'], mask: { Head: 1, Neck1: 0.6, Neck: 0.2 }, anchor: 0.03 },
   skinBones: { head: '^Head$', neck: '^Neck', hands: '(Hand|Finger|Thumb)', arms: '(Arm|Shoulder)$', feet: '(Foot|Toe)', legs: '(UpLeg|Leg)$' },
   /** Bone pairs whose shared skin is a joint (creases, finer skin), and how strongly a 50/50 share counts. */
   skinJoints: [['LeftArm', 'LeftForeArm'], ['RightArm', 'RightForeArm'], ['LeftForeArm', 'LeftHand'], ['RightForeArm', 'RightHand'],
@@ -104,7 +111,42 @@ export async function readFigureAssets(o) {
   }
   let normal = null;
   if (o.textures !== false && o.normal) { normal = await image(o.normal); normal.flipY = false; }
+  levelFaceBlends(set, meshes);
   return prepareSkinRegions(prepareFaceAssets({ gltf, meshes, skeleton, morphs: set, skins, normal, joints: restJoints(Object.values(meshes)[0]), cache: new Map(), materials: new Map() }));
+}
+
+/**
+ * Take the head's lift out of the ethnic face blends (FIGURES.faceBlends): each vertex loses the anchor's move times
+ * the mask weight the build cut it with, so the neck no longer stretches and only the face's shape is left. Meshes
+ * without the masked bones (the eyes) ride the head whole. Changes the morph set in place; returns { target: lift }.
+ */
+export function levelFaceBlends(set, meshes, F = FIGURES.faceBlends) {
+  const body = meshes.body, mb = set.meshes.body, out = {};
+  if (!body || !mb) return out;
+  const maskOf = (mesh) => {
+    const names = mesh.skeleton.bones.map((b) => b.name), si = mesh.geometry.attributes.skinIndex, sw = mesh.geometry.attributes.skinWeight;
+    if (!si || !names.some((n) => n in F.mask)) return null;
+    const w = new Float32Array(si.count), get = ['getX', 'getY', 'getZ', 'getW'];
+    for (let i = 0; i < si.count; i++) { let t = 0; for (let k = 0; k < 4; k++) t += (F.mask[names[si[get[k]](i)]] || 0) * sw[get[k]](i); w[i] = Math.min(1, t); }
+    return w;
+  };
+  const wb = maskOf(body), pos = body.geometry.attributes.position;
+  for (const name of F.targets) {
+    const t = mb.targets.get(name); if (!t) continue;
+    // the lift: the mean move of the lowest full-weight head vertices (the head's base, where it meets the neck)
+    let lo = Infinity; for (let k = 0; k < t.idx.length; k++) if (wb[t.idx[k]] > 0.999) lo = Math.min(lo, pos.getY(t.idx[k]));
+    const T = [0, 0, 0]; let n = 0;
+    for (let k = 0; k < t.idx.length; k++) { const i = t.idx[k]; if (wb[i] > 0.999 && pos.getY(i) < lo + F.anchor) { for (let a = 0; a < 3; a++) T[a] += t.d[3 * k + a]; n++; } }
+    if (!n) continue; for (let a = 0; a < 3; a++) T[a] /= n; T[0] = 0; // keep it on the midline
+    for (const [mn, m] of Object.entries(set.meshes)) {
+      const tt = m.targets.get(name), mesh = meshes[mn]; if (!tt) continue;
+      const w = mesh ? maskOf(mesh) : null;
+      for (let k = 0; k < tt.idx.length; k++) { const wi = w ? w[tt.idx[k]] : 1; for (let a = 0; a < 3; a++) tt.d[3 * k + a] -= wi * T[a]; }
+    }
+    if (set.joints[name]) set.joints[name] = {};
+    out[name] = T;
+  }
+  return out;
 }
 
 const MIME = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', avif: 'image/avif' };
