@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.38.0 (2026-12-07)
+
+- Hair from follicles (src/face_render.js `FACE_RENDER.follicles`): shaved and buzz cuts and every face's stubble are
+  now strands drawn in the skin, one per follicle at real densities (~200/cm^2 scalp, ~100/cm^2 beard). Each strand
+  lies along its growth direction (out from the crown; down and toward the throat on the face). Curl winds them into
+  coils (coily hair mats the scalp), hair length and the stubble slider set their length, and fades shorten them down
+  the sides. Up close each hair is drawn at least a pixel wide with its opacity matched; far off they blend to their
+  average cover. Hair is matte over the skin's sheen and adds to the skin's bump (`skHairH` in figures.js).
+
 ## 0.37.2 (2026-12-07)
 
 - Skin defaults (`FIGURES.skin`) set from J's close-up lab tuning: stronger, finer, sharper pores (pores 0.72, 1950

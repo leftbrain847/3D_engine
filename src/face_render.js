@@ -45,6 +45,20 @@ export const FACE_RENDER = {
   cards: { count: { short: 700, curly: 500, long: 150 }, rise: { straight: [0.6, 0.55], curly: [0.75, 0.45] }, curlLength: [0.006, 0.35], segments: 3, width: 0.008, lengthK: 1.7, minLength: 0.016, longLength: [0.14, 0.24], longSegments: 6, longWidth: 0.018 },
   /** Beard strands: cells per metre (one strand per cell, two grids), strand radius in a cell, lean down per layer. */
   beard: { cells: 1300, radius: 0.5, lean: 3.2, painted: 0.6 },
+  /**
+   * Hair from follicles, drawn in the skin (as the pores are): one strand per cell of two offset grids, rooted at a
+   * jittered point and lying along the growth direction, `cells` per metre (scalp 1000: ~200 hairs/cm^2; beard 700:
+   * ~100/cm^2), strand radius (m), how much of its length shows lying down (`lie`), a soft tint for the hair under the
+   * skin and the roots (`shadow`), bump height (× radius). Up close each hair is drawn (never thinner than a pixel, its
+   * opacity cut to match); far off, the strands blend to their average cover. Paint styles (shaved, buzz) use it on the
+   * scalp, and every face uses it for stubble: beard length runs over `beardLen` (m) with the stubble slider. Curl
+   * (hair_curl) winds a hair into a coil: `coil` [width ×(1 + k·curl), length ×(1 - k·curl)].
+   */
+  follicles: {
+    scalp: { cells: 1000, radius: 0.000035, lie: 0.8, shadow: 0.22, bump: 1.5 },
+    beard: { cells: 700, radius: 0.00005, lie: 0.75, shadow: 0.16, bump: 1.5, beardLen: [0.0003, 0.003], styleStubble: 0.55 },
+    steps: 8, crown: [0, 1.875, -0.01], coil: [10, 0.6],
+  },
   /** Hair highlight (Kajiya-Kay): primary and secondary lobe strength and sharpness. */
   spec: { primary: [0.08, 120], secondary: [0.12, 40], beard: 0.25 },
 };
@@ -72,6 +86,30 @@ float fFbm(vec3 p) { return fN(p) * 0.5 + fN(p * 2.03) * 0.3 + fN(p * 4.1) * 0.2
 // dots: a jittered point per cell, 1 inside radius r (cells of 1)
 float fDots(vec3 p, float r, float odds, float s) { vec3 i = floor(p); vec3 c = vec3(fH(i + s), fH(i + s + 3.1), fH(i + s + 7.7));
   float on = step(1.0 - odds, fH(i + s + 11.3)); return on * (1.0 - smoothstep(r * 0.6, r, length(fract(p) - c))); }
+// hair from follicles (FACE_RENDER.follicles): q rest position (m), n the surface normal, d the growth direction,
+// cells per metre, L strand length (m), R radius (m), pix a pixel's size (m). x: cover (0..1), y: height (share of R)
+vec2 fStrands(vec3 q, vec3 n, vec3 d, float cells, float L, float R, float pix, float s, float curl) {
+  d = d - n * dot(d, n); float dl = length(d); d = dl > 1e-4 ? d / dl : normalize(cross(n, vec3(1.0, 0.0, 0.0)));
+  // a curl winds each hair into a coil: wider and shorter, a ripple along it (coily hair mats the scalp)
+  float Lc = L * cells * (1.0 - ${FACE_RENDER.follicles.coil[1].toFixed(2)} * curl), Rc = R * cells * (1.0 + ${FACE_RENDER.follicles.coil[0].toFixed(1)} * curl), pc = pix * cells, r = max(Rc, pc * 0.6), op = Rc / r;
+  float mean = clamp(4.0 * Rc * (Lc + Rc), 0.0, 1.0);          // two strands a cell, each about 2R by L
+  float far = smoothstep(0.45, 0.9, pc);
+  if (far > 0.999) return vec2(mean, 0.5 * mean);
+  float best = 0.0, hgt = 0.0; vec3 p = q * cells;
+  for (int g = 0; g < 2; g++) {
+    vec3 pg = p + float(g) * vec3(0.5, 0.37, 0.21);
+    for (int k = 0; k < ${FACE_RENDER.follicles.steps}; k++) {
+      float t = float(k) * 0.7; if (t > Lc + 0.71) break;
+      vec3 i = floor(pg - d * t), c = i + vec3(fH(i + s), fH(i + s + 3.1), fH(i + s + 7.7));
+      vec3 rel = pg - c; rel -= n * dot(rel, n);                    // the root on the skin's plane
+      float ln = Lc * (0.55 + 0.45 * fH(i + s + 5.3)), u = clamp(dot(rel, d), 0.0, ln);
+      float w = r * (1.0 - 0.45 * u / max(ln, 1e-3));               // tapering to the tip
+      float cv = (1.0 - smoothstep(w * 0.45, w, length(rel - d * u))) * op * mix(1.0, 0.6 + 0.4 * sin(u / max(Rc, 1e-3) * 2.5 + fH(i + s + 9.1) * 6.283), curl);
+      if (cv > best) { best = cv; hgt = (1.0 - 0.5 * u / max(ln, 1e-3)); }
+    }
+  }
+  return mix(vec2(best, best * hgt), vec2(mean, 0.5 * mean), far);
+}
 `;
 // regions, in rest space: q = rest position. A = angle round the head from the front (0) to the back (pi).
 const REGIONS = (A) => `
@@ -130,6 +168,9 @@ export function faceSkinMaterial(assets, face, make) {
   const hair = lin(face.colors?.hair_color || '#1a1410').lerp(lin(FACES.grey.color), (v.hair_grey || 0) * 0.85);
   const scalpCover = face.choices?.hair === 'shaved' ? 0.32 : st.paint ? (st.rows ? 0.95 : 0.8) : 1;
   const longBeard = (bd.len || 0) > 0;
+  const FS = FACE_RENDER.follicles.scalp, FB = FACE_RENDER.follicles.beard, hairChoice = face.choices?.hair;
+  const folScalp = !!st.paint && !st.waves && !st.rows && hairChoice !== 'none';
+  const stubble = Math.max(v.stubble || 0, bd.stubble ? FB.styleStubble : 0);
   // brows: hair-coloured, lighter and fainter on fair skin (a dark band reads heavy there), stronger on deep skin
   const skinC = lin(face.colors?.skin || '#c68e65'), skinL = skinC.r * 0.3 + skinC.g * 0.55 + skinC.b * 0.15, fair = Math.min(1, Math.max(0, (skinL - 0.05) / 0.45));
   const browC = lin(face.colors?.brow_color || face.colors?.hair_color || '#2a1e16').lerp(skinC, FACE_RENDER.brow.lighten * fair);
@@ -140,7 +181,7 @@ export function faceSkinMaterial(assets, face, make) {
     fHair: { value: hair },
     fHairP: { value: new THREE.Vector4(v.hairline || 0, v.hair_fade || 0, face.choices?.hair === 'none' ? 0 : scalpCover, st.waves ? 1 : st.rows ? 2 : 0) },
     fBeard: { value: new THREE.Vector4(bd.area >= 1 ? 1 : (bd.cheek || 0), bd.chin || bd.area >= 1 ? 1 : 0, bd.lip || bd.area >= 1 ? 1 : 0, bd.jaw || 0) },
-    fBeardP: { value: new THREE.Vector4(v.stubble || 0, v.beard_density ?? 1, longBeard ? 1 : (bd.stubble ? 0.55 : bd.area ? 0.75 : 0), seedOf(face)) },
+    fBeardP: { value: new THREE.Vector4(v.stubble || 0, v.beard_density ?? 1, longBeard ? 1 : (bd.stubble ? 0 : bd.area ? 0.75 : 0), seedOf(face)) },
     fBrow: { value: new THREE.Vector4(v.brow_thick ?? 1, v.brow_arch || 0, v.brow_length ?? 1, browOpacity) },
     fBrowC: { value: browC },
     fWrap: { value: new THREE.Vector3(...FACE_RENDER.wrap) },
@@ -148,8 +189,10 @@ export function faceSkinMaterial(assets, face, make) {
     fAge: { value: new THREE.Vector4(v.under_eye || 0, v.age_spots || 0, v.skin_shine ?? 0.5, v.lips_mix ?? 0.4) },
     fLipC: { value: lin(face.colors?.lips || '#9a5a4a') },
     fShineK: { value: new THREE.Vector2(FACE_RENDER.sheen, FACE_RENDER.cheekRough) },
+    // follicles: scalp strand length (m; 0: the scalp is painted as before), beard strand length (m), stubble amount
+    fFol: { value: new THREE.Vector4(folScalp ? st.len * (v.hair_length ?? 1) : 0, FB.beardLen[0] + (FB.beardLen[1] - FB.beardLen[0]) * stubble, stubble, v.hair_curl || 0) },
   };
-  const prev = m.onBeforeCompile;
+  const prev = m.onBeforeCompile, hasSkin = !!m.userData.skin;
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
     Object.assign(sh.uniforms, U);
@@ -157,11 +200,14 @@ export function faceSkinMaterial(assets, face, make) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fBeard; uniform vec4 fBeardP;
-uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; float fShine; float fCheek;
+uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov;
 ${NOISE}${REGIONS(FACE_RENDER.at)}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   {
-    vec3 q = vRest; float X = abs(q.x); vec3 c;
+    vec3 q = vRest; float X = abs(q.x); vec3 c; float fHairH = 0.0; fHairCov = 0.0;
+    // the skin's plane and a pixel's size, in rest space (for hair from follicles; taken outside any branch)
+    vec3 fNrm = cross(dFdx(vRest), dFdy(vRest)); fNrm = dot(fNrm, fNrm) > 1e-20 ? normalize(fNrm) : vec3(0.0, 0.0, 1.0);
+    float fPix = max(length(dFdx(vRest)), length(dFdy(vRest)));
     // tone over the texture's own light and shade (its colour is dropped); after the skin's sharpening and pores
     float L = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
     // the texture's own painted brows are lifted out (the face draws its own, hair-coloured)
@@ -209,10 +255,17 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
     // facial hair painted on the skin: stubble everywhere a beard grows, the style's parts darker and denser
     vec4 bp = fBeardParts(q); float area = max(max(bp.x * fBeard.x, bp.y * fBeard.y), max(bp.z * fBeard.z, bp.w * fBeard.w));
     float grow = max(max(bp.x, bp.y), max(bp.z, bp.w)) * (1.0 - lp);
-    float fol = fDots(q * 1500.0, 0.42, 0.85, 3.0) ;
-    float stub = grow * fBeardP.x * fBeardP.y * (0.45 + 0.55 * fol);
-    float beard = area * (1.0 - lp) * fBeardP.z * fBeardP.y * smoothstep(0.15, 0.75, fN(q * 700.0) * 0.6 + fol * 0.4 + 0.25);
-    c = mix(c, fHair, clamp(stub * 0.4 + beard * ${FACE_RENDER.beard.painted.toFixed(2)}, 0.0, 0.6));
+    // stubble: a hair from each follicle where a beard grows, lying down and toward the throat
+    float stub = 0.0;
+    if (grow * fFol.z > 0.0) {
+      vec2 bs = fStrands(q, fNrm, vec3(0.0, -1.0, -0.3), ${FB.cells.toFixed(1)}, fFol.y * ${FB.lie.toFixed(3)}, ${FB.radius.toExponential(3)}, fPix, fBeardP.w * 53.0, fFol.w * 0.6);
+      float on = grow * fBeardP.y * smoothstep(0.0, 0.12, fFol.z);
+      stub = on * (${FB.shadow.toFixed(3)} * fFol.z + bs.x); fHairCov = max(fHairCov, on * bs.x);
+      fHairH += on * bs.y * ${(FB.radius * FB.bump).toExponential(3)};
+    }
+    float beard = area * (1.0 - lp) * fBeardP.z * fBeardP.y * smoothstep(0.15, 0.75, fN(q * 700.0) * 0.6 + fDots(q * 1500.0, 0.42, 0.85, 3.0) * 0.4 + 0.25);
+    c = mix(c, fHair, clamp(stub, 0.0, 0.95));
+    c = mix(c, fHair, clamp(beard * ${FACE_RENDER.beard.painted.toFixed(2)}, 0.0, 0.6));
     // the scalp: hair painted above the hairline (soft, with a fade up the sides), waves or rows
     float hy = fHairY(q, fHairP.x); float edge = 0.004 + 0.006 * fN(q * 400.0);
     float scalp = smoothstep(hy - edge * 0.5, hy + edge, q.y);
@@ -224,7 +277,14 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
     float strands = 0.55 + 0.45 * fN(vec3(q.x * 2400.0, q.y * 300.0, q.z * 2400.0));
     if (fHairP.w > 0.5 && fHairP.w < 1.5) { float r = length(q - vec3(0.0, 1.87, 0.0)); strands *= 0.65 + 0.35 * sin(r * 1400.0); }
     if (fHairP.w > 1.5) { float row = abs(fract(q.x * 70.0 + 0.5) - 0.5); float braid = fract(q.z * 260.0 + q.x * 30.0); cover *= smoothstep(0.42, 0.25, row) * (0.75 + 0.25 * braid); }
-    c = mix(c, fHair * (0.75 + 0.35 * strands), clamp(scalp * cover * (0.6 + 0.4 * strands), 0.0, 1.0));
+    if (fFol.x > 0.0) { // shaved and buzz cuts: a hair from each follicle, growing out from the crown, shorter down a fade
+      float lenK = clamp(cover / max(fHairP.z, 1e-3), 0.0, 1.0);
+      vec3 gd = q - vec3(${FACE_RENDER.follicles.crown.map((x) => x.toFixed(4)).join(', ')}); gd.y -= 0.04;
+      vec2 hs = fStrands(q, fNrm, gd, ${FS.cells.toFixed(1)}, fFol.x * ${FS.lie.toFixed(3)} * max(lenK, 0.15), ${FS.radius.toExponential(3)}, fPix, 17.0, fFol.w);
+      c = mix(c, fHair * (0.85 + 0.3 * hs.y), clamp(scalp * (${FS.shadow.toFixed(3)} * (0.4 + 0.6 * lenK) + hs.x), 0.0, 1.0));
+      fHairCov = max(fHairCov, scalp * clamp(hs.x * 1.5 + 0.3 * lenK, 0.0, 1.0));
+      fHairH += scalp * hs.y * ${(FS.radius * FS.bump).toExponential(3)};
+    } else c = mix(c, fHair * (0.75 + 0.35 * strands), clamp(scalp * cover * (0.6 + 0.4 * strands), 0.0, 1.0));
     // brows: a soft band over each eye, thicker inside, arching out, drawn in short hairs
     float bt = (X - 0.011) / (0.042 * fBrow.z);
     float by = ${(FACE_RENDER.at.brow + FACE_RENDER.brow.shift).toFixed(4)} + 0.0045 * fBrow.y * sin(clamp(bt, 0.0, 1.0) * 2.6) - 0.004 * bt * bt;
@@ -236,14 +296,15 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
     // T-zone sheen: forehead, nose and chin
     fShine = ((1.0 - smoothstep(0.01, 0.03, X)) * smoothstep(1.69, 1.72, q.y) * (1.0 - smoothstep(1.745, 1.76, q.y)) + foreZ
       + (1.0 - smoothstep(0.012, 0.03, X)) * (1.0 - smoothstep(1.645, 1.66, q.y)) * step(0.12, q.z)) * head * (1.0 - scalp);
-    diffuseColor.rgb = c;
+    diffuseColor.rgb = c;${hasSkin ? ' skHairH = fHairH;' : ''}
   }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = clamp(roughnessFactor - fShine * (fAge.z - 0.15) * fShineK.x + fCheek * fShineK.y, 0.34, 1.0);`)
+roughnessFactor = clamp(roughnessFactor - fShine * (fAge.z - 0.15) * fShineK.x + fCheek * fShineK.y, 0.34, 1.0);
+roughnessFactor = mix(roughnessFactor, ${FACE_RENDER.roughness.hair.toFixed(2)}, fHairCov); // hair is matte over the skin's sheen`)
       .replace('#include <lights_physical_pars_fragment>', WRAP_LIGHT);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-3`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-4`;
   m.userData.faceUniforms = U;
   return m;
 }
