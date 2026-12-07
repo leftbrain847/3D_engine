@@ -13,12 +13,17 @@ import { measureHead, posedPositions, HEAD_NORMS, normScore } from './head_measu
 
 /** Which sliders set which measurement (the fitter moves only these). */
 export const FIT = {
-  controls: ['nose_length', 'chin_length', 'jaw_drop', 'mouth_up', 'upper_lip_height', 'eye_spacing', 'eye_size', 'nose_width', 'nose_flare', 'mouth_width', 'head_width', 'head_fat', 'cheekbones', 'jaw_width', 'ear_size', 'ear_height_scale', 'ear_depth'],
+  controls: ['nose_length', 'chin_length', 'jaw_drop', 'mouth_up', 'upper_lip_height', 'eye_spacing', 'eye_size', 'nose_width', 'nose_flare', 'mouth_width', 'head_width', 'jaw_width', 'nose_tip', 'chin_prominence', 'underbite', 'mouth_forward', 'mouth_height', 'ear_size', 'ear_height_scale', 'ear_depth'],
   steps: [1, 0.5, 0.25, 0.1, 0.04], limit: 2.2, pull: 0.04, rounds: 5,
-  /** Skull, forehead and how far the ears stand out: no norm here measures them, so a fitted head keeps only this share
-   * of the seed's own values and stays near MakeHuman's average adult (a seed's extremes read as a cone or jug ears up
+  /** Tighter limits where a slider pushed far stops looking human (a chin ledge, a jaw pinched to a point). */
+  limits: { chin_prominence: 0.9, underbite: 0.6, jaw_width: 1.4, mouth_forward: 0.8, nose_tip: 0.8 },
+  /** Skull, forehead, cheeks, brow ridge, lopsidedness, how far the ears stand out, and MakeHuman's whole-face blends
+   * (their proportions are measured here; the rest of them reads as creases and hollows up close): no norm here measures them, so a fitted head keeps only this share
+   * of the seed's own values and stays near MakeHuman's average adult (a seed's extremes read as a cone skull, sunken cheeks or jug ears up
    * close). Controls the fitter also moves (head_width) start from the damped value. */
-  unmeasured: ['head_width', 'head_height', 'head_depth', 'head_back', 'head_round', 'head_square', 'head_oval', 'head_triangle', 'head_inv_triangle', 'head_diamond', 'head_rect', 'forehead_height', 'forehead_slope', 'forehead_bulge', 'temples', 'ear_out', 'ear_angle'],
+  unmeasured: ['head_width', 'head_height', 'head_depth', 'head_back', 'head_round', 'head_square', 'head_oval', 'head_triangle', 'head_inv_triangle', 'head_diamond', 'head_rect', 'forehead_height', 'forehead_slope', 'forehead_bulge', 'temples', 'ear_out', 'ear_angle', 'head_fat',
+    'cheekbones', 'cheek_fullness', 'cheek_hollow', 'cheek_height', 'brow_ridge', 'eye_bags', 'asym_jaw', 'asym_cheek', 'asym_eyes', 'asym_nose', 'asym_mouth', 'asym_ears',
+    'face_african', 'face_european', 'face_asian'],
   keep: 0.3,
 };
 
@@ -30,16 +35,17 @@ export async function fitHead({ norm, seed, profile, age, body = 'skill', choice
   const f = faceSpec(seed, { build: body, ...(profile ? { profile } : {}), ...(age ? { age } : {}) }), b = bodySpec(body);
   const values = { ...(b.values || {}), ...f.values };
   for (const k of FIT.unmeasured) if (k in values) values[k] = +(values[k] * FIT.keep).toFixed(3);
+  for (const [k, lim] of Object.entries(FIT.limits)) if (k in values) values[k] = Math.max(-lim, Math.min(lim, values[k]));
   let spec = clampCharacter({ ...f, values, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices, ...choices } }, CHARACTER_CONTROLS);
   const v0 = { ...spec.values };
   const measure = (s) => {
     const F = makeFigure(assets, { spec: s, face: s }); F.root.updateMatrixWorld(true);
     const m = measureHead(posedPositions(F.meshes.body, F.root), assets.morphs); F.dispose(); assets.cache.clear(); return m;
   };
-  const cost = (s) => { const m = measure(s), sc = normScore(m, N); let c = sc.rms ** 2; for (const k of FIT.controls) c += FIT.pull * ((s.values[k] || 0) - (v0[k] || 0)) ** 2; return { c, m, sc }; };
+  const cost = (s) => { const m = measure(s), sc = normScore(m, N); let c = Object.values(sc.z).reduce((t, z) => t + z * z, 0); for (const k of FIT.controls) c += FIT.pull * ((s.values[k] || 0) - (v0[k] || 0)) ** 2; return { c, m, sc }; };
   let cur = cost(spec); log(`start rms ${cur.sc.rms}`);
   for (let round = 0; round < FIT.rounds; round++) for (const st of FIT.steps) for (const k of FIT.controls) for (const dir of [1, -1]) {
-    const v = (spec.values[k] || 0) + dir * st; if (Math.abs(v) > FIT.limit) continue;
+    const v = (spec.values[k] || 0) + dir * st; if (Math.abs(v) > (FIT.limits[k] ?? FIT.limit)) continue;
     const s2 = { ...spec, values: { ...spec.values, [k]: +v.toFixed(3) } }, c2 = cost(s2);
     if (c2.c < cur.c) { spec = s2; cur = c2; }
   }
