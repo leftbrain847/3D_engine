@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.42.0 (2026-12-07)
+
+Realism pass, round two (fair head against a second public-domain portrait):
+- Buzz cuts on straight or wavy hair show the scalp through again: a coil widens a hair by curl² (was by curl, so a
+  0.35 curl already made each hair 4.5× wide), and dense hair fills from a lower density (`follicles.fill[0]` 0.2).
+- Brows: darker on fair skin (opacity 0.85, lighten 0.05) and drawn with more of the strands' light and shade.
+- Pupils smaller (`eye.pupil` 0.22): portrait light.
+- Hairline: the fringe's single hairs blend to their average once under a pixel (no speckle or sparkle band).
+- `fStrands` takes a gap-fill share (`brow.strands[3]`).
+
 ## 0.41.0 (2026-12-07)
 
 Realism pass against a real reference photo (a public-domain official portrait), one change at a time:
