@@ -179,7 +179,7 @@ test('quality layers on the real body: head macros capped above the neck, strand
   assert.ok(lo < 0.3 && hi > 0.9, `beard density ${lo}..${hi}`);
 });
 
-test('hair from follicles: shaved and buzz cuts and stubble grow strands in the skin, other cuts keep the painted scalp', async () => {
+test('hair from follicles: shaved, buzz and waves cuts and stubble grow strands in the skin, other cuts keep the painted scalp', async () => {
   const THREE = await import('three');
   const { faceSkinMaterial } = await import('../src/face_render.js');
   const { skinMaterial } = await import('../src/figures.js');
@@ -188,10 +188,22 @@ test('hair from follicles: shaved and buzz cuts and stubble grow strands in the 
   assert.equal(fol({ hair: 'buzz' }).x, FACES.hairStyles.buzz.len, 'a buzz grows its own length');
   assert.equal(fol({ hair: 'buzz' }, { hair_length: 2 }).x, FACES.hairStyles.buzz.len * 2, 'hair length scales it');
   assert.ok(fol({ hair: 'shaved' }).x > 0 && fol({ hair: 'shaved' }).x < fol({ hair: 'buzz' }).x);
-  for (const h of ['crew', 'waves', 'cornrows', 'none']) assert.equal(fol({ hair: h }).x, 0, `${h} keeps its own scalp`);
+  assert.equal(fol({ hair: 'waves' }).x, FACES.hairStyles.waves.len, 'waves grow strands too (brushed into ripples)');
+  for (const h of ['crew', 'cornrows', 'none']) assert.equal(fol({ hair: h }).x, 0, `${h} keeps its own scalp`);
   const B = FACE_RENDER.follicles.beard;
   assert.equal(fol({ beard: 'clean' }, { stubble: 0 }).z, 0, 'clean shaven: no stubble');
   assert.ok(fol({ beard: 'clean' }, { stubble: 1 }).y > fol({ beard: 'clean' }, { stubble: 0.2 }).y, 'more stubble, longer hairs');
   assert.equal(fol({ beard: 'stubble' }, { stubble: 0 }).z, B.styleStubble, 'the stubble style grows some');
   assert.ok(Math.abs(fol({ beard: 'clean' }, { stubble: 1 }).y - B.beardLen[1]) < 1e-9);
+});
+
+test('realism pass: skin specular at skin F0, eye ring stays near the iris colour, brows a real height, dense hair fills', async () => {
+  const THREE = await import('three');
+  const { FIGURES, skinMaterial } = await import('../src/figures.js');
+  assert.ok(FIGURES.skin.spec > 0.6 && FIGURES.skin.spec < 0.8, 'F0 about 0.028');
+  assert.equal(skinMaterial(new THREE.Texture(), null).userData.skin.skSpec.value, FIGURES.skin.spec);
+  assert.ok(FACE_RENDER.brow.height >= 0.004, 'a brow band about a centimetre tall at full thickness');
+  assert.ok(FACE_RENDER.eye.ring > 1 && FACE_RENDER.eye.ring < 3);
+  const F = FACE_RENDER.follicles; assert.ok(F.fill[2] <= 1 && F.scalp.clump.length === 3);
+  assert.ok(FACE_RENDER.hairSpecCut > 0 && FACE_RENDER.hairSpecCut <= 1);
 });

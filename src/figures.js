@@ -39,6 +39,8 @@ export const FIGURES = {
    * distance on its own, so far figures cost the same. tools/closeup_lab.html has a slider for each.
    */
   skin: {
+    /** Specular strength: scales F0 (0.04 by default; skin's is ~0.028). farRough: roughness the pores add once they're under a pixel. */
+    spec: 0.7, farRough: 0.16,
     roughness: 0.27, normalScale: 0.41, sharpen: 1.26, texel: 512, pores: 0.72, poreCells: 1950, pits: 0.88, grain: 0.5, depth: 0.00055, poreRough: 0.07,
     regions: {
       head: { pores: 1, size: 1, rough: 0 }, neck: { pores: 0.8, size: 1.1, rough: 0 }, torso: { pores: 0.7, size: 1.25, rough: 0.02 },
@@ -302,6 +304,7 @@ function skinUniforms(S) {
   return {
     skDetail: { value: new THREE.Vector4(S.sharpen, 1 / S.texel, S.pores, S.poreCells) },
     skPore2: { value: new THREE.Vector4(S.poreRough, S.pits, S.grain, S.depth) },
+    skSpec: { value: S.spec ?? 1 }, skSpecK: { value: new THREE.Vector2(S.farRough ?? 0, 0) },
     skShow: { value: S.show ? 1 : 0 }, skPick: { value: S.pick != null ? SKIN_REGIONS.indexOf(S.pick) : -1 },
     skRAmt: { value: R.map((x) => x.pores) }, skRSize: { value: R.map((x) => x.size) }, skRRough: { value: R.map((x) => x.rough) },
   };
@@ -329,15 +332,17 @@ export function skinMaterial(map, normalMap, S = FIGURES.skin) {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 skRegA; attribute vec4 skRegB; varying vec4 vSkA; varying vec4 vSkB; varying vec3 vSkRest;')
       .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvSkRest = transformed; vSkA = skRegA; vSkB = skRegB;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec4 skDetail; uniform vec4 skPore2; uniform float skShow; uniform float skPick; uniform float skRAmt[8]; uniform float skRSize[8]; uniform float skRRough[8];
-varying vec4 vSkA; varying vec4 vSkB; varying vec3 vSkRest; float skPore; float skHairH; float skRough; vec3 skRegCol;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= skSpec; material.specularF90 *= mix(1.0, skSpec, 0.5);')
+      .replace('#include <common>', `#include <common>
+uniform float skSpec; uniform vec2 skSpecK; uniform vec4 skDetail; uniform vec4 skPore2; uniform float skShow; uniform float skPick; uniform float skRAmt[8]; uniform float skRSize[8]; uniform float skRRough[8];
+varying vec4 vSkA; varying vec4 vSkB; varying vec3 vSkRest; float skPore; float skFar; float skHairH; float skRough; vec3 skRegCol;
 float skHash(vec3 p) { p = fract(mod(p, 289.0) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); } // no sin: steady at large coordinates
 float skNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(skHash(i), skHash(i + vec3(1, 0, 0)), f.x), mix(skHash(i + vec3(0, 1, 0)), skHash(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(skHash(i + vec3(0, 0, 1)), skHash(i + vec3(1, 0, 1)), f.x), mix(skHash(i + vec3(0, 1, 1)), skHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-  skHairH = 0.0; // height (m) a layer over the skin adds to the bump (face_render.js: hair from follicles)
+  skHairH = 0.0; skFar = 0.0; // height (m) a layer over the skin adds to the bump (face_render.js: hair from follicles)
   {
     // up close: an unsharp mask at the texture's texel (fades out once a texel is smaller than a pixel)
     vec2 px = vec2(skDetail.y); float near = 1.0 - smoothstep(0.6, 1.6, length(fwidth(vMapUv)) / px.x);
@@ -356,6 +361,7 @@ float skNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
     // by a size that varies across a triangle would tear the pattern apart, as positions are far from the origin.
     vec3 q = vSkRest * skDetail.w; float l = -log2(max(sz, 0.05)), k = floor(l), t = l - k;
     float fade = 1.0 - smoothstep(0.35, 0.8, length(fwidth(q)) * exp2(l));
+    skFar = (1.0 - fade) * amt; // pores under a pixel: their relief widens the highlight instead
     if (fade > 0.0) {
       vec3 q0 = q * exp2(k), q1 = q0 * 2.0;
       float n = mix(skNoise(q0) * 0.65 + skNoise(q0 * 2.7 + 17.0) * 0.35, skNoise(q1) * 0.65 + skNoise(q1 * 2.7 + 17.0) * 0.35, t);
@@ -374,7 +380,7 @@ float skNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
     }
   }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (skShow > 0.5) diffuseColor.rgb = skRegCol;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + skPore2.x * skPore + skRough, 0.0, 1.0);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + skPore2.x * skPore + skRough + skSpecK.x * skFar * skDetail.z, 0.0, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   { // the pores as a bump (screen-space derivatives of the height, in metres; taken outside any branch, as GPUs need)
     vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp); float h = skPore * skDetail.z * skPore2.w + skHairH;
@@ -383,7 +389,7 @@ float skNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
     if (abs(det) > 1e-12 && (skPore2.w > 0.0 || skHairH != 0.0)) normal = normalize(abs(det) * normal - g);
   }`);
   };
-  m.customProgramCacheKey = () => 'figure-skin-3';
+  m.customProgramCacheKey = () => 'figure-skin-4';
   return m;
 }
 

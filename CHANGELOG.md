@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.41.0 (2026-12-07)
+
+Realism pass against a real reference photo (a public-domain official portrait), one change at a time:
+- Skin: specular at skin's F0 (`FIGURES.skin.spec` 0.7 × 0.04 ≈ 0.028), and pores under a pixel widen the highlight
+  (`farRough`), so skin reads satin, not wet. The face's light wrap is warmer (`FACE_RENDER.wrap` [0.5, 0.21, 0.13]).
+- Hair: waves grow from follicles too (brushed ripples on top); dense hair fills the gaps between the strands a pixel
+  searches (`follicles.fill`); curly short hair clumps into lumps that catch the light (`follicles.scalp.clump`); hair
+  takes away the skin's sheen (`hairSpecCut`, both F0 and F90); painted hair is matte.
+- Eyes: the iris's light ring stays near the iris colour (`eye.ring`; it was turning dark brown khaki), brighter sclera,
+  a smaller painted catchlight.
+- Brows: a real height (`brow.height`, ~1 cm at full thickness, was ~3 mm), drawn in follicle strands, matte.
+
 ## 0.40.0 (2026-12-07)
 
 - Cloth that moves: `src/cloth.js` (`createClothSim`, `CLOTH`) runs a small Verlet sim over a skinned garment's loose
