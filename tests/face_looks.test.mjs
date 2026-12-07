@@ -1,0 +1,169 @@
+// Looks a designer sets on a face: skin tone shifts, blush, eye make-up and nails, the eyes' whites and iris size,
+// hair tips and the shell and card hair's shaping (volume, wave, lift, fringe), horns and a tail.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import * as THREE from 'three';
+import { FACES, faceSpec } from '../src/faces.js';
+import { loadFigureAssets, makeFigure, skinMaterial } from '../src/figures.js';
+import { bakeFace, hairMeshes, faceSkinMaterial, eyeMaterial, shiftTone, prepareNails, FACE_RENDER } from '../src/face_render.js';
+import { creatureParts, hornCurve, tailCurve, CREATURE } from '../src/creature_parts.js';
+import { footballKit, bodySpec } from '../kits/football/index.js';
+
+const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+let assetsP = null;
+const realAssets = () => (assetsP ||= loadFigureAssets({ body: footballKit.figures.body, read, textures: false }));
+// OKLab lightness of a linear colour (the same transform shiftTone uses)
+const okL = (c) => { const cb = Math.cbrt; return 0.2104542553 * cb(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b) + 0.793617785 * cb(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b) - 0.0040720468 * cb(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b); };
+const skinU = (face) => faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, choices: {}, values: {}, colors: {}, ...face }, () => skinMaterial(new THREE.Texture(), null)).userData.faceUniforms;
+const face = (values = {}, choices = {}, colors = {}) => { const f = faceSpec(11); return { ...f, values: { ...f.values, ...values }, choices: { ...f.choices, ...choices }, colors: { ...f.colors, ...colors } }; };
+const posOf = (meshes, name) => meshes.find((m) => m.name === name)?.geometry.attributes.position.array;
+
+test('skin tone shifts turn the tone perceptually: a hue turn keeps its lightness, no saturation is grey, lightness scales', () => {
+  const base = '#c68e65', c0 = new THREE.Color(base);
+  assert.equal(shiftTone(base).getHex(), c0.getHex(), 'no shift: the tone as it is');
+  const green = shiftTone(base, 1 / 3);
+  assert.ok(Math.abs(okL(green) - okL(c0)) < 0.02, 'a hue turn keeps the lightness');
+  assert.ok(green.g > green.r, 'a third of a turn from a warm tone is greenish');
+  const grey = shiftTone(base, 0, 0); assert.ok(Math.abs(grey.r - grey.g) < 0.01 && Math.abs(grey.g - grey.b) < 0.01, 'no saturation: grey');
+  assert.ok(okL(shiftTone(base, 0, 1, 1.4)) > okL(c0) + 0.1 && okL(shiftTone(base, 0, 1, 0.5)) < okL(c0) - 0.1);
+  assert.ok(okL(shiftTone(base, 0, 1, 2)) <= FACE_RENDER.tone.maxL + 1e-6, 'lightness capped');
+  for (const c of [shiftTone(base, 0.5, 2.5, 1.8), shiftTone(base, -0.2, 2.5, 0.2)]) for (const x of c.toArray()) assert.ok(x >= 0 && x <= 1, 'in gamut');
+  // the face's tone (the whole body's skin: one material) and the brows' blend follow it
+  const U = skinU({ colors: { skin: base }, values: { skin_hue: 0.25, skin_sat: 1.2, skin_light: 0.9 } });
+  assert.deepEqual(U.fTone.value.toArray(), shiftTone(base, 0.25, 1.2, 0.9).toArray());
+  assert.deepEqual(skinU({ colors: { skin: base } }).fTone.value.toArray(), c0.toArray());
+});
+
+test('blush, eye make-up and nail polish reach the skin layer with their colours; none by default', () => {
+  const none = skinU({});
+  for (const k of ['fBlush', 'fMakeup', 'fNail']) assert.equal(none[k].value.w, 0, `${k} off by default`);
+  const U = skinU({ values: { blush: 0.6, makeup_eyes: 0.8, nails_mix: 1 }, colors: { blush_color: '#ff0000', makeup_color: '#0000ff', nails: '#00ff00' } });
+  assert.equal(U.fBlush.value.w, 0.6); assert.equal(U.fMakeup.value.w, 0.8); assert.equal(U.fNail.value.w, 1);
+  assert.ok(U.fBlush.value.x > 0.99 && U.fBlush.value.y < 0.01, 'blush colour'); assert.ok(U.fMakeup.value.z > 0.99, 'make-up colour'); assert.ok(U.fNail.value.y > 0.99, 'nail colour');
+  // the shader is built and names every layer (it compiles in the lab; here: the pieces are in place)
+  const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, choices: {}, values: {}, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  m.onBeforeCompile(sh, null);
+  for (const s of ['fBlush.w', 'fMakeup.w', 'fNailK', 'attribute vec2 fnail', 'skPore *= 1.0 - fNailK']) assert.ok((sh.vertexShader + sh.fragmentShader).includes(s), s);
+});
+
+test('eyes: iris size and a tint on the whites make their own texture; the defaults keep the old one', () => {
+  const assets = { materials: new Map() };
+  const a = eyeMaterial(assets, '#4a3324'), b = eyeMaterial(assets, '#4a3324', { irisSize: 1 }), c = eyeMaterial(assets, '#4a3324', { sclera: '#ffffff' });
+  assert.equal(a, b); assert.equal(a, c);
+  const big = eyeMaterial(assets, '#4a3324', { irisSize: 1.6 }), pink = eyeMaterial(assets, '#4a3324', { sclera: '#e8b0a0' });
+  assert.notEqual(big, a); assert.notEqual(pink, a); assert.notEqual(big, pink);
+  assert.equal(eyeMaterial(assets, '#4a3324', { irisSize: 1.601 }), big, 'sizes share a texture per step (the cache stays small)');
+  assert.equal(eyeMaterial(assets, '#4a3324', { irisSize: 99 }), eyeMaterial(assets, '#4a3324', { irisSize: FACE_RENDER.eye.irisRange[1] }), 'clamped to the range');
+});
+
+test('nails are found on the real body: five tips a hand, nail skin on the back of each tip only', async () => {
+  const assets = await realAssets(), body = assets.meshes.body, { tips } = prepareNails(body);
+  assert.equal(tips.length, 10);
+  assert.equal(tips.filter((p) => p[0] > 0).length, 5);
+  const f = body.geometry.attributes.fnail.array, P = body.geometry.attributes.position;
+  let nail = 0, far = 0;
+  for (let i = 0; i < P.count; i++) {
+    if (f[2 * i] >= 1 || f[2 * i + 1] < FACE_RENDER.nails.back) continue; nail++;
+    const d = Math.min(...tips.map((t) => Math.hypot(P.getX(i) - t[0], P.getY(i) - t[1], P.getZ(i) - t[2])));
+    if (d > FACE_RENDER.nails.thumbLen * 1.3) far++;
+  }
+  assert.ok(nail >= 40, `${nail} nail vertices`); assert.equal(far, 0, 'every nail vertex is at a finger tip');
+  // each tip has nail skin facing its back, and skin facing the other way (the pad) that is not nail
+  for (const t of tips) {
+    let back = 0, pad = 0;
+    for (let i = 0; i < P.count; i++) if (f[2 * i] < 0.8 && Math.hypot(P.getX(i) - t[0], P.getY(i) - t[1], P.getZ(i) - t[2]) < 0.02) { if (f[2 * i + 1] > 0.5) back++; if (f[2 * i + 1] < -0.3) pad++; }
+    assert.ok(back > 0 && pad > 0, `tip ${t}: ${back} back, ${pad} pad`);
+  }
+  // the head and the body are never nail
+  for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.2) assert.equal(f[2 * i], 9);
+});
+
+test('hair shaping: volume thickens the shell, lift raises the crown, wave ripples the cards, the fringe falls; the defaults change nothing', async () => {
+  const assets = await realAssets(), base = face({ hair_volume: 0, hair_wave: 0, hair_lift: 0, hair_fringe: 1, hair_length: 1 }, { hair: 'textured', beard: 'clean' });
+  const geo = bakeFace(assets, bodySpec('qb'), base).body;
+  const h0 = hairMeshes(geo, base), extent = (m, axis, fn) => { const a = m.geometry.attributes.position.array; let v = fn === 'max' ? -Infinity : Infinity; for (let i = axis; i < a.length; i += 3) v = Math[fn](v, a[i]); return v; };
+  const shell = (ms) => ms.find((m) => m.name === 'hair'), cards = (ms) => ms.find((m) => m.name === 'hair_cards');
+  // leaving the controls out is the same as their defaults
+  const bare = { ...base, values: Object.fromEntries(Object.entries(base.values).filter(([k]) => !['hair_volume', 'hair_wave', 'hair_lift', 'hair_fringe'].includes(k))) };
+  assert.deepEqual(posOf(hairMeshes(geo, bare), 'hair'), posOf(h0, 'hair')); assert.deepEqual(posOf(hairMeshes(geo, bare), 'hair_cards'), posOf(h0, 'hair_cards'));
+  const vol = hairMeshes(geo, face({ ...base.values, hair_volume: 0.05 }, base.choices));
+  assert.ok(extent(shell(vol), 1, 'max') > extent(shell(h0), 1, 'max') + 0.02, 'volume: a thicker shell');
+  assert.ok(shell(vol).geometry.attributes.fl.count > shell(h0).geometry.attributes.fl.count, 'more layers for thicker hair');
+  const thin = hairMeshes(geo, face({ ...base.values, hair_volume: -0.03 }, base.choices));
+  assert.ok(extent(shell(thin), 1, 'max') < extent(shell(h0), 1, 'max'), 'negative volume: flatter');
+  const lift = hairMeshes(geo, face({ ...base.values, hair_lift: 0.06 }, base.choices));
+  assert.ok(extent(shell(lift), 1, 'max') > extent(shell(h0), 1, 'max') + 0.04, 'lift: a higher crown');
+  const wave = hairMeshes(geo, face({ ...base.values, hair_wave: 1 }, base.choices));
+  assert.notDeepEqual(posOf(wave, 'hair_cards'), posOf(h0, 'hair_cards')); assert.ok(shell(wave).material.userData.hairUniforms.fWave.value.x > 0, 'wave bends the streaks');
+  const long = hairMeshes(geo, face({ ...base.values, hair_fringe: 2.5 }, base.choices)), short = hairMeshes(geo, face({ ...base.values, hair_fringe: 0.3 }, base.choices));
+  // cards over the middle of the forehead: the long fringe reaches lower in front of the face
+  const frontLow = (m) => { const a = m.geometry.attributes.position.array; let lo = Infinity; for (let i = 0; i < a.length; i += 3) if (a[i + 2] > 0.06 && Math.abs(a[i]) < 0.03) lo = Math.min(lo, a[i + 1]); return lo; };
+  assert.ok(frontLow(cards(long)) < frontLow(cards(h0)) - 0.03, 'a long fringe falls over the forehead');
+  assert.ok(frontLow(cards(short)) > frontLow(cards(h0)) + 0.01, 'a short fringe stays up');
+  // long hair waves too
+  const lh = face({ ...base.values, hair_wave: 1 }, { hair: 'long' }), lh0 = face({ ...base.values }, { hair: 'long' });
+  const gl = bakeFace(assets, bodySpec('qb'), lh).body;
+  assert.notDeepEqual(hairMeshes(gl, lh).filter((m) => m.name === 'locs')[0].geometry.attributes.position.array, hairMeshes(gl, lh0).filter((m) => m.name === 'locs')[0].geometry.attributes.position.array);
+});
+
+test('hair tips: the tip colour reaches the scalp hair, not the beard', async () => {
+  const assets = await realAssets(), f = face({ hair_tip_mix: 0.7 }, { hair: 'textured', beard: 'full' }, { hair_tip: '#ff0000' });
+  const ms = hairMeshes(bakeFace(assets, bodySpec('qb'), f).body, f);
+  for (const m of ms) {
+    if (m.name === 'lashes') continue; // lashes take no tip colour
+    const T = m.material.userData.hairUniforms.fTip.value;
+    if (m.name === 'beard') assert.equal(T.w, 0); else { assert.equal(T.w, 0.7, m.name); assert.ok(T.x > 0.99 && T.y < 0.01); }
+  }
+  assert.ok(ms.some((m) => m.name === 'beard') && ms.some((m) => m.name === 'hair'));
+});
+
+test('horns: every style is a pair, mirrored, tapered and curved, sized by horn_size; none under a helmet', async () => {
+  const assets = await realAssets(), styles = Object.keys(FACES.hornsStyles).filter((k) => FACES.hornsStyles[k].len);
+  assert.ok(styles.length >= 4);
+  const f0 = face({}, { horns: 'none' }), geo = bakeFace(assets, bodySpec('qb'), f0).body;
+  assert.equal(creatureParts(geo, f0).length, 0);
+  for (const s of styles) {
+    const f = face({ horn_size: 1 }, { horns: s }, { horn_color: '#806040' }), parts = creatureParts(geo, f);
+    assert.equal(parts.length, 2, s); assert.ok(parts.every((p) => p.bone === 'Head'));
+    const [l, r] = parts.map((p) => { p.mesh.geometry.computeBoundingBox(); return p.mesh.geometry.boundingBox; });
+    assert.ok(l.min.x > 0 && r.max.x < 0, `${s}: one each side`);
+    assert.ok(Math.abs(l.max.x + r.min.x) < 0.01 && Math.abs(l.max.y - r.max.y) < 0.01, `${s}: mirrored`);
+    assert.ok(l.max.y > 1.8, `${s}: on the head`);
+    assert.ok(parts[0].mesh.material.color.getHexString() === new THREE.Color('#806040').getHexString(), 'horn colour');
+    // curved: the tip is off the root's starting line; longer with size
+    const c1 = hornCurve(FACES.hornsStyles[s], 1), c2 = hornCurve(FACES.hornsStyles[s], 2), len = (c) => c.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - c[i][0], p[1] - c[i][1], p[2] - c[i][2]), 0);
+    assert.ok(Math.abs(len(c2) / len(c1) - 2) < 0.01, `${s}: size scales the length`);
+    const d0 = c1.at(-1), dir = FACES.hornsStyles[s].dir, dl = Math.hypot(...dir), along = (d0[0] * dir[0] + d0[1] * dir[1] + d0[2] * dir[2]) / dl;
+    assert.ok(Math.hypot(...d0) ** 2 - along ** 2 > 1e-6, `${s}: curved`);
+  }
+  assert.equal(creatureParts(geo, face({}, { horns: 'ram' }), { helmet: true }).length, 0, 'no horns through a helmet');
+});
+
+test('tail: grows from the base of the spine, as long as asked, curling up or under', async () => {
+  const assets = await realAssets(), f0 = face({ tail: 0 }), geo = bakeFace(assets, bodySpec('qb'), f0).body;
+  assert.equal(creatureParts(geo, f0).length, 0);
+  const parts = creatureParts(geo, face({ tail: 0.8, tail_curl: 0.3 }, {}, { tail_color: '#204060' }));
+  assert.equal(parts.length, 1); assert.equal(parts[0].bone, 'Hips'); assert.equal(parts[0].mesh.material.color.getHexString(), new THREE.Color('#204060').getHexString());
+  parts[0].mesh.geometry.computeBoundingBox(); const bb = parts[0].mesh.geometry.boundingBox;
+  assert.ok(bb.max.z < 0 && bb.min.z < -0.3, 'behind the body'); assert.ok(Math.abs(bb.min.x + bb.max.x) < 0.1, 'on the midline');
+  const len = (c) => c.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - c[i][0], p[1] - c[i][1], p[2] - c[i][2]), 0);
+  assert.ok(Math.abs(len(tailCurve(0.8, 0.3)) - 0.8) < 0.02, 'the length asked (m)');
+  assert.ok(tailCurve(0.8, 0.6).at(-1)[1] > tailCurve(0.8, 0).at(-1)[1] + 0.1 && tailCurve(0.8, -0.4).at(-1)[1] < tailCurve(0.8, 0).at(-1)[1] - 0.1, 'curl up and under');
+  assert.ok(CREATURE.tail.min > 0);
+  // a face without tail_curl takes the control's default curl (not straight)
+  const noCurl = face({ tail: 0.8 }); delete noCurl.values.tail_curl;
+  assert.notDeepEqual(creatureParts(geo, noCurl)[0].mesh.geometry.attributes.position.array, creatureParts(geo, face({ tail: 0.8, tail_curl: 0 }))[0].mesh.geometry.attributes.position.array);
+});
+
+test('a figure wears horns and a tail on its Head and Hips bones, at every detail level, and frees them', async () => {
+  const assets = await realAssets(), f = face({ tail: 0.6 }, { horns: 'goat' });
+  const fig = makeFigure(assets, { spec: bodySpec('qb'), face: f });
+  assert.equal(fig.extras.length, 3);
+  assert.deepEqual(fig.extras.map((m) => m.parent?.name).sort(), ['Head', 'Head', 'Hips']);
+  assert.ok(!fig.hair.some((m) => fig.extras.includes(m)), 'not counted as hair');
+  for (const k of [0, 1, 2]) { fig.setLevel(k); assert.ok(fig.extras.every((m) => m.visible), `level ${k}`); }
+  let freed = 0; for (const m of fig.extras) m.geometry.addEventListener('dispose', () => { freed++; });
+  fig.dispose(); assert.equal(freed, 3);
+});

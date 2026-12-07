@@ -117,14 +117,17 @@ export function supersample(asked, w, h, dpr = 1, L = LAB) {
 }
 
 /**
- * The non-morph controls (params, colours, choices) the engine's figure reads today: src/figures.js and the face
- * renderer. Morphs are checked against the loaded morph set and bone shapes always apply. Anything else shows in the
+ * The non-morph controls (params, colours, choices) the engine's figure reads today: src/figures.js, the face
+ * renderer and its horns and tail (src/creature_parts.js). Morphs are checked against the loaded morph set and bone shapes always apply. Anything else shows in the
  * lab as "not drawn on this subject yet": the to-do list for the realism tracks. tests/lab.test.mjs re-derives this
  * list from the engine's source, so it can't drift.
  */
 export const DRAWN = ['hair', 'hair_length', 'hair_curl', 'hair_part', 'hairline', 'hair_fade', 'beard', 'beard_length',
   'beard_density', 'stubble', 'brows', 'brow_thick', 'brow_arch', 'brow_length', 'skin', 'freckles', 'age_spots', 'blemishes',
-  'scars', 'under_eye', 'skin_shine', 'hair_color', 'hair_grey', 'brow_color', 'iris', 'lips', 'lips_mix'];
+  'scars', 'under_eye', 'skin_shine', 'hair_color', 'hair_grey', 'brow_color', 'iris', 'lips', 'lips_mix',
+  'skin_hue', 'skin_sat', 'skin_light', 'blush', 'blush_color', 'makeup_eyes', 'makeup_color', 'nails', 'nails_mix', 'sclera',
+  'iris_size', 'hair_tip', 'hair_tip_mix', 'hair_volume', 'hair_wave', 'hair_lift', 'hair_fringe', 'horns', 'horn_size',
+  'horn_color', 'tail', 'tail_curl', 'tail_color'];
 
 /** Whether the figure draws a control: bones always, morphs when the set has every target, the rest when in DRAWN. */
 export function drawn(c, targets) {

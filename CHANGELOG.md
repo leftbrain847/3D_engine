@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.45.0 (2026-12-07)
+
+- Close-up lab: 23 Design controls that showed "not drawn yet" now change the figure.
+  - Skin hue, saturation and lightness turn `colors.skin` in OKLCh, gamut-mapped (`FACE_RENDER.tone`), across the
+    whole body.
+  - Blush, eye make-up (shadow, liner, wing) and nail polish are drawn in the skin layer. Nails are found on the body
+    mesh: the finger tips furthest along the hand, each tip's back taken from the hand's back and settled onto its flat
+    patch (`FACE_RENDER.blush`, `.makeup`, `.nails`).
+  - Eyes: `iris_size` scales the iris and keeps the pupil's size; `sclera` tints the whites.
+  - Hair shaping applies to shell and card styles: volume (shell thickness), lift (crown height), wave (ripples in the
+    cards and the streaks), fringe (length of the front, falling over the forehead past 1), and hair tip colour along
+    each strand (`FACE_RENDER.hairShape`, `.tips`). Follicle hair is unchanged.
+  - Horns (nubs, goat, antelope, bull, ram; `FACES.hornsStyles`) are tapered, curved, ridged tubes on the Head bone,
+    and none are drawn under a helmet. A tail grows from the Hips, tapering and curling. Both live in
+    src/creature_parts.js (`CREATURE`).
+
 ## 0.44.0 (2026-12-07)
 
 - Expressions (`src/expressions.js`): four morphs on the face (smile, angry, surprise, open) built from soft blobs

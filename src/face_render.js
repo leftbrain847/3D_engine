@@ -2,7 +2,8 @@
 //
 //   prepareFaceAssets(assets)                       // once per body asset (figures.js loadFigureAssets): rest positions
 //   const parts = faceParts(assets, face, { geometry, skinMaterial, helmet })   // makeFigure does this for o.face
-//   parts.skin (material), parts.eyes (material), parts.hair ([meshes in model rest space, for the Head bone]), parts.dispose()
+//   parts.skin (material), parts.eyes (material), parts.hair ([meshes in model rest space, for the Head bone]),
+//   parts.extras ([{ mesh, bone }]: horns and a tail, src/creature_parts.js), parts.dispose()
 //
 // Everything is placed in the body's rest space, measured on the shipped base body (players.py BASE; FACE_RENDER.at),
 // so a shader can say where the lips, brows, beard and hairline are from a vertex's rest position alone: the face
@@ -13,6 +14,7 @@ import * as THREE from 'three';
 import { FACES } from './faces.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
+import { creatureParts } from './creature_parts.js';
 
 export const FACE_RENDER = {
   /** Landmarks of the base body at rest (metres, model space, x left of the figure, y up, z forward). */
@@ -27,8 +29,8 @@ export const FACE_RENDER = {
   /** Locs and long hair: tube count, sides, segments. */
   locs: { count: 64, sides: 6, segments: 9, radius: 0.0052, length: [0.16, 0.3] },
   long: { count: 46, sides: 5, segments: 10, radius: 0.009, length: [0.14, 0.24] },
-  /** Eye texture: iris radius (share of the half texture), pupil, ring (the light ring by the pupil, × the iris colour), sclera centre and edge, lid shadow, catchlight [x, y, r] in iris radii. */
-  eye: { iris: 0.78, pupil: 0.22, ring: 1.9, sclera: ['#e6ddd2', '#b8ada2'], lidShadow: 0.45, catchlight: [-0.3, -0.34, 0.12] },
+  /** Eye texture: iris radius (share of the half texture), pupil, ring (the light ring by the pupil, × the iris colour), sclera centre and edge, lid shadow, catchlight [x, y, r] in iris radii; the iris_size range and step (the texture cache's key) and the largest iris (share of the half texture). */
+  eye: { iris: 0.78, pupil: 0.22, ring: 1.9, sclera: ['#e6ddd2', '#b8ada2'], lidShadow: 0.45, catchlight: [-0.3, -0.34, 0.12], irisRange: [0.5, 2.2, 0.02], irisMax: 1.4 },
   /** Body macros capped above the neck (blended in from `from` to `to`, rest y in metres): a heavy build keeps a strong, not swollen, face. */
   headMacro: { cap: { weight: 0.1, muscle: 0.5 }, from: 1.56, to: 1.63 },
   /** Hairline: the shell starts `shellIn` above the painted edge and rises over `ramp`; painted single hairs reach `fringe` below it; the painted cover softens over `soft` (m). */
@@ -77,6 +79,32 @@ export const FACE_RENDER = {
   },
   /** Hair highlight (Kajiya-Kay): primary and secondary lobe strength and sharpness. */
   spec: { primary: [0.08, 120], secondary: [0.12, 40], beard: 0.25 },
+  /** Skin tone shifts (skin_hue, skin_sat, skin_light) turn the tone in OKLCh (perceptual): lightness never passes `maxL`. */
+  tone: { maxL: 0.95 },
+  /** Blush: the cheek apple's centre [x, y] (m, rest), its radii [across, up], a lift toward the temple, strength at 1, and a powder's matte (+roughness). */
+  blush: { at: [0.043, 1.709], r: [0.027, 0.019], tilt: 0.35, strength: 0.5, matte: 0.06 },
+  /** Eye makeup: shadow over the upper lid (reach above the lash line, m; strength), a liner at the lash line (width m, strength) with a wing past the outer corner, and a satin sheen (−roughness). */
+  makeup: { reach: 0.011, shadow: 0.75, liner: [0.0011, 0.85], wing: 0.006, sheen: 0.12 },
+  /**
+   * Nails: found on the body once per asset (prepareNails): finger tips are the far ends of the finger bones' skin
+   * (geodesic distance from the hand), the nail is the back of each tip: `len` (m from the tip; the thumb's own). The
+   * back of each hand is found from its skin (`hand` bones): the palm's plane, on the side away from the ball of the
+   * thumb (`thumb` bones; it bulges into the palm); a thumb's nail faces away from the other finger tips, turned
+   * `thumbBack` of the way to the hand's back; then each settles on its tip's flattest patch (`settle`: mean-shift
+   * steps and sharpness over the tip's normals). `back`: how squarely the skin must face the back to be nail; the
+   * cuticle's softness; polish roughness.
+   */
+  nails: { bones: '(HandFinger|Thumb)', hand: '(Hand|FingerBase)$', thumb: 'Thumb', len: 0.0145, thumbLen: 0.016, thumbBack: 0.3, settle: [8, 10, 0.3], tipsPerHand: 5, back: 0.3, soft: 0.12, polishRough: 0.16 },
+  /**
+   * Shaping the shell and card hair styles: volume adds to the shell's thickness (never below `minShare` of the style's
+   * own), lift raises the crown (from `crown` y, m), wave ripples the strands (amplitude × the hair's length, `length`
+   * a wavelength in m, long hair's own, the shell's thickness ripple `shell` and its streaks' bend `streak` m), the
+   * fringe scales the front cards (front: rest z, y and x limits) and past 1 lets them fall over the forehead (`fall`:
+   * how far out they drift per metre; `fallDir`: down and a little forward, x following the root's side). Shell layers keep the style's spacing as the hair thickens, up to `maxLayers`.
+   */
+  hairShape: { minShare: 0.3, crown: [1.79, 1.86], wave: { amp: 0.25, maxAmp: 0.008, length: 0.03, longAmp: 0.012, longLength: 0.06, shell: 0.25, streak: 0.003 }, front: { z: 0.05, y: 1.845, x: 0.06 }, fall: 0.12, fallDir: [0.3, -1, 0.45], maxLayers: 22 },
+  /** Hair tips: where along a strand (0 root .. 1 tip) the tip colour starts and is full. */
+  tips: [0.35, 1.0],
 };
 
 /** The rest positions every face layer reads (attribute `frest`), set once per mesh; idempotent. */
@@ -85,11 +113,133 @@ export function prepareFaceAssets(assets) {
   for (const m of Object.values(assets.meshes)) {
     const g = m.geometry, p = g.attributes.position;
     if (!g.attributes.frest) g.setAttribute('frest', new THREE.BufferAttribute(Float32Array.from(p.array), 3));
+    prepareNails(m);
   }
   assets.faceReady = true; return assets;
 }
 
+/**
+ * Where the nails are on a skinned body mesh (FACE_RENDER.nails), as attribute `fnail` (idempotent): x is the distance
+ * from the nearest finger tip over the nail's length (under 1 on the nail; 9 away from any tip), y how much the
+ * surface faces the back of that finger (-1..1). The tips are the far ends of the finger bones' skin, by geodesic
+ * distance from where the fingers meet the hand; the shader cuts the nail from both. -> { tips: [[x, y, z]], backs:
+ * [[x, y, z]] (each nail's facing), thumbs: [bool], settled: [cos of the settle's turn] }, kept on the geometry.
+ */
+export function prepareNails(mesh, N = FACE_RENDER.nails) {
+  const g = mesh.geometry; if (g.userData.nails) return g.userData.nails;
+  const P = g.attributes.frest || g.attributes.position, NR = g.attributes.normal, n = P.count, out = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { out[2 * i] = 9; out[2 * i + 1] = -1; }
+  const tips = [];
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = mesh.skeleton?.bones || [];
+  if (si && sw && g.index && NR && bones.length) {
+    const re = new RegExp(N.bones), finger = bones.map((b) => re.test(b.name)), thumb = bones.map((b) => /Thumb/.test(b.name));
+    // weld by rest position (UV seams split vertices), then each welded vertex's finger weight
+    const key = new Map(), weld = new Int32Array(n);
+    for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) * 1e5)},${Math.round(P.getY(i) * 1e5)},${Math.round(P.getZ(i) * 1e5)}`; if (!key.has(k)) key.set(k, i); weld[i] = key.get(k); }
+    const fw = new Float32Array(n), tw = new Float32Array(n), get = ['getX', 'getY', 'getZ', 'getW'];
+    for (let i = 0; i < n; i++) if (weld[i] === i) for (let k = 0; k < 4; k++) { const b = si[get[k]](i), w = sw[get[k]](i); if (finger[b]) fw[weld[i]] += w; if (thumb[b]) tw[weld[i]] += w; }
+    const isF = (i) => fw[i] > 0.5, adj = new Map(), I = g.index.array;
+    const link = (a, b) => { if (a === b) return; (adj.get(a) || adj.set(a, new Set()).get(a)).add(b); };
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = weld[I[t + e]], b = weld[I[t + (e + 1) % 3]]; link(a, b); link(b, a); }
+    const len = (a, b) => Math.hypot(P.getX(a) - P.getX(b), P.getY(a) - P.getY(b), P.getZ(a) - P.getZ(b));
+    // geodesic distance over the finger skin, from the given sources (Dijkstra; a plain array scan is fast enough here)
+    const geodesic = (src, limit = Infinity) => {
+      const d = new Map(src.map((s) => [s, 0])), open = new Set(src);
+      while (open.size) {
+        let u = -1, du = Infinity; for (const x of open) { const dx = d.get(x); if (dx < du) { du = dx; u = x; } }
+        open.delete(u); if (du > limit) continue;
+        for (const v of adj.get(u) || []) { if (!isF(v)) continue; const nd = du + len(u, v); if (nd < (d.get(v) ?? Infinity)) { d.set(v, nd); open.add(v); } }
+      }
+      return d;
+    };
+    const roots = []; for (const [u, vs] of adj) if (isF(u) && [...vs].some((v) => !isF(v))) roots.push(u);
+    const fromHand = geodesic(roots), near = new Map(); // welded vertex -> { g, tip }
+    const left = new Set(fromHand.keys());
+    for (let k = 0; k < 2 * N.tipsPerHand && left.size; k++) {
+      let u = -1, du = -1; for (const x of left) { const dx = fromHand.get(x); if (dx > du) { du = dx; u = x; } }
+      if (tips.length && du < 0.35 * tips[0].d) break;
+      const tip = { i: u, d: du, thumb: tw[u] > 0.5, p: [P.getX(u), P.getY(u), P.getZ(u)] }; tips.push(tip);
+      const gd = geodesic([u], 0.03);
+      for (const [x, dx] of gd) { left.delete(x); const cur = near.get(x); if (!cur || dx < cur.g) near.set(x, { g: dx, tip }); }
+    }
+    // the back of each hand: the palm's plane (its least-spread axis), away from the ball of the thumb
+    const handRe = new RegExp(N.hand), thumbRe = new RegExp(N.thumb), backOf = {};
+    for (const sd of [1, -1]) {
+      const pick = (re) => { const out = []; for (let i = 0; i < n; i++) if (weld[i] === i && P.getX(i) * sd > 0) { let w = 0; for (let k = 0; k < 4; k++) if (re.test(bones[si[get[k]](i)].name)) w += sw[get[k]](i); if (w > 0.5) out.push(i); } return out; };
+      const hv = pick(handRe), tv = pick(thumbRe); if (hv.length < 4 || !tv.length) continue;
+      const mean = (ix) => ix.reduce((c, i) => [c[0] + P.getX(i) / ix.length, c[1] + P.getY(i) / ix.length, c[2] + P.getZ(i) / ix.length], [0, 0, 0]);
+      const c = mean(hv), tc = mean(tv), C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      for (const i of hv) { const d = [P.getX(i) - c[0], P.getY(i) - c[1], P.getZ(i) - c[2]]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a][b] += d[a] * d[b]; }
+      const nrm = leastAxis(C), side = (tc[0] - c[0]) * nrm[0] + (tc[1] - c[1]) * nrm[1] + (tc[2] - c[2]) * nrm[2];
+      backOf[sd] = nrm.map((x) => (side > 0 ? -x : x));
+    }
+    // each tip's axis (from the finger 15..25 mm back to the tip) and its back (the hand's back, square to the axis)
+    for (const tip of tips) {
+      const c = [0, 0, 0]; let m = 0;
+      for (const [x, o] of near) if (o.tip === tip && o.g > 0.015 && o.g < 0.025) { c[0] += P.getX(x); c[1] += P.getY(x); c[2] += P.getZ(x); m++; }
+      const ax = m ? [tip.p[0] - c[0] / m, tip.p[1] - c[1] / m, tip.p[2] - c[2] / m] : [0, -1, 0], al = Math.hypot(...ax) || 1; ax.forEach((x, k) => { ax[k] = x / al; });
+      let dr = backOf[Math.sign(tip.p[0]) || 1] || [Math.sign(tip.p[0]) || 1, 0, 0];
+      if (tip.thumb) { // the thumb's nail turns away from the fingers it opposes (toward the hand's back by N.thumbBack)
+        const o = tips.filter((t) => !t.thumb && Math.sign(t.p[0]) === Math.sign(tip.p[0])), f = [0, 0, 0];
+        for (const t of o) for (let k = 0; k < 3; k++) f[k] += t.p[k] / o.length;
+        if (o.length) { const aw = [tip.p[0] - f[0], tip.p[1] - f[1], tip.p[2] - f[2]], l = Math.hypot(...aw) || 1; dr = dr.map((x, k) => x * N.thumbBack + (aw[k] / l) * (1 - N.thumbBack)); }
+      }
+      const dd = dr[0] * ax[0] + dr[1] * ax[1] + dr[2] * ax[2];
+      let b = [dr[0] - ax[0] * dd, dr[1] - ax[1] * dd, dr[2] - ax[2] * dd], bl = Math.hypot(...b) || 1; b = b.map((x) => x / bl); const b0 = b;
+      // the nail plate is flat: its normals bunch together, so shift the back to the nearest bunch of the tip's normals
+      // (a little finger's nail rolls outward from the hand's back)
+      const ns = []; for (let i = 0; i < n; i++) { const o = near.get(weld[i]); if (o && o.tip === tip && o.g < (tip.thumb ? N.thumbLen : N.len)) ns.push([NR.getX(i), NR.getY(i), NR.getZ(i)]); }
+      for (let it = 0; it < N.settle[0] && ns.length; it++) {
+        const s = [0, 0, 0]; for (const v of ns) { const w = Math.exp(N.settle[1] * (v[0] * b[0] + v[1] * b[1] + v[2] * b[2] - 1)) * Math.max(0, v[0] * b0[0] + v[1] * b0[1] + v[2] * b0[2]) ** 2; s[0] += v[0] * w; s[1] += v[1] * w; s[2] += v[2] * w; }
+        const sl = Math.hypot(...s); if (sl > 1e-9) b = s.map((x) => x / sl);
+      }
+      tip.shift = b[0] * b0[0] + b[1] * b0[1] + b[2] * b0[2]; tip.back = tip.shift > N.settle[2] ? b : b0; // never far off the hand's back
+    }
+    for (let i = 0; i < n; i++) {
+      const o = near.get(weld[i]); if (!o) continue; const L = o.tip.thumb ? N.thumbLen : N.len;
+      out[2 * i] = Math.min(9, o.g / L); const bk = o.tip.back;
+      out[2 * i + 1] = NR.getX(i) * bk[0] + NR.getY(i) * bk[1] + NR.getZ(i) * bk[2];
+    }
+  }
+  g.setAttribute('fnail', new THREE.BufferAttribute(out, 2));
+  g.userData.nails = { tips: tips.map((t) => t.p), backs: tips.map((t) => t.back), thumbs: tips.map((t) => t.thumb), settled: tips.map((t) => t.shift) };
+  return g.userData.nails;
+}
+
 const lin = (hex) => new THREE.Color(hex);
+/** The unit axis a symmetric 3×3 matrix stretches least along (Jacobi rotations): a point cloud's plane normal from its covariance. */
+function leastAxis(M) {
+  const A = M.map((r) => r.slice()), V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let it = 0; it < 50; it++) {
+    let p = 0, q = 1; for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (Math.abs(A[i][j]) > Math.abs(A[p][q])) { p = i; q = j; }
+    if (Math.abs(A[p][q]) < 1e-15) break;
+    const th = 0.5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(th), s = Math.sin(th);
+    for (let k = 0; k < 3; k++) { const x = A[k][p], y = A[k][q]; A[k][p] = c * x - s * y; A[k][q] = s * x + c * y; }
+    for (let k = 0; k < 3; k++) { const x = A[p][k], y = A[q][k]; A[p][k] = c * x - s * y; A[q][k] = s * x + c * y; }
+    for (let k = 0; k < 3; k++) { const x = V[k][p], y = V[k][q]; V[k][p] = c * x - s * y; V[k][q] = s * x + c * y; }
+  }
+  const k = [0, 1, 2].reduce((b, i) => (A[i][i] < A[b][b] ? i : b), 0), v = [V[0][k], V[1][k], V[2][k]], l = Math.hypot(...v) || 1;
+  return v.map((x) => x / l);
+}
+
+/**
+ * A skin tone turned in OKLCh, a perceptual space (so a hue turn keeps the tone's lightness and a saturation change
+ * keeps its hue): hue in turns (-0.5..0.5), sat and light as factors on chroma and lightness (lightness capped at
+ * FACE_RENDER.tone.maxL). Out-of-gamut results lose chroma, not hue. -> THREE.Color (linear); no change returns the tone.
+ */
+export function shiftTone(hex, hue = 0, sat = 1, light = 1, T = FACE_RENDER.tone) {
+  const c = lin(hex); if (!hue && sat === 1 && light === 1) return c;
+  const cb = Math.cbrt, l = cb(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b), m = cb(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b), s = cb(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
+  const L0 = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, a0 = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, b0 = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  const L = Math.min(T.maxL, Math.max(0, L0 * light)), h = Math.atan2(b0, a0) + hue * 2 * Math.PI;
+  const rgb = (C) => {
+    const A = C * Math.cos(h), B = C * Math.sin(h), l_ = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m_ = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s_ = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+    return [4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_, -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_, -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_];
+  };
+  let C = Math.hypot(a0, b0) * Math.max(0, sat), out = rgb(C);
+  for (let k = 0; k < 30 && out.some((x) => x < 0 || x > 1); k++) { C *= 0.9; out = rgb(C); }
+  return new THREE.Color().setRGB(...out.map((x) => Math.min(1, Math.max(0, x))), THREE.LinearSRGBColorSpace);
+}
 const seedOf = (face) => ((face.seed >>> 0) % 9973) / 9973;
 
 // ---- GLSL shared by skin, hair and beard ----------------------------------------------------------------------------
@@ -181,7 +331,7 @@ const WRAP_LIGHT = (() => {
  * (short cuts, the root of every cut, fades), and brows. make: (map, normalMap) -> material (figures.js skinMaterial).
  */
 export function faceSkinMaterial(assets, face, make) {
-  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null;
+  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, MK = FACE_RENDER;
   const m = make(tex, assets.normal); m.roughness = FACE_RENDER.roughness.skin;
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
   const hair = lin(face.colors?.hair_color || '#1a1410').lerp(lin(FACES.grey.color), (v.hair_grey || 0) * 0.85);
@@ -191,11 +341,11 @@ export function faceSkinMaterial(assets, face, make) {
   const folScalp = !!st.paint && !st.rows && hairChoice !== 'none';
   const stubble = Math.max(v.stubble || 0, bd.stubble ? FB.styleStubble : 0);
   // brows: hair-coloured, lighter and fainter on fair skin (a dark band reads heavy there), stronger on deep skin
-  const skinC = lin(face.colors?.skin || '#c68e65'), skinL = skinC.r * 0.3 + skinC.g * 0.55 + skinC.b * 0.15, fair = Math.min(1, Math.max(0, (skinL - 0.05) / 0.45));
+  const skinC = shiftTone(face.colors?.skin || '#c68e65', v.skin_hue || 0, v.skin_sat ?? 1, v.skin_light ?? 1), skinL = skinC.r * 0.3 + skinC.g * 0.55 + skinC.b * 0.15, fair = Math.min(1, Math.max(0, (skinL - 0.05) / 0.45));
   const browC = lin(face.colors?.brow_color || face.colors?.hair_color || '#2a1e16').lerp(skinC, FACE_RENDER.brow.lighten * fair);
   const browOpacity = FACE_RENDER.brow.opacity[1] + (FACE_RENDER.brow.opacity[0] - FACE_RENDER.brow.opacity[1]) * fair;
   const U = {
-    fTone: { value: lin(face.colors?.skin || '#c68e65') },
+    fTone: { value: skinC.clone() },
     fMeanL: { value: 0.38 },
     fHair: { value: hair },
     fHairP: { value: new THREE.Vector4(v.hairline || 0, v.hair_fade || 0, face.choices?.hair === 'none' ? 0 : scalpCover, st.waves ? 1 : st.rows ? 2 : 0) },
@@ -210,16 +360,21 @@ export function faceSkinMaterial(assets, face, make) {
     fShineK: { value: new THREE.Vector2(FACE_RENDER.sheen, FACE_RENDER.cheekRough) },
     // follicles: scalp strand length (m; 0: the scalp is painted as before), beard strand length (m), stubble amount
     fFol: { value: new THREE.Vector4(folScalp ? st.len * (v.hair_length ?? 1) : 0, FB.beardLen[0] + (FB.beardLen[1] - FB.beardLen[0]) * stubble, stubble, v.hair_curl || 0) },
+    // make-up and nails: colour (linear) and amount
+    fBlush: { value: new THREE.Vector4(...lin(face.colors?.blush_color || '#d0646a').toArray(), v.blush || 0) },
+    fMakeup: { value: new THREE.Vector4(...lin(face.colors?.makeup_color || '#3a2a40').toArray(), v.makeup_eyes || 0) },
+    fNail: { value: new THREE.Vector4(...lin(face.colors?.nails || '#ffffff').toArray(), v.nails_mix || 0) },
   };
   const prev = m.onBeforeCompile, hasSkin = !!m.userData.skin;
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; varying vec3 vRest; attribute float fseam; varying float vSeam;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vSeam = fseam;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; varying vec3 vRest; varying vec2 vNail; varying float vSeam;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fBeard; uniform vec4 fBeardP;
 uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; varying float vSeam;
+uniform vec4 fBlush; uniform vec4 fMakeup; uniform vec4 fNail; varying vec2 vNail; float fMakeRough; float fNailK;
 ${NOISE}${REGIONS(FACE_RENDER.at)}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   {
@@ -275,6 +430,27 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
       vec2 d = vec2(q.x, q.y) - p0; float t = clamp(dot(d, dir), -0.006 - h1 * 0.008, 0.006 + h2 * 0.008);
       float s = (1.0 - smoothstep(0.0004, 0.0011, length(d - dir * t))) * step(0.12, q.z);
       c = mix(c, mix(c * 1.18, vec3(0.78, 0.6, 0.58), 0.35 * (1.0 - dark)) , s * 0.8);
+    }
+    // make-up over the skin (stubble grows through it): pigment tints the skin and partly covers it, keeping its light and shade
+    fMakeRough = 0.0; vec3 shadeC = vec3(mix(1.0, shadeK, ${FACE_RENDER.detailMix.toFixed(2)}));
+    if (fBlush.w > 0.0) { // blush on the apples of the cheeks, lifting toward the temples, a matte powder
+      float bdx = X - ${MK.blush.at[0].toFixed(4)}, bd = length(vec2(bdx / ${MK.blush.r[0].toFixed(4)}, (q.y - ${MK.blush.at[1].toFixed(4)} - ${MK.blush.tilt.toFixed(3)} * bdx) / ${MK.blush.r[1].toFixed(4)}));
+      float bz = (1.0 - smoothstep(0.15, 1.0, bd)) * step(0.08, q.z) * head * fBlush.w * ${MK.blush.strength.toFixed(3)};
+      vec3 bt = c * mix(vec3(1.0), fBlush.rgb / max(max(fBlush.r, max(fBlush.g, fBlush.b)), 0.04), 0.9);
+      c = mix(c, mix(bt, fBlush.rgb * shadeC, 0.35), bz); fMakeRough += bz * ${MK.blush.matte.toFixed(3)};
+    }
+    if (fMakeup.w > 0.0) { // eye make-up: shadow over the upper lid (spreading out past the outer corner), a liner on the lash line with a wing
+      float ox = X - fEye.x, upper = smoothstep(fEye.y - 0.002, fEye.y + 0.0008, q.y);
+      float e = length(vec2(ox * (ox > 0.0 ? 0.5 : 0.62), (q.y - fEye.y) * 1.15)), el = length(vec2(ox * 0.62, (q.y - fEye.y) * 1.15));
+      float sh = smoothstep(0.0081, 0.0089, el) * (1.0 - smoothstep(0.0088, ${(0.0088 + MK.makeup.reach).toFixed(4)}, e)) * upper * step(0.11, q.z);
+      vec3 mt = c * mix(vec3(1.0), fMakeup.rgb / max(max(fMakeup.r, max(fMakeup.g, fMakeup.b)), 0.04), 0.9);
+      c = mix(c, mix(mt, fMakeup.rgb * shadeC, 0.6), sh * fMakeup.w * ${MK.makeup.shadow.toFixed(3)});
+      float lw = ${MK.makeup.liner[0].toExponential(3)}, line = (1.0 - smoothstep(lw * 0.35, lw, abs(el - 0.0091))) * mix(0.35, 1.0, upper) * step(0.13, q.z);
+      vec2 corner = vec2(fEye.x + 0.0089 / 0.62, fEye.y + 0.0006), wd = normalize(vec2(1.0, 0.5)), wp = vec2(X, q.y) - corner;
+      float wt = clamp(dot(wp, wd), 0.0, ${MK.makeup.wing.toFixed(4)}), wk = 1.0 - wt / ${MK.makeup.wing.toFixed(4)};
+      float wing = (1.0 - smoothstep(lw * 0.25 * wk, lw * 0.7 * wk + 1e-5, length(wp - wd * wt))) * step(0.0, dot(wp, wd)) * step(0.11, q.z);
+      c = mix(c, fMakeup.rgb * 0.3 * shadeC, clamp(max(line, wing) * fMakeup.w * ${MK.makeup.liner[1].toFixed(3)}, 0.0, 1.0));
+      fMakeRough -= sh * fMakeup.w * ${MK.makeup.sheen.toFixed(3)};
     }
     // facial hair painted on the skin: stubble everywhere a beard grows, the style's parts darker and denser
     vec4 bp = fBeardParts(q); float area = max(max(bp.x * fBeard.x, bp.y * fBeard.y), max(bp.z * fBeard.z, bp.w * fBeard.w));
@@ -333,10 +509,15 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
     // T-zone sheen: forehead, nose and chin
     fShine = ((1.0 - smoothstep(0.01, 0.03, X)) * smoothstep(1.69, 1.72, q.y) * (1.0 - smoothstep(1.745, 1.76, q.y)) + foreZ
       + (1.0 - smoothstep(0.012, 0.03, X)) * (1.0 - smoothstep(1.645, 1.66, q.y)) * step(0.12, q.z)) * head * (1.0 - scalp);
+    // nails: the back of each finger tip, its cuticle an arc (the sides end sooner than the middle); polish covers it
+    fNailK = (1.0 - smoothstep(1.0 - ${MK.nails.soft.toFixed(3)}, 1.0, vNail.x + 0.25 * (1.0 - clamp(vNail.y, 0.0, 1.0))))
+      * smoothstep(${(MK.nails.back - 0.12).toFixed(3)}, ${(MK.nails.back + 0.12).toFixed(3)}, vNail.y) * fNail.w;
+    c = mix(c, fNail.rgb * mix(1.0, shadeK, 0.3), fNailK);${hasSkin ? '\n    skPore *= 1.0 - fNailK; // polish fills the skin\'s grain' : ''}
     diffuseColor.rgb = c;${hasSkin ? ' skHairH = fHairH;' : ''}
   }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = clamp(roughnessFactor - fShine * (fAge.z - 0.15) * fShineK.x + fCheek * fShineK.y, 0.34, 1.0);
+roughnessFactor = clamp(roughnessFactor - fShine * (fAge.z - 0.15) * fShineK.x + fCheek * fShineK.y + fMakeRough, 0.34, 1.0);
+roughnessFactor = mix(roughnessFactor, ${MK.nails.polishRough.toFixed(3)}, fNailK); // polish is glossy
 roughnessFactor = mix(roughnessFactor, ${FACE_RENDER.roughness.hair.toFixed(2)}, fHairCov); // hair is matte over the skin's sheen
 roughnessFactor = mix(roughnessFactor, 0.5, fMouth); // inside the mouth`)
       .replace('#include <lights_physical_pars_fragment>', WRAP_LIGHT)
@@ -344,31 +525,40 @@ roughnessFactor = mix(roughnessFactor, 0.5, fMouth); // inside the mouth`)
 { float hk = (1.0 - ${FACE_RENDER.hairSpecCut.toFixed(2)} * fHairCov) * (1.0 - 0.85 * fMouth); material.specularColor *= hk; material.specularF90 *= hk; } // coiled hair shades its own sheen; inside the mouth is in shadow`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-6`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-7`;
   m.userData.faceUniforms = U;
   return m;
 }
 
 // ---- eyes -------------------------------------------------------------------------------------------------------------
-/** An eye texture for an iris colour (cached on the assets per colour). */
-export function eyeMaterial(assets, iris = '#4a3324', size = 128) {
-  const key = `eyes4|${iris}`; let m = assets.materials.get(key); if (m) return m;
+/**
+ * An eye texture for an iris colour (cached on the assets per look). o: { sclera: a tint the whites are multiplied by
+ * (white keeps them as they are), irisSize: a factor on the iris's radius (FACE_RENDER.eye.irisRange; the pupil keeps
+ * its size) }.
+ */
+export function eyeMaterial(assets, iris = '#4a3324', o = {}, size = 128) {
+  const E0 = FACE_RENDER.eye, [lo, hi, q] = E0.irisRange, sclera = /^#[0-9a-f]{6}$/i.test(o.sclera || '') ? o.sclera.toLowerCase() : '#ffffff';
+  const irisK = Math.round(Math.min(hi, Math.max(lo, o.irisSize ?? 1)) / q) * q;
+  const key = `eyes4|${iris}|${sclera}|${irisK.toFixed(3)}`; let m = assets.materials.get(key); if (m) return m;
   const can = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(size, size) : (typeof document !== 'undefined' ? document.createElement('canvas') : null);
   let map = null;
   if (can) {
     can.width = can.height = size; const x = can.getContext('2d'), h = size / 2, c = new THREE.Color(iris);
     const E = FACE_RENDER.eye;
     // sclera: warm off-white, greyer toward the edges, shaded under the upper lid
-    const sr = x.createRadialGradient(h, h, h * 0.3, h, h, h * 1.05); sr.addColorStop(0, E.sclera[0]); sr.addColorStop(1, E.sclera[1]);
+    const tint = lin(sclera), tinted = (hex) => lin(hex).multiply(tint).getStyle();
+    const sr = x.createRadialGradient(h, h, h * 0.3, h, h, h * 1.05); sr.addColorStop(0, tinted(E.sclera[0])); sr.addColorStop(1, tinted(E.sclera[1]));
     x.fillStyle = sr; x.fillRect(0, 0, size, size);
     const lid = x.createLinearGradient(0, 0, 0, size); lid.addColorStop(0, `rgba(40,28,22,${E.lidShadow})`); lid.addColorStop(0.42, 'rgba(40,28,22,0)');
     x.fillStyle = lid; x.fillRect(0, 0, size, size);
     const dk = c.clone().multiplyScalar(0.4).getStyle(), lt = c.clone().multiplyScalar(E.ring).lerp(new THREE.Color('#d9c38a'), 0.04).getStyle(); // linear: a small lerp to gold is already a lot
-    const R = h * E.iris, g = x.createRadialGradient(h, h, 0, h, h, R);
-    g.addColorStop(0, '#050505'); g.addColorStop(E.pupil, '#060505'); g.addColorStop(E.pupil + 0.05, lt); g.addColorStop(0.62, c.getStyle()); g.addColorStop(0.88, dk); g.addColorStop(0.95, '#120e0b'); g.addColorStop(1, 'rgba(18,14,11,0)');
+    const R = h * Math.min(E.iris * irisK, E.irisMax), g = x.createRadialGradient(h, h, 0, h, h, R);
+    // the pupil keeps its own size (a share of the natural iris), so a bigger iris shows more colour round it
+    const pu = Math.min(0.85, (E.pupil * E.iris * h) / R), mid = pu + (0.62 - E.pupil) * (1 - pu) / (1 - E.pupil);
+    g.addColorStop(0, '#050505'); g.addColorStop(pu, '#060505'); g.addColorStop(Math.min(mid - 0.01, pu + 0.05), lt); g.addColorStop(mid, c.getStyle()); g.addColorStop(0.88, dk); g.addColorStop(0.95, '#120e0b'); g.addColorStop(1, 'rgba(18,14,11,0)');
     x.fillStyle = g; x.beginPath(); x.arc(h, h, R, 0, Math.PI * 2); x.fill();
     // iris fibres, light and dark
-    for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, r0 = R * (E.pupil + 0.06), r1 = R * (0.8 + 0.12 * ((i * 37) % 7) / 7);
+    for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, r0 = R * (pu + 0.06), r1 = R * (0.8 + 0.12 * ((i * 37) % 7) / 7);
       x.globalAlpha = 0.18; x.strokeStyle = i % 2 ? dk : lt; x.lineWidth = size / 128; x.beginPath(); x.moveTo(h + Math.cos(a) * r0, h + Math.sin(a) * r0); x.lineTo(h + Math.cos(a) * r1, h + Math.sin(a) * r1); x.stroke(); }
     // the upper lid's shadow over the iris, and a catchlight (the key light is up and to one side)
     x.globalAlpha = 1; const ls = x.createLinearGradient(0, h - R, 0, h); ls.addColorStop(0, `rgba(0,0,0,${E.lidShadow})`); ls.addColorStop(1, 'rgba(0,0,0,0)');
@@ -463,6 +653,9 @@ export function hairMaterial(color, o = {}) {
     fKind: { value: new THREE.Vector4(o.curl || 0, o.flow || 0, o.part || 0, o.coarse ?? 1) }, fSeed: { value: o.seed || 0 }, fGrey: { value: o.grey || 0 },
     fLen: { value: o.len || 0.01 }, fMode: { value: M }, fDens: { value: o.density ?? 1 },
     fSpec: { value: new THREE.Vector4(SP.primary[0] * (1 - 0.7 * (o.curl || 0)) * (mode === 'beard' ? SP.beard : 1), SP.primary[1], SP.secondary[0] * (1 - 0.6 * (o.curl || 0)) * (mode === 'beard' ? SP.beard : 1), SP.secondary[1]) },
+    // tips: colour (linear) and how much of it; wave: the strands' ripple (amplitude m, wavelength m) in the shell's streaks
+    fTip: { value: new THREE.Vector4(...new THREE.Color(o.tip || '#ffffff').toArray(), o.tipMix || 0) },
+    fWave: { value: new THREE.Vector2(o.waveAmp || 0, o.waveLength || FACE_RENDER.hairShape.wave.length) },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -475,7 +668,7 @@ vec3 fT = ftan; if (dot(fT, fT) < 1e-6) fT = vec3(frest.x - fKind.z * 0.03, (fre
 vT = normalize(normalMatrix * fT);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; varying float vL; varying float vH; varying float vD; varying vec3 vT; varying vec2 vFuv;
-uniform vec4 fKind; uniform float fSeed; uniform float fGrey; uniform float fLen; uniform float fMode; uniform float fDens; uniform vec4 fSpec;
+uniform vec4 fKind; uniform float fSeed; uniform float fGrey; uniform float fLen; uniform float fMode; uniform float fDens; uniform vec4 fSpec; uniform vec4 fTip; uniform vec2 fWave;
 ${NOISE}
 // one strand per cell of a grid in rest space (leaning down as the shells go out): 0..1 coverage, and its id
 vec2 fStrand(vec3 p, float layer, float dens, float off) {
@@ -493,7 +686,8 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
       // scalp shells: streaks along the flow (from the crown or the part, or back for a slick cut); curls: clumps
       vec3 fromCrown = normalize(vec3(vRest.x - fKind.z * 0.03, (vRest.y - 1.86) * 0.6, vRest.z - mix(0.02, 0.12, fKind.y)));
       vec3 side = normalize(cross(fromCrown, vec3(0.0, 1.0, 0.0)) + 1e-4);
-      float streak = fN(vec3(dot(q, side) * 900.0, dot(q, fromCrown) * 60.0, 0.0)) * 0.65 + fN(vec3(dot(q, side) * 2200.0, dot(q, fromCrown) * 120.0, 3.0)) * 0.35;
+      float across = dot(q, side) + fWave.x * sin(dot(vRest, fromCrown) * 6.2832 / fWave.y + vRest.x * 40.0); // waves bend the streaks
+      float streak = fN(vec3(across * 900.0, dot(q, fromCrown) * 60.0, 0.0)) * 0.65 + fN(vec3(across * 2200.0, dot(q, fromCrown) * 120.0, 3.0)) * 0.35;
       n = mix(streak, fFbm(q * mix(420.0, 260.0, fKind.w)), fKind.x);
       // inner layers nearly solid, the outer ones broken up; thinning where the density falls (the hairline)
       if (n < smoothstep(0.35, 1.0, vL) * 0.75 + (1.0 - vD) * 0.5) discard;
@@ -515,6 +709,9 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
       if (a < 0.3) discard; diffuseColor.a = a; n = fH(vec3(id, cid * 97.0, 5.0));
     }
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.57), fGrey * 0.6);
+    // tips: toward the strand's end (shells: the outer layers; cards: along the card; tubes: along the tube)
+    float along = fMode < 0.5 ? vL : fMode < 1.5 ? 0.0 : fMode < 2.5 ? vFuv.y : vH;
+    diffuseColor.rgb = mix(diffuseColor.rgb, fTip.rgb, fTip.w * smoothstep(${FACE_RENDER.tips[0].toFixed(2)}, ${FACE_RENDER.tips[1].toFixed(2)}, along));
     diffuseColor.rgb *= mix(0.7, 1.05, vL) * (fMode > 0.5 && fMode < 1.5 ? 0.85 + 0.25 * n : 0.8 + 0.4 * n);
   }`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
@@ -532,7 +729,7 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
   }
 #endif`);
   };
-  m.customProgramCacheKey = () => `face-hair-2-${mode}`;
+  m.customProgramCacheKey = () => `face-hair-3-${mode}`;
   m.userData.hairUniforms = U;
   return m;
 }
@@ -540,19 +737,23 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
 /**
  * Strand cards over a scalp: thin ribbons from roots inside the hair shell, lying along the flow and hugging the
  * head (short cuts), or hanging (long hair). They break the shell's outline so hair stops reading as a cap.
- * roots: [{ p, n, h, d (flow, unit), len, w, hang }], o: { segments }. -> BufferGeometry (position, normal, frest, fl
- * (along 0..1), fh (card id 0..1), fd, ftan, fuv).
+ * roots: [{ p, n, h, d (flow, unit), len, w, hang, wave: [amplitude m, wavelength m, phase] (a ripple across the
+ * card's run, growing in from the root), out (drift away from the head per metre of run: a fringe falling clear of the
+ * face) }], o: { segments }. -> BufferGeometry (position, normal, frest, fl (along 0..1), fh (card id 0..1), fd, ftan, fuv).
  */
 export function cardsGeometry(roots, o = {}) {
   const pos = [], nor = [], rest = [], fl = [], fh = [], fd = [], tan = [], uv = [], idx = [];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   roots.forEach((c, ci) => {
-    const S = c.segments || o.segments || 3, base = pos.length / 3, pts = [];
+    const wv = c.wave && c.wave[0] > 0 ? c.wave : null, base = pos.length / 3, pts = [];
+    const S = Math.max(c.segments || o.segments || 3, wv ? Math.min(24, Math.ceil((6 * c.len) / wv[1])) : 0);
+    const across = c.hang ? unit([c.n[2], 0, -c.n[0]]) : unit(cross(c.n, c.d));
     for (let k = 0; k <= S; k++) {
       const t = k / S, s = c.len * t;
       if (c.hang) pts.push([c.p[0] + c.n[0] * c.h + c.d[0] * s * 0.35 + c.n[0] * 0.01 * t, c.p[1] + c.n[1] * c.h - s * (0.25 + 0.75 * t), c.p[2] + c.n[2] * c.h + c.d[2] * s * 0.35 - 0.03 * t * t]);
-      else { const lift = c.h * (c.rise[0] + c.rise[1] * t) - (s * s) / (2 * 0.09); pts.push([c.p[0] + c.d[0] * s + c.n[0] * Math.max(c.h * 0.45, lift), c.p[1] + c.d[1] * s + c.n[1] * Math.max(c.h * 0.45, lift), c.p[2] + c.d[2] * s + c.n[2] * Math.max(c.h * 0.45, lift)]); }
+      else { const lift = Math.max(c.h * 0.45, c.h * (c.rise[0] + c.rise[1] * t) - (s * s) / (2 * 0.09)) + (c.out || 0) * s; pts.push([c.p[0] + c.d[0] * s + c.n[0] * lift, c.p[1] + c.d[1] * s + c.n[1] * lift, c.p[2] + c.d[2] * s + c.n[2] * lift]); }
+      if (wv) { const r = wv[0] * Math.sin((2 * Math.PI * s) / wv[1] + wv[2]) * Math.min(1, (2 * s) / wv[1]); for (let a = 0; a < 3; a++) pts[k][a] += across[a] * r; }
     }
     for (let k = 0; k <= S; k++) {
       const a = pts[Math.max(0, k - 1)], b = pts[Math.min(S, k + 1)], d = unit(sub(b, a)), w = unit(cross(c.n, d)), hw = c.w * (1 - 0.4 * (k / S)) / 2;
@@ -569,9 +770,9 @@ export function cardsGeometry(roots, o = {}) {
   g.setIndex(idx); g.computeBoundingSphere(); return g;
 }
 
-/** A bundle of tubes (locs, long clumps) from roots on the scalp, falling with gravity. -> BufferGeometry. */
+/** A bundle of tubes (locs, long clumps) from roots on the scalp, falling with gravity. -> BufferGeometry (fh: 0 root .. 1 tip). */
 export function tubesGeometry(roots, o) {
-  const S = o.sides, G = o.segments, pos = [], nor = [], idx = [], rest = [], fl = [], tan = [];
+  const S = o.sides, G = o.segments, pos = [], nor = [], idx = [], rest = [], fl = [], along = [], tan = [];
   for (const rt of roots) {
     const { p, n, len, r, sway } = rt; let base = pos.length / 3;
     // a path: out along the normal a little, then down (gravity), swaying
@@ -589,7 +790,7 @@ export function tubesGeometry(roots, o) {
         const a2 = (s / S) * Math.PI * 2, cx = Math.cos(a2), cy = Math.sin(a2) * (o.flat || 1);
         const nn = [s1[0] * cx + s2[0] * cy, s1[1] * cx + s2[1] * cy, s1[2] * cx + s2[2] * cy];
         pos.push(pts[k][0] + nn[0] * rr, pts[k][1] + nn[1] * rr, pts[k][2] + nn[2] * rr); nor.push(...nn);
-        rest.push(pts[k][0] * 1 + s * 0.001, pts[k][1] + k * 0.003, pts[k][2]); fl.push(1); tan.push(d[0], d[1], d[2]);
+        rest.push(pts[k][0] * 1 + s * 0.001, pts[k][1] + k * 0.003, pts[k][2]); fl.push(1); along.push(k / G); tan.push(d[0], d[1], d[2]);
       }
     }
     for (let k = 0; k < G; k++) for (let s = 0; s < S; s++) {
@@ -598,7 +799,7 @@ export function tubesGeometry(roots, o) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('frest', new THREE.Float32BufferAttribute(rest, 3)); g.setAttribute('fl', new THREE.Float32BufferAttribute(fl, 1)); g.setAttribute('fh', new THREE.Float32BufferAttribute(fl, 1));
+  g.setAttribute('frest', new THREE.Float32BufferAttribute(rest, 3)); g.setAttribute('fl', new THREE.Float32BufferAttribute(fl, 1)); g.setAttribute('fh', new THREE.Float32BufferAttribute(along, 1));
   g.setAttribute('fd', new THREE.Float32BufferAttribute(fl, 1)); g.setAttribute('ftan', new THREE.Float32BufferAttribute(tan, 3));
   g.setIndex(idx); g.computeBoundingSphere(); return g;
 }
@@ -624,25 +825,37 @@ export function hairMeshes(geo, face, o = {}) {
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
   const L = o.layers || FACE_RENDER.shells, out = [], rnd = rng(face.seed || 1), A = FACE_RENDER.at;
   const hairCol = new THREE.Color(face.colors?.hair_color || '#1a1410').lerp(new THREE.Color('#3a2e26'), 0.12);
-  const len = (st.len || 0) * (v.hair_length ?? 1);
-  const common = { curl: v.hair_curl || 0, seed: seedOf(face) * 7, grey: v.hair_grey || 0 };
+  const len = (st.len || 0) * (v.hair_length ?? 1), HS = FACE_RENDER.hairShape;
+  // shaping (FACE_RENDER.hairShape): volume (m), crown lift (m), wave (0..1), fringe length (×)
+  const vol = v.hair_volume || 0, lift = v.hair_lift || 0, wave = v.hair_wave || 0, fringe = v.hair_fringe ?? 1;
+  const frontOf = (x, y, z) => smooth(HS.front.z - 0.015, HS.front.z + 0.015, z) * (1 - smooth(HS.front.y - 0.01, HS.front.y + 0.01, y)) * (1 - smooth(HS.front.x - 0.01, HS.front.x + 0.01, Math.abs(x)));
+  const phaseOf = (p) => (p[0] * 977 + p[1] * 613 + p[2] * 731) % (2 * Math.PI); // no extra draws: the layout stays the seed's
+  const common = { curl: v.hair_curl || 0, seed: seedOf(face) * 7, grey: v.hair_grey || 0, tip: face.colors?.hair_tip, tipMix: v.hair_tip_mix || 0 };
   // the hair shell (not under a helmet; painted cuts have none)
   if (!o.helmet && !st.paint && len > 0) {
-    const recede = v.hairline || 0, fade = v.hair_fade || 0, side = st.side ?? 0.5;
-    const reach = (x, y, z) => {
+    const recede = v.hairline || 0, fade = v.hair_fade || 0, side = st.side ?? 0.5, thick = Math.max(len * HS.minShare, len + vol);
+    // the shell's height over the scalp; own: the style's own (no volume, lift or wave: what sets a strand's length)
+    const reach = (x, y, z, own = false) => {
       const e = hairEdgeY(x, z, recede) + FACE_RENDER.hairline.shellIn; if (y < e) return 0;
       const inside = smooth(e, e + FACE_RENDER.hairline.ramp, y), top = smooth(1.775, 1.84, y);
-      const sides = side * (1 - fade * (1 - smooth(e + 0.01, e + 0.07, y)) * 0.9);
-      return len * inside * (top + (1 - top) * sides) * (st.curl ? 0.92 + 0.16 * Math.sin(x * 310 + z * 270 + y * 190) : 1);
+      const sides = side * (1 - fade * (1 - smooth(e + 0.01, e + 0.07, y)) * 0.9), shape = inside * (top + (1 - top) * sides);
+      let r = (own ? len : thick) * shape * (st.curl ? 0.92 + 0.16 * Math.sin(x * 310 + z * 270 + y * 190) : 1);
+      if (own) return r;
+      if (lift) r += lift * inside * smooth(HS.crown[0], HS.crown[1], y);                            // the crown raised or flattened
+      if (fringe < 1) r *= 1 - (1 - fringe) * 0.7 * frontOf(x, y, z);                               // a short fringe thins the front
+      if (wave) r *= 1 + wave * HS.wave.shell * Math.sin((Math.hypot(x, y - HS.crown[1], z) * 2 * Math.PI) / HS.wave.length + x * 40);
+      return Math.max(r, thick * HS.minShare * shape);
     };
-    const opts = { curve: (t) => t };
-    if (st.flat) { opts.clampY = A.crown[1] + len * 0.95; opts.up = (x, y) => smooth(1.79, 1.85, y) * 1.2; }
+    const opts = { curve: (t) => t }, most = thick + Math.max(0, lift);
+    if (st.flat) { opts.clampY = A.crown[1] + most * 0.95; opts.up = (x, y) => smooth(1.79, 1.85, y) * 1.2; }
     if (st.long || st.bun || st.locs) opts.curve = (t) => t;
     // density: thinning over the last few millimetres above the hairline
     opts.dens = (x, y, z) => 0.35 + 0.65 * smooth(hairEdgeY(x, z, recede) - 0.002, hairEdgeY(x, z, recede) + 0.012, y);
-    const g = shellGeometry(geo, reach, L.hair, opts);
+    // thicker hair keeps the style's layer spacing (more layers, up to HS.maxLayers)
+    const layers = Math.min(HS.maxLayers, Math.max(L.hair, Math.round((L.hair * most) / len)));
+    const g = shellGeometry(geo, reach, layers, opts);
     const curly = !!(st.curl || st.twists), part = st.part ? (v.hair_part || 0) : 0;
-    const look = { ...common, curl: curly ? 1 : Math.min(1, (v.hair_curl || 0) * 0.8), flow: st.back ? 1 : 0, part, coarse: st.twists ? 0 : 1, len: len * (st.side ?? 0.5), roughness: st.back ? FACE_RENDER.roughness.slick : FACE_RENDER.roughness.hair };
+    const look = { ...common, curl: curly ? 1 : Math.min(1, (v.hair_curl || 0) * 0.8), flow: st.back ? 1 : 0, part, coarse: st.twists ? 0 : 1, len: thick * (st.side ?? 0.5), roughness: st.back ? FACE_RENDER.roughness.slick : FACE_RENDER.roughness.hair, waveAmp: wave * HS.wave.streak };
     out.push(new THREE.Mesh(g, hairMaterial(hairCol, look))); out[out.length - 1].name = 'hair';
     // strand cards over the shell: they break its outline
     const C = FACE_RENDER.cards, count = curly ? C.count.curly : C.count.short;
@@ -653,8 +866,21 @@ export function hairMeshes(geo, face, o = {}) {
       const dn = d[0] * r.n[0] + d[1] * r.n[1] + d[2] * r.n[2]; d = [d[0] - r.n[0] * dn, d[1] - r.n[1] * dn, d[2] - r.n[2] * dn];
       const tw = (rnd() - 0.5) * (curly ? 0 : 0.5), side = [r.n[1] * d[2] - r.n[2] * d[1], r.n[2] * d[0] - r.n[0] * d[2], r.n[0] * d[1] - r.n[1] * d[0]];
       d = [d[0] + side[0] * tw, d[1] + side[1] * tw, d[2] + side[2] * tw]; const dl = Math.hypot(...d) || 1;
-      const L0 = curly ? C.curlLength[0] + h * C.curlLength[1] : Math.max(C.minLength, h * C.lengthK);
-      return { p: r.p, n: r.n, h, d: d.map((c) => c / dl), len: L0 * (0.7 + 0.6 * rnd()), w: C.width * (curly ? 0.7 : 1) * (0.8 + 0.4 * rnd()), rise: curly ? C.rise.curly : C.rise.straight };
+      // volume and lift puff the hair up (the cards ride on the thicker shell), they don't make the strands longer
+      const hs = reach(x, y, z, true), L0 = curly ? C.curlLength[0] + hs * C.curlLength[1] : Math.max(C.minLength, hs * C.lengthK);
+      const card = { p: r.p, n: r.n, h, d: d.map((c) => c / dl), len: L0 * (0.7 + 0.6 * rnd()), w: C.width * (curly ? 0.7 : 1) * (0.8 + 0.4 * rnd()), rise: curly ? C.rise.curly : C.rise.straight };
+      // the fringe: front cards longer or shorter; past 1 they fall down over the forehead, drifting clear of the face
+      const f = frontOf(x, y, z);
+      if (f > 0 && fringe !== 1) {
+        card.len *= 1 + (fringe - 1) * f; const fall = smooth(1, 2, fringe) * f;
+        if (fall > 0) {
+          const down = [r.n[0] * HS.fallDir[0], HS.fallDir[1], HS.fallDir[2]], dl2 = Math.hypot(...down) || 1;
+          card.d = card.d.map((c, k) => c * (1 - fall) + (down[k] / dl2) * fall); const l3 = Math.hypot(...card.d) || 1; card.d = card.d.map((c) => c / l3);
+          card.out = HS.fall * fall; card.rise = [card.rise[0], 0];
+        }
+      }
+      if (wave > 0 && !curly) card.wave = [Math.min(HS.wave.maxAmp, wave * HS.wave.amp * card.len), HS.wave.length, phaseOf(r.p)];
+      return card;
     });
     // (a flat top keeps its sculpted shape: no cards)
     if (!st.flat) { out.push(new THREE.Mesh(cardsGeometry(roots, { segments: C.segments }), hairMaterial(hairCol, { ...look, mode: 'cards' }))); out[out.length - 1].name = 'hair_cards'; }
@@ -664,7 +890,8 @@ export function hairMeshes(geo, face, o = {}) {
     const C = FACE_RENDER.cards;
     const roots = scalpRoots(geo, face, C.count.long, (x, y, z) => y > hairEdgeY(x, z, 0) + 0.01 && (o.helmet ? y < 1.72 && z < 0.03 : (z < 0.06 || y > 1.83)), rnd);
     const ll = C.longLength[0] + (C.longLength[1] - C.longLength[0]) * (v.hair_length ?? 1) * 0.6;
-    const cards = roots.map((r) => ({ p: r.p, n: r.n, h: o.helmet ? 0.03 : len * 0.8, d: [r.n[0] + (rnd() - 0.5) * 0.3, 0, r.n[2]], len: ll * (0.75 + 0.5 * rnd()) * (r.p[2] > 0.05 ? 0.6 : 1), w: C.longWidth * (0.8 + 0.4 * rnd()), hang: true, segments: C.longSegments }));
+    const cards = roots.map((r) => ({ p: r.p, n: r.n, h: o.helmet ? 0.03 : Math.max(len * HS.minShare, len + vol) * 0.8 + Math.max(0, lift) * smooth(HS.crown[0], HS.crown[1], r.p[1]), d: [r.n[0] + (rnd() - 0.5) * 0.3, 0, r.n[2]], len: ll * (0.75 + 0.5 * rnd()) * (r.p[2] > 0.05 ? 0.6 * fringe : 1), w: C.longWidth * (0.8 + 0.4 * rnd()), hang: true, segments: C.longSegments,
+      wave: wave > 0 ? [Math.min(HS.wave.longAmp, wave * HS.wave.amp * ll), HS.wave.longLength, phaseOf(r.p)] : null }));
     out.push(new THREE.Mesh(cardsGeometry(cards), hairMaterial(hairCol, { ...common, mode: 'cards', flow: 1 }))); out[out.length - 1].name = 'locs';
   }
   // locs: tubes from the back and sides of the scalp (they show under a helmet too)
@@ -679,7 +906,7 @@ export function hairMeshes(geo, face, o = {}) {
   }
   if (st.bun && !o.helmet) {
     const g = new THREE.SphereGeometry(0.035, 12, 10); g.translate(0, 1.84, -0.07);
-    const n = g.attributes.position.count; g.setAttribute('frest', g.attributes.position.clone()); g.setAttribute('fl', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('fh', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1));
+    const n = g.attributes.position.count; g.setAttribute('frest', g.attributes.position.clone()); g.setAttribute('fl', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('fh', new THREE.Float32BufferAttribute(new Float32Array(n).fill(0.7), 1));
     g.setAttribute('fd', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1));
     out.push(new THREE.Mesh(g, hairMaterial(hairCol, { ...common, curl: 0.3, solid: true }))); out[out.length - 1].name = 'bun';
   }
@@ -734,7 +961,7 @@ export function hairMeshes(geo, face, o = {}) {
     // density falls toward the beard's edge, so the skin shows through and the outline is soft
     const dens = (x, y, z) => smooth(0.02, 0.7, beardReach(x, y, z, bd));
     const g = shellGeometry(geo, reach, L.beard, { lift: 0.0004, dens });
-    const m = hairMaterial(hairCol.clone().lerp(new THREE.Color('#6a4c38'), 0.25), { ...common, mode: 'beard', density: 0.55 + 0.45 * (v.beard_density ?? 1), curl: 0.6 + 0.4 * (v.hair_curl || 0), coarse: 1, len: h, roughness: FACE_RENDER.roughness.beard });
+    const m = hairMaterial(hairCol.clone().lerp(new THREE.Color('#6a4c38'), 0.25), { ...common, tipMix: 0, mode: 'beard', density: 0.55 + 0.45 * (v.beard_density ?? 1), curl: 0.6 + 0.4 * (v.hair_curl || 0), coarse: 1, len: h, roughness: FACE_RENDER.roughness.beard });
     out.push(new THREE.Mesh(g, m)); out[out.length - 1].name = 'beard';
   }
   for (const m of out) { m.castShadow = true; m.frustumCulled = false; }
@@ -748,9 +975,13 @@ export function hairMeshes(geo, face, o = {}) {
 export function faceParts(assets, face, o) {
   prepareFaceAssets(assets);
   const skin = faceSkinMaterial(assets, face, o.skinMaterial);
-  const eyes = eyeMaterial(assets, face.colors?.iris || '#4a3324');
+  const eyes = eyeMaterial(assets, face.colors?.iris || '#4a3324', { sclera: face.colors?.sclera, irisSize: face.values?.iris_size ?? 1 });
   const hair = o.geometry ? hairMeshes(o.geometry, face, { helmet: o.helmet }) : [];
-  return { skin, eyes, hair, dispose() { skin.dispose(); for (const h of hair) { h.geometry.dispose(); h.material.dispose(); } } };
+  const extras = o.geometry ? creatureParts(o.geometry, face, { helmet: o.helmet }) : [];
+  const shared = new Set();
+  return { skin, eyes, hair, extras, dispose() {
+    skin.dispose(); for (const h of [...hair, ...extras.map((e) => e.mesh)]) { h.geometry.dispose(); if (!shared.has(h.material)) { shared.add(h.material); h.material.dispose(); } }
+  } };
 }
 
 /**

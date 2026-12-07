@@ -480,6 +480,8 @@ export function makeFigure(assets, o = {}) {
     for (const h of face.hair) { attachToBone(anyMesh, 'Head', h); hairs.push({ mesh: h, upTo: h.name === 'locs' ? 1 : 0 }); }
     if (expr) for (const h of face.hair) if (h.geometry.userData.follow) { followMorphs(h.geometry, h.geometry.userData.follow, expr); h.updateMorphTargets(); }
     if (expr) { const bag = mouthBag(faced.body); attachToBone(anyMesh, 'Head', bag); hairs.push({ mesh: bag, upTo: 0 }); }
+    // horns and a tail show at every detail level (they change the silhouette)
+    for (const e of face.extras || []) { attachToBone(anyMesh, e.bone, e.mesh); hairs.push({ mesh: e.mesh, upTo: Infinity }); }
   }
   // rigid pieces (a helmet): built once per team and detail, hung on their bones
   const pieces = byLevel.map(() => []);
@@ -508,7 +510,7 @@ export function makeFigure(assets, o = {}) {
   let level = -1, cloth = null;
   const clothMesh = outfit?.cloth && gear?.[levels[0]]?.pins ? meshes[`${levels[0]}_gear`] : null;
   const fig = {
-    root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec, ground: -low, face: o.face || null, hair: hairs.map((h) => h.mesh),
+    root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec, ground: -low, face: o.face || null, hair: face ? face.hair : [], extras: face ? (face.extras || []).map((e) => e.mesh) : [],
     get level() { return level; },
     setLevel(k) {
       k = Math.max(0, Math.min(byLevel.length - 1, k)); if (k === level) return;
