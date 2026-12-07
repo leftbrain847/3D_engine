@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.32.0 (2026-12-07)
+
+Skin you can tune on the whole body, live.
+
+- **Pores fixed to the body** (`src/figures.js` skinMaterial): pores are placed on the body's rest shape (cells per
+  metre), not the texture's layout, so they no longer stretch where the texture does (forehead, scalp) and don't slide
+  as the body moves. Sparse pits over a fine grain; depth in metres. They still fade out with distance, so far figures cost the same.
+- **Body regions from the rig**: `prepareSkinRegions` gives every vertex its weights in head, neck, torso, arms, hands,
+  legs, feet and joints (elbows, knees, wrists, knuckles, ankles: where two bones share the skin). `FIGURES.skin.regions`
+  scales pores, pore size and roughness per region; `FIGURES.skinBones` and `skinJoints` say which bones are which.
+- **`setSkin(material, settings)`** changes a skin's settings with no rebuild. The face's T-zone sheen and cheek
+  roughness are uniforms now too (`fShineK`).
+- **Close-up lab: a Skin tab**: a slider for every skin setting, per-region sliders, light-in-the-skin (wrap per colour,
+  sheen), hand, elbow and knee framings, a colour map of the regions (the picked one stays coloured), and Copy as
+  config to paste a tuning back into the engine.
+- Fixed while building it: the pore noise used `sin` hashing, which breaks down at body-space coordinates; it now
+  uses a sine-free hash, and the bump's derivatives are taken outside any branch.
+
 ## 0.31.0 (2026-12-07)
 
 The close-up lab (`tools/closeup_lab.html`): the designer's controls and the motion inspector in one page, with

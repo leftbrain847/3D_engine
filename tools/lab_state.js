@@ -22,6 +22,9 @@ export const LAB = {
     skin: { label: 'Cheek macro', bone: 'head', up: 0.0, side: 0.05, fill: 0.06, mm: 100 },
     profile: { label: 'Profile', bone: 'head', up: 0.04, fill: 0.32, mm: 85, yaw: 90 },
     chest: { label: 'Fabric (chest)', bone: 'spine2', up: 0.0, fill: 0.32, mm: 85 },
+    hand: { label: 'Hand', bone: 'hand', up: -0.05, fill: 0.24, mm: 100, yaw: -60 },
+    elbow: { label: 'Elbow', bone: 'forearm', up: 0.0, fill: 0.4, mm: 100, yaw: 160 },
+    knee: { label: 'Knee', bone: 'leg', up: 0.0, fill: 0.45, mm: 85, yaw: -20 },
   },
   // light rigs: directional lights as [intensity, colour, x, y, z from the subject: x right, y up, z toward camera]
   lights: {

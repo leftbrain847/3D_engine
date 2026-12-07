@@ -147,6 +147,7 @@ export function faceSkinMaterial(assets, face, make) {
     fMarks: { value: new THREE.Vector4(v.freckles || 0, v.blemishes || 0, v.scars || 0, seedOf(face)) },
     fAge: { value: new THREE.Vector4(v.under_eye || 0, v.age_spots || 0, v.skin_shine ?? 0.5, v.lips_mix ?? 0.4) },
     fLipC: { value: lin(face.colors?.lips || '#9a5a4a') },
+    fShineK: { value: new THREE.Vector2(FACE_RENDER.sheen, FACE_RENDER.cheekRough) },
   };
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -156,7 +157,7 @@ export function faceSkinMaterial(assets, face, make) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fBeard; uniform vec4 fBeardP;
-uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; float fShine; float fCheek;
+uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; float fShine; float fCheek;
 ${NOISE}${REGIONS(FACE_RENDER.at)}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   {
@@ -238,11 +239,11 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
     diffuseColor.rgb = c;
   }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = clamp(roughnessFactor - fShine * (fAge.z - 0.15) * ${FACE_RENDER.sheen.toFixed(2)} + fCheek * ${FACE_RENDER.cheekRough.toFixed(2)}, 0.34, 1.0);`)
+roughnessFactor = clamp(roughnessFactor - fShine * (fAge.z - 0.15) * fShineK.x + fCheek * fShineK.y, 0.34, 1.0);`)
       .replace('#include <lights_physical_pars_fragment>', WRAP_LIGHT);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-2`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-3`;
   m.userData.faceUniforms = U;
   return m;
 }
