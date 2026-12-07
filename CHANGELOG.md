@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.0 (2026-12-07)
+
+- **Lip protrusion** (`tools/head_measure.js`): each lip's distance ahead of the subnasale-to-chin line, against Legan
+  and Burstone's 3 ± 1 and 2 ± 1 mm (white adults, so NAW norms only). NAW's upper lip was 10.9 mm ahead (+8 SD), the
+  overbite; refitted with the lip fullness sliders.
+- **Nose shape damped** (`tools/head_fit.mjs`): bridge, middle and base width, straight profile, depth, tip width,
+  fullness, forward, hump and curve join the unmeasured list (they pinched AA's bridge).
+- Heads: NAW 0.30, AA 0.25, KE 0.12 SD overall.
 ## 0.35.0 (2026-12-07)
 
 Every landmark audited against the morph targets made for that feature (mouth corners, eye corners, nostril width,
