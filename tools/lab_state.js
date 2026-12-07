@@ -45,7 +45,8 @@ export const LAB = {
   },
   bodies: ['skill', 'back', 'qb', 'big', 'lineman', 'kicker', 'official'],
   /** Heads fitted to published face norms by tools/head_fit.mjs (designs/heads/<id>.json), offered under Looks. */
-  heads: { dir: '../designs/heads/', list: [
+  // loading a head always lands on the face framing (from a drag or another framing alike)
+  heads: { dir: '../designs/heads/', view: { cam: 'face', mm: 0, orbit: 20, tilt: 0, zoom: 1 }, list: [
     { id: 'naw_m_7', label: 'North American White man', body: 'skill' },
     { id: 'aa_m_23', label: 'African American man', body: 'big' },
     { id: 'ke_m_41', label: 'Kenyan man', body: 'back' },

@@ -257,9 +257,16 @@ function focusPoint(out = new THREE.Vector3()) {
   b.getWorldPosition(out); if (twin && C.group === 'view') out.x = 0;
   out.y += C.up || 0; out.x += C.side || 0; return out;
 }
+// After a drag the view is the user's: keep its angle and distance, but follow the aim point when a rebuild moves it
+// (a shorter man, a head loaded from Looks), so the face doesn't drop out of frame.
+let aimed = null;
 function placeCamera() {
-  if (free) return;
-  const C = LAB.cameras[S.cam], mm = S.mm || C.mm, at = focusPoint(), w = stageEl.clientWidth || 1, h = stageEl.clientHeight || 1;
+  if (free) {
+    const at = focusPoint();
+    if (aimed) { const d = at.clone().sub(aimed); camera.position.add(d); orbit.target.add(d); orbit.update(); }
+    aimed = at; return;
+  }
+  const C = LAB.cameras[S.cam], mm = S.mm || C.mm, at = focusPoint(); aimed = at.clone(); const w = stageEl.clientWidth || 1, h = stageEl.clientHeight || 1;
   camera.fov = lensFov(mm); camera.aspect = w / h; camera.near = 0.01; camera.updateProjectionMatrix();
   const wide = C.group === 'view' && twin ? 2.4 : 1, d = frameDistance(C.fill, mm, S.zoom) * Math.max(1, wide * (h / w) * 0.6);
   const yaw = deg((C.yaw || 0) + S.orbit), tilt = deg(Math.min(89.5, (C.tilt || 0) + S.tilt));
@@ -372,7 +379,7 @@ const design = (() => {
   async function loadHead(h) {
     try {
       const r = await fetch(new URL(`${LAB.heads.dir}${h.id}.json`, import.meta.url)); if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = await r.json(); setState({ body: h.body }); measureNorm = d.normId || measureNorm; setSpec(d.spec);
+      const d = await r.json(); setState({ body: h.body, ...LAB.heads.view }); measureNorm = d.normId || measureNorm; setSpec(d.spec);
     } catch (err) { note.textContent = `Couldn't load ${h.label} (${String(err.message || err).slice(0, 60)}).`; }
   }
   bMeasure.addEventListener('click', () => openSheet((s) => {
