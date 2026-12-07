@@ -51,7 +51,7 @@ export const LAB = {
     { id: 'aa_m_23', label: 'African American man', body: 'big' },
     { id: 'ke_m_41', label: 'Kenyan man', body: 'back' },
   ] },
-  outfits: ['none', 'jersey', 'helmet'],
+  outfits: ['none', 'jersey', 'helmet', 'casual'],
   bg: { def: '#3a3d42' },
   exposure: { min: 0.2, max: 3, def: 1 },
   ages: { min: 18, max: 70 },

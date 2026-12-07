@@ -17,6 +17,7 @@ import { parseGltf, dataUriBytes } from './gltf.js';
 import { readUrl, textureUrl } from './asset_urls.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
+import { createClothSim } from './cloth.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
   weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
@@ -246,6 +247,13 @@ export function gearFor(assets, spec, outfit) {
     const ctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex) };
     const shells = outfit.garments.map((gm) => (gm.loft ? loftShell(geo, gm, ctx, { boneIndex }) : garmentShell(geo, gm, ctx, { boneIndex, weld }))).filter((s) => s.index.count);
     g[n] = { gear: mergeShells(shells, { seams: outfit.seams }), bodyIndex: coverBody(geo, outfit.garments, ctx, { boneIndex }) };
+    // loose cloth (src/cloth.js): each vertex's pin from its garment (1 rides the skin), by slot, at its rest place
+    if (outfit.cloth) {
+      const G = g[n].gear, sl = G.attributes.gslot, gp = G.attributes.gpos, pins = new Float32Array(sl.count).fill(1), q = new THREE.Vector3();
+      const bySlot = new Map(outfit.garments.map((gm) => [gm.slot, gm]));
+      for (let i = 0; i < sl.count; i++) { const gm = bySlot.get(Math.round(sl.getX(i))); if (gm?.pin) pins[i] = Math.max(0, Math.min(1, gm.pin(q.fromBufferAttribute(gp, i), ctx))); }
+      g[n].pins = pins;
+    }
   }
   g.fit = headFit(body.geos.body || Object.values(body.geos)[0], assets.skeleton);
   assets.cache.set(key, g); return g;
@@ -436,7 +444,9 @@ export function makeFigure(assets, o = {}) {
     const mat = outfitFor(team.material, outfit.prints ? outfit.prints(cells, body.ctx) : []);
     for (const [k, n] of levels.entries()) {
       const src = meshes[n]; if (!src || !gear[n]) continue;
-      const gm = new THREE.SkinnedMesh(gear[n].gear, mat); gm.name = `${n}_gear`; gm.frustumCulled = false;
+      // loose cloth moves per figure at the near level: its own copy of the geometry (the sim writes attributes to it)
+      const own = outfit.cloth && k === 0 && gear[n].pins;
+      const gm = new THREE.SkinnedMesh(own ? gear[n].gear.clone() : gear[n].gear, mat); gm.name = `${n}_gear`; gm.frustumCulled = false; if (own) gm.userData.owned = gm.geometry;
       gm.bind(skeleton, src.bindMatrix); src.parent.add(gm);
       // the body without the skin under the gear: its own geometry view over the shared attributes
       const bg = new THREE.BufferGeometry(); for (const [a, attr] of Object.entries(src.geometry.attributes)) bg.setAttribute(a, attr); bg.setIndex(gear[n].bodyIndex);
@@ -483,7 +493,8 @@ export function makeFigure(assets, o = {}) {
   }
   // how high to stand the root so the lowest point at rest (a sole, studs) meets the ground
   let low = 0; if (gear) for (const n of levels) { const gg = gear[n]?.gear; if (gg) { gg.computeBoundingBox(); low = Math.min(low, gg.boundingBox.min.y); } }
-  let level = -1;
+  let level = -1, cloth = null;
+  const clothMesh = outfit?.cloth && gear?.[levels[0]]?.pins ? meshes[`${levels[0]}_gear`] : null;
   const fig = {
     root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec, ground: -low, face: o.face || null, hair: hairs.map((h) => h.mesh),
     get level() { return level; },
@@ -498,9 +509,19 @@ export function makeFigure(assets, o = {}) {
     /** Pick the detail level for an eye position (Vector3, world). */
     update(eye) { const p = new THREE.Vector3(); root.getWorldPosition(p); fig.setLevel(pickLod(p.distanceTo(eye), device)); },
     cost: () => sceneCost(root),
+    /**
+     * Move the loose cloth over dt seconds (after the pose is set and the root's matrices updated); near level only.
+     * dt 0 settles it on the skinned shape. -> the sim ({ cost (ms), active, edges }) or null without loose cloth.
+     */
+    stepCloth(dt) {
+      if (!clothMesh) return null;
+      cloth ||= createClothSim(clothMesh, gear[levels[0]].pins, meshes[levels[0]]);
+      if (level <= 0) cloth.step(dt); return cloth;
+    },
     dispose() {
       for (const m of Object.values(meshes)) if (m.material !== skinMat && m.material !== eyeMat && m.material !== team.material) m.material.dispose?.();
       if (face) { face.dispose(); for (const g of Object.values(faced)) g?.dispose(); }
+      if (clothMesh) { cloth?.dispose(); clothMesh.userData.owned?.dispose(); }
       root.removeFromParent();
     },
   };

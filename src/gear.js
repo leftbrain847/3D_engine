@@ -540,6 +540,8 @@ export function garmentMaterial(o = {}) {
     gPat: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4(o.slots?.[i]?.pattern === 'vstripes' ? 1 : 0, o.slots?.[i]?.patternScale ?? 0.05, o.slots?.[i]?.rough ?? o.roughness ?? 0.78, o.slots?.[i]?.sheen ?? 0)) },
     gBand: { value: Array.from({ length: S * B }, () => new THREE.Vector4(0, 0, -1, 0)) },
     gFab: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4(o.slots?.[i]?.knit ?? 0, o.slots?.[i]?.knitScale ?? 0.004, o.slots?.[i]?.twill ?? 0, 0)) },
+    gWv: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4(o.slots?.[i]?.weave ?? 0, o.slots?.[i]?.weaveScale ?? 0.0008, 0, 0)) },
+    gThr: { value: Array.from({ length: S }, (_, i) => col(o.slots?.[i]?.thread ?? o.slots?.[i]?.color)) },
     gPal: { value: Array.from({ length: 8 }, (_, i) => col(o.palette?.[i])) },
     gPrint: { value: Array.from({ length: PR }, () => new THREE.Vector4(0, 0, 0, 0)) },
     gPrintCell: { value: Array.from({ length: PR }, () => new THREE.Vector4(0, 0, 0, 0)) },
@@ -551,12 +553,24 @@ export function garmentMaterial(o = {}) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute float gslot; attribute vec3 gaux; attribute vec3 gpos; varying float vSlot; varying vec3 vAux; varying vec3 vGpos;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSlot = gslot; vAux = gaux; vGpos = gpos;');
+attribute float gslot; attribute vec3 gaux; attribute vec3 gpos; varying float vSlot; varying vec3 vAux; varying vec3 vGpos;
+attribute vec3 clothOff; attribute vec3 clothN; // src/cloth.js: the moved cloth after skinning (absent: zero, unused)`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSlot = gslot; vAux = gaux; vGpos = gpos;')
+      .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nif (dot(clothN, clothN) > 0.25) objectNormal = clothN;')
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += clothOff;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec3 gC1[${S}]; uniform vec3 gC2[${S}]; uniform vec4 gPat[${S}]; uniform vec4 gFab[${S}]; uniform vec4 gBand[${S * B}]; uniform vec3 gPal[8];
 uniform vec4 gPrint[${PR}]; uniform vec4 gPrintCell[${PR}]; uniform vec4 gPrintMeta[${PR}]; uniform sampler2D gAtlas;
-varying float vSlot; varying vec3 vAux; varying vec3 vGpos; float gRough; float gSheen; float gKnit;
+varying float vSlot; varying vec3 vAux; varying vec3 vGpos; float gRough; float gSheen; float gKnit; float gH;
+uniform vec4 gWv[${S}]; uniform vec3 gThr[${S}];
+float gHash(vec3 p) { p = fract(mod(p, 289.0) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float gNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(gHash(i), gHash(i + vec3(1, 0, 0)), f.x), mix(gHash(i + vec3(0, 1, 0)), gHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(gHash(i + vec3(0, 0, 1)), gHash(i + vec3(1, 0, 1)), f.x), mix(gHash(i + vec3(0, 1, 1)), gHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+// a thread line at x = at (w wide), anti-aliased: never thinner than a pixel, its opacity cut to match
+float gLine(float x, float at, float w) { float fw = max(fwidth(x), 1e-6), r = max(w, fw); return (1.0 - smoothstep(r * 0.5, r, abs(x - at))) * min(1.0, w / fw); }
+// a running stitch: dashes len long with a gap, along s
+float gDash(float s, float len) { float fw = fwidth(s) / len; return mix(smoothstep(0.12, 0.2, fract(s / len)) * (1.0 - smoothstep(0.8, 0.88, fract(s / len))), 0.68, smoothstep(0.3, 0.8, fw)); }
 // a knit's cells in 3D (the rest position): a soft bump per cell, faded out where a cell is smaller than a pixel
 float gKnitAt(vec3 p, float cell) {
   vec3 q = p / cell; float w = length(fwidth(q)); vec3 f = abs(fract(q) - 0.5);
@@ -603,10 +617,70 @@ float gKnitAt(vec3 p, float cell) {
     // knit: a fine texture in the colour and roughness (twill patches are smooth)
     float kn = fab.x > 0.0 ? (gKnitAt(vGpos, fab.y) - 0.5) * fab.x * (1.0 - onPrint) : 0.0;
     c *= 1.0 + 0.16 * kn;
+    // woven and knitted cloth (gaux: x round, y along, z the distance to the nearest edge; all metres)
+    vec4 wv = gWv[0]; vec3 thr = gThr[0]; for (int i = 0; i < ${S}; i++) { if (i == s) { wv = gWv[i]; thr = gThr[i]; } }
+    gH = 0.0;
+    if (wv.x > 0.5) {
+      vec2 uv = vAux.xy; float e = vAux.z, cell = wv.y, pix = max(length(fwidth(uv)), 1e-7), fade = 1.0 - smoothstep(0.35, 0.9, pix / cell);
+      float stitch = 0.0;
+      if (wv.x < 1.5) {
+        // cotton jersey: columns of V-shaped loops (wales) down the cloth, a soft heather in the yarn
+        vec2 g = vec2(uv.x / cell, -uv.y / (cell * 0.8)); vec2 f = fract(g) - 0.5;
+        float loop = 1.0 - smoothstep(0.08, 0.26, abs(abs(f.x) - 0.25 - f.y * 0.3));
+        float slub = gNoise(vec3(uv.x * 700.0, uv.y * 90.0, 3.0)) * 0.6 + gNoise(vec3(uv.x * 60.0, uv.y * 60.0, 7.0)) * 0.4;
+        c *= (0.95 + 0.1 * slub) * (1.0 + (loop - 0.5) * 0.14 * fade);
+        gH = (loop - 0.5) * fade * cell * 0.35;
+        // the crew neck's rib band, and double-needle hems at the sleeves and the bottom
+        bool neck = uv.y > -0.16;
+        if (neck && e < 0.018) { float rib = sin(uv.x / (cell * 2.2) * 6.2832); gH += rib * cell * 0.3 * fade; c *= 0.97 + 0.03 * rib * fade; }
+        float sl = neck ? gLine(e, 0.02, 0.0005) + gLine(e, 0.0235, 0.0005) : gLine(e, 0.013, 0.0005) + gLine(e, 0.019, 0.0005);
+        stitch = clamp(sl, 0.0, 1.0) * gDash(uv.x, 0.0028);
+        gH += stitch * 0.00012 - (gLine(e, neck ? 0.018 : 0.011, 0.002)) * 0.0002; // the stitch sits proud; the fold under it dips
+      } else {
+        // denim: indigo warp down the leg, a white weft across, a 3/1 right-hand twill; slub streaks along the warp
+        float t = (uv.x - uv.y) / (cell * 1.5);
+        float ridge = 0.5 + 0.5 * sin(t * 6.2832);
+        float slub = gNoise(vec3(uv.x * 520.0, uv.y * 18.0, 1.0)) * 0.7 + gNoise(vec3(uv.x * 1500.0, uv.y * 60.0, 5.0)) * 0.3;
+        float wear = smoothstep(0.45, 0.85, gNoise(vGpos * 9.0)) * 0.5 + smoothstep(0.5, 0.9, gNoise(vGpos * 3.0)) * 0.5;
+        float weft = mix(0.2, 0.08 + 0.3 * (1.0 - ridge), fade) + 0.12 * wear;
+        c = mix(c * (0.78 + 0.4 * slub), c2, clamp(weft, 0.0, 0.6));
+        gH = (ridge - 0.5) * fade * cell * 0.45;
+        // topstitching: the hems, the waistband's two rows, the fly's J, the front pocket's curve, back patch pockets
+        bool waist = uv.y < 0.06;
+        float sl = waist ? gLine(e, 0.004, 0.0006) + gLine(e, 0.036, 0.0006) : gLine(e, 0.014, 0.0007);
+        vec3 gp = vGpos; float ax = abs(gp.x); bool front = gp.z > 0.0;
+        // the fly: a J from the waistband down the wearer's left, curving in to the centre seam
+        float fy = uv.y - 0.036, fx = gp.x;
+        if (front && fy > 0.0 && fy < 0.2) { float k = max(0.0, fy - 0.13); float jx = sqrt(max(0.0, 0.034 * 0.034 - k * k)); sl += gLine(fx, jx, 0.0007) * step(fy, 0.164) + gLine(fx, 0.0, 0.0012) * 0.6; }
+        // front pockets: an arc from the waistband out to the side seam
+        if (front && uv.y < 0.12) { float r = length(vec2(ax - 0.185, (uv.y - 0.036) * 1.2)); sl += gLine(r, 0.09, 0.0007) * step(ax, 0.185) + gLine(r, 0.096, 0.0007) * step(ax, 0.185); }
+        // back patch pockets: a pentagon outline under the yoke, double stitched
+        if (!front && uv.y > 0.07 && uv.y < 0.24) {
+          vec2 q = vec2(ax - 0.085, uv.y - 0.15); float box = max(abs(q.x) - 0.065, q.y > 0.0 ? max(q.y - 0.07, abs(q.x) * 0.45 + q.y - 0.06) : -q.y - 0.07);
+          sl += gLine(box, 0.0, 0.0007) + gLine(box, -0.005, 0.0007); gH += step(box, 0.0) * 0.0004;
+          // the yoke seam above them
+          sl += gLine(uv.y, 0.07 + 0.03 * (1.0 - smoothstep(0.0, 0.17, ax)), 0.0007);
+        }
+        stitch = clamp(sl, 0.0, 1.0) * gDash(uv.x + uv.y, 0.0032);
+        gH += stitch * 0.00018;
+        // the outside seam: a ridge (felled, no topstitch)
+        gH += gLine(abs(uv.x), 0.0, 0.0025) * 0.0003; c *= 1.0 - 0.12 * gLine(abs(uv.x), 0.0, 0.0012);
+        // rivets at the front pockets' corners
+        if (front) { float rv = length(vec2(ax - 0.095, uv.y - 0.04)); float riv = 1.0 - smoothstep(0.0025, 0.0035, rv); c = mix(c, vec3(0.55, 0.36, 0.2), riv); gH += riv * 0.0008; }
+      }
+      c = mix(c, thr, clamp(stitch, 0.0, 1.0) * 0.9);
+    }
     if (!gl_FrontFacing) c *= 0.3;
     diffuseColor.rgb *= c; gRough = clamp(pat.z + 0.18 * kn - 0.12 * onPrint * fab.z, 0.05, 1.0); gSheen = pat.w * (1.0 - onPrint * 0.6); gKnit = kn;
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { // the cloth's own relief (weave, stitches) as a bump: screen-space derivatives of its height (m)
+    vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp);
+    vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+    vec3 g = sign(det) * (dFdx(gH) * r1 + dFdy(gH) * r2);
+    if (abs(det) > 1e-14) normal = normalize(abs(det) * normal - g);
+  }`)
       // sheen: synthetic jersey knit catches light at grazing angles (a cheap fresnel term on the lit colour)
       .replace('#include <opaque_fragment>', `{
     float nv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
@@ -614,7 +688,7 @@ float gKnitAt(vec3 p, float cell) {
   }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'gear-outfit-2';
+  m.customProgramCacheKey = () => 'gear-outfit-3';
   return m;
 }
 /** Bands: [{ slot, from, to, color (palette index), axis: 0 along gaux.y | 1 around gaux.x }]. */

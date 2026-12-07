@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache, FIGURES, SKIN_REGIONS, setSkin } from '../src/figures.js';
+import { casualOutfit } from '../src/casual_outfit.js';
 import { FACE_RENDER } from '../src/face_render.js';
 import { measureHead, posedPositions, HEAD_NORMS, MEASURES, normScore } from './head_measure.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
@@ -109,7 +110,7 @@ const motionMeta = await (await fetch(footballKit.motions.meta)).json();
 const table = footballMotionTable(motionMeta);
 const lib = await loadMotionLibrary(footballKit.motions.gltf, table);
 const ACTIONS = Object.keys(table.actions);
-const team = teamCache();
+const teams = new Map(), teamFor = (k) => { let t = teams.get(k); if (!t) teams.set(k, t = teamCache()); return t; }; // one per outfit: material, atlas, pieces
 const CONTROLS = CHARACTER_CONTROLS, groups = controlGroups(CONTROLS);
 const xrayM = new THREE.MeshBasicMaterial({ color: K.xray, transparent: true, opacity: INSPECT.xrayOpacity, depthTest: false, depthWrite: false });
 
@@ -119,7 +120,7 @@ function seedSpec() {
   return clampCharacter({ ...f, values: { ...(b.values || {}), ...f.values }, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices } }, CONTROLS);
 }
 let spec = seedSpec();
-const outfitFor = () => (S.outfit === 'none' ? null : footballOutfit(withUniformDefaults({ headwear: S.outfit === 'helmet' ? 'helmet' : 'none' }), UI.uniform));
+const outfitFor = () => (S.outfit === 'none' ? null : S.outfit === 'casual' ? casualOutfit() : footballOutfit(withUniformDefaults({ headwear: S.outfit === 'helmet' ? 'helmet' : 'none' }), UI.uniform));
 const buildSpec = () => (S.hair === 'off' ? { ...spec, choices: { ...spec.choices, hair: 'none', beard: 'clean' } } : spec);
 
 let fig = null, twin = null, motion = null, motionTwin = null, buildMs = 0, built = null;
@@ -134,7 +135,7 @@ function disposeFigure(F) {
 }
 /** A figure for the current spec and settings; x0: where it stands (side by side). */
 function makeOne(x0, fullBody) {
-  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team, names: [UI.uniform.name], device: S.detail, level: 0 });
+  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, level: 0 });
   F.root.position.set(x0, F.ground, 0); F.x0 = x0;
   F.root.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.mat0 = m.material; } });
   if (fullBody) { const b = F.meshes.body, src = assets.meshes.body?.geometry; if (b && src && b.geometry.index !== src.index) { const g = b.geometry.clone(); g.setIndex(src.index); b.geometry = g; b.userData.owned = g; } }
@@ -694,10 +695,11 @@ function facets() {
   return { edges: lens.length, p90: +q(0.9).toFixed(1), max: +q(1).toFixed(1), over: lens.filter((x) => x > LAB.facets.maxPx).length, limit: LAB.facets.maxPx };
 }
 
+let clothMs = null;
 function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   applyRenderer();
-  if (fig && I.playing) { I.T = (I.T + dt * I.speed) % span(); if (I.T < (I.at ?? 0)) startMotion(); poseAt(I.T); }
+  if (fig && I.playing) { I.T = (I.T + dt * I.speed) % span(); if (I.T < (I.at ?? 0)) startMotion(); poseAt(I.T); for (const F of [fig, twin]) { const c = F?.stepCloth?.(dt * I.speed); if (c) clothMs = c.cost; } }
   if (I.skel && fig) placeMarks();
   inspectUI.tick();
   gpuPoll(); const began = gpuBegin(); const t0 = performance.now();
@@ -706,6 +708,7 @@ function frame(now) {
   const info = renderer.info.render;
   hud.textContent = `${(info.triangles / 1000).toFixed(0)}k tris · ${info.calls} draws · cpu ${ms.toFixed(1)} ms${gpuMs != null ? ` · gpu ${gpuMs.toFixed(1)} ms` : ''} · ${ssUsed.toFixed(2)}× pixels · build ${buildMs.toFixed(0)} ms · ${LAB.cameras[S.cam].label}, ${S.mm || LAB.cameras[S.cam].mm} mm`;
   if (now - facetAt > 1000 && fig) { facetAt = now; facetRead = facets(); }
+  if (clothMs != null && S.outfit === 'casual') hud.textContent += ` · cloth ${clothMs.toFixed(1)} ms`;
   if (facetRead) hud.textContent += ` · outline ${facetRead.p90} px p90${facetRead.over ? ` · ${facetRead.over} faceted` : ''}`;
   requestAnimationFrame(frame);
 }
