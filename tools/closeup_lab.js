@@ -15,6 +15,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache, FIGURES, SKIN_REGIONS, setSkin } from '../src/figures.js';
 import { casualOutfit } from '../src/casual_outfit.js';
+import { expressionWeights } from '../src/expressions.js';
 import { FACE_RENDER } from '../src/face_render.js';
 import { measureHead, posedPositions, HEAD_NORMS, MEASURES, normScore } from './head_measure.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
@@ -537,6 +538,7 @@ const look = (() => {
   const expIn = range(LAB.exposure.min, LAB.exposure.max, 0.01, S.exp, (x) => setState({ exp: x })); field(P, 'Exposure', expIn);
   const bgIn = el('input'); bgIn.type = 'color'; bgIn.value = S.bg; bgIn.addEventListener('input', () => setState({ bg: bgIn.value })); field(P, 'Background', bgIn);
   P.append(el('div', 'sec', 'Techniques (A/B)'));
+  const exprSeg = segOf(LAB.expressions.map((c) => [c, c]), S.expr, (v) => setState({ expr: v })); field(P, 'Expression', exprSeg);
   const techs = {}; for (const [k, t] of Object.entries(LAB.techniques)) { techs[k] = segOf(t.choices.map((c) => [c, c]), S[k], (v) => setState({ [k]: v })); field(P, t.label, techs[k]); }
   const bodies = segOf(LAB.bodies.map((b) => [b, b]), S.body, (b) => { setState({ body: b }); design.setSpec(seedSpec()); }); field(P, 'Body type', bodies);
   const outfits = segOf(LAB.outfits.map((o) => [o, o]), S.outfit, (o) => setState({ outfit: o })); field(P, 'Outfit', outfits);
@@ -700,6 +702,7 @@ function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   applyRenderer();
   if (fig && I.playing) { I.T = (I.T + dt * I.speed) % span(); if (I.T < (I.at ?? 0)) startMotion(); poseAt(I.T); for (const F of [fig, twin]) { const c = F?.stepCloth?.(dt * I.speed); if (c) clothMs = c.cost; } }
+  { const ew = expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); }
   if (I.skel && fig) placeMarks();
   inspectUI.tick();
   gpuPoll(); const began = gpuBegin(); const t0 = performance.now();

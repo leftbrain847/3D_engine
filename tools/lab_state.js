@@ -43,6 +43,8 @@ export const LAB = {
     hair: { label: 'Hair and beard', choices: ['off', 'on'], def: 'on' },
     detail: { label: 'Figure detail', choices: ['desktop', 'phone'], def: 'desktop' },
   },
+  /** Expression demos (src/expressions.js expressionWeights): the near-level face's morphs; talking moves the jaw. */
+  expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking'],
   bodies: ['skill', 'back', 'qb', 'big', 'lineman', 'kicker', 'official'],
   /** Heads fitted to published face norms by tools/head_fit.mjs (designs/heads/<id>.json), offered under Looks. */
   // loading a head always lands on the face framing (from a drag or another framing alike)
@@ -81,6 +83,7 @@ export const STATE_KEYS = {
   bg: { def: LAB.bg.def, parse: (s) => (/^#[0-9a-f]{6}$/i.test(s || '') ? s.toLowerCase() : undefined) },
   pose: { def: 'rest', parse: pick(['rest', 'idle']) },
   ...Object.fromEntries(Object.entries(LAB.techniques).map(([k, t]) => [k, { def: t.def, parse: pick(t.choices) }])),
+  expr: { def: 'none', parse: pick(LAB.expressions) },
 };
 
 /** The default state. */

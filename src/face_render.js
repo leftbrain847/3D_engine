@@ -48,6 +48,8 @@ export const FACE_RENDER = {
    * far up and out they point), `curl` (upward curve, × length), `shade` (× the hair colour), roots moved `forward` and down by `drop` (m) to clear the lid.
    */
   lashes: { eyeball: [0.0308, 1.7465, 0.1329, 0.0166], gap: 0.0012, turn: 0.45, front: 0.004, below: -0.001, count: 100, length: 0.0065, width: 0.0003, lift: 0.05, splay: 0.35, curl: 0.3, shade: 0.5, forward: 0.0015, drop: 0.0009 },
+  /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
+  mouth: [0.1608, 0.1595, 0.035, 0.007, 0.006, 1.6707],
   /** Brows: opacity on the fairest and the deepest skin (the contrast a brow makes), how much fair skin lightens it, half height at full thickness (m), strands [cells/m, length, radius (m), share of the dense-hair gap fill]. */
   brow: { opacity: [0.85, 0.92], lighten: 0.05, shift: -0.0035, height: 0.0048, strands: [1600, 0.007, 0.00004, 1] },
   /** Strand cards over a hair shell: count by style kind, segments, width (m), length (× the style's top length, min m). */
@@ -213,15 +215,15 @@ export function faceSkinMaterial(assets, face, make) {
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; varying vec3 vRest;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; varying vec3 vRest; attribute float fseam; varying float vSeam;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vSeam = fseam;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fBeard; uniform vec4 fBeardP;
-uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov;
+uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; varying float vSeam;
 ${NOISE}${REGIONS(FACE_RENDER.at)}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   {
-    vec3 q = vRest; float X = abs(q.x); vec3 c; float fHairH = 0.0; fHairCov = 0.0;
+    vec3 q = vRest; float X = abs(q.x); vec3 c; float fHairH = 0.0; fHairCov = 0.0; fMouth = 0.0;
     // the skin's plane and a pixel's size, in rest space (for hair from follicles; taken outside any branch)
     vec3 fNrm = cross(dFdx(vRest), dFdy(vRest)); fNrm = dot(fNrm, fNrm) > 1e-20 ? normalize(fNrm) : vec3(0.0, 0.0, 1.0);
     float fPix = max(length(dFdx(vRest)), length(dFdy(vRest)));
@@ -245,6 +247,11 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
     c *= 1.0 + vec3(0.05, 0.0, -0.025) * (fN(q * 160.0) - 0.5) * vis;
     // lips
     float lp = fLips(q); c = mix(c, fLipC * mix(1.0, clamp(L / fMeanL, 0.6, 1.3), 0.6), lp * fAge.w);
+    // inside the mouth (the lips' lining, behind the lips): dark and wet, shown when the jaw opens
+    fMouth = (1.0 - smoothstep(0.024, 0.034, X)) * smoothstep(1.642, 1.648, q.y) * (1.0 - smoothstep(1.688, 1.694, q.y)) * (1.0 - smoothstep(${FACE_RENDER.mouth[1].toFixed(4)}, ${FACE_RENDER.mouth[0].toFixed(4)}, q.z)) * step(0.09, q.z) * max(1.0 - smoothstep(-0.2, 0.35, fNrm.z), smoothstep(0.45, 0.7, abs(fNrm.y))); // facing back, up or down: the lining, not the face
+    fMouth = max(fMouth, (1.0 - smoothstep(0.022, 0.03, X)) * (1.0 - smoothstep(0.1618, 0.1632, q.z)) * smoothstep(0.6, 0.85, abs(fNrm.y)) * (1.0 - smoothstep(0.0015, 0.0035, abs(q.y - ${FACE_RENDER.mouth[5].toFixed(4)})))); // the lips' inner faces at the line
+    fMouth = max(fMouth, smoothstep(0.35, 0.9, vSeam)); // the slit between the lips (expressions.js): dark as the jaw opens, a line when closed
+    c = mix(c, vec3(${FACE_RENDER.mouth.slice(2, 5).map((x) => x.toFixed(3)).join(', ')}) * (0.4 + 0.6 * smoothstep(0.13, 0.158, q.z)), fMouth);
     // under the eyes
     float ue = (1.0 - smoothstep(0.004, 0.013, length(vec2((X - fEye.x) * 0.55, q.y - (fEye.y - 0.0115))))) * step(0.13, q.z);
     c *= 1.0 - ue * fAge.x * vec3(0.2, 0.25, 0.19);
@@ -330,13 +337,14 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
   }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = clamp(roughnessFactor - fShine * (fAge.z - 0.15) * fShineK.x + fCheek * fShineK.y, 0.34, 1.0);
-roughnessFactor = mix(roughnessFactor, ${FACE_RENDER.roughness.hair.toFixed(2)}, fHairCov); // hair is matte over the skin's sheen`)
+roughnessFactor = mix(roughnessFactor, ${FACE_RENDER.roughness.hair.toFixed(2)}, fHairCov); // hair is matte over the skin's sheen
+roughnessFactor = mix(roughnessFactor, 0.5, fMouth); // inside the mouth`)
       .replace('#include <lights_physical_pars_fragment>', WRAP_LIGHT)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-{ float hk = 1.0 - ${FACE_RENDER.hairSpecCut.toFixed(2)} * fHairCov; material.specularColor *= hk; material.specularF90 *= hk; } // coiled hair shades its own sheen`);
+{ float hk = (1.0 - ${FACE_RENDER.hairSpecCut.toFixed(2)} * fHairCov) * (1.0 - 0.85 * fMouth); material.specularColor *= hk; material.specularF90 *= hk; } // coiled hair shades its own sheen; inside the mouth is in shadow`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-5`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-6`;
   m.userData.faceUniforms = U;
   return m;
 }
@@ -685,7 +693,7 @@ export function hairMeshes(geo, face, o = {}) {
       const dx = x - cx, dy = y - ey, dz = z - ez, d = Math.hypot(dx, dy, dz); if (d - er > Lc.gap || d - er < -Lc.gap * 0.7) continue; // folds hidden inside the eyeball don't count
       if (N) { const nd = (N.getX(i) * dx + N.getY(i) * dy + N.getZ(i) * dz) / d; if (nd > Lc.turn || nd < -0.5) continue; }
       const k = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`; if (seen.has(k)) continue; seen.add(k);
-      margin[side].push({ a: Math.atan2(dy, dx * (side ? -1 : 1)), p: [P.getX(i), P.getY(i), P.getZ(i)], out: dx > 0 === !side ? 1 : -1, t: Math.abs(dx) });
+      margin[side].push({ a: Math.atan2(dy, dx * (side ? -1 : 1)), p: [P.getX(i), P.getY(i), P.getZ(i)], i });
     }
     const cards = [];
     for (const [si, m] of margin.entries()) {
@@ -698,22 +706,22 @@ export function hairMeshes(geo, face, o = {}) {
         const along = (m[j].a - a0) / span, outer = sx * (p[0] - sx * ex) > 0 ? 1 : 0; // 0 inner corner .. 1 outer
         const tilt = (p[0] - sx * ex) / 0.012 * Lc.splay, d = [tilt, Lc.lift, 1], dl = Math.hypot(...d);
         const len = Lc.length * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, Math.max(0, along * 0.9 + 0.1)))) * (0.75 + 0.5 * rnd()) * (1 + 0.15 * outer);
-        cards.push({ p, d: d.map((c) => c / dl), len, w: Lc.width * (0.7 + 0.6 * rnd()) });
+        cards.push({ p, d: d.map((c) => c / dl), len, w: Lc.width * (0.7 + 0.6 * rnd()), ri: (u < 0.5 ? m[j] : m[j + 1]).i });
       }
     }
     if (cards.length) {
       // each lash: a tapering ribbon curving up (a quarter circle of `curl` × its length), facing the camera's usual side
-      const pos = [], idx = [], S = 4;
+      const pos = [], idx = [], follow = [], S = 4; // follow: the body vertex each lash vertex moves with (expressions)
       for (const c of cards) {
         const b = pos.length / 3, side = [c.d[2], 0, -c.d[0]], sl = Math.hypot(...side) || 1;
         for (let k = 0; k <= S; k++) {
           const t = k / S, s2 = c.len * t, up = c.len * Lc.curl * t * t, hw = c.w * (1 - 0.8 * t) / 2;
           const q = [c.p[0] + c.d[0] * s2, c.p[1] + c.d[1] * s2 + up, c.p[2] + c.d[2] * s2];
-          for (const sd of [-1, 1]) pos.push(q[0] + side[0] / sl * hw * sd, q[1] + side[1] / sl * hw * sd, q[2] + side[2] / sl * hw * sd);
+          for (const sd of [-1, 1]) { pos.push(q[0] + side[0] / sl * hw * sd, q[1] + side[1] / sl * hw * sd, q[2] + side[2] / sl * hw * sd); follow.push(c.ri); }
         }
         for (let k = 0; k < S; k++) { const a = b + k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); g.userData.follow = follow;
       const m = new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(Lc.shade), roughness: 0.7, side: THREE.DoubleSide });
       out.push(new THREE.Mesh(g, m)); out[out.length - 1].name = 'lashes';
     }
