@@ -1,0 +1,58 @@
+// Fit a face's proportion sliders to a published norm (tools/head_measure.js HEAD_NORMS): start from a seeded face and
+// move only the sliders that set each measurement, one at a time, keeping what brings the head nearer the norm.
+// A small pull back toward the seed's own values keeps the face's character. Writes a character spec.
+//   node tools/head_fit.mjs <norm> <seed> [--profile=...] [--age=..] [--body=skill] [--hair=buzz] [--beard=clean] [--out=designs/heads/x.json]
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { loadFigureAssets, makeFigure } from '../src/figures.js';
+import { faceSpec } from '../src/faces.js';
+import { clampCharacter } from '../src/characters.js';
+import { CHARACTER_CONTROLS } from '../src/character_controls.js';
+import { footballKit, bodySpec } from '../kits/football/index.js';
+import { measureHead, posedPositions, HEAD_NORMS, normScore } from './head_measure.js';
+
+/** Which sliders set which measurement (the fitter moves only these). */
+export const FIT = {
+  controls: ['nose_length', 'chin_length', 'jaw_drop', 'mouth_up', 'upper_lip_height', 'eye_spacing', 'eye_size', 'nose_width', 'nose_flare', 'mouth_width', 'head_width', 'head_fat', 'cheekbones', 'jaw_width', 'ear_size', 'ear_height_scale', 'ear_depth'],
+  steps: [1, 0.5, 0.25, 0.1, 0.04], limit: 2.2, pull: 0.04, rounds: 5,
+  /** Skull, forehead and how far the ears stand out: no norm here measures them, so a fitted head keeps only this share
+   * of the seed's own values and stays near MakeHuman's average adult (a seed's extremes read as a cone or jug ears up
+   * close). Controls the fitter also moves (head_width) start from the damped value. */
+  unmeasured: ['head_width', 'head_height', 'head_depth', 'head_back', 'head_round', 'head_square', 'head_oval', 'head_triangle', 'head_inv_triangle', 'head_diamond', 'head_rect', 'forehead_height', 'forehead_slope', 'forehead_bulge', 'temples', 'ear_out', 'ear_angle'],
+  keep: 0.3,
+};
+
+const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+
+export async function fitHead({ norm, seed, profile, age, body = 'skill', choices = {} }, log = () => {}) {
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  const N = HEAD_NORMS[norm]; if (!N) throw new Error(`no norm ${norm}`);
+  const f = faceSpec(seed, { build: body, ...(profile ? { profile } : {}), ...(age ? { age } : {}) }), b = bodySpec(body);
+  const values = { ...(b.values || {}), ...f.values };
+  for (const k of FIT.unmeasured) if (k in values) values[k] = +(values[k] * FIT.keep).toFixed(3);
+  let spec = clampCharacter({ ...f, values, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices, ...choices } }, CHARACTER_CONTROLS);
+  const v0 = { ...spec.values };
+  const measure = (s) => {
+    const F = makeFigure(assets, { spec: s, face: s }); F.root.updateMatrixWorld(true);
+    const m = measureHead(posedPositions(F.meshes.body, F.root), assets.morphs); F.dispose(); assets.cache.clear(); return m;
+  };
+  const cost = (s) => { const m = measure(s), sc = normScore(m, N); let c = sc.rms ** 2; for (const k of FIT.controls) c += FIT.pull * ((s.values[k] || 0) - (v0[k] || 0)) ** 2; return { c, m, sc }; };
+  let cur = cost(spec); log(`start rms ${cur.sc.rms}`);
+  for (let round = 0; round < FIT.rounds; round++) for (const st of FIT.steps) for (const k of FIT.controls) for (const dir of [1, -1]) {
+    const v = (spec.values[k] || 0) + dir * st; if (Math.abs(v) > FIT.limit) continue;
+    const s2 = { ...spec, values: { ...spec.values, [k]: +v.toFixed(3) } }, c2 = cost(s2);
+    if (c2.c < cur.c) { spec = s2; cur = c2; }
+  }
+  log(`end rms ${cur.sc.rms}`);
+  const { at, ...m } = cur.m;
+  return { spec: { ...spec, id: `head_${norm}_${seed}` }, measures: m, score: cur.sc, norm: N.label, normId: norm };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [norm, seed] = process.argv.slice(2), opt = Object.fromEntries(process.argv.slice(4).map((a) => a.replace(/^--/, '').split('=')));
+  const choices = Object.fromEntries(['hair', 'beard', 'brows'].filter((k) => opt[k]).map((k) => [k, opt[k]]));
+  const r = await fitHead({ norm, seed: +seed, profile: opt.profile, age: opt.age ? +opt.age : undefined, body: opt.body, choices }, (x) => console.error(x));
+  r.made = `node tools/head_fit.mjs ${process.argv.slice(2).filter((a) => !a.startsWith('--out=')).join(' ')}`;
+  if (opt.out) { await mkdir(dirname(opt.out), { recursive: true }); await writeFile(opt.out, JSON.stringify(r, null, 2) + '\n'); }
+  console.log(JSON.stringify({ measures: r.measures, score: r.score }));
+}

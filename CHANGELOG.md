@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.33.0 (2026-12-07)
+
+Heads measured against real people.
+
+- **`tools/head_measure.js`**: measures a figure's head and face in millimetres from landmarks the morph set itself
+  marks (each feature's move target shifts exactly that feature): nose height, lower face, upper lip, eye corners and
+  eye width, nose and mouth width, cheekbone and jaw-angle width, ear length and width. `HEAD_NORMS` holds published
+  adult norms (Kenyan-face study, PMC6384287, with its North American White and African American comparison groups).
+  Ear norms are unverified (search excerpts only) and are labelled so.
+- **`tools/head_fit.mjs`**: fits a seeded face's proportion sliders to a norm, one slider at a time; skull, forehead
+  and ear-protrusion sliders that no norm measures are damped toward the average adult so a seed can't make a cone
+  skull or jug ears.
+- **Three fitted heads** (`designs/heads/`): North American White, African American and Kenyan men, each within about
+  0.3 SD of its norm overall, with short painted hair. In the close-up lab under Looks → Measured heads.
+- **Close-up lab: Measure**: every measurement against a chosen norm, in SD, with the landmarks pinned on the face.
 ## 0.32.0 (2026-12-07)
 
 Skin you can tune on the whole body, live.

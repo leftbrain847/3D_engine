@@ -60,3 +60,5 @@ select { min-height: 36px; border-radius: 10px; background: #22252b; border: 1px
 .cards > button b { display: block; }
 .cards > button span { font-size: 12px; color: var(--soft); }
 textarea { width: 100%; min-height: 120px; background: #111; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; font: 12px ui-monospace, monospace; }
+.measure .mrow { display: grid; grid-template-columns: 1fr 52px 92px 64px; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; align-items: baseline; }
+.measure .soft { color: var(--soft); } .measure .ok { color: #7fd18b; } .measure .warn { color: #f0c86a; } .measure .bad { color: #f07a6a; }
