@@ -48,3 +48,11 @@ test('the fitted heads in designs/heads stay near their norms, and the lab offer
     for (const k of FIT.controls) assert.ok(Math.abs(d.spec.values[k] || 0) <= (FIT.limits[k] ?? FIT.limit) + 1e-9, `${h.id} ${k} within its limit`);
   }
 });
+
+test('the ethnic face blends reshape the face without lifting or dropping the head', async () => {
+  const base = await measure({ face_african: 0, face_european: 0, face_asian: 0 });
+  for (const id of ['face_african', 'face_asian', 'face_european']) {
+    const m = await measure({ face_african: 0, face_european: 0, face_asian: 0, [id]: 1.5 });
+    for (const k of ['nasion', 'me', 'earTop']) assert.ok(Math.abs(m.at[k][1] - base.at[k][1]) < 0.02, `${id} 1.5 moves ${k} ${((m.at[k][1] - base.at[k][1]) * 1000).toFixed(1)} mm`);
+  }
+});
