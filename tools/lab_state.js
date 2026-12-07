@@ -1,0 +1,156 @@
+// The close-up lab's settings and URL state (pure: no three.js, no DOM), so a view can be shared as a link, compared
+// later and checked in node tests. closeup_lab.js reads LAB and turns a state into a scene.
+//
+// A state is a flat object of short keys; every key has a default, so an empty query is a valid view and a link made
+// before a key existed still opens. Lenses are real focal lengths on a full-frame camera (85 mm is a portrait lens),
+// because "looks like a photo" is judged against photos taken with real lenses.
+
+export const LAB = {
+  // camera framings: aim at a point on the figure (by bone), at a distance chosen so the subject fills the frame
+  // the inspector's whole-body views first (yaw: degrees round from the front, toward their left), then close framings
+  cameras: {
+    front: { label: 'Front', bone: 'hips', up: 0.0, fill: 2.1, mm: 50, group: 'view' },
+    back: { label: 'Back', bone: 'hips', up: 0.0, fill: 2.1, mm: 50, yaw: 180, group: 'view' },
+    left: { label: 'Left', bone: 'hips', up: 0.0, fill: 2.1, mm: 50, yaw: 90, group: 'view' },
+    right: { label: 'Right', bone: 'hips', up: 0.0, fill: 2.1, mm: 50, yaw: -90, group: 'view' },
+    top: { label: 'Top', bone: 'hips', up: 0.0, fill: 2.1, mm: 50, tilt: 89, group: 'view' },
+    three: { label: '¾', bone: 'hips', up: 0.0, fill: 2.1, mm: 50, yaw: 45, tilt: 15, group: 'view' },
+    body: { label: 'Full body', bone: 'hips', up: 0.0, fill: 2.1, mm: 50 },
+    bust: { label: 'Head & shoulders', bone: 'head', up: -0.12, fill: 0.62, mm: 85 },
+    face: { label: 'Face', bone: 'head', up: 0.04, fill: 0.3, mm: 85 },
+    eye: { label: 'Eye macro', bone: 'head', up: 0.07, side: 0.032, fill: 0.075, mm: 100 },
+    skin: { label: 'Cheek macro', bone: 'head', up: 0.0, side: 0.05, fill: 0.06, mm: 100 },
+    profile: { label: 'Profile', bone: 'head', up: 0.04, fill: 0.32, mm: 85, yaw: 90 },
+    chest: { label: 'Fabric (chest)', bone: 'spine2', up: 0.0, fill: 0.32, mm: 85 },
+  },
+  // light rigs: directional lights as [intensity, colour, x, y, z from the subject: x right, y up, z toward camera]
+  lights: {
+    studio: { label: 'Studio 3-point', env: 0.35, hemi: 0.2, dirs: [[2.6, '#fff4e8', 1.2, 1.4, 1.6], [0.7, '#e8f0ff', -1.6, 0.6, 1.2], [1.8, '#ffffff', -0.8, 1.4, -1.8]] },
+    window: { label: 'Window (soft side)', env: 0.25, hemi: 0.15, dirs: [[3.0, '#f4f7ff', 2.0, 0.6, 0.6]], soft: true },
+    overcast: { label: 'Overcast', env: 1.0, hemi: 0.6, dirs: [[0.6, '#eef2f8', 0, 3, 1]] },
+    sun: { label: 'Hard sun', env: 0.45, hemi: 0.25, dirs: [[4.0, '#fff1dc', 1.5, 2.5, 1.0]] },
+    night: { label: 'Stadium night', env: 0.15, hemi: 0.05, dirs: [[3.2, '#f2f6ff', 1.0, 3.0, 0.4], [3.2, '#f2f6ff', -1.0, 3.0, 0.4]] },
+  },
+  // techniques to compare: each is a switch the lab applies; experiments add entries here (skin, hair, cloth tracks)
+  techniques: {
+    tone: { label: 'Tone mapping', choices: ['aces', 'agx', 'reinhard', 'linear'], def: 'agx' },
+    post: { label: 'Post (AO, bloom, grade, SMAA)', choices: ['off', 'on'], def: 'off' },
+    ss: { label: 'Supersampling', choices: ['1', '2', '3'], def: '2' },
+    shadows: { label: 'Shadows', choices: ['off', 'on'], def: 'on' },
+    hair: { label: 'Hair and beard', choices: ['off', 'on'], def: 'on' },
+    detail: { label: 'Figure detail', choices: ['desktop', 'phone'], def: 'desktop' },
+  },
+  bodies: ['skill', 'back', 'qb', 'big', 'lineman', 'kicker', 'official'],
+  outfits: ['none', 'jersey', 'helmet'],
+  bg: { def: '#3a3d42' },
+  exposure: { min: 0.2, max: 3, def: 1 },
+  ages: { min: 18, max: 70 },
+  facets: { maxPx: 3 }, // an outline segment longer than this many screen pixels shows as a polygon edge
+  maxSs: 3, // the supersampling factor is capped by the device pixel ratio budget below
+  maxPixels: 3840 * 2160 * 2, // render target pixels at most (supersampling backs off past this)
+};
+
+// key -> { def, parse(str) -> value or undefined }: what a state holds and how a query string becomes one
+const pick = (list) => (s) => (list.includes(s) ? s : undefined);
+const num = (min, max) => (s) => { const n = Number(s); return s !== '' && s != null && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : undefined; };
+const int = (min, max) => (s) => { const n = num(min, max)(s); return n === undefined ? undefined : Math.round(n); };
+
+export const STATE_KEYS = {
+  seed: { def: 7, parse: int(0, 2 ** 31 - 1) },
+  body: { def: 'skill', parse: pick(LAB.bodies) },
+  age: { def: 0, parse: int(0, LAB.ages.max) }, // 0: the seed's own age
+  outfit: { def: 'jersey', parse: pick(LAB.outfits) },
+  cam: { def: 'face', parse: pick(Object.keys(LAB.cameras)) },
+  orbit: { def: 20, parse: num(-180, 180) }, // degrees round the subject, 0 = straight on, positive = their left
+  tilt: { def: 0, parse: num(-60, 60) },
+  zoom: { def: 1, parse: num(0.2, 5) },
+  mm: { def: 0, parse: num(0, 400) }, // lens override in mm (0: the framing's own)
+  light: { def: 'studio', parse: pick(Object.keys(LAB.lights)) },
+  turn: { def: 0, parse: num(-180, 180) }, // the light rig's turn round the subject, degrees
+  exp: { def: LAB.exposure.def, parse: num(LAB.exposure.min, LAB.exposure.max) },
+  bg: { def: LAB.bg.def, parse: (s) => (/^#[0-9a-f]{6}$/i.test(s || '') ? s.toLowerCase() : undefined) },
+  pose: { def: 'rest', parse: pick(['rest', 'idle']) },
+  ...Object.fromEntries(Object.entries(LAB.techniques).map(([k, t]) => [k, { def: t.def, parse: pick(t.choices) }])),
+};
+
+/** The default state. */
+export const defaultState = () => Object.fromEntries(Object.entries(STATE_KEYS).map(([k, v]) => [k, v.def]));
+
+/** A state from a query string or URLSearchParams: unknown keys ignored, bad values fall back to the default. */
+export function parseState(q) {
+  const p = typeof q === 'string' ? new URLSearchParams(q) : q, s = defaultState();
+  for (const [k, v] of Object.entries(STATE_KEYS)) if (p.has(k)) { const x = v.parse(p.get(k)); if (x !== undefined) s[k] = x; }
+  return s;
+}
+
+/** The query string for a state: only keys that differ from the default, in a fixed order, so links stay short. */
+export function stateQuery(s) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(STATE_KEYS)) if (s[k] !== undefined && s[k] !== v.def) p.set(k, String(s[k]));
+  return p.toString();
+}
+
+/** Vertical field of view (degrees) of a lens on a full-frame (24 mm tall) sensor. */
+export const lensFov = (mm) => (2 * Math.atan(12 / mm) * 180) / Math.PI;
+
+/** Camera distance so a subject `fill` metres tall fills the frame's height through a lens of `mm`, then zoomed. */
+export const frameDistance = (fill, mm, zoom = 1) => fill / 2 / Math.tan((lensFov(mm) * Math.PI) / 360) / zoom;
+
+/** The supersampling factor actually used: the asked one, backed off until the render target fits maxPixels. */
+export function supersample(asked, w, h, dpr = 1, L = LAB) {
+  let f = Math.min(L.maxSs, Math.max(1, asked)) * dpr;
+  while (f > 1 && w * h * f * f > L.maxPixels) f -= 0.25;
+  return Math.max(1, f);
+}
+
+/**
+ * The non-morph controls (params, colours, choices) the engine's figure reads today: src/figures.js and the face
+ * renderer. Morphs are checked against the loaded morph set and bone shapes always apply. Anything else shows in the
+ * lab as "not drawn on this subject yet": the to-do list for the realism tracks. tests/lab.test.mjs re-derives this
+ * list from the engine's source, so it can't drift.
+ */
+export const DRAWN = ['hair', 'hair_length', 'hair_curl', 'hair_part', 'hairline', 'hair_fade', 'beard', 'beard_length',
+  'beard_density', 'stubble', 'brows', 'brow_thick', 'brow_arch', 'brow_length', 'skin', 'freckles', 'age_spots', 'blemishes',
+  'scars', 'under_eye', 'skin_shine', 'hair_color', 'hair_grey', 'brow_color', 'iris', 'lips', 'lips_mix'];
+
+/** Whether the figure draws a control: bones always, morphs when the set has every target, the rest when in DRAWN. */
+export function drawn(c, targets) {
+  if (c.kind === 'bone') return true;
+  if (c.kind === 'morph') return [...c.pos, ...c.neg].every((t) => targets.has(t));
+  return DRAWN.includes(c.id);
+}
+
+/** Which keys need the figure rebuilt (not just the camera, lights or renderer changed). */
+export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'detail'];
+export const needsRebuild = (a, b) => REBUILD_KEYS.some((k) => a[k] !== b[k]);
+
+/**
+ * Outline edges of a mesh seen from `eye`: edges between a triangle facing the eye and one facing away. pos is world
+ * xyz per vertex; vertices at the same spot (UV seams) are welded first, so seams don't count as outline. Returns
+ * [[a, b], ...] vertex indices. The lab projects them: segments longer than LAB.facets.maxPx on screen are where
+ * polygons show ("no polygons" rule: every skin outline reads as a curve).
+ */
+export function outlineEdges(pos, index, eye) {
+  const n = pos.length / 3, weld = new Int32Array(n), seen = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(pos[3 * i] * 1e5)},${Math.round(pos[3 * i + 1] * 1e5)},${Math.round(pos[3 * i + 2] * 1e5)}`;
+    if (!seen.has(k)) seen.set(k, i); weld[i] = seen.get(k);
+  }
+  const facing = (a, b, c) => {
+    const ux = pos[3 * b] - pos[3 * a], uy = pos[3 * b + 1] - pos[3 * a + 1], uz = pos[3 * b + 2] - pos[3 * a + 2];
+    const vx = pos[3 * c] - pos[3 * a], vy = pos[3 * c + 1] - pos[3 * a + 1], vz = pos[3 * c + 2] - pos[3 * a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    return nx * (eye[0] - pos[3 * a]) + ny * (eye[1] - pos[3 * a + 1]) + nz * (eye[2] - pos[3 * a + 2]) > 0;
+  };
+  const edges = new Map(), out = [];
+  for (let t = 0; t < index.length; t += 3) {
+    const f = facing(index[t], index[t + 1], index[t + 2]);
+    for (let e = 0; e < 3; e++) {
+      const a = weld[index[t + e]], b = weld[index[t + (e + 1) % 3]];
+      if (a === b) continue;
+      const k = a < b ? `${a}_${b}` : `${b}_${a}`, prev = edges.get(k);
+      if (prev === undefined) edges.set(k, f); else if (prev !== f) out.push([a, b]);
+    }
+  }
+  return out;
+}

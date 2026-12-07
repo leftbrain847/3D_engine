@@ -468,12 +468,13 @@ export function mergeShells(geos, o = {}) {
     for (const g of geos) { arr.set(g.attributes[nm].array, o); o += g.attributes[nm].array.length; }
     out.setAttribute(nm, new THREE.BufferAttribute(arr, a0.itemSize, a0.normalized));
   }
-  const idx = new (count > 65535 ? Uint32Array : Uint16Array)(icount); let base = 0, io = 0;
-  for (const g of geos) { const a = g.index.array; for (let k = 0; k < a.length; k++) idx[io + k] = a[k] + base; io += a.length; base += g.attributes.position.count; }
+  const idx = new (count > 65535 ? Uint32Array : Uint16Array)(icount); let base = 0, io = 0; const ranges = [];
+  for (const g of geos) { const a = g.index.array; for (let k = 0; k < a.length; k++) idx[io + k] = a[k] + base; ranges.push([io, a.length]); io += a.length; base += g.attributes.position.count; }
   out.setIndex(new THREE.BufferAttribute(idx, 1));
   if (o.seams?.length) sewSeams(out, geos, o.seams);
   shareSeamNormals(out);
   out.userData.garments = geos.map((g) => g.userData.garment);
+  out.userData.garmentRanges = ranges; // [first index, index count] per garment, in garments order (a tool can draw some)
   out.computeBoundingBox(); out.computeBoundingSphere();
   return out;
 }

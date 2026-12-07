@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Close-up lab · 3d_engine</title>
+<link rel="stylesheet" href="./closeup_lab.css">
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="lab" class="lab">
+  <div id="stage" class="stage">
+    <canvas id="view" class="view"></canvas>
+    <div id="refbox" class="refbox" hidden><img id="refimg" alt="Reference"></div>
+    <div id="hud" class="hud glass"></div>
+    <p id="wait" class="wait">Loading…</p>
+    <button id="show" class="show glass" type="button" hidden>Controls</button>
+  </div>
+  <aside id="panel" class="panel">
+    <div id="modes" class="modes seg" role="tablist"></div>
+    <section id="design" class="pane"></section>
+    <section id="inspect" class="pane" hidden></section>
+    <section id="look" class="pane" hidden></section>
+  </aside>
+</div>
+<script type="module" src="./closeup_lab.js"></script>
+</body>
+</html>

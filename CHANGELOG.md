@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.31.0 (2026-12-07)
+
+The close-up lab (`tools/closeup_lab.html`): the designer's controls and the motion inspector in one page, with
+photo-style framings for judging skin, hair and cloth up close.
+
+- **Design**: all 268 character controls, with undo/redo, dice, saved looks and the row as JSON. Controls the figure
+  doesn't draw yet are marked "not drawn yet" (158 of 268 are drawn today).
+- **Inspect**: every motion action, scrub and step, leg reads and flags, X-ray, skeleton, planting and lean switches,
+  and per-garment visibility.
+- **Look**: real-lens framings (face, eye and cheek macros, fabric), light rigs, tone mapping, supersampling, post,
+  reference-photo compare, PNG export and shareable links.
+- **No-polygons check**: the HUD measures the skin's on-screen outline segments; past `LAB.facets.maxPx` (3 px) the
+  polygons show. Today's face close-up fails it (p90 about 31 px), which is the skin track's first target.
+- **`mergeShells`** (src/gear.js) records each garment's index range in `userData.garmentRanges`.
+
 ## 0.30.0 (2026-12-07)
 
 The engine starts empty: no kit is loaded until the game asks. Before, importing the engine applied the 1924 kit, so
