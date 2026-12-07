@@ -13,17 +13,18 @@ import { measureHead, posedPositions, HEAD_NORMS, normScore } from './head_measu
 
 /** Which sliders set which measurement (the fitter moves only these). */
 export const FIT = {
-  controls: ['nose_length', 'nose_height', 'chin_length', 'jaw_drop', 'mouth_up', 'upper_lip_height', 'eye_spacing', 'eye_size', 'nose_width', 'nose_flare', 'mouth_width', 'head_width', 'jaw_width', 'nose_tip', 'chin_prominence', 'underbite', 'mouth_forward', 'mouth_height', 'ear_size', 'ear_height_scale', 'ear_depth'],
+  controls: ['nose_length', 'nose_height', 'chin_length', 'jaw_drop', 'mouth_up', 'upper_lip_height', 'eye_spacing', 'eye_size', 'nose_width', 'nose_flare', 'mouth_width', 'head_width', 'jaw_width', 'nose_tip', 'chin_prominence', 'underbite', 'mouth_forward', 'mouth_height', 'upper_lip', 'lower_lip', 'ear_size', 'ear_height_scale', 'ear_depth'],
   steps: [1, 0.5, 0.25, 0.1, 0.04], limit: 1.2, pull: 0.04, rounds: 8,
   /** Every fitted slider stays within limit (past about 1.2 a face stops looking human), tighter here (a chin ledge, puckered lips). */
-  limits: { chin_prominence: 0.9, underbite: 0.6, mouth_forward: 0.8, nose_tip: 0.8, upper_lip_height: 0.8, mouth_height: 0.8 },
-  /** Skull, forehead, cheeks, brow ridge, lopsidedness, how far the ears stand out, and MakeHuman's whole-face blends
+  limits: { chin_prominence: 0.9, underbite: 0.6, mouth_forward: 0.8, nose_tip: 0.8, upper_lip_height: 0.8, mouth_height: 0.8, upper_lip: 0.8, lower_lip: 0.8 },
+  /** Skull, forehead, cheeks, brow ridge, lopsidedness, how far the ears stand out, and MakeHuman's whole-face blends, the nose's shape
    * (their proportions are measured here; the rest of them reads as creases and hollows up close): no norm here measures them, so a fitted head keeps only this share
    * of the seed's own values and stays near MakeHuman's average adult (a seed's extremes read as a cone skull, sunken cheeks or jug ears up
    * close). Controls the fitter also moves (head_width) start from the damped value. */
   unmeasured: ['head_width', 'head_height', 'head_depth', 'head_back', 'head_round', 'head_square', 'head_oval', 'head_triangle', 'head_inv_triangle', 'head_diamond', 'head_rect', 'forehead_height', 'forehead_slope', 'forehead_bulge', 'temples', 'ear_out', 'ear_angle', 'head_fat',
     'cheekbones', 'cheek_fullness', 'cheek_hollow', 'cheek_height', 'brow_ridge', 'eye_bags', 'asym_jaw', 'asym_cheek', 'asym_eyes', 'asym_nose', 'asym_mouth', 'asym_ears',
-    'face_african', 'face_european', 'face_asian'],
+    'face_african', 'face_european', 'face_asian',
+    'nose_bridge', 'nose_mid', 'nose_greek', 'nose_depth', 'nose_base', 'nose_tip_width', 'nose_volume', 'nose_forward', 'nose_hump', 'nose_curve'],
   keep: 0.3,
 };
 
