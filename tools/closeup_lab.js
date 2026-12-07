@@ -15,6 +15,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache, FIGURES, SKIN_REGIONS, setSkin } from '../src/figures.js';
 import { FACE_RENDER } from '../src/face_render.js';
+import { measureHead, posedPositions, HEAD_NORMS, MEASURES, normScore } from './head_measure.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { makeComposer } from '../src/look.js';
 import { faceSpec, FACES } from '../src/faces.js';
@@ -305,9 +306,9 @@ function closeSheet() { if (sheet) for (const x of sheet) x.remove(); sheet = nu
 const design = (() => {
   const P = panes.design; let tab = groups[0].id, wild = UI.wildness, seed = (Date.now() >>> 0) || 1, gesture = false;
   const past = [], future = [], rows = new Map(), rnd = () => seeded(seed = (seed * 1103515245 + 12345) >>> 0)();
-  const top = el('div', 'bar'), bUndo = btn('↶', 'btn', 'Undo'), bRedo = btn('↷', 'btn', 'Redo'), bDice = btn('⚄', 'btn', 'Randomise everything'), bLooks = btn('Looks', 'btn'), bRow = btn('Row', 'btn', 'The look as one row (JSON)');
+  const top = el('div', 'bar'), bUndo = btn('↶', 'btn', 'Undo'), bRedo = btn('↷', 'btn', 'Redo'), bDice = btn('⚄', 'btn', 'Randomise everything'), bLooks = btn('Looks', 'btn'), bRow = btn('Row', 'btn', 'The look as one row (JSON)'), bMeasure = btn('Measure', 'btn', 'Head and face measurements against published norms');
   const note = el('span', 'note');
-  top.append(bUndo, bRedo, bDice, bLooks, bRow, note);
+  top.append(bUndo, bRedo, bDice, bLooks, bRow, bMeasure, note);
   const tabs = el('div', 'tabs seg'), list = el('div'), foot = el('div', 'foot');
   for (const g of groups) { const t = btn(g.label); t.dataset.tab = g.id; tabs.append(t); }
   const bResetTab = btn('Reset tab', 'btn'), bRandTab = btn('Randomise tab', 'btn'), wildBox = el('label', 'wild'), wildIn = range(0, 1, 0.01, wild, (x) => { wild = x; });
@@ -368,6 +369,25 @@ const design = (() => {
   const saved = () => { try { return JSON.parse(localStorage.getItem(UI.storageKey) || '[]'); } catch { return []; } };
   const keepSaved = (a) => { try { localStorage.setItem(UI.storageKey, JSON.stringify(a.slice(0, UI.maxSaved))); } catch { /* storage off */ } };
   const card = (t, sub, run) => { const b = btn(''); b.append(el('b', null, t), el('span', null, sub)); b.addEventListener('click', () => { run(); closeSheet(); }); return b; };
+  async function loadHead(h) {
+    try {
+      const r = await fetch(new URL(`${LAB.heads.dir}${h.id}.json`, import.meta.url)); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json(); setState({ body: h.body }); measureNorm = d.normId || measureNorm; setSpec(d.spec);
+    } catch (err) { note.textContent = `Couldn't load ${h.label} (${String(err.message || err).slice(0, 60)}).`; }
+  }
+  bMeasure.addEventListener('click', () => openSheet((s) => {
+    s.append(el('h3', null, 'Measure'), el('p', 'note', 'This face at rest, in mm, against a published norm (SD: standard deviations from its mean). Yellow markers show the landmarks. Ear norms are unverified; NAW and AA width SDs borrow the Kenyan SD.'));
+    const tbl = el('div', 'measure'), fill = () => {
+      const m = landmarks(true), N = HEAD_NORMS[measureNorm]; tbl.replaceChildren(); if (!m) return;
+      const sc = normScore(m, N);
+      for (const [k, label] of Object.entries(MEASURES)) { const r = el('div', 'mrow'), z = sc.z[k]; r.append(el('span', null, label), el('b', null, `${m[k]}`), el('span', 'soft', N[k] ? `${N[k][0]} ± ${N[k][1]}` : '—'), el('span', z == null ? 'soft' : Math.abs(z) > 2 ? 'bad' : Math.abs(z) > 1 ? 'warn' : 'ok', z == null ? '' : `${z > 0 ? '+' : ''}${z} SD`)); tbl.append(r); }
+      tbl.append(el('p', 'note', `Overall ${sc.rms} SD (root mean square).`));
+    };
+    const norms = segOf(Object.keys(HEAD_NORMS).map((k) => [k, HEAD_NORMS[k].label.replace(', male', ' ♂').replace(', female', ' ♀')]), measureNorm, (k) => { measureNorm = k; norms.sync(k); fill(); });
+    field(s, 'Norm', norms); s.append(tbl);
+    const off = btn('Hide markers', 'btn'); off.addEventListener('click', () => { landmarks(false); closeSheet(); }); const a = el('div', 'foot'); a.append(off); s.append(a);
+    fill();
+  }));
   bLooks.addEventListener('click', () => openSheet((s) => {
     s.append(el('h3', null, 'Looks'), el('p', 'note', 'A face from a seed on a body type (the engine\'s faceSpec), or one of your saved looks.'));
     const seedIn = el('input'); seedIn.type = 'number'; seedIn.value = String(S.seed); seedIn.min = '0';
@@ -379,6 +399,9 @@ const design = (() => {
     const fillSeeds = (from) => { g1.replaceChildren(); for (let i = 0; i < 12; i++) { const sd = from + i, f = faceSpec(sd, { build: S.body }); g1.append(card(`Seed ${sd}`, `${f.age} · ${Object.keys(f.ancestry).join(' / ').replace(/_/g, ' ')}`, () => { S.seed = sd; setSpec(seedSpec()); syncUrl(); })); } };
     next.addEventListener('click', () => fillSeeds(+g1.dataset.from + 12 || S.seed + 12)); g1.dataset.from = String(S.seed); fillSeeds(S.seed);
     const a1 = el('div', 'foot'); a1.append(go, next); s.append(a1, g1);
+    s.append(el('div', 'sec', 'Measured heads'), el('p', 'note', 'Face proportions fitted to published adult norms (tools/head_fit.mjs). Measure shows how close each is.'));
+    const g0 = el('div', 'cards'); s.append(g0);
+    for (const h of LAB.heads.list) g0.append(card(h.label, `${h.body} · seed ${h.id.split('_').pop()}`, () => loadHead(h)));
     const mine = saved(); s.append(el('div', 'sec', `Saved on this device (${mine.length})`));
     const g2 = el('div', 'cards'); for (const m of mine) g2.append(card(m.name || 'Untitled', `seed ${m.spec?.seed ?? '?'}`, () => setSpec(m.spec))); s.append(g2);
     const acts = el('div', 'foot'), bSave = btn('Save this look', 'btn'), bDown = el('a', 'btn', 'Download'), bUp = btn('Upload', 'btn'), file = el('input');
@@ -606,6 +629,23 @@ const skinUI = (() => {
   return { sync };
 })();
 
+
+// ---------- head landmarks and measurements (mm) against a published norm
+let marks3 = null, measureNorm = 'naw_m';
+/** Measure a still copy of the person at rest (no motion), then pin markers to the live head so they ride its motion. */
+function landmarks(on) {
+  if (marks3) { marks3.parent?.remove(marks3); marks3.traverse((o) => o.geometry?.dispose()); marks3 = null; }
+  if (!on || !fig) return null;
+  const T = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), device: S.detail, level: 0 });
+  T.root.updateMatrixWorld(true);
+  const m = measureHead(posedPositions(T.meshes.body, T.root), assets.morphs);
+  const hT = T.root.getObjectByName('Head'), toHead = hT.matrixWorld.clone().invert().multiply(T.root.matrixWorld);
+  marks3 = new THREE.Group(); const mat = new THREE.MeshBasicMaterial({ color: '#ffe14d', depthTest: false }), geo = new THREE.SphereGeometry(0.0018, 10, 8);
+  for (const p of Object.values(m.at)) { const s = new THREE.Mesh(geo, mat); s.position.fromArray(p).applyMatrix4(toHead); s.renderOrder = 10; marks3.add(s); }
+  fig.root.getObjectByName('Head').add(marks3);
+  T.dispose(); return m;
+}
+
 // ---------------------------------------------------------------- state changes, URL, sync
 function syncUrl() { const q = stateQuery(S); history.replaceState(null, '', q ? `?${q}` : location.pathname); }
 function setState(patch) {
@@ -671,6 +711,7 @@ window.__lab = {
   xray: (x) => { I.xray = x; applyLook(); syncAll(); }, skeleton: (on) => { I.skel = !!on; applyLook(); syncAll(); }, masks: (m) => { I.masks = m; rebuild(); }, hide: (keys) => { I.hidden = new Set(keys); applyLook(); syncAll(); }, ui: (u) => setUi(u),
   reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer, built: () => built,
   facets: () => facets(),
+  landmarks: (on = true) => { const m = landmarks(on); return m && { ...m, at: undefined }; },
   skinDebug: () => { const o = []; fig?.root.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes; o.push({ n: m.name, vis: m.visible, skin: !!m.material?.userData?.skin, face: !!m.material?.userData?.faceUniforms, A: !!a.skRegA, rest: !!a.frest, show: m.material?.userData?.skin?.skShow?.value, sample: a.skRegA ? [...a.skRegA.array.slice(0, 8)].map((x) => +x.toFixed(2)) : null }); } }); return o; },
   undrawn: () => CONTROLS.filter((c) => !drawn(c, targets)).map((c) => c.id), counts: () => ({ controls: CONTROLS.length, drawn: CONTROLS.filter((c) => drawn(c, targets)).length }),
 };

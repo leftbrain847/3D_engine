@@ -44,6 +44,12 @@ export const LAB = {
     detail: { label: 'Figure detail', choices: ['desktop', 'phone'], def: 'desktop' },
   },
   bodies: ['skill', 'back', 'qb', 'big', 'lineman', 'kicker', 'official'],
+  /** Heads fitted to published face norms by tools/head_fit.mjs (designs/heads/<id>.json), offered under Looks. */
+  heads: { dir: '../designs/heads/', list: [
+    { id: 'naw_m_7', label: 'North American White man', body: 'skill' },
+    { id: 'aa_m_23', label: 'African American man', body: 'big' },
+    { id: 'ke_m_41', label: 'Kenyan man', body: 'back' },
+  ] },
   outfits: ['none', 'jersey', 'helmet'],
   bg: { def: '#3a3d42' },
   exposure: { min: 0.2, max: 3, def: 1 },
