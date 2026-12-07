@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.34.0 (2026-12-07)
+
+The three measured heads, corrected after a look on the phone (jaws too big, a hooked nose, an overbite, long faces,
+sunken cheeks).
+
+- **Menton fixed** (`tools/head_measure.js`): the chin point was a vertex inside the head 16-26 mm above the real
+  bottom of the chin, so the fitter stretched every lower face to reach the norm. It is now the down-and-forward
+  extreme of the face's midline outline, with stray inside vertices dropped.
+- **Profile measured**: nose-to-lip (nasolabial) and lip-to-chin (labiomental) angles and the lower lip's height, from
+  the same paper. The fitter now also moves nose tip, chin forward, underbite, mouth forward and mouth height.
+- **Fitter** (`tools/head_fit.mjs`): every measurement counts in full (it was an average, so one bad measure got
+  outweighed); tighter limits on chin, underbite, jaw width, mouth forward and nose tip so nothing goes inhuman;
+  cheeks, brow ridge, lopsidedness and MakeHuman's whole-face blends join the damped unmeasured list (they made the
+  sunken cheeks and creases).
+- The three heads refitted: 0.21, 0.13 and 0.25 SD overall, every measure within 0.65 SD.
 ## 0.33.0 (2026-12-07)
 
 Heads measured against real people.

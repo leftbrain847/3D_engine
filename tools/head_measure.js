@@ -9,19 +9,21 @@ import * as THREE from 'three';
  * American (AA) columns and its Kenyan sample, adult males and females (the figure can't draw a female head yet: the
  * masculine-to-feminine control isn't drawn). Face widths zy-zy and go-go: the same paper's full table, which gives the Kenyan
  * mean and SD and the Kenyan-minus-NAW and Kenyan-minus-AA differences; NAW and AA means are derived from those, and
- * their SDs borrow the Kenyan SD (the table repeats it). Ears: no primary table could be opened; about 60 mm long and 30 mm wide
+ * their SDs borrow the Kenyan SD (the table repeats it). Profile angles (degrees): the paper's angle table, n = 50 per
+ * comparison group. Ears: no primary table could be opened; about 60 mm long and 30 mm wide
  * for adult males comes from search excerpts of PMC10775136 (Saudi adults) and is marked unverified.
  */
 export const HEAD_NORMS = {
-  naw_m: { label: 'North American White, male', ns: [54.8, 3.3], sme: [72.6, 4.5], ssto: [22.3, 2.1], enen: [33.3, 2.7], exen: [31.3, 1.3], exex: [91.2, 3.0], alal: [34.9, 2.1], chch: [54.5, 3.0], zyzy: [139.1, 4.6], gogo: [105.6, 5.9], ear: [60.5, 5], earW: [30.5, 5] },
-  aa_m: { label: 'African American, male', ns: [51.9, 3.0], sme: [78.9, 6.7], ssto: [26.1, 2.5], enen: [35.8, 2.8], exen: [32.9, 1.7], exex: [96.8, 4.5], alal: [44.1, 3.4], chch: [54.6, 4.1], zyzy: [138.7, 4.6], gogo: [104.2, 5.9], ear: [60.5, 5], earW: [30.5, 5] },
-  ke_m: { label: 'Kenyan, male', ns: [51.0, 1.9], sme: [76.4, 3.6], ssto: [25.5, 1.3], enen: [32.2, 1.9], exen: [34.0, 3.4], exex: [98.2, 3.5], alal: [43.2, 3.8], chch: [55.9, 3.3], zyzy: [133.8, 4.6], gogo: [106.6, 5.9], ear: [60.5, 5], earW: [30.5, 5] },
-  naw_f: { label: 'North American White, female', ns: [50.6, 3.1], sme: [64.3, 4.0], ssto: [20.1, 2.0], enen: [31.8, 2.3], exen: [30.7, 1.2], exex: [87.8, 3.2], alal: [31.4, 2.0], chch: [50.2, 3.5], zyzy: [130.0, 3.5], gogo: [94.5, 2.9], ear: [57, 5], earW: [29, 5] },
+  naw_m: { label: 'North American White, male', ns: [54.8, 3.3], sme: [72.6, 4.5], ssto: [22.3, 2.1], stosl: [19.7, 2.1], enen: [33.3, 2.7], exen: [31.3, 1.3], exex: [91.2, 3.0], alal: [34.9, 2.1], chch: [54.5, 3.0], zyzy: [139.1, 4.6], gogo: [105.6, 5.9], nla: [99.8, 11.8], lma: [113.5, 20.7], ear: [60.5, 5], earW: [30.5, 5] },
+  aa_m: { label: 'African American, male', ns: [51.9, 3.0], sme: [78.9, 6.7], ssto: [26.1, 2.5], stosl: [22.5, 1.9], enen: [35.8, 2.8], exen: [32.9, 1.7], exex: [96.8, 4.5], alal: [44.1, 3.4], chch: [54.6, 4.1], zyzy: [138.7, 4.6], gogo: [104.2, 5.9], nla: [71.4, 14.5], lma: [101.5, 17.7], ear: [60.5, 5], earW: [30.5, 5] },
+  ke_m: { label: 'Kenyan, male', ns: [51.0, 1.9], sme: [76.4, 3.6], ssto: [25.5, 1.3], stosl: [22.5, 1.9], enen: [32.2, 1.9], exen: [34.0, 3.4], exex: [98.2, 3.5], alal: [43.2, 3.8], chch: [55.9, 3.3], zyzy: [133.8, 4.6], gogo: [106.6, 5.9], nla: [85.5, 10.1], lma: [128.2, 10.8], ear: [60.5, 5], earW: [30.5, 5] },
+  naw_f: { label: 'North American White, female', ns: [50.6, 3.1], sme: [64.3, 4.0], ssto: [20.1, 2.0], stosl: [17.8, 4.7], enen: [31.8, 2.3], exen: [30.7, 1.2], exex: [87.8, 3.2], alal: [31.4, 2.0], chch: [50.2, 3.5], zyzy: [130.0, 3.5], gogo: [94.5, 2.9], nla: [104.2, 9.8], lma: [121.4, 14.4], ear: [57, 5], earW: [29, 5] },
 };
 export const MEASURES = {
-  ns: 'Nose height (nasion to subnasale)', sme: 'Lower face (subnasale to chin)', ssto: 'Upper lip (subnasale to mouth)',
+  ns: 'Nose height (nasion to subnasale)', sme: 'Lower face (subnasale to chin)', ssto: 'Upper lip (subnasale to mouth)', stosl: 'Lower lip (mouth to labiomental fold)',
   enen: 'Inner eye corners apart', exen: 'Eye width', exex: 'Outer eye corners apart', alal: 'Nose width', chch: 'Mouth width',
-  zyzy: 'Cheekbone width (zygion to zygion)', gogo: 'Jaw-angle width (gonion to gonion)', ear: 'Ear length', earW: 'Ear width',
+  zyzy: 'Cheekbone width (zygion to zygion)', gogo: 'Jaw-angle width (gonion to gonion)',
+  nla: 'Nose-to-lip angle (nasolabial, °)', lma: 'Lip-to-chin angle (labiomental, °)', ear: 'Ear length', earW: 'Ear width',
 };
 
 /** The vertex positions of a skinned mesh at its current pose, metres, in the space of `root` (the figure; default world). */
@@ -48,8 +50,16 @@ export function featureVerts(set, name, frac = 0.98) {
 
 /**
  * Measure a figure's head (rest pose). P: posedPositions(body mesh); set: the morph set (assets.morphs). The figure faces
- * +z, x to its left. -> { ns, sme, ssto, enen, exen, exex, alal, chch, zyzy, gogo, ear, earW } in mm, plus `at` (landmarks, metres).
+ * +z, x to its left. -> { ns, sme, ssto, stosl, enen, exen, exex, alal, chch, zyzy, gogo, ear, earW } in mm, nla and lma in degrees, plus `at` (landmarks, metres).
  */
+/** A midline outline (points sorted by height) without the stray vertices inside the head that a sparse millimetre
+ * slice can pick up (the mouth's inside, under the chin): drop any point well behind both of its neighbours. */
+function outline(points, gap = 0.006) {
+  let a = [...points].sort((p, q) => p[1] - q[1]), changed = true;
+  while (changed) { changed = false; a = a.filter((q, i) => { const bad = i > 0 && i < a.length - 1 && q[2] < Math.min(a[i - 1][2], a[i + 1][2]) - gap; changed ||= bad; return !bad; }); }
+  return a;
+}
+
 export function measureHead(P, set, F = HEAD_FEATURES) {
   const pts = (ids) => ids.map((i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]]);
   const by = (a, k, dir) => a.reduce((m, q) => (dir * q[k] > dir * m[k] ? q : m));
@@ -59,9 +69,16 @@ export function measureHead(P, set, F = HEAD_FEATURES) {
   const nasion = by(mid, 1, 1), subn = by(mid.filter((q) => q[2] < by(mid, 2, 1)[2] - 0.004), 1, -1);
   // mouth: the corners are its widest points; stomion between them
   const mouth = pts(featureVerts(set, F.mouth)), chL = by(mouth, 0, 1), chR = by(mouth, 0, -1), sto = [0, (chL[1] + chR[1]) / 2, (chL[2] + chR[2]) / 2];
-  // chin: the most-moved vertex of the chin-height target on the midline (menton)
-  const chinT = set.meshes.body.targets.get(F.chin); let me = null, best = -1;
-  for (let k = 0; k < chinT.idx.length; k++) { const i = chinT.idx[k]; if (Math.abs(P[3 * i]) > 0.003) continue; const l = Math.hypot(chinT.d[3 * k], chinT.d[3 * k + 1], chinT.d[3 * k + 2]); if (l > best) { best = l; me = [P[3 * i], P[3 * i + 1], P[3 * i + 2]]; } }
+  // chin: menton is the bottom of the chin in profile. Walk the face's midline outline (the frontmost vertex at each
+  // height, from 10 to 100 mm below the mouth and no more than 60 mm behind the subnasale, so the neck and the mouth's inside are out)
+  // and take the point furthest down-and-forward, weighting down 2:1, where the chin turns under toward the neck.
+  const prof = new Map(), n0 = P.length / 3;
+  for (let i = 0; i < n0; i++) {
+    const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2];
+    if (Math.abs(x) > 0.003 || y > sto[1] - 0.01 || y < sto[1] - 0.1 || z < subn[2] - 0.06) continue;
+    const k = Math.round(y * 1000); if (!prof.has(k) || prof.get(k)[2] < z) prof.set(k, [x, y, z]);
+  }
+  const me = outline(prof.values()).reduce((m, q) => (-2 * q[1] + q[2] > -2 * m[1] + m[2] ? q : m));
   // eyes: each eye's lids at full strength; the corners are their inner and outer extremes
   const eL = pts(featureVerts(set, F.eyeL)), eR = pts(featureVerts(set, F.eyeR));
   const exL = by(eL, 0, 1), enL = by(eL, 0, -1), exR = by(eR, 0, -1), enR = by(eR, 0, 1);
@@ -72,12 +89,36 @@ export function measureHead(P, set, F = HEAD_FEATURES) {
   const earFront = by(ear, 2, 1)[2], earMid = (earFront + by(ear, 2, -1)[2]) / 2, eyeY = (exL[1] + exR[1]) / 2;
   const n = P.length / 3, band = (y0, y1, z0) => { let lo = 0, hi = 0; for (let i = 0; i < n; i++) { const y = P[3 * i + 1]; if (y < y0 || y > y1 || P[3 * i + 2] < z0) continue; const x = P[3 * i]; if (x > hi) hi = x; if (x < lo) lo = x; } return hi - lo; };
   const zy = band(subn[1], eyeY, earFront), go = band(me[1] + 0.012, sto[1] - 0.012, earMid);
+  // profile angles on the midline outline (the frontmost vertex each millimetre, from the chin to the nasion)
+  const out = new Map(), under = new Map();
+  for (let i = 0; i < n0; i++) {
+    const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2];
+    if (Math.abs(x) > 0.003 || z < subn[2] - 0.06) continue;
+    if (y >= me[1] - 0.002 && y <= nasion[1]) { const k = Math.round(y * 1000); if (!out.has(k) || out.get(k)[2] < z) out.set(k, [x, y, z]); }
+  }
+  const line = outline(out.values()), top = (y0, y1, dir = 1) => line.filter((q) => q[1] > y0 && q[1] < y1).reduce((m, q) => (m == null || dir * q[2] > dir * m[2] ? q : m), null);
+  const prn = top(subn[1], nasion[1]), ls = top(sto[1], subn[1]), li = top(sto[1] - 0.025, sto[1]);
+  // soft pogonion: the chin's most forward point (at least 15 mm under the lower lip); the labiomental fold: the
+  // deepest point between them
+  const pog = top(me[1] - 1e-4, li[1] - 0.015) || me, sm = top(pog[1], li[1], -1) || pog;
+  // the columella: the underside of the nose from the subnasale toward the tip (lowest vertex each millimetre forward)
+  for (let i = 0; i < n0; i++) {
+    const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2];
+    if (Math.abs(x) > 0.003 || y < subn[1] - 0.002 || y > prn[1] || z < subn[2] + 0.002 || z > prn[2] - 0.003) continue;
+    const k = Math.round(z * 1000); if (!under.has(k) || under.get(k)[1] > y) under.set(k, [x, y, z]);
+  }
+  const U = [...under.values()]; let sz = 0, sy = 0, szz = 0, szy = 0;
+  for (const q of U) { sz += q[2]; sy += q[1]; szz += q[2] * q[2]; szy += q[2] * q[1]; }
+  const slope = U.length > 1 ? (U.length * szy - sz * sy) / (U.length * szz - sz * sz || 1) : 0;
+  const ang = (o, a, b) => { const u = [a[1] - o[1], a[2] - o[2]], v = [b[1] - o[1], b[2] - o[2]]; return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v))))) * 180 / Math.PI; };
+  const cm = [0, subn[1] + slope * 0.01, subn[2] + 0.01];
+  const nla = ang(subn, cm, ls), lma = ang(sm, li, pog);
   const mm = (x) => +(x * 1000).toFixed(1), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   return {
     ns: mm(nasion[1] - subn[1]), sme: mm(subn[1] - me[1]), ssto: mm(subn[1] - sto[1]),
     enen: mm(enL[0] - enR[0]), exen: mm((d(exL, enL) + d(exR, enR)) / 2), exex: mm(exL[0] - exR[0]),
-    alal: mm(ext(nose, 0)), chch: mm(chL[0] - chR[0]), zyzy: mm(zy), gogo: mm(go), ear: mm(ext(ear, 1)), earW: mm(ext(ear, 2)),
-    at: { nasion, subn, sto, me, exL, enL, exR, enR, chL, chR, earTop: by(ear, 1, 1), earBottom: by(ear, 1, -1) },
+    alal: mm(ext(nose, 0)), chch: mm(chL[0] - chR[0]), zyzy: mm(zy), gogo: mm(go), stosl: mm(sto[1] - sm[1]), nla: +nla.toFixed(1), lma: +lma.toFixed(1), ear: mm(ext(ear, 1)), earW: mm(ext(ear, 2)),
+    at: { nasion, subn, sto, me, prn, ls, li, sm, pog, exL, enL, exR, enR, chL, chR, earTop: by(ear, 1, 1), earBottom: by(ear, 1, -1) },
   };
 }
 
