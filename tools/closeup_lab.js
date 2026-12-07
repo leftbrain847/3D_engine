@@ -13,7 +13,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
+import { loadFigureAssets, makeFigure, teamCache, FIGURES, SKIN_REGIONS, setSkin } from '../src/figures.js';
+import { FACE_RENDER } from '../src/face_render.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { makeComposer } from '../src/look.js';
 import { faceSpec, FACES } from '../src/faces.js';
@@ -26,7 +27,7 @@ import { INSPECT, readLegs, scanFlags, nextFlag, leftSide } from './lab_inspect_
 // ---------------------------------------------------------------- settings for this page
 const UI = {
   undo: 100, storageKey: 'lab.looks.v1', maxSaved: 40, wildness: 0.35, doubleTap: 320, rebuildDelay: 140,
-  uiKey: 'lab.ui', modeKey: 'lab.mode', bones: { head: 'Head', hips: 'Hips', spine2: 'Spine1' },
+  uiKey: 'lab.ui', modeKey: 'lab.mode', bones: { head: 'Head', hips: 'Hips', spine2: 'Spine1', hand: 'LeftHand', forearm: 'LeftForeArm', leg: 'LeftLeg' }, skinKey: 'lab.skin',
   palettes: {
     skin: ['#f6dcc8', '#eac2a4', '#d9a37f', '#c68e65', '#a8714d', '#8a5a3c', '#6b432c', '#4a2e1f', '#3f6fd6', '#6f9a3c', '#b8c8bf', '#9b3d3d'],
     hair: ['#1b1512', '#3a2a1e', '#5a3d2b', '#7a5434', '#a6744a', '#c9a06a', '#e6cf9a', '#b0472a', '#8a8580', '#dedad3', '#2f5fd0', '#d0408a'],
@@ -154,7 +155,7 @@ function rebuild() {
   fig = makeOne(both ? -INSPECT.compareGap / 2 : 0, I.masks === 'off');
   if (both) twin = makeOne(INSPECT.compareGap / 2, true);
   buildMs = performance.now() - t0; built = { ...S };
-  evict(); startMotion(); applyLook(); setLights(); buildChips(); scan(); placeCamera(); syncAll();
+  evict(); applySkin(); startMotion(); applyLook(); setLights(); buildChips(); scan(); placeCamera(); syncAll();
   wait.hidden = true;
 }
 let rebuildTimer = 0;
@@ -289,9 +290,9 @@ function gpuPoll() {
 }
 
 // ---------------------------------------------------------------- the panel
-const modes = $('modes'), panes = { design: $('design'), inspect: $('inspect'), look: $('look') };
+const modes = $('modes'), panes = { design: $('design'), inspect: $('inspect'), skin: $('skin'), look: $('look') };
 let mode = 'design'; try { const m = localStorage.getItem(UI.modeKey); if (panes[m]) mode = m; } catch { /* storage off */ }
-for (const [k, t] of [['design', 'Design'], ['inspect', 'Inspect'], ['look', 'Look']]) { const b = btn(t); b.dataset.mode = k; modes.append(b); }
+for (const [k, t] of [['design', 'Design'], ['inspect', 'Inspect'], ['skin', 'Skin'], ['look', 'Look']]) { const b = btn(t); b.dataset.mode = k; modes.append(b); }
 modes.addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (!b) return; mode = b.dataset.mode; try { localStorage.setItem(UI.modeKey, mode); } catch { /* storage off */ } syncAll(); });
 const field = (host, label, ...kids) => { const f = el('label', 'field'); f.append(el('span', null, label), ...kids); host.append(f); return f; };
 const range = (min, max, step, value, oninput) => { const r = el('input'); r.type = 'range'; r.min = String(min); r.max = String(max); r.step = String(step); r.value = String(value); r.addEventListener('input', () => oninput(+r.value)); return r; };
@@ -533,6 +534,78 @@ const look = (() => {
   return { sync, show };
 })();
 
+
+// ---------- Skin (live tuning of FIGURES.skin and the face's light, whole body)
+// The engine's defaults, then this device's saved tuning; every change goes straight to the uniforms (no rebuild).
+const SKIN_DEF = () => ({ ...JSON.parse(JSON.stringify(FIGURES.skin)), show: false, wrap: [...FACE_RENDER.wrap], sheen: FACE_RENDER.sheen, cheekRough: FACE_RENDER.cheekRough });
+let SK = SKIN_DEF();
+try { const saved = JSON.parse(localStorage.getItem(UI.skinKey) || 'null'); if (saved) SK = { ...SK, ...saved, regions: { ...SK.regions, ...(saved.regions || {}) } }; } catch { /* storage off */ }
+function skinMats(F) {
+  const out = new Set();
+  F?.root.traverse((m) => { for (const x of [m.material, m.userData?.mat0]) for (const y of [x].flat()) if (y?.userData?.skin) out.add(y); });
+  return [...out];
+}
+function applySkin() {
+  for (const F of [fig, twin]) for (const m of skinMats(F)) {
+    setSkin(m, SK);
+    const U = m.userData.faceUniforms; if (U) { U.fWrap.value.set(...SK.wrap); U.fShineK?.value.set(SK.sheen, SK.cheekRough); }
+  }
+  try { localStorage.setItem(UI.skinKey, JSON.stringify(SK)); } catch { /* storage off */ }
+}
+const skinUI = (() => {
+  const P = panes.skin, inputs = [];
+  P.append(el('p', 'note', 'Live: every slider changes the skin on the whole body at once. Tuning is kept on this device; Copy gives it as engine config.'));
+  const views = segOf([['face', 'Face'], ['skin', 'Cheek'], ['hand', 'Hand'], ['elbow', 'Elbow'], ['knee', 'Knee'], ['body', 'Body']], S.cam, (k) => setState({ cam: k, ...(k === 'face' || k === 'skin' ? {} : { outfit: 'none' }) }));
+  field(P, 'Look at', views);
+  const show = segOf([['0', 'Off'], ['1', 'On']], SK.show ? '1' : '0', (v) => { SK.show = v === '1'; applySkin(); sync(); }); field(P, 'Show regions', show);
+  P.append(el('p', 'note', 'Regions: head red, neck orange, torso grey, arms blue, hands cyan, legs green, feet olive, joints magenta.'));
+  const slider = (label, min, max, step, get, set, fmt = (x) => x.toFixed(2)) => {
+    const out = el('span', 'val'), r = range(min, max, step, get(), (x) => { set(x); out.textContent = fmt(x); applySkin(); });
+    const row = el('div', 'row'); const rst = btn('↺', 'rst', `Reset ${label}`);
+    row.append(el('span', 'lbl', label), out, rst, r); P.append(row);
+    const item = { r, out, get, fmt, set }; inputs.push(item);
+    rst.addEventListener('click', () => { const d = SKIN_DEF(); const tmp = SK; SK = d; const v = get(); SK = tmp; set(v); applySkin(); sync(); });
+    out.textContent = fmt(get()); return item;
+  };
+  P.append(el('div', 'sec', 'Whole body'));
+  slider('Pores (strength)', 0, 1.5, 0.01, () => SK.pores, (x) => { SK.pores = x; });
+  slider('Pore size (cells per m)', 500, 8000, 50, () => SK.poreCells, (x) => { SK.poreCells = x; }, (x) => x.toFixed(0));
+  slider('Pits (higher: fewer)', 0.3, 0.95, 0.01, () => SK.pits, (x) => { SK.pits = x; });
+  slider('Grain between pores', 0, 1.5, 0.01, () => SK.grain, (x) => { SK.grain = x; });
+  slider('Pore depth (mm)', 0, 5, 0.05, () => SK.depth * 1000, (x) => { SK.depth = x / 1000; });
+  slider('Pore roughness', 0, 0.3, 0.005, () => SK.poreRough, (x) => { SK.poreRough = x; });
+  slider('Sharpen texture', 0, 1.5, 0.01, () => SK.sharpen, (x) => { SK.sharpen = x; });
+  slider('Texture bumps (normal map)', 0, 2, 0.01, () => SK.normalScale, (x) => { SK.normalScale = x; });
+  slider('Roughness', 0.2, 0.95, 0.01, () => SK.roughness, (x) => { SK.roughness = x; });
+  P.append(el('div', 'sec', 'Per region'));
+  let reg = SK.pick || 'hands'; SK.pick = reg;
+  const regs = segOf(SKIN_REGIONS.map((k) => [k, k]), reg, (k) => { reg = k; SK.pick = k; applySkin(); sync(); }); P.append(regs);
+  P.append(el('p', 'note', 'With Show regions on, the region picked here stays coloured and the rest turn grey.'));
+  const R = () => (SK.regions[reg] ||= { pores: 1, size: 1, rough: 0 });
+  slider('Pores ×', 0, 2.5, 0.01, () => R().pores, (x) => { R().pores = x; });
+  slider('Pore size ×', 0.3, 2.5, 0.01, () => R().size, (x) => { R().size = x; });
+  slider('Roughness +', -0.2, 0.3, 0.005, () => R().rough, (x) => { R().rough = x; });
+  P.append(el('div', 'sec', 'Light in the skin (face set)'));
+  slider('Wrap red', 0, 0.8, 0.01, () => SK.wrap[0], (x) => { SK.wrap[0] = x; });
+  slider('Wrap green', 0, 0.8, 0.01, () => SK.wrap[1], (x) => { SK.wrap[1] = x; });
+  slider('Wrap blue', 0, 0.8, 0.01, () => SK.wrap[2], (x) => { SK.wrap[2] = x; });
+  slider('T-zone sheen', 0, 0.6, 0.01, () => SK.sheen, (x) => { SK.sheen = x; });
+  slider('Cheek roughness', 0, 0.3, 0.005, () => SK.cheekRough, (x) => { SK.cheekRough = x; });
+  const foot = el('div', 'foot'), bReset = btn('Reset all', 'btn'), bCopy = btn('Copy as config', 'btn pri'), txt = el('textarea'); txt.hidden = true; txt.readOnly = true;
+  bReset.addEventListener('click', () => { SK = SKIN_DEF(); applySkin(); sync(); });
+  bCopy.addEventListener('click', () => {
+    const { show: _s, pick: _p, wrap, sheen, cheekRough, ...skin } = SK;
+    const text = `// src/figures.js FIGURES.skin\nskin: ${JSON.stringify(skin)},\n// src/face_render.js FACE_RENDER\nwrap: ${JSON.stringify(wrap)}, sheen: ${sheen}, cheekRough: ${cheekRough},`;
+    txt.value = text; txt.hidden = false; navigator.clipboard?.writeText(text).catch(() => {});
+  });
+  foot.append(bReset, bCopy); P.append(foot, txt);
+  function sync() {
+    views.sync(S.cam); show.sync(SK.show ? '1' : '0'); regs.sync(reg);
+    for (const i of inputs) { const v = i.get(); i.r.value = String(v); i.out.textContent = i.fmt(v); }
+  }
+  return { sync };
+})();
+
 // ---------------------------------------------------------------- state changes, URL, sync
 function syncUrl() { const q = stateQuery(S); history.replaceState(null, '', q ? `?${q}` : location.pathname); }
 function setState(patch) {
@@ -545,7 +618,7 @@ function syncAll() {
   root.dataset.ui = I.ui; $('show').hidden = I.ui !== 'clear';
   modes.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   for (const [k, p] of Object.entries(panes)) p.hidden = k !== mode;
-  inspectUI.sync(); look.sync();
+  inspectUI.sync(); look.sync(); skinUI.sync();
 }
 
 // ---------------------------------------------------------------- the frame loop
@@ -598,6 +671,7 @@ window.__lab = {
   xray: (x) => { I.xray = x; applyLook(); syncAll(); }, skeleton: (on) => { I.skel = !!on; applyLook(); syncAll(); }, masks: (m) => { I.masks = m; rebuild(); }, hide: (keys) => { I.hidden = new Set(keys); applyLook(); syncAll(); }, ui: (u) => setUi(u),
   reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer, built: () => built,
   facets: () => facets(),
+  skinDebug: () => { const o = []; fig?.root.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes; o.push({ n: m.name, vis: m.visible, skin: !!m.material?.userData?.skin, face: !!m.material?.userData?.faceUniforms, A: !!a.skRegA, rest: !!a.frest, show: m.material?.userData?.skin?.skShow?.value, sample: a.skRegA ? [...a.skRegA.array.slice(0, 8)].map((x) => +x.toFixed(2)) : null }); } }); return o; },
   undrawn: () => CONTROLS.filter((c) => !drawn(c, targets)).map((c) => c.id), counts: () => ({ controls: CONTROLS.length, drawn: CONTROLS.filter((c) => drawn(c, targets)).length }),
 };
 wait.textContent = 'Building the figure…';

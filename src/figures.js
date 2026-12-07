@@ -31,11 +31,27 @@ export const FIGURES = {
   eyesUpTo: 0,
   /**
    * Skin shading. The skin textures are small (phone memory), so up close the shader adds what they lack: `sharpen`
-   * (an unsharp mask of the colour at the texture's own texel, `texel` px), `pores` (a fine procedural bump at
-   * `poreScale` cells across the texture, faded out where a cell is smaller than a pixel) and `poreRough` (pores are a
-   * touch rougher). All of it fades with distance on its own, so far figures cost the same.
+   * (an unsharp mask of the colour at the texture's own texel, `texel` px) and pores fixed to the body's rest shape:
+   * `pores` (strength), `poreCells` (cells per metre), `pits` (0..1: higher, fewer and smaller pits), `grain` (the fine
+   * texture between them), `depth` (bump height in metres at strength 1) and `poreRough` (pores are a touch rougher).
+   * `regions` scales them per body region (SKIN_REGIONS): pores (×), size (× the cell), rough (+). All of it fades with
+   * distance on its own, so far figures cost the same. tools/closeup_lab.html has a slider for each.
    */
-  skin: { roughness: 0.52, normalScale: 0.6, sharpen: 0.45, texel: 512, pores: 0.4, poreScale: 1400, poreRough: 0.08 },
+  skin: {
+    roughness: 0.52, normalScale: 0.6, sharpen: 0.45, texel: 512, pores: 0.4, poreCells: 2600, pits: 0.62, grain: 0.5, depth: 0.0015, poreRough: 0.08,
+    regions: {
+      head: { pores: 1, size: 1, rough: 0 }, neck: { pores: 0.8, size: 1.1, rough: 0 }, torso: { pores: 0.7, size: 1.25, rough: 0.02 },
+      arms: { pores: 0.6, size: 1.1, rough: 0.02 }, hands: { pores: 0.5, size: 0.6, rough: 0.04 }, legs: { pores: 0.6, size: 1.2, rough: 0.02 },
+      feet: { pores: 0.5, size: 0.8, rough: 0.05 }, joints: { pores: 1.3, size: 0.75, rough: 0.06 },
+    },
+  },
+  /** Which region (SKIN_REGIONS) a bone's skin is in: the first pattern its name matches (anything else: torso). */
+  skinBones: { head: '^Head$', neck: '^Neck', hands: '(Hand|Finger|Thumb)', arms: '(Arm|Shoulder)$', feet: '(Foot|Toe)', legs: '(UpLeg|Leg)$' },
+  /** Bone pairs whose shared skin is a joint (creases, finer skin), and how strongly a 50/50 share counts. */
+  skinJoints: [['LeftArm', 'LeftForeArm'], ['RightArm', 'RightForeArm'], ['LeftForeArm', 'LeftHand'], ['RightForeArm', 'RightHand'],
+    ['LeftHand', 'LeftFingerBase'], ['RightHand', 'RightFingerBase'], ['LeftFingerBase', 'LeftHandFinger1'], ['RightFingerBase', 'RightHandFinger1'],
+    ['LeftHand', 'LThumb'], ['RightHand', 'RThumb'], ['LeftUpLeg', 'LeftLeg'], ['RightUpLeg', 'RightLeg'], ['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot']],
+  skinJointGain: 1.4,
   eye: { iris: '#4a3324', sclera: '#e9e4dc', size: 128 },
   /** Bones left out of the body's torso profile (gear.js bodyProfile): the arms. */
   limbs: ['LeftArm', 'LeftForeArm', 'LeftHand', 'LThumb', 'LeftFingerBase', 'LeftHandFinger1', 'RightArm', 'RightForeArm', 'RightHand', 'RThumb', 'RightFingerBase', 'RightHandFinger1'],
@@ -88,7 +104,7 @@ export async function readFigureAssets(o) {
   }
   let normal = null;
   if (o.textures !== false && o.normal) { normal = await image(o.normal); normal.flipY = false; }
-  return prepareFaceAssets({ gltf, meshes, skeleton, morphs: set, skins, normal, joints: restJoints(Object.values(meshes)[0]), cache: new Map(), materials: new Map() });
+  return prepareSkinRegions(prepareFaceAssets({ gltf, meshes, skeleton, morphs: set, skins, normal, joints: restJoints(Object.values(meshes)[0]), cache: new Map(), materials: new Map() }));
 }
 
 const MIME = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', avif: 'image/avif' };
@@ -196,18 +212,76 @@ function eyeTexture() {
   x.fillStyle = g; x.beginPath(); x.arc(h, h, h * 0.5, 0, Math.PI * 2); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-/** The skin material: MeshStandardMaterial with the close-up detail FIGURES.skin describes (sharpened colour, pores). */
+/** The body regions the skin tunes separately (FIGURES.skin.regions), in attribute order: skRegA = the first four, skRegB the rest. */
+export const SKIN_REGIONS = ['head', 'neck', 'torso', 'arms', 'hands', 'legs', 'feet', 'joints'];
+
+/**
+ * Per-vertex skin regions from the rig's own weights (once per body asset; idempotent): skRegA/skRegB hold how much
+ * each vertex belongs to each region of SKIN_REGIONS. A bone's region is the first FIGURES.skinBones pattern its name
+ * matches; `joints` is where a vertex is shared between the two bones of a FIGURES.skinJoints pair (elbows, knees,
+ * knuckles, wrists, ankles), so creases and finer skin sit where the body bends.
+ */
+export function prepareSkinRegions(assets, B = FIGURES) {
+  for (const m of Object.values(assets.meshes || {})) {
+    const g = m.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    if (!si || !sw || g.attributes.skRegA || !m.skeleton) continue;
+    const names = m.skeleton.bones.map((b) => b.name);
+    const region = names.map((n) => { const r = Object.entries(B.skinBones).find(([, re]) => new RegExp(re).test(n)); return r ? SKIN_REGIONS.indexOf(r[0]) : SKIN_REGIONS.indexOf('torso'); });
+    const pairs = B.skinJoints.map(([x, y]) => [names.indexOf(x), names.indexOf(y)]).filter(([x, y]) => x >= 0 && y >= 0);
+    const n = si.count, A = new Float32Array(n * 4), Bb = new Float32Array(n * 4), w = new Float32Array(names.length), r = new Float32Array(8);
+    for (let i = 0; i < n; i++) {
+      w.fill(0); r.fill(0);
+      const I = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)], W = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)];
+      for (let k = 0; k < 4; k++) if (W[k] > 0) { w[I[k]] += W[k]; r[region[I[k]]] += W[k]; }
+      let j = 0; for (const [x, y] of pairs) j = Math.max(j, Math.min(1, 2 * Math.min(w[x], w[y]) * B.skinJointGain));
+      r[7] = j;
+      A.set(r.subarray(0, 4), i * 4); Bb.set(r.subarray(4, 8), i * 4);
+    }
+    g.setAttribute('skRegA', new THREE.BufferAttribute(A, 4)); g.setAttribute('skRegB', new THREE.BufferAttribute(Bb, 4));
+  }
+  return assets;
+}
+
+/** The skin's uniforms for settings S (FIGURES.skin's shape). */
+function skinUniforms(S) {
+  const R = SKIN_REGIONS.map((k) => ({ pores: 1, size: 1, rough: 0, ...(S.regions?.[k] || {}) }));
+  return {
+    skDetail: { value: new THREE.Vector4(S.sharpen, 1 / S.texel, S.pores, S.poreCells) },
+    skPore2: { value: new THREE.Vector4(S.poreRough, S.pits, S.grain, S.depth) },
+    skShow: { value: S.show ? 1 : 0 }, skPick: { value: S.pick != null ? SKIN_REGIONS.indexOf(S.pick) : -1 },
+    skRAmt: { value: R.map((x) => x.pores) }, skRSize: { value: R.map((x) => x.size) }, skRRough: { value: R.map((x) => x.rough) },
+  };
+}
+
+/** Change a skin material's settings live (no recompile): S as FIGURES.skin, any keys left out keep their value. */
+export function setSkin(m, S) {
+  const U = m?.userData?.skin; if (!U) return;
+  const cur = { ...m.userData.skinSettings, ...S, regions: { ...m.userData.skinSettings.regions, ...(S.regions || {}) } };
+  const N = skinUniforms(cur);
+  for (const k of Object.keys(U)) { if (U[k].value?.copy) U[k].value.copy(N[k].value); else U[k].value = N[k].value; }
+  m.roughness = cur.roughness; m.normalScale?.set(cur.normalScale, cur.normalScale); m.userData.skinSettings = cur;
+}
+
+/**
+ * The skin material: MeshStandardMaterial with the close-up detail FIGURES.skin describes: the colour sharpened at its
+ * texel, and pores fixed to the body (its rest shape, so they don't stretch with the texture's layout or slide as it
+ * moves), set per region. m.userData.skin holds the uniforms; setSkin(m, S) changes them live.
+ */
 export function skinMaterial(map, normalMap, S = FIGURES.skin) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(S.normalScale, S.normalScale), roughness: S.roughness });
   if (!map) return m;
+  const U = skinUniforms(S); m.userData.skin = U; m.userData.skinSettings = { ...S, regions: { ...S.regions } };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.skDetail = { value: new THREE.Vector4(S.sharpen, 1 / S.texel, S.pores, S.poreScale) };
-    sh.uniforms.skPoreRough = { value: S.poreRough };
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 skRegA; attribute vec4 skRegB; varying vec4 vSkA; varying vec4 vSkB; varying vec3 vSkRest;')
+      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvSkRest = transformed; vSkA = skRegA; vSkB = skRegB;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec4 skDetail; uniform float skPoreRough; float skPore;
-float skHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float skNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(skHash(i), skHash(i + vec2(1, 0)), f.x), mix(skHash(i + vec2(0, 1)), skHash(i + vec2(1, 1)), f.x), f.y); }`)
+uniform vec4 skDetail; uniform vec4 skPore2; uniform float skShow; uniform float skPick; uniform float skRAmt[8]; uniform float skRSize[8]; uniform float skRRough[8];
+varying vec4 vSkA; varying vec4 vSkB; varying vec3 vSkRest; float skPore; float skRough; vec3 skRegCol;
+float skHash(vec3 p) { p = fract(mod(p, 289.0) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); } // no sin: steady at large coordinates
+float skNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(skHash(i), skHash(i + vec3(1, 0, 0)), f.x), mix(skHash(i + vec3(0, 1, 0)), skHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(skHash(i + vec3(0, 0, 1)), skHash(i + vec3(1, 0, 1)), f.x), mix(skHash(i + vec3(0, 1, 1)), skHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
   {
     // up close: an unsharp mask at the texture's texel (fades out once a texel is smaller than a pixel)
@@ -216,20 +290,45 @@ float skNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
       vec3 b = (texture2D(map, vMapUv + vec2(px.x, 0)).rgb + texture2D(map, vMapUv - vec2(px.x, 0)).rgb + texture2D(map, vMapUv + vec2(0, px.y)).rgb + texture2D(map, vMapUv - vec2(0, px.y)).rgb) * 0.25;
       diffuseColor.rgb = max(diffuseColor.rgb + (diffuseColor.rgb - b) * skDetail.x * near, 0.0);
     }
-    vec2 q = vMapUv * skDetail.w; float fade = 1.0 - smoothstep(0.35, 0.8, length(fwidth(q)));
-    skPore = fade > 0.0 ? (skNoise(q) * 0.65 + skNoise(q * 2.7) * 0.35 - 0.5) * fade : 0.0;
+    // this pixel's region settings: the base regions weighted, then the joint's own where the body bends
+    float wr[7]; wr[0] = vSkA.x; wr[1] = vSkA.y; wr[2] = vSkA.z; wr[3] = vSkA.w; wr[4] = vSkB.x; wr[5] = vSkB.y; wr[6] = vSkB.z;
+    float tw = 0.0, amt = 0.0, sz = 0.0; skRough = 0.0;
+    for (int i = 0; i < 7; i++) { tw += wr[i]; amt += wr[i] * skRAmt[i]; sz += wr[i] * skRSize[i]; skRough += wr[i] * skRRough[i]; }
+    if (tw > 0.01) { amt /= tw; sz /= tw; skRough /= tw; } else { amt = 1.0; sz = 1.0; skRough = 0.0; }
+    float jw = clamp(vSkB.w, 0.0, 1.0); amt = mix(amt, skRAmt[7], jw); sz = mix(sz, skRSize[7], jw); skRough = mix(skRough, skRRough[7], jw);
+    // pores: cells per metre on the rest shape; sparse pits over a fine grain, faded where a cell is under a pixel.
+    // A region's size picks between noise octaves (fixed doublings of the base scale, blended): dividing the position
+    // by a size that varies across a triangle would tear the pattern apart, as positions are far from the origin.
+    vec3 q = vSkRest * skDetail.w; float l = -log2(max(sz, 0.05)), k = floor(l), t = l - k;
+    float fade = 1.0 - smoothstep(0.35, 0.8, length(fwidth(q)) * exp2(l));
+    if (fade > 0.0) {
+      vec3 q0 = q * exp2(k), q1 = q0 * 2.0;
+      float n = mix(skNoise(q0) * 0.65 + skNoise(q0 * 2.7 + 17.0) * 0.35, skNoise(q1) * 0.65 + skNoise(q1 * 2.7 + 17.0) * 0.35, t);
+      float pit = smoothstep(skPore2.y, skPore2.y + 0.12, n);
+      skPore = (skPore2.z * (n - 0.5) - pit) * fade * amt;
+    } else skPore = 0.0;
     diffuseColor.rgb *= 1.0 - 0.06 * skDetail.z * max(0.0, -skPore);
+    if (skShow > 0.5) { // the regions as colours (the lab's check): head red, neck orange, torso grey, arms blue, hands cyan, legs green, feet olive, joints magenta
+      vec3 rc = (wr[0] * vec3(0.9, 0.2, 0.2) + wr[1] * vec3(0.95, 0.6, 0.2) + wr[2] * vec3(0.55) + wr[3] * vec3(0.25, 0.4, 0.95)
+        + wr[4] * vec3(0.2, 0.85, 0.9) + wr[5] * vec3(0.3, 0.8, 0.3) + wr[6] * vec3(0.6, 0.6, 0.2)) / max(tw, 0.01);
+      skRegCol = mix(rc, vec3(0.95, 0.2, 0.85), jw);
+      if (skPick > -0.5) { // one region picked: it keeps its colour, the rest fade to grey
+        float pw = skPick > 6.5 ? jw : (1.0 - jw) * wr[int(skPick + 0.5)] / max(tw, 0.01);
+        skRegCol = mix(vec3(0.3), skRegCol, clamp(pw, 0.0, 1.0));
+      }
+    }
   }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + skPoreRough * skPore, 0.0, 1.0);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (skShow > 0.5) diffuseColor.rgb = skRegCol;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + skPore2.x * skPore + skRough, 0.0, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  if (skPore != 0.0) { // the pores as a bump (screen-space derivatives of the height)
-    vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp); float h = skPore * skDetail.z * 0.004;
+  { // the pores as a bump (screen-space derivatives of the height, in metres; taken outside any branch, as GPUs need)
+    vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp); float h = skPore * skDetail.z * skPore2.w;
     vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
     vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-    if (abs(det) > 1e-12) normal = normalize(abs(det) * normal - g);
+    if (abs(det) > 1e-12 && skPore2.w > 0.0) normal = normalize(abs(det) * normal - g);
   }`);
   };
-  m.customProgramCacheKey = () => 'figure-skin-1';
+  m.customProgramCacheKey = () => 'figure-skin-2';
   return m;
 }
 

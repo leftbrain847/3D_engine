@@ -58,9 +58,9 @@ test('seam normals: shells that meet share one normal on the seam', () => {
 });
 
 test('skin close-up detail: sharpen and pores are configured, and a material without a map stays plain', () => {
-  assert.ok(FIGURES.skin.sharpen > 0 && FIGURES.skin.poreScale > FIGURES.skin.texel);
+  assert.ok(FIGURES.skin.sharpen > 0 && FIGURES.skin.poreCells > 1000 && FIGURES.skin.depth < 0.005);
   assert.equal(skinMaterial(null, null).onBeforeCompile.toString().includes('skDetail'), false);
-  assert.equal(skinMaterial(new THREE.Texture(), null).customProgramCacheKey(), 'figure-skin-1');
+  assert.equal(skinMaterial(new THREE.Texture(), null).customProgramCacheKey(), 'figure-skin-2');
 });
 
 test('motion layers: the throw is authored whole (no reach fights its arm) and releases once; blocks keep their hands up all the time', () => {
