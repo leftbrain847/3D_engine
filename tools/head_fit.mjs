@@ -13,10 +13,10 @@ import { measureHead, posedPositions, HEAD_NORMS, normScore } from './head_measu
 
 /** Which sliders set which measurement (the fitter moves only these). */
 export const FIT = {
-  controls: ['nose_length', 'chin_length', 'jaw_drop', 'mouth_up', 'upper_lip_height', 'eye_spacing', 'eye_size', 'nose_width', 'nose_flare', 'mouth_width', 'head_width', 'jaw_width', 'nose_tip', 'chin_prominence', 'underbite', 'mouth_forward', 'mouth_height', 'ear_size', 'ear_height_scale', 'ear_depth'],
-  steps: [1, 0.5, 0.25, 0.1, 0.04], limit: 2.2, pull: 0.04, rounds: 5,
-  /** Tighter limits where a slider pushed far stops looking human (a chin ledge, a jaw pinched to a point). */
-  limits: { chin_prominence: 0.9, underbite: 0.6, jaw_width: 1.4, mouth_forward: 0.8, nose_tip: 0.8 },
+  controls: ['nose_length', 'nose_height', 'chin_length', 'jaw_drop', 'mouth_up', 'upper_lip_height', 'eye_spacing', 'eye_size', 'nose_width', 'nose_flare', 'mouth_width', 'head_width', 'jaw_width', 'nose_tip', 'chin_prominence', 'underbite', 'mouth_forward', 'mouth_height', 'ear_size', 'ear_height_scale', 'ear_depth'],
+  steps: [1, 0.5, 0.25, 0.1, 0.04], limit: 1.2, pull: 0.04, rounds: 8,
+  /** Every fitted slider stays within limit (past about 1.2 a face stops looking human), tighter here (a chin ledge, puckered lips). */
+  limits: { chin_prominence: 0.9, underbite: 0.6, mouth_forward: 0.8, nose_tip: 0.8, upper_lip_height: 0.8, mouth_height: 0.8 },
   /** Skull, forehead, cheeks, brow ridge, lopsidedness, how far the ears stand out, and MakeHuman's whole-face blends
    * (their proportions are measured here; the rest of them reads as creases and hollows up close): no norm here measures them, so a fitted head keeps only this share
    * of the seed's own values and stays near MakeHuman's average adult (a seed's extremes read as a cone skull, sunken cheeks or jug ears up

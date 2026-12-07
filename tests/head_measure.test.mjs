@@ -21,6 +21,7 @@ test('a seeded face measures in human ranges (mm)', async () => {
   const range = { ns: [40, 70], sme: [40, 95], ssto: [10, 35], enen: [25, 45], exen: [24, 40], exex: [80, 110], alal: [28, 60], chch: [40, 70], zyzy: [110, 170], gogo: [85, 150], stosl: [10, 35], nla: [50, 140], lma: [80, 180], ear: [45, 80], earW: [22, 45] };
   for (const [k, [lo, hi]] of Object.entries(range)) assert.ok(m[k] >= lo && m[k] <= hi, `${k} ${m[k]} in [${lo}, ${hi}]`);
   assert.ok(m.at.me[1] < m.at.pog[1] + 0.001 && m.at.pog[2] > m.at.sm[2] - 1e-6 && m.at.me[1] < m.at.sto[1] - 0.04, 'menton under the chin, below the fold');
+  assert.ok(m.at.zyL[2] > m.at.earFront[2] && m.at.sto[1] < m.at.ls[1] && m.at.sto[1] > m.at.li[1], 'zygion in front of the ear; stomion between the lips');
   assert.ok(m.at.chL[0] > 0 && m.at.chR[0] < 0 && m.at.exL[0] > m.at.enL[0], 'left is +x; outer corners outside the inner');
   assert.deepEqual(Object.keys(MEASURES).sort(), Object.keys(HEAD_NORMS.naw_m).filter((k) => k !== 'label').sort());
 });
@@ -43,5 +44,7 @@ test('the fitted heads in designs/heads stay near their norms, and the lab offer
     const sc = normScore(measureHead(posedPositions(F.meshes.body, F.root), assets.morphs), HEAD_NORMS[d.normId]); F.dispose(); assets.cache.clear();
     assert.ok(sc.rms < 0.5, `${h.id} rms ${sc.rms}`);
     for (const [k, z] of Object.entries(sc.z)) assert.ok(Math.abs(z) < 1.5, `${h.id} ${k} ${z} SD`);
+    const { FIT } = await import('../tools/head_fit.mjs');
+    for (const k of FIT.controls) assert.ok(Math.abs(d.spec.values[k] || 0) <= (FIT.limits[k] ?? FIT.limit) + 1e-9, `${h.id} ${k} within its limit`);
   }
 });

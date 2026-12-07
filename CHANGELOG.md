@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.0 (2026-12-07)
+
+Every landmark audited against the morph targets made for that feature (mouth corners, eye corners, nostril width,
+jaw width), and the three heads refitted.
+
+- Confirmed within 1-2 mm: mouth and eye corners, alae, gonion, nasion (the deepest point of the bridge), ears. The
+  lab's markers for the far ear and jaw angle show through the head in perspective, which made them look misplaced.
+- **Zygion** was landing on the ear's front vertex; it now stays 5 mm clear of the ear.
+- **Stomion** is where the lips meet on the midline, not the mouth corners' height.
+- **Fitter**: moves the whole nose up or down too (KE's nose height was stuck at +1 SD against its upper lip);
+  every slider stays within 1.2 (a lip slider at 2 had puckered NAW's mouth), lip sliders within 0.8.
+- Heads: NAW 0.31, AA 0.28, KE 0.10 SD overall; widest miss NAW's jaw-angle width at +0.97 SD (jaw width is at its limit).
 ## 0.34.0 (2026-12-07)
 
 The three measured heads, corrected after a look on the phone (jaws too big, a hooked nose, an overbite, long faces,
