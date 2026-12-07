@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.2 (2026-12-07)
+
+- Skin defaults (`FIGURES.skin`) set from J's close-up lab tuning: stronger, finer, sharper pores (pores 0.72, 1950
+  cells/m, pits 0.88, depth 0.55 mm, pore roughness 0.07), sharpen 1.26, normal map 0.41, roughness 0.27 (was 0.52).
+  The skin is shared, so every ethnicity and saved look gets it. Per-region multipliers and light-in-skin are unchanged.
+
 ## 0.37.1 (2026-12-07)
 
 - Close-up lab: loading a head from Looks always lands on the Face framing (`LAB.heads.view`), even after a drag,

@@ -38,7 +38,7 @@ export const FIGURES = {
    * distance on its own, so far figures cost the same. tools/closeup_lab.html has a slider for each.
    */
   skin: {
-    roughness: 0.52, normalScale: 0.6, sharpen: 0.45, texel: 512, pores: 0.4, poreCells: 2600, pits: 0.62, grain: 0.5, depth: 0.0015, poreRough: 0.08,
+    roughness: 0.27, normalScale: 0.41, sharpen: 1.26, texel: 512, pores: 0.72, poreCells: 1950, pits: 0.88, grain: 0.5, depth: 0.00055, poreRough: 0.07,
     regions: {
       head: { pores: 1, size: 1, rough: 0 }, neck: { pores: 0.8, size: 1.1, rough: 0 }, torso: { pores: 0.7, size: 1.25, rough: 0.02 },
       arms: { pores: 0.6, size: 1.1, rough: 0.02 }, hands: { pores: 0.5, size: 0.6, rough: 0.04 }, legs: { pores: 0.6, size: 1.2, rough: 0.02 },
