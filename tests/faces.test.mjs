@@ -178,3 +178,20 @@ test('quality layers on the real body: head macros capped above the neck, strand
   const fd = beard.geometry.attributes.fd.array; let lo = 1, hi = 0; for (const x of fd) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
   assert.ok(lo < 0.3 && hi > 0.9, `beard density ${lo}..${hi}`);
 });
+
+test('hair from follicles: shaved and buzz cuts and stubble grow strands in the skin, other cuts keep the painted scalp', async () => {
+  const THREE = await import('three');
+  const { faceSkinMaterial } = await import('../src/face_render.js');
+  const { skinMaterial } = await import('../src/figures.js');
+  const assets = { skins: {}, normal: null, materials: new Map() };
+  const fol = (choices, values = {}) => faceSkinMaterial(assets, { seed: 3, choices, values, colors: {} }, () => skinMaterial(new THREE.Texture(), null)).userData.faceUniforms.fFol.value;
+  assert.equal(fol({ hair: 'buzz' }).x, FACES.hairStyles.buzz.len, 'a buzz grows its own length');
+  assert.equal(fol({ hair: 'buzz' }, { hair_length: 2 }).x, FACES.hairStyles.buzz.len * 2, 'hair length scales it');
+  assert.ok(fol({ hair: 'shaved' }).x > 0 && fol({ hair: 'shaved' }).x < fol({ hair: 'buzz' }).x);
+  for (const h of ['crew', 'waves', 'cornrows', 'none']) assert.equal(fol({ hair: h }).x, 0, `${h} keeps its own scalp`);
+  const B = FACE_RENDER.follicles.beard;
+  assert.equal(fol({ beard: 'clean' }, { stubble: 0 }).z, 0, 'clean shaven: no stubble');
+  assert.ok(fol({ beard: 'clean' }, { stubble: 1 }).y > fol({ beard: 'clean' }, { stubble: 0.2 }).y, 'more stubble, longer hairs');
+  assert.equal(fol({ beard: 'stubble' }, { stubble: 0 }).z, B.styleStubble, 'the stubble style grows some');
+  assert.ok(Math.abs(fol({ beard: 'clean' }, { stubble: 1 }).y - B.beardLen[1]) < 1e-9);
+});

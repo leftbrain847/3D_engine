@@ -319,12 +319,13 @@ export function skinMaterial(map, normalMap, S = FIGURES.skin) {
       .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvSkRest = transformed; vSkA = skRegA; vSkB = skRegB;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec4 skDetail; uniform vec4 skPore2; uniform float skShow; uniform float skPick; uniform float skRAmt[8]; uniform float skRSize[8]; uniform float skRRough[8];
-varying vec4 vSkA; varying vec4 vSkB; varying vec3 vSkRest; float skPore; float skRough; vec3 skRegCol;
+varying vec4 vSkA; varying vec4 vSkB; varying vec3 vSkRest; float skPore; float skHairH; float skRough; vec3 skRegCol;
 float skHash(vec3 p) { p = fract(mod(p, 289.0) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); } // no sin: steady at large coordinates
 float skNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(skHash(i), skHash(i + vec3(1, 0, 0)), f.x), mix(skHash(i + vec3(0, 1, 0)), skHash(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(skHash(i + vec3(0, 0, 1)), skHash(i + vec3(1, 0, 1)), f.x), mix(skHash(i + vec3(0, 1, 1)), skHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
+  skHairH = 0.0; // height (m) a layer over the skin adds to the bump (face_render.js: hair from follicles)
   {
     // up close: an unsharp mask at the texture's texel (fades out once a texel is smaller than a pixel)
     vec2 px = vec2(skDetail.y); float near = 1.0 - smoothstep(0.6, 1.6, length(fwidth(vMapUv)) / px.x);
@@ -364,13 +365,13 @@ float skNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + skPore2.x * skPore + skRough, 0.0, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   { // the pores as a bump (screen-space derivatives of the height, in metres; taken outside any branch, as GPUs need)
-    vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp); float h = skPore * skDetail.z * skPore2.w;
+    vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp); float h = skPore * skDetail.z * skPore2.w + skHairH;
     vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
     vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-    if (abs(det) > 1e-12 && skPore2.w > 0.0) normal = normalize(abs(det) * normal - g);
+    if (abs(det) > 1e-12 && (skPore2.w > 0.0 || skHairH != 0.0)) normal = normalize(abs(det) * normal - g);
   }`);
   };
-  m.customProgramCacheKey = () => 'figure-skin-2';
+  m.customProgramCacheKey = () => 'figure-skin-3';
   return m;
 }
 
