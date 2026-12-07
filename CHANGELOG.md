@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.30.0 (2026-12-07)
+
+The engine starts empty: no kit is loaded until the game asks. Before, importing the engine applied the 1924 kit, so
+every game carried Boomtown's vehicles, interiors, verbs, colours and presets.
+
+- **Breaking**: `src/content.js` applies no kit at load; `src/defaults.js`, `DEFAULT_KIT` and `useDefaultKit()` are gone.
+  A game that uses the 1924 content adds, once, before building anything:
+  `import { kit1924 } from './vendor/3d_engine/kits/1924/index.js'; useKit(kit1924);`
+- **`src/core.js`** is now the same as `index.js` (kept so imports of it still work).
+- **Vendoring** copies only the kits a game names (no kit is forced in); without a list it still copies every kit. No
+  file is rewritten in the copy.
+- **Tools**: the studio and the interiors preview register the 1924 kit themselves.
+- **Tests**: tests that use 1924 content register it; `tests/kits.test.mjs` checks the engine starts empty, `core.js`
+  is the same engine, and no file in `src/` names the era or imports from `kits/`; `tests/vendor.test.mjs` checks the
+  copy starts empty and takes a copied kit, and that only the named kits are copied.
+
 ## 0.29.0 (2026-12-06)
 
 The tackler lunges into the hit: a tackle the game fires with the two still apart no longer slides the pair together

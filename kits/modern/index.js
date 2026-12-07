@@ -3,7 +3,7 @@
 // builds, made with the engine's furniture toolkit), picture textures (textures.js), furniture verbs by kind
 // (verbs.js), wall and floor finishes for lots (finishes.js) and the `modern` colour palette (colors.js). Game-agnostic: no names, prices or needs; a game keeps those
 // in its own catalog and builds a piece with buildFurniture(id, { color, device }). Imports nothing from src/.
-// Register with useKit(modernKit), on top of the default kit or on a clean core (core.js).
+// Register with useKit(modernKit), alone or on top of other kits.
 import { recipes } from './furniture/index.js';
 import { textures } from './textures.js';
 import { furnitureVerbs } from './verbs.js';

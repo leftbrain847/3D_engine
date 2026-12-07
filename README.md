@@ -3,13 +3,12 @@
 The reusable 3D layer for J's games: everything a person-scale 3D world needs that isn't specific to one game.
 world_builder (Boomtown 1924) is the first game on it.
 
-The engine holds mechanisms; a game or era supplies its content (vehicle kinds, interior kinds and their furniture, furniture verbs, colours, presets) as a **kit** of plain data. The 1924 kit in `kits/1924/` is loaded by default, so existing code keeps working; a new game can start from a clean core (see Kits below).
+The engine holds mechanisms; a game or era supplies its content (vehicle kinds, interior kinds and their furniture, furniture verbs, colours, presets) as a **kit** of plain data. The engine starts empty: a game registers the kits it wants with `useKit` (the 1924 kit in `kits/1924/` included; see Kits below).
 
 | Module | What it does |
 | --- | --- |
-| `src/content.js` | The content registries a kit fills: `useKit(kit)`, `registerVehicleKinds`, `registerInteriorKinds`, `defineFurnitureVerbs`, `registerColorTokens`, `registerPalettes`, `patchSchema`, `registerPresets`, `registerFurnitureRecipes`, `registerFurnitureTextures`, `clearContent()`. Applies the default kit once at load. |
-| `src/defaults.js` | The one place the default kit (1924) is chosen; the only file in `src/` that may name an era (a test checks). |
-| `src/core.js` | The engine with every registry emptied: import it instead of `index.js` for a clean core. |
+| `src/content.js` | The content registries a kit fills: `useKit(kit)`, `registerVehicleKinds`, `registerInteriorKinds`, `defineFurnitureVerbs`, `registerColorTokens`, `registerPalettes`, `patchSchema`, `registerPresets`, `registerFurnitureRecipes`, `registerFurnitureTextures`, `clearContent()`. Starts empty: no kit is applied until the game calls `useKit`. |
+| `src/core.js` | The same as `index.js`, kept so games that imported it keep working. |
 | `kits/1924/` | The 1924 kit: vehicle kinds (car, truck, horse cart), interior kinds and their layouts (shop, diner, bar, office with bank / city hall / precinct / newspaper, home, church, workshop) and `interiorFor` words, furniture verbs (sit, use counter, lie down), colour tokens and palettes, schema patches (seed, colour defaults, period hats) and the building and town presets (`presets/`). Plain data plus small layout functions; imports nothing from `src/`. |
 | `src/budget.js` | Device budgets (phone vs desktop), texture capping, freeing decoded pictures after upload, releasing a scene. Keeps iPhones under WebKit's memory limits. |
 | `src/look.js` | The finished-frame look: AO, bloom, output, colour grade with vignette, SMAA. |
@@ -82,29 +81,25 @@ export const spaceKit = {
   presets: { url: new URL('./presets/', import.meta.url).href },                                 // folder with index.json
 };
 ```
-Two ways to use one:
-- **On top of the default kit** (keeps the 1924 content, adds or overrides yours name by name):
-  ```js
-  import { useKit } from './vendor/3d_engine/index.js';
-  useKit(spaceKit);                 // or one slice: registerVehicleKinds({ rover }), registerInteriorKinds({ lab }), defineFurnitureVerbs(...), registerColorTokens(...)
-  useKit(modernKit);                // kits stack: the modern kit's furniture on top of the default kit
-  ```
-- **On a clean core** (no 1924 content at all):
-  ```js
-  import { useKit, makeVehicle } from './vendor/3d_engine/core.js';   // core.js = index.js with every registry emptied
-  useKit(spaceKit);
-  ```
-  or, from `index.js`, call `clearContent()` before `useKit()`. The registries are shared by every module, so pick one entry per page; `useDefaultKit()` puts the 1924 kit back.
+The engine starts with no content; register the kits a game uses, once, before building anything:
+```js
+import { useKit } from './vendor/3d_engine/index.js';
+import { kit1924 } from './vendor/3d_engine/kits/1924/index.js';
+useKit(kit1924);                  // world_builder: the 1924 vehicles, interiors, verbs, colours, presets
+useKit(spaceKit);                 // or one slice: registerVehicleKinds({ rover }), registerInteriorKinds({ lab }), defineFurnitureVerbs(...), registerColorTokens(...)
+useKit(modernKit);                // kits stack: later kits add to and override earlier ones, name by name
+```
+The registries are shared by every module; `clearContent()` empties them.
 
 Per-call options use content without registering it: `buildInterior(kind, spec, materials, rng, { kinds })`, `defaultVerbs({ furniture })`, `interiorFor(place, { rules, fallback })`, and `makeVehicle(opts, cfg)` with your own `{ ...VEHICLES, kinds }`.
-`VEHICLES.kinds`, `INTERIOR.kinds`, `INTERIOR.tris`, `INTERIOR.verbs` and `COLOR_TOKENS` are the live registries; `SCHEMAS` is rebuilt on every change. The default kit is chosen in exactly one place, `src/defaults.js`, and `tests/kits.test.mjs` fails if any other file in `src/` names the era.
+`VEHICLES.kinds`, `INTERIOR.kinds`, `INTERIOR.tris`, `INTERIOR.verbs` and `COLOR_TOKENS` are the live registries; `SCHEMAS` is rebuilt on every change. `tests/kits.test.mjs` fails if any file in `src/` names the 1924 era or imports from `kits/`.
 
 ## Use it in a game
 ```
 node scripts/vendor.mjs ../my_game            # copies src/ to ../my_game/vendor/3d_engine/ and kits/ to its kits/, with VERSION.json (--kits=a,b: only those)
 node scripts/check_vendor.mjs ../my_game      # exit 1 if the copy drifted from VERSION.json's sha256 manifest
 ```
-The copied `defaults.js` is pointed at `./kits/` (the one rewrite vendoring does); every file, kits included, gets a sha256 in VERSION.json. Vendoring runs only from a clean `main` (`--allow-branch` / `--allow-dirty` override, and VERSION.json records it). The copy carries `check_vendor.mjs`, so a game's tests can guard it without this repo:
+Every file, kits included, gets a sha256 in VERSION.json. Vendoring runs only from a clean `main` (`--allow-branch` / `--allow-dirty` override, and VERSION.json records it). The copy carries `check_vendor.mjs`, so a game's tests can guard it without this repo:
 ```js
 import { checkVendor } from '../vendor/3d_engine/check_vendor.mjs';
 test('engine copy untouched', () => assert.deepEqual(checkVendor(new URL('../vendor/3d_engine/', import.meta.url)).problems, []));
@@ -122,7 +117,7 @@ By default every kit in `kits/` is copied (so a game re-vendors unchanged). To c
 ```
 node scripts/vendor.mjs ../my_game --kits=soccer
 ```
-The default kit (the one `src/defaults.js` loads, now 1924) is always copied, since the engine needs it. An unknown name is refused with the list of kits. VERSION.json records `kits` (copied) and `kitsLeftOut`, and `check_vendor` checks that every `kits/<name>/` folder is one of them. A left-out kit keeps only stub modules with the same exports (no assets): importing one throws `3d_engine: kit 'football' was not vendored into this game ...` with the line to add, instead of a missing-file error.
+Only the kits named are copied (src/ loads none itself). An unknown name is refused with the list of kits. VERSION.json records `kits` (copied) and `kitsLeftOut`, and `check_vendor` checks that every `kits/<name>/` folder is one of them. A left-out kit keeps only stub modules with the same exports (no assets): importing one throws `3d_engine: kit 'football' was not vendored into this game ...` with the line to add, instead of a missing-file error.
 
 ### Move stick
 ```js

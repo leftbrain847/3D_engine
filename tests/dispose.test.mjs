@@ -3,6 +3,10 @@
 // Counted with three's own 'dispose' events.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { useKit } from '../src/content.js';
+import { kit1924 } from '../kits/1924/index.js';
+
+useKit(kit1924); // the engine starts empty; these tests use the 1924 kit's content
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { buildInterior, INTERIOR } from '../src/interiors.js';

@@ -12,11 +12,12 @@ import { buildStadium } from '../src/stadiums.js';
 import { useKit } from '../src/content.js';
 import { footballKit } from '../kits/football/index.js';
 import { soccerKit } from '../kits/soccer/index.js';
+import { kit1924 } from '../kits/1924/index.js';
 import { releaseScene } from '../src/budget.js';
 import { CONTENT } from '../src/content.js';
 
-// the sports kits on top of the default kit: field styles and presets
-useKit(footballKit); useKit(soccerKit);
+// the engine starts empty: the 1924 kit (buildings, towns), then the sports kits (field styles and presets)
+useKit(kit1924); useKit(footballKit); useKit(soccerKit);
 
 // settings for this page
 const CFG = {

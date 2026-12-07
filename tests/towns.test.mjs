@@ -1,6 +1,10 @@
 // Imports town_plan.js before specs.js on purpose: the two import each other, and either order must load.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { useKit } from '../src/content.js';
+import { kit1924 } from '../kits/1924/index.js';
+
+useKit(kit1924); // the engine starts empty; these tests use the 1924 kit's content
 import { readFileSync } from 'node:fs';
 import { planTown, autoFace, doorOf, paintCells, eraseCells, whatIsAt, rasterPolyline, cellRects } from '../src/town_plan.js';
 import { validate, withDefaults, migrate, SCHEMAS, newSpec } from '../src/specs.js';

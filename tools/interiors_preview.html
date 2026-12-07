@@ -42,7 +42,9 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildInterior, INTERIOR, CONTENT, paletteOf, releaseScene } from '../src/index.js';
+import { buildInterior, INTERIOR, CONTENT, paletteOf, releaseScene, useKit } from '../src/index.js';
+import { kit1924 } from '../kits/1924/index.js';
+useKit(kit1924); // the engine starts empty
 
 // settings for this page
 const CFG = {
