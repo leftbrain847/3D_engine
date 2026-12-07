@@ -24,6 +24,7 @@
 //   readMorphSet(json, bin) / attachMorphs(geometry, set, meshName) / morphJoints(set, weights)
 //                                         a sparse morph set packed against the shipped vertices (CPU baked by
 //                                         characters.js bakeGeometry; joint moves for shapeBones)
+//   mergeMorphSets(a, b, ...)             sets packed against the same meshes as one (a game's set plus an optional one)
 //   garmentShell(geometry, garment, ctx)  one garment's skinned shell; mergeGeometries for one draw per figure
 //   coverBody(geometry, garments, ctx)    the body's index without skin hidden under opaque garments
 //   garmentMaterial(o)                    one shader for a figure's whole outfit: a colour per slot, bands (stripes),
@@ -99,6 +100,29 @@ export function readMorphSet(json, bin) {
     meshes[name] = { count: m.count, unit: m.unit, offset: m.offset, targets };
   }
   return { targets: json.targets, joints: json.joints || {}, meshes };
+}
+
+/**
+ * One morph set from several packed against the same meshes (a game's set, then an optional one such as the lab's
+ * body.morphs_full): targets and joint moves are added, a target already in an earlier set is kept from that set.
+ * Every set must agree on each mesh's vertex count and units.
+ */
+export function mergeMorphSets(...sets) {
+  const [first, ...rest] = sets.filter(Boolean);
+  if (!first) return null;
+  const out = { targets: [...first.targets], joints: { ...first.joints }, meshes: {} };
+  for (const [n, m] of Object.entries(first.meshes)) out.meshes[n] = { ...m, targets: new Map(m.targets) };
+  const have = new Set(out.targets), close = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 1e-6 * Math.max(1, Math.abs(x)));
+  for (const s of rest) {
+    for (const [n, m] of Object.entries(s.meshes)) {
+      const o = out.meshes[n];
+      if (!o) { out.meshes[n] = { ...m, targets: new Map(m.targets) }; continue; }
+      if (o.count !== m.count || !close(o.unit, m.unit) || !close(o.offset, m.offset)) throw new Error(`morph sets disagree on ${n}: packed against different meshes`);
+      for (const [t, v] of m.targets) if (!have.has(t)) o.targets.set(t, v);
+    }
+    for (const t of s.targets) if (!have.has(t)) { have.add(t); out.targets.push(t); if (s.joints[t]) out.joints[t] = s.joints[t]; }
+  }
+  return out;
 }
 
 /** Put a morph set's targets on a (dequantized) geometry as userData.sparseMorphs; characters.js bakes them. */

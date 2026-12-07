@@ -28,5 +28,10 @@ export const footballKit = {
     normal: `${here}skin_normal.webp`,
   },
   motions: { gltf: `${here}motions.gltf`, meta: `${here}motions.json` },
+  /** Optional morph sets packed against the same body. `full`: every other target the character controls name (age,
+   * the torso, arms, hands, legs and feet shapes, the animal heads and ears), for designers such as the close-up lab:
+   * loadFigureAssets({ ...footballKit.figures, morphs: { extra: [footballKit.morphSets.full] } }). Games leave it out
+   * (it is about twice the size of the game's own set). */
+  morphSets: { full: { json: `${here}body.morphs_full.json`, bin: `${here}body.morphs_full.bin` } },
 };
 export default footballKit;
