@@ -172,6 +172,15 @@ test('quality layers on the real body: head macros capped above the neck, strand
   assert.ok(cards && cards.geometry.attributes.fuv && cards.geometry.index.count > 0);
   assert.ok(!hairMeshes(body, crew, { helmet: true }).some((m) => m.name === 'hair_cards'));
   const top = faces.find((x) => x.choices.hair === 'high_top'); if (top) assert.ok(!hairMeshes(bakeFace(assets, bodySpec('qb'), top).body, top).some((m) => m.name === 'hair_cards'));
+  // lashes: cards along both upper lids, near the eyes, rising no further than their length
+  const lashes = hm.find((m) => m.name === 'lashes'); assert.ok(lashes, 'every face has lashes');
+  const LP = lashes.geometry.attributes.position; const side = [[], []];
+  for (let i = 0; i < LP.count; i++) side[LP.getX(i) > 0 ? 0 : 1].push([LP.getX(i), LP.getY(i)]);
+  for (const S of side) {
+    assert.ok(S.length > 0, 'both eyes');
+    const span = (k) => Math.max(...S.map((p) => p[k])) - Math.min(...S.map((p) => p[k]));
+    assert.ok(span(0) < 0.04 && span(1) < 0.02, `one lid's width and a lash's height (${span(0).toFixed(3)} × ${span(1).toFixed(3)} m)`);
+  }
   // a full beard: strands thin toward the edge (density attribute spans sparse to full)
   const fb = faces.find((x) => x.choices.beard === 'full');
   const beard = hairMeshes(bakeFace(assets, bodySpec('qb'), fb).body, fb).find((m) => m.name === 'beard');

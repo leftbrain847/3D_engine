@@ -41,6 +41,13 @@ export const FACE_RENDER = {
   wrap: [0.5, 0.21, 0.13],
   /** Skin: the detail texture's light and shade kept within [min, max] of the tone; T-zone sheen and cheek roughness. */
   shade: [0.5, 1.25], sheen: 0.22, cheekRough: 0.08,
+  /**
+   * Upper lashes: cards along the lid's edge, found as the skin that touches the eyeball (within `gap` of its sphere,
+   * eyeball [x, y, z, radius], rest space) and turns in toward it (normal · radial under `turn`), `front` of its centre and
+   * no lower than `below` under it. `count` per eye, `length` (m, longest mid-lid), `width`, `lift` and `splay` (how
+   * far up and out they point), `curl` (upward curve, × length), `shade` (× the hair colour), roots moved `forward` and down by `drop` (m) to clear the lid.
+   */
+  lashes: { eyeball: [0.0308, 1.7465, 0.1329, 0.0166], gap: 0.0012, turn: 0.45, front: 0.004, below: -0.001, count: 100, length: 0.0065, width: 0.0003, lift: 0.05, splay: 0.35, curl: 0.3, shade: 0.5, forward: 0.0015, drop: 0.0009 },
   /** Brows: opacity on the fairest and the deepest skin (the contrast a brow makes), how much fair skin lightens it, half height at full thickness (m), strands [cells/m, length, radius (m), share of the dense-hair gap fill]. */
   brow: { opacity: [0.85, 0.92], lighten: 0.05, shift: -0.0035, height: 0.0048, strands: [1600, 0.007, 0.00004, 1] },
   /** Strand cards over a hair shell: count by style kind, segments, width (m), length (× the style's top length, min m). */
@@ -667,6 +674,49 @@ export function hairMeshes(geo, face, o = {}) {
     const n = g.attributes.position.count; g.setAttribute('frest', g.attributes.position.clone()); g.setAttribute('fl', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('fh', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1));
     g.setAttribute('fd', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1));
     out.push(new THREE.Mesh(g, hairMaterial(hairCol, { ...common, curl: 0.3, solid: true }))); out[out.length - 1].name = 'bun';
+  }
+  // lashes: thin cards along each upper lid's edge (the skin there touches the eyeball and turns in toward it), curving up
+  if (FACE_RENDER.lashes) {
+    const Lc = FACE_RENDER.lashes, [ex, ey, ez, er] = Lc.eyeball, R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position, N = geo.attributes.normal;
+    const seen = new Set(), margin = [[], []];
+    for (let i = 0; i < R.count; i++) {
+      const x = R.getX(i), y = R.getY(i), z = R.getZ(i), side = x > 0 ? 0 : 1, cx = x > 0 ? ex : -ex;
+      if (z < ez + Lc.front || y < ey + Lc.below || Math.abs(x - cx) > 0.022) continue;
+      const dx = x - cx, dy = y - ey, dz = z - ez, d = Math.hypot(dx, dy, dz); if (d - er > Lc.gap || d - er < -Lc.gap * 0.7) continue; // folds hidden inside the eyeball don't count
+      if (N) { const nd = (N.getX(i) * dx + N.getY(i) * dy + N.getZ(i) * dz) / d; if (nd > Lc.turn || nd < -0.5) continue; }
+      const k = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`; if (seen.has(k)) continue; seen.add(k);
+      margin[side].push({ a: Math.atan2(dy, dx * (side ? -1 : 1)), p: [P.getX(i), P.getY(i), P.getZ(i)], out: dx > 0 === !side ? 1 : -1, t: Math.abs(dx) });
+    }
+    const cards = [];
+    for (const [si, m] of margin.entries()) {
+      if (m.length < 3) continue; m.sort((p, q) => p.a - q.a); const arc = [0]; for (let i = 1; i < m.length; i++) arc.push(arc[i - 1] + Math.hypot(m[i].p[0] - m[i - 1].p[0], m[i].p[1] - m[i - 1].p[1], m[i].p[2] - m[i - 1].p[2])); const sx = si ? -1 : 1, span = Math.max(...m.map((p) => p.a)) - Math.min(...m.map((p) => p.a)) || 1, a0 = Math.min(...m.map((p) => p.a));
+      for (let k = 0; k < Lc.count; k++) {
+        // evenly along the lid (by length, not by vertex: the vertices crowd the inner corner)
+        const want = (k + rnd()) / Lc.count * arc[arc.length - 1]; let j = 0; while (j < arc.length - 2 && arc[j + 1] < want) j++;
+        const u = Math.min(1, (want - arc[j]) / ((arc[j + 1] - arc[j]) || 1)), A = m[j].p, B = m[j + 1].p;
+        const p = [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u - Lc.drop, A[2] + (B[2] - A[2]) * u + Lc.forward]; // out past the lid's bulge
+        const along = (m[j].a - a0) / span, outer = sx * (p[0] - sx * ex) > 0 ? 1 : 0; // 0 inner corner .. 1 outer
+        const tilt = (p[0] - sx * ex) / 0.012 * Lc.splay, d = [tilt, Lc.lift, 1], dl = Math.hypot(...d);
+        const len = Lc.length * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, Math.max(0, along * 0.9 + 0.1)))) * (0.75 + 0.5 * rnd()) * (1 + 0.15 * outer);
+        cards.push({ p, d: d.map((c) => c / dl), len, w: Lc.width * (0.7 + 0.6 * rnd()) });
+      }
+    }
+    if (cards.length) {
+      // each lash: a tapering ribbon curving up (a quarter circle of `curl` × its length), facing the camera's usual side
+      const pos = [], idx = [], S = 4;
+      for (const c of cards) {
+        const b = pos.length / 3, side = [c.d[2], 0, -c.d[0]], sl = Math.hypot(...side) || 1;
+        for (let k = 0; k <= S; k++) {
+          const t = k / S, s2 = c.len * t, up = c.len * Lc.curl * t * t, hw = c.w * (1 - 0.8 * t) / 2;
+          const q = [c.p[0] + c.d[0] * s2, c.p[1] + c.d[1] * s2 + up, c.p[2] + c.d[2] * s2];
+          for (const sd of [-1, 1]) pos.push(q[0] + side[0] / sl * hw * sd, q[1] + side[1] / sl * hw * sd, q[2] + side[2] / sl * hw * sd);
+        }
+        for (let k = 0; k < S; k++) { const a = b + k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(Lc.shade), roughness: 0.7, side: THREE.DoubleSide });
+      out.push(new THREE.Mesh(g, m)); out[out.length - 1].name = 'lashes';
+    }
   }
   // the beard shell (styles with length)
   const blen = (bd.len || 0) * (0.5 + (v.beard_length ?? 0.3)) * (v.beard_density ?? 1);
