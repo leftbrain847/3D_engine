@@ -1,0 +1,51 @@
+// Expressions: the four morphs on the real face (smile, angry, surprise, open), the jaw only below the lip line,
+// the lip slit marked for the shader, the named looks, and a figure that takes weights.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { EXPRESSIONS, jawWeight, expressionWeights } from '../src/expressions.js';
+import { faceSpec } from '../src/faces.js';
+import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
+import { footballKit, bodySpec, footballOutfit, withUniformDefaults } from '../kits/football/index.js';
+
+const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+
+test('the jaw moves the chin, not the upper lip or the cheeks above it', () => {
+  const [lip] = EXPRESSIONS.jaw.lip;
+  assert.equal(jawWeight(0, lip + 0.004, 0.163), 0, 'upper lip stays');
+  assert.equal(jawWeight(0, 1.75, 0.13), 0, 'eyes stay');
+  assert.ok(jawWeight(0, lip - 0.004, 0.163) > 0.5, 'lower lip moves');
+  assert.ok(jawWeight(0, 1.64, 0.15) > 0.5, 'chin moves');
+});
+
+test('named looks: weights in EXPRESSIONS.names order, in range; talking moves over time', () => {
+  for (const look of ['none', 'smile', 'grin', 'angry', 'surprised', 'talking']) {
+    const w = expressionWeights(look, 0.3); assert.equal(w.length, EXPRESSIONS.names.length);
+    for (const v of w) assert.ok(v >= 0 && v <= 1, `${look} ${v}`);
+  }
+  assert.deepEqual(expressionWeights('none'), [0, 0, 0, 0]);
+  const open = EXPRESSIONS.names.indexOf('open'), seen = new Set();
+  for (let t = 0; t < 2; t += 0.05) seen.add(expressionWeights('talking', t)[open].toFixed(2));
+  assert.ok(seen.size > 5, 'the jaw opens and closes while talking');
+});
+
+test('a figure with a face carries the morphs, the slit and the mouth bag, and takes weights', async () => {
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  const fig = makeFigure(assets, { spec: bodySpec('qb'), face: faceSpec(5), outfit: footballOutfit(withUniformDefaults({ headwear: 'none' }), { number: 1 }), team: teamCache() });
+  const g = fig.meshes.body.geometry;
+  assert.equal(g.morphAttributes.position.length, EXPRESSIONS.names.length);
+  assert.equal(g.morphAttributes.normal.length, EXPRESSIONS.names.length);
+  assert.ok(g.morphTargetsRelative);
+  // each morph moves something, a few mm to a cm, and nothing far
+  for (const [k, a] of g.morphAttributes.position.entries()) {
+    let max = 0; for (let i = 0; i < a.array.length; i++) max = Math.max(max, Math.abs(a.array[i]));
+    assert.ok(max > 0.002 && max < 0.03, `${EXPRESSIONS.names[k]}: ${max}`);
+  }
+  const seam = g.attributes.fseam; assert.ok(seam); let n = 0; for (const v of seam.array) n += v > 0; assert.ok(n > 4 && n < 400, `${n} slit vertices`);
+  assert.ok(fig.root.getObjectByName('mouth'), 'a dark mouth bag behind the lips');
+  fig.setExpression({ smile: 1, open: 0.5 });
+  assert.equal(fig.meshes.body.morphTargetInfluences[0], 1); assert.equal(fig.meshes.body.morphTargetInfluences[3], 0.5);
+  const lashes = fig.hair.find((m) => m.name === 'lashes'); if (lashes) assert.equal(lashes.morphTargetInfluences[0], 1);
+  fig.setExpression([0, 0, 0, 0]); assert.equal(fig.meshes.body.morphTargetInfluences[0], 0);
+  fig.dispose();
+});

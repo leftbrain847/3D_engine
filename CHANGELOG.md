@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.44.0 (2026-12-07)
+
+- Expressions (`src/expressions.js`): four morphs on the face (smile, angry, surprise, open) built from soft blobs
+  on the rest head, plus a jaw that hinges below the lip line. `fig.setExpression(weights)` sets them on the body
+  and lashes. The lip slit is marked (`fseam`) so the face shader draws it dark as the jaw opens; a dark mouth bag
+  on the Head bone hides the head's inside. Lab: Look → Expression (smile, grin, angry, surprised, talking).
+- Known: with the mouth wide open, the lips' inner lining shows as pink teeth-like triangles; no teeth yet.
+
 ## 0.43.0 (2026-12-07)
 
 - Upper lashes (`FACE_RENDER.lashes`): about 100 thin curved cards per eye along the upper lid's edge, found on the
