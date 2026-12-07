@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.1 (2026-12-07)
+
+- Close-up lab: loading a head from Looks always lands on the Face framing (`LAB.heads.view`), even after a drag,
+  zoom or another framing. After a drag, rebuilds (a slider, a shorter man) move the camera with the head instead of
+  leaving it aimed at empty space.
+
 ## 0.37.0 (2026-12-07)
 
 - Fix: the ethnic face blends (face_african / face_asian / face_european) no longer raise or drop the head. The

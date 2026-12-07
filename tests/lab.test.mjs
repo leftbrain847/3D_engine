@@ -76,3 +76,9 @@ test('outline edges: a cube seen face-on outlines its front square; split seam v
   for (const [a, b] of out) assert.ok(pos[3 * a + 2] > 0 && pos[3 * b + 2] > 0); // all on the front face
   assert.equal(outlineEdges(new Float32Array(pos), index, [0, 0, 0]).length, 0); // inside: nothing faces the eye
 });
+
+test('loading a head lands on the default face framing', () => {
+  const { view } = LAB.heads, d = defaultState();
+  assert.equal(view.cam, 'face');
+  for (const k of ['cam', 'mm', 'orbit', 'tilt', 'zoom']) assert.equal(view[k], d[k], `${k} is the default`);
+});
