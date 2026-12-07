@@ -77,6 +77,21 @@ export const FACES = {
     clean: { area: 0 }, stubble: { area: 1, stubble: 1 }, mustache: { area: 0.2, lip: 1 }, goatee: { area: 0.35, chin: 1, lip: 1 },
     chin_strap: { area: 0.6, jaw: 1 }, circle: { area: 0.45, chin: 1, lip: 1, cheek: 0.3 }, short: { area: 1, len: 0.006 }, full: { area: 1, len: 0.016 },
   },
+  /**
+   * Horns (never drawn for a seed's face; a designer picks them): each the left horn, mirrored for the right. len (m)
+   * and r (base radius, m) at horn_size 1; at: the root on the scalp (rest space, x left); dir: the way it leaves the
+   * head; it curls by `turn` radians about `axis` (gathering toward the tip by `tighten`), drifting `drift` m along the
+   * axis (a ram's spiral); `ridges` rings round it, cut `ridge` deep (share of the radius); `flat`: the cross-section's
+   * depth over its width. src/creature_parts.js draws them.
+   */
+  hornsStyles: {
+    none: {},
+    nubs: { len: 0.032, r: 0.012, at: [0.03, 1.838, 0.072], dir: [0.3, 0.9, 0.35], axis: [1, 0, 0], turn: -0.5, ridges: 3, ridge: 0.06, flat: 0.9 },
+    goat: { len: 0.17, r: 0.016, at: [0.03, 1.838, 0.068], dir: [0.22, 0.95, 0.2], axis: [1, 0, 0.15], turn: -1.5, tighten: 0.3, ridges: 14, ridge: 0.09, flat: 0.72 },
+    antelope: { len: 0.3, r: 0.013, at: [0.028, 1.84, 0.062], dir: [0.14, 0.85, -0.2], axis: [1, 0, 0], turn: -0.55, ridges: 24, ridge: 0.12, flat: 0.85 },
+    bull: { len: 0.2, r: 0.024, at: [0.056, 1.826, 0.045], dir: [1, 0.12, 0.3], axis: [0, -0.3, 1], turn: 1.5, tighten: 0.4, ridges: 6, ridge: 0.03, flat: 0.92 },
+    ram: { len: 0.36, r: 0.028, at: [0.05, 1.832, 0.035], dir: [0.12, 0.15, -1], axis: [1, 0, 0.1], turn: -5.2, tighten: 0.35, drift: 0.07, ridges: 30, ridge: 0.12, flat: 0.75 },
+  },
   beardOdds: { clean: 0.28, stubble: 0.26, mustache: 0.04, goatee: 0.1, chin_strap: 0.05, circle: 0.08, short: 0.12, full: 0.07 },
   /** Shape: shared factors (sd 1) and the sliders each moves (loading per unit), then each slider's own spread. */
   factors: {

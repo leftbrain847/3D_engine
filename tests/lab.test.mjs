@@ -44,7 +44,7 @@ test('only figure keys rebuild the figure', () => {
 });
 
 test('DRAWN is exactly the non-morph, non-bone controls the engine source reads', () => {
-  const src = ['figures', 'face_render', 'faces', 'characters', 'character_spec'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
+  const src = ['figures', 'face_render', 'faces', 'characters', 'character_spec', 'creature_parts'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
   const read = CHARACTER_CONTROLS.filter((c) => c.kind !== 'morph' && c.kind !== 'bone')
     .filter((c) => new RegExp(`\\b(values|colors|choices|v)\\??\\.${c.id}\\b`).test(src)).map((c) => c.id);
   assert.deepEqual([...read].sort(), [...DRAWN].sort());
