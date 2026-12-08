@@ -114,7 +114,9 @@ test('rest-space placements land on a female head: landmarks within 3 mm of the 
     F.dispose(); A.cache.clear();
   }
   for (const k of Object.keys(at.male)) {
-    const d = Math.hypot(...at.male[k].map((x, i) => x - at.female[k][i]));
+    // the menton is the chin's lowest point: with an aged submental sag (skin_age.js) it can slide back along the chin's
+    // underside, so only its height is compared
+    const d = k === 'me' ? Math.abs(at.male[k][1] - at.female[k][1]) : Math.hypot(...at.male[k].map((x, i) => x - at.female[k][i]));
     // corners are single vertices (tight); the stomion lands on either lip's rim (sealed lips: ~5.6 mm apart at rest), the menton moves with the chin's shape
     assert.ok(d < (k === 'me' ? 0.006 : k === 'sto' ? 0.007 : 0.003), `${k}: rest ${(d * 1000).toFixed(1)} mm from the male head's`);
   }
