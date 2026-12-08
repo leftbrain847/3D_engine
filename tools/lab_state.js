@@ -55,7 +55,7 @@ export const LAB = {
     still: { label: 'Still-frame accumulation (paused)', choices: ['off', '8', '16', '32'], def: '16' },
   },
   /** Expression demos (src/expressions.js expressionWeights; AU mixes in src/face_muscles.js): the near-level face's morphs; talking moves the jaw and lips. */
-  expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking', 'sad', 'disgust'],
+  expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking', 'sad', 'disgust', 'pucker', 'funnel'],
   bodies: ['skill', 'back', 'qb', 'big', 'lineman', 'kicker', 'official'],
   /** Seeded faces as a man or a woman (src/faces.js faceSpec's sex; FACES.sexes). */
   sexes: { m: 'male', f: 'female' },

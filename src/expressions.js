@@ -10,23 +10,33 @@
 //   mesh.morphTargetInfluences = expressionWeights('smile');
 import * as THREE from 'three';
 import { FACE_MUSCLES, muscleFrame, auDisplacement, auWeights, talkWeights } from './face_muscles.js';
+import { dentitionMesh } from './dentition.js';
 
 export const EXPRESSIONS = {
   /** The morphs, in order: FACS action units (face_muscles.js FACE_MUSCLES.aus). */
   names: FACE_MUSCLES.aus,
-  /** The jaw: its AU; hinge [y, z] (m), how far it turns at full AU26 (degrees), the lip line (y at the middle, rise to the corners); the slit's triangles: front of z, within x (m); a dark bag behind the mouth's lining (centre, radii, colour). */
-  jaw: { au: 'AU26', hinge: [1.700, 0.045], degrees: 15, lip: [1.6707, 0.9], corner: 0.026, under: [1.585, 1.615], back: [0.045, 0.075], slit: [0.152, 0.025], bag: { centre: [0, 1.662, 0.118], radius: [0.026, 0.02, 0.03], colour: '#120606' } },
+  /** The jaw: its AU; hinge [y, z] (m), how far it turns at full AU26 (degrees), the lip line (y at the middle, rise to the corners); the slit's triangles: front of z, within x (m); a dark bag behind the mouth's lining (centre, radii, colour at the back, the lining's red at its front, how fast (m) it darkens going in). */
+  jaw: { au: 'AU26', hinge: [1.700, 0.045], degrees: 15, lip: [1.6707, 0.9], corner: 0.026, under: [1.585, 1.615], back: [0.045, 0.075], slit: [0.152, 0.025], bag: { centre: [0, 1.662, 0.118], radius: [0.026, 0.02, 0.03], colour: '#070303', front: '#3c1414', fade: 0.012 } },
+  /**
+   * The lips' own moves (AUs that act either side of the lip line rather than pull the skin; muscles named for each):
+   * `up`/`down`: the upper / lower lip's move away from the line (m) at the middle; `fwd`: forward (m); `narrow`: the
+   * share of x drawn in toward the middle; `reach`: how far from the lip line (m) the move fades (Gaussian); `width`: x
+   * where it starts and has faded to nothing [m, m]. Sizes are guesses, by eye in the lab.
+   */
+  lipMoves: {
+    AU25: { muscle: 'depressor labii inferioris, mentalis relaxed, orbicularis oris (lips part)', up: 0.0010, down: 0.0022, fwd: 0, narrow: 0, reach: 0.007, width: [0.012, 0.027] },
+    AU18: { muscle: 'incisivus labii superioris and inferioris (pucker)', up: 0, down: 0, fwd: 0.0045, narrow: 0.25, reach: 0.010, width: [0.016, 0.042] },
+    AU22: { muscle: 'orbicularis oris, marginal part (funnel: lips everted and pushed out)', up: 0.0016, down: 0.0022, fwd: 0.0038, narrow: 0.12, reach: 0.006, width: [0.014, 0.034] },
+  },
   /** AUs whose pull bares the teeth (the teeth light up with them as with the jaw), and the AU the face shader's smile folds follow. */
   bare: ['AU10', 'AU12', 'AU16', 'AU20'], smile: 'AU12',
-  /**
-   * Teeth: an arch per jaw (half width, depth back to the last tooth, front z (rest, m)), teeth per side, the upper
-   * set's gum line and edge (y), the lower set's edge and root (y) and how far it sits behind, enamel and gum colours;
-   * `shade`: the light reaching them behind closed lips [0] (a closed mouth's gap never flashes white teeth), full once
-   * open or smile reaches [1].
-   */
   /** Closed lips: the slit's gap left (m), rest strips (m), how far from the lip line the move fades (m: full within `rim`, none past `reach`), how far behind the slit's front it reaches (m), passes (each closes what the fade left). */
   seal: { gap: 0.0003, bin: 0.001, rim: 0.0008, reach: 0.0045, back: 0.006, passes: 3 },
-  teeth: { half: 0.0235, depth: 0.026, front: 0.1535, widths: [0.0086, 0.0066, 0.0076, 0.007, 0.0068, 0.0095, 0.0095], lowerK: 0.72, upper: [1.6805, 1.6668], lower: [1.6695, 1.6600], behind: 0.0016, enamel: '#f2ebdd', gum: '#b5605a', shade: [0.1, 0.25] },
+  /**
+   * Teeth (their shapes, gums and tongue: src/dentition.js DENTITION). `shade`: the light reaching them behind closed
+   * lips [0] (a closed mouth's gap never flashes white teeth), full once open or smile reaches [1].
+   */
+  teeth: { shade: [0.1, 0.25] },
 };
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -54,6 +64,19 @@ function jawDisplacement(geo, J) {
   return d;
 }
 
+/** A lip move (EXPRESSIONS.lipMoves) at full on every vertex: the lips apart (upper up, lower down), forward and drawn in, fading from the lip line. */
+export function lipDisplacement(geo, L, J = EXPRESSIONS.jaw) {
+  const R = geo.attributes.frest || geo.attributes.position, n = R.count, d = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const x = R.getX(i), y = R.getY(i), z = R.getZ(i); if (y < 1.55 || z < J.back[0]) continue;
+    const X = Math.abs(x), lip = J.lip[0] + J.lip[1] * X * X, low = 1 - sm(lip - 0.0006, lip + 0.0006, y);
+    const g = Math.exp(-Math.pow((y - lip) / L.reach, 2)) * (1 - sm(L.width[0], L.width[1], X)) * sm(J.back[0], J.back[1], z);
+    if (g < 1e-4) continue;
+    d[i * 3] = -x * L.narrow * g; d[i * 3 + 1] = (L.up * (1 - low) - L.down * low) * g; d[i * 3 + 2] = L.fwd * g;
+  }
+  return d;
+}
+
 /**
  * Morph targets for a shaped body geometry with `frest` (rest positions): { position, normal } arrays of
  * BufferAttributes in E.names order. Normals: the moved shape's area-weighted vertex normals less the rest shape's,
@@ -75,7 +98,7 @@ export function expressionMorphs(geo, E = EXPRESSIONS, M = FACE_MUSCLES) {
     if (R.getY(a) > 1.54 || R.getY(b) > 1.54 || R.getY(c) > 1.54) head.push(a, b, c); // only the head's triangles can move
   }
   for (const name of E.names) {
-    const d = name === E.jaw.au ? jawDisplacement(geo, E.jaw) : auDisplacement(F, name, M);
+    const d = name === E.jaw.au ? jawDisplacement(geo, E.jaw) : E.lipMoves[name] ? lipDisplacement(geo, E.lipMoves[name], E.jaw) : auDisplacement(F, name, M);
     out.position.push(new THREE.Float32BufferAttribute(d, 3));
     const S1 = new Float32Array(n * 3), touched = new Uint8Array(n), moved = (v) => d[v * 3] !== 0 || d[v * 3 + 1] !== 0 || d[v * 3 + 2] !== 0;
     for (let f = 0; f < head.length; f += 3) {
@@ -113,11 +136,11 @@ export function followMorphs(geo, follow, m) {
 
 /**
  * Morph weights (EXPRESSIONS.names order) for a named look (face_muscles.js FACE_MUSCLES.mixes: smile, grin, angry,
- * surprised, sad, disgust, open), 'talking' (t: seconds; the jaw and lips move), or an object of looks and AUs
+ * surprised, sad, disgust, open), 'talking' (t: seconds; the jaw and lips move; null: its still frame, FACE_MUSCLES.talk.still), or an object of looks and AUs
  * ({ smile: 0.5, AU4: 1 }).
  */
 export function expressionWeights(look, t = 0) {
-  const W = look === 'talking' ? talkWeights(t) : look && typeof look === 'object' ? auWeights(look) : auWeights({ [look]: 1 });
+  const W = look === 'talking' ? talkWeights(t ?? FACE_MUSCLES.talk.still) : look && typeof look === 'object' ? auWeights(look) : auWeights({ [look]: 1 });
   return EXPRESSIONS.names.map((n) => W[n] || 0);
 }
 
@@ -186,67 +209,30 @@ function sealPass(geo, J, L) {
 
 /** A dark bag inside the mouth (hidden behind the lips' lining until the jaw opens): the head's inside never shows. */
 export function mouthBag(geo, J = EXPRESSIONS.jaw) {
-  // placed on the shaped head: moved as the lips' middle moved from the rest shape
+  const off = lipOffset(geo, J), B = J.bag, g = new THREE.SphereGeometry(1, 16, 12); g.scale(...B.radius); g.translate(B.centre[0] + off[0], B.centre[1] + off[1], B.centre[2] + off[2]);
+  // darker the deeper into the mouth: the lining's red by the lips, near black at the back (B.front, B.colour over B.fade, m back from the bag's front)
+  const P = g.attributes.position, front = B.centre[2] + off[2] + B.radius[2], cF = new THREE.Color(B.front), cB = new THREE.Color(B.colour), c = new THREE.Color(), col = [];
+  for (let i = 0; i < P.count; i++) { c.copy(cB).lerp(cF, Math.exp(-(front - P.getZ(i)) / B.fade)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })); m.name = 'mouth'; // its inside: the far wall shows, the tongue and teeth inside it
+  return m;
+}
+
+/** How far the shaped head moved the lips' middle from the rest shape (the mouth's inside follows it). */
+function lipOffset(geo, J) {
   const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position; let best = -1, bd = Infinity;
   for (let i = 0; i < R.count; i++) { const d = Math.hypot(R.getX(i), R.getY(i) - J.lip[0], R.getZ(i) - 0.165); if (d < bd) { bd = d; best = i; } }
-  const off = best < 0 ? [0, 0, 0] : [P.getX(best) - R.getX(best), P.getY(best) - R.getY(best), P.getZ(best) - R.getZ(best)];
-  const B = J.bag, g = new THREE.SphereGeometry(1, 16, 12); g.scale(...B.radius); g.translate(B.centre[0] + off[0], B.centre[1] + off[1], B.centre[2] + off[2]);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(B.colour) })); m.name = 'mouth';
-  return m;
+  return best < 0 ? [0, 0, 0] : [P.getX(best) - R.getX(best), P.getY(best) - R.getY(best), P.getZ(best) - R.getZ(best)];
 }
 
 /** The teeth's light by the mouth's opening and smile (EXPRESSIONS.teeth.shade): in shadow behind closed lips. */
 export function shadeTeeth(mesh, open, smile, T = EXPRESSIONS.teeth) {
-  const k = Math.min(1, Math.max(open || 0, smile || 0) / T.shade[1]); mesh.material.color.setScalar(T.shade[0] + (1 - T.shade[0]) * k);
+  const k = Math.min(1, Math.max(open || 0, smile || 0) / T.shade[1]); for (const mat of [].concat(mesh.material)) mat.color.setScalar(T.shade[0] + (1 - T.shade[0]) * k);
 }
 
-/** Teeth: two arches inside the mouth (rest space, moved with the shaped lips like the bag); the lower set opens with the jaw. */
+/** Teeth, gums and tongue (src/dentition.js), placed with the shaped lips like the bag; the lower set opens with the jaw. */
 export function teethMesh(geo, J = EXPRESSIONS.jaw, T = EXPRESSIONS.teeth) {
-  const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position; let best = -1, bd = Infinity;
-  for (let i = 0; i < R.count; i++) { const d = Math.hypot(R.getX(i), R.getY(i) - J.lip[0], R.getZ(i) - 0.165); if (d < bd) { bd = d; best = i; } }
-  const off = best < 0 ? [0, 0, 0] : [P.getX(best) - R.getX(best), P.getY(best) - R.getY(best), P.getZ(best) - R.getZ(best)];
-  const pos = [], col = [], idx = [], lowerV = [], en = new THREE.Color(T.enamel), gum = new THREE.Color(T.gum);
-  const arch = (t, back) => [T.half * Math.sin(t * Math.PI / 2), T.front - back - T.depth * (1 - Math.cos(t * Math.PI / 2))];
-  // the arch's arc length, sampled, so the teeth sit by their real widths from the middle out
-  const AS = 200, arcT = [0], arcL = [0];
-  for (let k = 1; k <= AS; k++) { const t = k / AS, [x0, z0] = arch((k - 1) / AS, 0), [x1, z1] = arch(t, 0); arcT.push(t); arcL.push(arcL[k - 1] + Math.hypot(x1 - x0, z1 - z0)); }
-  const tAt = (L) => { let k = 1; while (k < AS && arcL[k] < L) k++; const f = (L - arcL[k - 1]) / Math.max(1e-9, arcL[k] - arcL[k - 1]); return Math.min(1, arcT[k - 1] + f / AS); };
-  for (const lower of [false, true]) {
-    const back = lower ? T.behind : 0, [yTop, yBot] = lower ? T.lower : T.upper, S = 6;
-    for (const sd of [-1, 1]) {
-      let L0 = 0;
-      for (const [ti, w0] of T.widths.entries()) {
-        const w = w0 * (lower ? T.lowerK : 1) * (lower && ti > 2 ? 1.25 : 1), L1 = L0 + w, t0 = tAt(L0), t1 = tAt(L1); L0 = L1;
-        if (t0 >= 1) break;
-        const shade = 1 - 0.6 * Math.min(1, ti / 6), len = (1 - 0.06 * ti) * (yTop - yBot) * (ti === 1 ? 0.9 : 1);
-        const edgeY = lower ? yTop : yTop - len, rootY = lower ? yTop - len : yTop, base = pos.length / 3;
-        for (let i = 0; i <= S; i++) for (let j = 0; j <= 2; j++) {
-          const u = i / S, t = t0 + (t1 - t0) * u, [ax, z0] = arch(t, back), v = j / 2;
-          const y = rootY + (edgeY - rootY) * v; // v: 0 at the root, 1 at the biting edge
-          const z = z0 + 0.0007 * Math.sin(u * Math.PI) * (1 - 0.4 * v);
-          pos.push(sd * ax + off[0], y + off[1], z + off[2]);
-          const gap = Math.pow(Math.sin(u * Math.PI), 0.3), c = en.clone().multiplyScalar(shade * (0.72 + 0.28 * gap));
-          if (v > 0.99) c.lerp(new THREE.Color('#b9bcc0').multiplyScalar(shade), 0.25); // the biting edge: thin, a little translucent
-          if (v < 0.01) c.lerp(gum.clone().multiplyScalar(shade), 0.5);
-          col.push(c.r, c.g, c.b); lowerV.push(lower ? 1 : 0);
-        }
-        for (let i = 0; i < S; i++) for (let j = 0; j < 2; j++) { const a = base + i * 3 + j, b = a + 3; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  // morphs in EXPRESSIONS.names order: only the jaw's AU moves the lower set (about the jaw's hinge, from its rest place)
-  const a = THREE.MathUtils.degToRad(J.degrees), ca = Math.cos(a), sa = Math.sin(a);
-  g.morphAttributes.position = EXPRESSIONS.names.map((name) => {
-    const d = new Float32Array(pos.length);
-    if (name === J.au) for (let i = 0; i < lowerV.length; i++) if (lowerV[i]) {
-      const dy = pos[i * 3 + 1] - off[1] - J.hinge[0], dz = pos[i * 3 + 2] - off[2] - J.hinge[1];
-      d[i * 3 + 1] = dy * ca - dz * sa - dy; d[i * 3 + 2] = dy * sa + dz * ca - dz;
-    }
-    return new THREE.Float32BufferAttribute(d, 3);
-  });
-  g.morphTargetsRelative = true;
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: THREE.DoubleSide })); m.name = 'teeth'; m.updateMorphTargets();
+  const m = dentitionMesh(lipOffset(geo, J), J, EXPRESSIONS.names);
   shadeTeeth(m, 0, 0, T);
   return m;
 }
