@@ -239,14 +239,42 @@ test('thinning hair: age, grey and hair_thin thin it; thin hair goes see-through
   assert.equal(skinU({ ...aged, choices: { hair: 'buzz' } }).fThin.value.x, 0, 'painted cuts keep their own look');
 });
 
-test('hair light: its own shadow only partly kept, edge-on shells fill in, card tips soft, white hair capped below clipping', () => {
+test('hair light: its own shadow only partly kept, edge-on shells fill in, card tips soft, lit as fibres (no albedo cap)', () => {
   const m = hairMaterial('#ddd8cf', { grey: 0.95, thin: 0.6 }), sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
   m.onBeforeCompile(sh);
   const f = sh.fragmentShader, HL = FACE_RENDER.hairLight;
   assert.ok(HL.shadow > 0 && HL.shadow < 1 && f.includes('float fHairShadow(') && !/[^r]getShadow\( directionalShadowMap/.test(f.split('float fHairShadow(')[1]), 'directional shadows on hair go through the softened lookup');
   assert.ok(f.includes('fHairShadow( directionalShadowMap'), 'the light loop uses it');
   assert.ok(f.includes('float graze =') && f.includes('a *= 1.0 - '), 'edge-on fill and soft card tips');
-  assert.ok(HL.cap < 1 && f.includes(`mix(1.0, ${HL.cap.toFixed(2)}, fGrey)`), 'grey albedo cap');
+  assert.ok(f.includes('#define RE_Direct RE_Direct_Hair') && !f.includes('fGrey)))'), 'fibre light, no grey albedo cap');
+});
+
+test('hair pigment: melanin from the hair colour (pbrt mapping), grey a share of white strands, Karis lobes, a lite path for phones', async () => {
+  const { hairPigment, melaninFromColor, melaninSigma, hairMassColor } = await import('../src/face_render.js');
+  const P = (c, grey = 0) => hairPigment({ colors: { hair_color: c }, values: { hair_grey: grey } });
+  const black = P('#0f0d0c'), brown = P('#4a3222'), blonde = P('#b08f5e'), red = P('#8a3e1f'), white = P('#ffffff');
+  assert.ok(black.ce > brown.ce && brown.ce > blonde.ce, `eumelanin falls from black to blonde: ${black.ce} ${brown.ce} ${blonde.ce}`);
+  assert.ok(red.cp > 0.3 && red.cp > red.ce, 'red hair is pheomelanin');
+  assert.ok(white.ce < 1e-3 && white.cp < 1e-3, 'white hair: no pigment');
+  assert.deepEqual(melaninSigma(1, 0), [0.419, 0.697, 1.37], 'eumelanin absorption (pbrt-v3)');
+  assert.ok(hairMassColor([0, 0, 0]).every((x) => x === 1) && hairMassColor(melaninSigma(8, 0)).every((x) => x < 0.01), 'no absorption is white, eumelanin 8 is black');
+  for (const hex of ['#4a3222', '#b08f5e', '#ddd8cf']) { // colours inside the melanin gamut come back close
+    const c = new THREE.Color(hex), { ce, cp } = melaninFromColor(c), back = hairMassColor(melaninSigma(ce, cp));
+    assert.ok([c.r, c.g, c.b].every((x, i) => Math.abs(Math.cbrt(x) - Math.cbrt(back[i])) < 0.06), `${hex} round trip: ${back}`);
+  }
+  assert.equal(P('#4a3222', 0.4).grey, 0.4, 'grey is a share, the pigment stays');
+  assert.equal(P('#4a3222', 0.4).ce, brown.ce);
+  const compile = (o) => { const m = hairMaterial('#4a3222', o), sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; m.onBeforeCompile(sh); return { m, f: sh.fragmentShader }; };
+  const full = compile({}), lite = compile({ lite: true });
+  assert.ok(full.f.includes('exp(17.0 * cPhi - 16.78)') && full.f.includes('exp(-3.65 * cPhi - 3.98)') && full.f.includes('Tf = pow('), 'R, TT, TRT and many-fibre scattering');
+  assert.ok(!lite.f.includes('exp(17.0 * cPhi - 16.78)') && !lite.f.includes('Tf = pow(') && lite.f.includes('exp(-3.65 * cPhi - 3.98)'), 'phones: no TRT, no global scattering');
+  assert.notEqual(full.m.customProgramCacheKey(), lite.m.customProgramCacheKey());
+  assert.ok(full.f.includes('fWhiteOf(') && full.m.userData.hairUniforms.fWhite.value.x > 0.7, 'white strands mixed per strand');
+  const assets = await realAssets(), f = face({ hair_grey: 0.5 }, { hair: 'textured', beard: 'clean' }), geo = bakeFace(assets, bodySpec('qb'), f).body;
+  const ph = hairMeshes(geo, f, { device: 'phone' }), dt = hairMeshes(geo, f, { device: 'desktop' });
+  assert.ok(ph.find((m) => m.name === 'hair').material.customProgramCacheKey().endsWith('lite') && dt.find((m) => m.name === 'hair').material.customProgramCacheKey().endsWith('full'));
+  assert.equal(dt.find((m) => m.name === 'hair_flyaways').material.userData.hairUniforms.fHits.value, 0, 'flyaways stand clear: nothing shades them');
+  assert.ok(dt.find((m) => m.name === 'hair').material.userData.hairUniforms.fHits.value > 0);
 });
 
 test('brow hairs: ribbons in the brow band on both sides, slanting up and out at the head; age adds grey, white and long wiry hairs', async () => {
