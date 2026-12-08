@@ -6,6 +6,7 @@
 // (no light through).
 //
 //   thinAttribute(geo)       // geo: the baked body (position, normal, index; frest picks the head) -> geo.attributes.fthin
+//   curvAttribute(geo)       // the surface's curvature (1/m) per vertex -> geo.attributes.fcurv (the skin's light-under-the-skin wrap)
 import * as THREE from 'three';
 
 export const SKIN_THICK = {
@@ -17,8 +18,14 @@ export const SKIN_THICK = {
   skip: 0.0002,
   /** The grid's cell (m) the triangles are binned into. */
   cell: 0.006,
-  /** Smoothing passes over the mesh's neighbours (a single ray is noisy where it grazes a fold). */
-  smooth: 2,
+  /**
+   * Smoothing (a single ray is noisy where it grazes a fold): a Gaussian of this sigma (m) over nearby head vertices, by
+   * distance in space, not by mesh neighbours, so the glow's spread is the same on any mesh density (two passes over the
+   * neighbours spread it a ring of triangles: over the scalp's 1-2 cm triangles beside the ear that drew the glow as
+   * triangles). Only vertices whose normals agree (cos over `smoothCos`) mix, so the ear's glow stays off the scalp
+   * under it. 0: none.
+   */
+  smooth: 0.0025, smoothCos: 0.5,
   /**
    * The measured thickness × `scale` where the mesh isn't the tissue: the ears are modelled about twice a real ear's
    * thickness; behind the lids sits the eyeball and behind the lips the teeth and gums (not in the body mesh: light
@@ -88,24 +95,80 @@ export function tissueThickness(geo, S = SKIN_THICK) {
   return out;
 }
 
+/** w (per vertex) blurred by a Gaussian of S.smooth (m) over the head's vertices whose normals agree (S.smoothCos). */
+function blurThin(geo, w, S) {
+  const P = geo.attributes.position, N = geo.attributes.normal, R = geo.attributes.frest || P, n = w.length, sg = S.smooth, r = 3 * sg;
+  const grid = new Map(), glow = new Set(), key = (a, b, c) => ((a + 512) * 1024 + (b + 512)) * 1024 + (c + 512), cell = (v) => Math.floor(v / r);
+  for (let i = 0; i < n; i++) {
+    if (R.getY(i) <= S.fromY) continue;
+    const k = key(cell(P.getX(i)), cell(P.getY(i)), cell(P.getZ(i))); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i);
+    if (w[i] > 0) glow.add(k);
+  }
+  const out = new Float32Array(n), inv = 1 / (2 * sg * sg);
+  for (let i = 0; i < n; i++) {
+    if (R.getY(i) <= S.fromY) continue;
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), a = cell(x), b = cell(y), c = cell(z);
+    let near = false; for (let da = -1; da <= 1 && !near; da++) for (let db = -1; db <= 1 && !near; db++) for (let dc = -1; dc <= 1; dc++) if (glow.has(key(a + da, b + db, c + dc))) { near = true; break; }
+    if (!near) continue; // no glow within reach: 0
+    let sum = 0, wt = 0;
+    for (let da = -1; da <= 1; da++) for (let db = -1; db <= 1; db++) for (let dc = -1; dc <= 1; dc++) {
+      const l = grid.get(key(a + da, b + db, c + dc)); if (!l) continue;
+      for (const j of l) {
+        const d2 = (P.getX(j) - x) ** 2 + (P.getY(j) - y) ** 2 + (P.getZ(j) - z) ** 2; if (d2 > r * r) continue;
+        if (N.getX(j) * nx + N.getY(j) * ny + N.getZ(j) * nz < S.smoothCos) continue;
+        const g = Math.exp(-d2 * inv); sum += g * w[j]; wt += g;
+      }
+    }
+    out[i] = wt > 0 ? sum / wt : w[i];
+  }
+  return out;
+}
+
 /** Set attribute `fthin` (1 - thickness / maxT, clamped 0..1; smoothed over neighbours) on geo; -> the attribute. */
 export function thinAttribute(geo, S = SKIN_THICK) {
   if (!geo?.index || !geo.attributes.position || !geo.attributes.normal) return null;
-  const P = geo.attributes.position, th = tissueThickness(geo, S), n = th.length;
+  const th = tissueThickness(geo, S), n = th.length;
   let w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = Number.isFinite(th[i]) ? Math.max(0, 1 - th[i] / S.maxT) : 0;
-  // copies of a vertex (uv seams) by position, then neighbour smoothing over the welded mesh
-  const id = new Int32Array(n), map = new Map();
-  for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) * 1e5)},${Math.round(P.getY(i) * 1e5)},${Math.round(P.getZ(i) * 1e5)}`; if (!map.has(k)) map.set(k, i); id[i] = map.get(k); }
-  const I = geo.index.array;
-  for (let pass = 0; pass < S.smooth; pass++) {
-    const sum = new Float32Array(n), cnt = new Float32Array(n);
-    for (let i = 0; i < n; i++) { sum[id[i]] += w[i]; cnt[id[i]] += 1; }
-    const acc = Float32Array.from(sum), ac = Float32Array.from(cnt);
-    for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) {
-      const a = id[I[t + k]], b = id[I[t + (k + 1) % 3]]; if (a === b) continue;
-      acc[a] += sum[b] / cnt[b] * 0.5; ac[a] += 0.5; acc[b] += sum[a] / cnt[a] * 0.5; ac[b] += 0.5;
-    }
-    const nw = new Float32Array(n); for (let i = 0; i < n; i++) nw[i] = acc[id[i]] / ac[id[i]]; w = nw;
-  }
+  if (S.smooth > 0) w = blurThin(geo, w, S);
   const A = new THREE.BufferAttribute(w, 1); geo.setAttribute('fthin', A); return A;
+}
+
+/**
+ * The skin shader's light under the skin wraps further where the surface curves (FACE_RENDER.sss, pre-integrated skin).
+ * Measured in the fragment shader from screen derivatives (fwidth of the normal over fwidth of the position), the
+ * curvature is one value per triangle: on the ear and the skin round it the red wrap showed every triangle. The close-up
+ * bake measures it per vertex instead, so it is interpolated smoothly: `smooth` passes over the welded neighbours.
+ */
+export const SKIN_CURV = { smooth: 1, max: 400 };
+
+/**
+ * Attribute `fcurv` (1/m): per vertex, the mean over its (welded) edges of the normal's turn over the edge's length
+ * (1/r on a sphere of radius r, k/2 on a cylinder of curvature k, as the screen-derivative estimate reads), capped at
+ * `max`, smoothed. -> the attribute.
+ */
+export function curvAttribute(geo, C = SKIN_CURV) {
+  if (!geo?.index || !geo.attributes.position || !geo.attributes.normal) return null;
+  const P = geo.attributes.position, N = geo.attributes.normal, I = geo.index.array, n = P.count;
+  // welded by position (sorted, no strings); welded normals averaged
+  const q = new Int32Array(3 * n), ord = new Uint32Array(n), id = new Int32Array(n);
+  for (let i = 0; i < n; i++) { q[3 * i] = Math.round(P.getX(i) * 1e5); q[3 * i + 1] = Math.round(P.getY(i) * 1e5); q[3 * i + 2] = Math.round(P.getZ(i) * 1e5); ord[i] = i; }
+  ord.sort((a, b) => q[3 * a] - q[3 * b] || q[3 * a + 1] - q[3 * b + 1] || q[3 * a + 2] - q[3 * b + 2] || a - b);
+  for (let k = 0; k < n;) { let e = k + 1; const a = ord[k]; while (e < n && q[3 * ord[e]] === q[3 * a] && q[3 * ord[e] + 1] === q[3 * a + 1] && q[3 * ord[e] + 2] === q[3 * a + 2]) e++; for (let j = k; j < e; j++) id[ord[j]] = a; k = e; }
+  const wn = new Float64Array(3 * n); for (let i = 0; i < n; i++) { const w = 3 * id[i]; wn[w] += N.getX(i); wn[w + 1] += N.getY(i); wn[w + 2] += N.getZ(i); }
+  for (let i = 0; i < n; i++) if (id[i] === i) { const l = Math.hypot(wn[3 * i], wn[3 * i + 1], wn[3 * i + 2]) || 1; wn[3 * i] /= l; wn[3 * i + 1] /= l; wn[3 * i + 2] /= l; }
+  const sum = new Float64Array(n), cnt = new Float64Array(n);
+  for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = id[I[t + k]], b = id[I[t + (k + 1) % 3]]; if (a === b) continue;
+    const L = Math.hypot(P.getX(a) - P.getX(b), P.getY(a) - P.getY(b), P.getZ(a) - P.getZ(b)); if (L < 1e-7) continue;
+    const kk = Math.min(C.max, Math.hypot(wn[3 * a] - wn[3 * b], wn[3 * a + 1] - wn[3 * b + 1], wn[3 * a + 2] - wn[3 * b + 2]) / L);
+    sum[a] += kk; cnt[a] += 1; sum[b] += kk; cnt[b] += 1; // each edge twice over its two triangles: the mean is unchanged
+  }
+  let k = new Float32Array(n); for (let i = 0; i < n; i++) if (id[i] === i) k[i] = cnt[i] ? sum[i] / cnt[i] : 0;
+  for (let pass = 0; pass < C.smooth; pass++) {
+    const s2 = Float64Array.from(k), c2 = new Float64Array(n).fill(1);
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[I[t + e]], b = id[I[t + (e + 1) % 3]]; if (a === b) continue; s2[a] += k[b] * 0.5; c2[a] += 0.5; s2[b] += k[a] * 0.5; c2[b] += 0.5; }
+    const nk = new Float32Array(n); for (let i = 0; i < n; i++) if (id[i] === i) nk[i] = s2[i] / c2[i]; k = nk;
+  }
+  const out = new Float32Array(n); for (let i = 0; i < n; i++) out[i] = k[id[i]];
+  const A = new THREE.BufferAttribute(out, 1); geo.setAttribute('fcurv', A); return A;
 }
