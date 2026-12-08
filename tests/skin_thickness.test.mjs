@@ -1,0 +1,63 @@
+// Light through thin tissue (src/skin_thickness.js, FACE_RENDER.translucency) and the key light as an area light in the
+// skin's specular (FACE_RENDER.keySoft, the lab's portrait rig): the thickness a ray inward finds, the regions where the
+// mesh isn't the tissue, the real head's ears thin and its cheeks and lips not, and the shader's terms.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import * as THREE from 'three';
+import { SKIN_THICK, tissueThickness, thinAttribute } from '../src/skin_thickness.js';
+import { bakeFace, faceSkinMaterial, FACE_RENDER } from '../src/face_render.js';
+import { faceSpec } from '../src/faces.js';
+import { loadFigureAssets, skinMaterial } from '../src/figures.js';
+import { footballKit } from '../kits/football/index.js';
+import { LAB } from '../tools/lab_state.js';
+
+const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+const slab = (t, at = [0.3, 1.7, 0]) => { // a closed box t thick (x), at head height, with frest
+  const g = new THREE.BoxGeometry(t, 0.03, 0.03, 1, 4, 4); g.translate(...at); g.setAttribute('frest', g.attributes.position.clone()); return g;
+};
+
+test('a ray inward finds the tissue\'s far side: a thin slab is its thickness, a thick block is none', () => {
+  const S = { ...SKIN_THICK, regions: [], smooth: 0 };
+  const th = tissueThickness(slab(0.004), S), N = slab(0.004).attributes.normal;
+  let k = 0; for (let i = 0; i < th.length; i++) if (Math.abs(N.getX(i)) > 0.9) { assert.ok(Math.abs(th[i] - 0.004) < 1e-5, `x faces: ${th[i]}`); k++; }
+  assert.ok(k > 10);
+  const thick = tissueThickness(slab(0.03), S); for (let i = 0; i < thick.length; i++) assert.equal(thick[i], Infinity, 'past maxT: no light through');
+  const low = tissueThickness(slab(0.004, [0.3, 1.0, 0]), S); assert.ok(low.every((x) => x === Infinity), 'below the head: not measured');
+  // fthin: 1 - t / maxT, a mesh without it reads 0 in the shader (no light through)
+  const g = slab(0.004); const A = thinAttribute(g, S); assert.equal(g.attributes.fthin, A);
+  const v = Array.from({ length: A.count }, (_, i) => A.getX(i)).filter((x, i) => Math.abs(N.getX(i)) > 0.9);
+  assert.ok(v.every((x) => Math.abs(x - (1 - 0.004 / S.maxT)) < 1e-4), 'thin faces');
+  // a region's scale: a block region (the lips' teeth) stops the light, the ears' halves the mesh's thickness
+  const half = tissueThickness(slab(0.004), { ...S, regions: [{ box: [[0.2, 0.4], [1.6, 1.8], [-1]], scale: 0.5 }] });
+  assert.ok(half.some((x) => Math.abs(x - 0.002) < 1e-5));
+});
+
+test('the real head: the ears let light through, the cheeks, forehead and lips do not', async () => {
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  const t0 = performance.now(); const { body } = bakeFace(assets, { values: {} }, { ...faceSpec(11), age: 70 }); const ms = performance.now() - t0;
+  assert.ok(ms < 5000, `bake ${ms.toFixed(0)} ms`);
+  const R = body.attributes.frest, A = body.attributes.fthin; assert.ok(A, 'bakeFace sets fthin');
+  const q = (fn) => { const v = []; for (let i = 0; i < R.count; i++) if (fn(Math.abs(R.getX(i)), R.getY(i), R.getZ(i))) v.push(A.getX(i)); v.sort((a, b) => a - b); return { n: v.length, p90: v[Math.floor(v.length * 0.9)], max: v[v.length - 1] }; };
+  const ear = q((x, y) => x > 0.075 && y > 1.69 && y < 1.8), cheek = q((x, y, z) => Math.hypot(x - 0.042, y - 1.712) < 0.01 && z > 0.1);
+  const fore = q((x, y, z) => x < 0.03 && y > 1.78 && y < 1.82 && z > 0.1), lips = q((x, y, z) => x < 0.022 && Math.abs(y - 1.6715) < 0.008 && z > 0.12);
+  assert.ok(ear.n > 100 && ear.p90 > 0.5, `ears ${JSON.stringify(ear)}`);
+  assert.equal(cheek.max, 0, 'cheeks'); assert.equal(fore.max, 0, 'forehead'); assert.ok(lips.max < 0.05, `lips ${lips.max}`);
+  for (let i = 0; i < A.count; i++) assert.ok(A.getX(i) >= 0 && A.getX(i) <= 1);
+});
+
+test('the skin shader: light through thin tissue, tinted red, and the key light\'s specular widened only when asked', () => {
+  const T = FACE_RENDER.translucency;
+  assert.ok(T.mfp[0] > T.mfp[1] && T.mfp[1] > T.mfp[2], 'red goes furthest'); assert.ok(T.tint[0] > T.tint[1] && T.tint[1] > T.tint[2], 'a red-orange tint');
+  const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 70, choices: {}, values: {}, colors: {} }, (map, n, S, o) => skinMaterial(new THREE.Texture(), null, undefined, o), { device: 'desktop' });
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader }; m.onBeforeCompile(sh, null);
+  const f = sh.fragmentShader;
+  assert.ok(sh.vertexShader.includes('attribute float fthin;') && sh.vertexShader.includes('vThin = fthin;'));
+  for (const s of ['if ( vThin > 0.001 )', 'saturate( - dot( geometryNormal, fL ) )', 'fDirI = UNROLLED_LOOP_INDEX;', 'PhysicalMaterial fKeyM = material;', 'BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, fKeyM )', 'geometryClearcoatNormal, fKeyM )'])
+    assert.ok(f.includes(s), s);
+  assert.ok(!f.includes('#include <lights_fragment_begin>'), 'the light loop marks which light it is on');
+  // games keep a point key; the lab's portrait rig (a big softbox) widens it, the others don't
+  assert.equal(FACE_RENDER.keySoft, 0); assert.equal(sh.uniforms.fKeySoft.value, 0); assert.equal(m.userData.faceUniforms.fKeySoft, sh.uniforms.fKeySoft);
+  assert.ok(LAB.lights.portrait.keySoft > 0 && LAB.lights.portrait.keySoft <= 0.5);
+  for (const [k, L] of Object.entries(LAB.lights)) if (k !== 'portrait') assert.ok(!L.keySoft, k);
+});

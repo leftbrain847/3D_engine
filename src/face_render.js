@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { applySag, sagAmount, SAG } from './skin_sag.js';
 import { subdivideFace } from './face_subdiv.js';
+import { thinAttribute, SKIN_THICK } from './skin_thickness.js';
 import { eyeFits, aimEyes, socketAttributes } from './eye_socket.js';
 import { FACES } from './faces.js';
 import { morphWeights } from './character_spec.js';
@@ -68,8 +69,9 @@ export const FACE_RENDER = {
   /** Skin: the detail texture's light and shade kept within [min, max] of the tone; T-zone sheen and cheek roughness. */
   shade: [0.5, 1.25], sheen: 0.22, cheekRough: 0.08,
   /**
-   * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the eye
-   * sockets' darkening (rgb), round the mouth (fair, deep), and blotches [blood, melanin] (× noise, ±0.5).
+   * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
+   * share of it (`ear`) and their own extra pink (`earTint`), the eye sockets' darkening (rgb), round the mouth (fair,
+   * deep), and blotches [blood, melanin] (× noise, ±0.5).
    */
   /**
    * Skin's two specular lobes and its peach fuzz (MeshPhysicalMaterial; on for `devices`, or makeFigure's skinLobes).
@@ -119,7 +121,22 @@ export const FACE_RENDER = {
    * `width` × its `groove` wide.
    */
   fineFolds: { crease: 0.2, shade: 0.7, at: 0.5, width: 1.3, smile: 0.5 },
-  zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.22, 0.14] },
+  zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.22, 0.14] },
+  /**
+   * Light through thin tissue (ears, the nose's wings, the lids): skin_thickness.js gives each head vertex its tissue's
+   * thickness (attribute `fthin`, up to its maxT). What gets through: exp(-thickness / `mfp`) per channel (mean free
+   * path, m: red goes furthest), × `tint` (the blood it passed). Two terms per light: `back` × the light on the far side
+   * (N.L behind) and `fwd` × the light seen straight through (V against L bent `distort` toward the normal, ^`power`).
+   * `ambient`: thin tissue's share of the ambient light, glowing the same tint; `wrap`: its diffuse wraps further (× its
+   * thinness, per channel: light through it softens its shading). Deep skin hides it all by its own colour.
+   */
+  translucency: { mfp: [0.008, 0.0025, 0.0016], tint: [1.0, 0.42, 0.28], back: 3.0, fwd: 4.0, distort: 0.35, power: 2.0, ambient: 2.0, wrap: [0.6, 0.3, 0.2] },
+  /**
+   * The key light read as an area light in the skin's specular: the first directional light's lobes (base and oily coat)
+   * widen by `keySoft` (added to GGX alpha: about the light's angular half size); 0 keeps a point light. The lab's
+   * light rigs set their own (tools/lab_state.js LAB.lights[].keySoft); games keep this default.
+   */
+  keySoft: 0,
   /**
    * Aged skin, all × the skin's looseness (fSag, skin_sag.js: 0 on a young face, so it keeps its look). `lines`: crepey
    * fine wrinkles following the face's tension lines (horizontal forehead and neck, radial crow's feet, round the lids,
@@ -505,7 +522,7 @@ float fLips(vec3 q) { vec2 d = vec2(q.x / 0.0245, (q.y - ${A.mouth[1].toFixed(4)
 `;
 
 // wrapped diffuse for skin: each channel's light reaches past the terminator by fWrap (specular keeps the plain N.L)
-const WRAP_LIGHT = (() => {
+const wrapLight = (T = FACE_RENDER.translucency) => {
   const a = 'vec3 irradiance = dotNL * directLight.color;', b = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
   const src = THREE.ShaderChunk.lights_physical_pars_fragment;
   if (!src.includes(a) || !src.includes(b)) return '#include <lights_physical_pars_fragment>'; // a three.js that moved it: plain light
@@ -514,9 +531,35 @@ const WRAP_LIGHT = (() => {
   return src.replace(a, `${a}
 \tvec3 fSk = fSoftK(); vec3 fL = directLight.direction;
 \tvec3 fDots3 = vec3( dot( normalize( mix( geometryNormal, fSoftN, fSk.r ) ), fL ), dot( normalize( mix( geometryNormal, fSoftN, fSk.g ) ), fL ), dot( normalize( mix( geometryNormal, fSoftN, fSk.b ) ), fL ) );
-\tvec3 fW = fWrap + fCurvW();
+\tvec3 fW = fWrap + fCurvW() + vThin * vec3( ${T.wrap.map((x) => x.toFixed(3)).join(', ')} );
 \tvec3 fWrapIrr = saturate( ( fDots3 + fW ) / ( 1.0 + fW ) ) * directLight.color;`)
-    .replace(b, 'reflectedLight.directDiffuse += fWrapIrr * BRDF_Lambert( material.diffuseColor );');
+    .replace(b, `reflectedLight.directDiffuse += fWrapIrr * BRDF_Lambert( material.diffuseColor );
+\t// light through thin tissue (FACE_RENDER.translucency): from behind (N.L on the far side) and seen straight through
+\tif ( vThin > 0.001 ) {
+\t\tvec3 fTr = exp( - ( 1.0 - vThin ) * ${SKIN_THICK.maxT.toFixed(4)} / vec3( ${T.mfp.map((x) => x.toFixed(5)).join(', ')} ) ) * smoothstep( 0.0, 0.08, vThin );
+\t\tvec3 fHt = normalize( fL + geometryNormal * ${T.distort.toFixed(3)} );
+\t\tfloat fThru = ${T.back.toFixed(3)} * saturate( - dot( geometryNormal, fL ) ) + ${T.fwd.toFixed(3)} * pow( saturate( dot( geometryViewDir, - fHt ) ), ${T.power.toFixed(2)} );
+\t\treflectedLight.directDiffuse += fTr * fThru * directLight.color * BRDF_Lambert( material.diffuseColor * vec3( ${T.tint.map((x) => x.toFixed(3)).join(', ')} ) );
+\t}`)
+    // the key light as an area light (FACE_RENDER.keySoft): its specular lobes widen, the other lights' keep their own
+    .replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', `float dotNL = saturate( dot( geometryNormal, directLight.direction ) );
+\tPhysicalMaterial fKeyM = material;
+\tif ( fDirI == 0 && fKeySoft > 0.0 ) {
+\t\tfKeyM.roughness = sqrt( min( 1.0, pow2( material.roughness ) + fKeySoft ) );
+\t\t#ifdef USE_CLEARCOAT
+\t\tfKeyM.clearcoatRoughness = sqrt( min( 1.0, pow2( material.clearcoatRoughness ) + fKeySoft ) );
+\t\t#endif
+\t}`)
+    .replace('BRDF_GGX_Clearcoat( directLight.direction, geometryViewDir, geometryClearcoatNormal, material )', 'BRDF_GGX_Clearcoat( directLight.direction, geometryViewDir, geometryClearcoatNormal, fKeyM )')
+    .replace('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', 'reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, fKeyM );')
+    // thin tissue glows with a share of the ambient light too
+    .replace('reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+\tif ( vThin > 0.001 ) reflectedLight.indirectDiffuse += ${T.ambient.toFixed(3)} * exp( - ( 1.0 - vThin ) * ${SKIN_THICK.maxT.toFixed(4)} / vec3( ${T.mfp.map((x) => x.toFixed(5)).join(', ')} ) ) * smoothstep( 0.0, 0.08, vThin ) * irradiance * BRDF_Lambert( material.diffuseColor * vec3( ${T.tint.map((x) => x.toFixed(3)).join(', ')} ) );`);
+};
+// which directional light the loop is on (the key is the first: wrapLight's area-light key)
+const DIR_INDEX = (() => {
+  const a = 'getDirectionalLightInfo( directionalLight, directLight );', src = THREE.ShaderChunk.lights_fragment_begin;
+  return src.includes(a) ? src.replace(a, `${a}\n\t\tfDirI = UNROLLED_LOOP_INDEX;`) : '#include <lights_fragment_begin>';
 })();
 
 // ---- the skin ---------------------------------------------------------------------------------------------------------
@@ -553,6 +596,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
     fBrow: { value: new THREE.Vector4(v.brow_thick ?? 1, v.brow_arch || 0, v.brow_length ?? 1, browOpacity) },
     fBrowC: { value: browC },
     fWrap: { value: new THREE.Vector3(...FACE_RENDER.wrap) },
+    fKeySoft: { value: FACE_RENDER.keySoft }, // the key light as an area light (the lab's rig sets it)
     fMarks: { value: new THREE.Vector4(v.freckles || 0, v.blemishes || 0, v.scars || 0, seedOf(face)) },
     fSag: { value: sagAmount(face) }, // loose skin (skin_sag.js): the folds' edges, drawn as a bump
     fOpen: { value: 0 }, fSmile: { value: 0 }, // expression weights the folds deepen with // the jaw's opening (figures.js setExpression): the lips' lining and slit darken only as it opens
@@ -571,10 +615,10 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; attribute float ffine; varying vec3 vRest; varying vec2 vNail; varying float vSeam; varying float vFine;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; attribute float ffine; attribute float fthin; varying vec3 vRest; varying vec2 vNail; varying float vSeam; varying float vFine; varying float vThin;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine; vThin = fthin;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRest; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
+varying vec3 vRest; varying float vThin; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
 uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; uniform float fCrease; uniform float fOpen; uniform float fSag; uniform float fSmile;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
 vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
@@ -628,8 +672,9 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     float earZ = smoothstep(0.06, 0.072, X) * smoothstep(1.69, 1.71, q.y) * (1.0 - smoothstep(1.77, 1.8, q.y));
     float foreZ = smoothstep(1.765, 1.795, q.y) * (1.0 - smoothstep(0.03, 0.06, X)) * step(0.1, q.z);
     float vis = head * (1.0 - dark * ${Z.dark.toFixed(2)});
-    float blood = clamp(fCheek * 0.85 + noseZ * 0.8 + earZ * 0.7, 0.0, 1.0) * vis;
+    float blood = clamp(fCheek * 0.85 + noseZ * 0.8 + earZ * ${Z.ear.toFixed(3)}, 0.0, 1.0) * vis;
     c *= mix(vec3(1.0), vec3(${Z.blood.map((x) => x.toFixed(3)).join(', ')}), blood);
+    c *= mix(vec3(1.0), vec3(${Z.earTint.map((x) => x.toFixed(3)).join(', ')}), earZ * vis); // the ears pinker still (thin skin over cartilage, the blood near the surface)
     c *= mix(vec3(1.0), vec3(1.02, 1.0, 0.94), foreZ * vis);
     // round the eyes and the mouth: darker, a little cooler (thin skin, the beard's shadow)
     float orb = (1.0 - smoothstep(0.008, 0.02, length(vec2((X - fEye.x) * 0.7, (q.y - fEye.y) * 1.1)))) * step(0.11, q.z);
@@ -915,7 +960,8 @@ roughnessFactor = mix(roughnessFactor, ${LA.rough[0].toFixed(3)} + ${LA.rough[1]
 #ifdef USE_CLEARCOAT
 clearcoatNormal = normalize(mix(clearcoatNormal, normal, ${LB.coatBump.toFixed(3)})); // the oily lobe sees most of the pores' bump: crisp specks, not one sheet
 #endif`)
-      .replace('#include <lights_physical_pars_fragment>', WRAP_LIGHT)
+      .replace('#include <lights_physical_pars_fragment>', wrapLight())
+      .replace('#include <lights_fragment_begin>', DIR_INDEX)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 { float hk = (1.0 - ${FACE_RENDER.hairSpecCut.toFixed(2)} * fHairCov) * (1.0 - 0.85 * fMouth); hk *= mix(${MK.oil.spec[0].toFixed(2)}, ${MK.oil.spec[1].toFixed(2)}, fOil); hk *= 1.0 - fCav * ${AG.lines.specOcc.toFixed(2)}; hk *= 1.0 - fSeamK * ${LA.seam[2].toFixed(2)}; material.specularColor *= hk; material.specularF90 *= hk; } // coiled hair shades its own sheen; inside the mouth is in shadow
 #ifdef USE_CLEARCOAT
@@ -1707,7 +1753,7 @@ export function bakeFace(assets, bodySpec, face) {
     delete g.userData.sparseMorphs; out[n] = g;
   }
   // the near body's face split finer (face_subdiv.js) so the sag's folds live in the shape, then the sag (skin_sag.js)
-  if (out.body && face) { subdivideFace(out.body); applySag(out.body, sagAmount(face)); }
+  if (out.body && face) { subdivideFace(out.body); applySag(out.body, sagAmount(face)); thinAttribute(out.body); } // and how thin the tissue is (light through the ears)
   if (out.body && out.eyes) { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); } // the eyes in the lids' opening (eye_socket.js)
   return out;
 }

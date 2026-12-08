@@ -97,6 +97,7 @@ function setLights() {
     rig.add(d, d.target); dirs.push(d);
   });
   rig.position.copy(at); rig.rotation.y = deg(S.turn); hemi.intensity = L.hemi; envStrength(L.env);
+  for (const F of [fig, twin]) for (const m of skinMats(F)) { const U = m.userData.faceUniforms; if (U?.fKeySoft) U.fKeySoft.value = L.keySoft || 0; } // the key as an area light on the skin
   for (const d of dirs) d.castShadow = d === dirs[0] && S.shadows === 'on';
 }
 function envStrength(x) { scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) m.envMapIntensity = x; }); }
