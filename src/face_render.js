@@ -19,6 +19,7 @@ import { ageFace } from './skin_age.js';
 import { subdivideFace } from './face_subdiv.js';
 import { thinAttribute } from './skin_thickness.js';
 import { sealLips } from './expressions.js';
+import { swellLips } from './face_lips.js';
 import { eyeFits, aimEyes, socketAttributes } from './eye_socket.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
@@ -179,7 +180,7 @@ export function bakeFace(assets, bodySpec, face, o = {}) {
   // o.detail (default on): the close-up bake, the face split finer (face_subdiv.js) and the tissue's thickness (light
   // through the ears, skin_thickness.js); off, the head mesh's own triangles (~0.5 s less per face)
   const detail = o.detail ?? true;
-  if (out.body && face) { if (detail) { subdivideFace(out.body); thinAttribute(out.body); } ageFace(out.body, face, { detail }); sealLips(out.body); } // thickness is read before ageing: an aged fold's overhang is still full-thickness tissue, not a thin edge // closed lips meet (expressions.js)
+  if (out.body && face) { if (detail) { subdivideFace(out.body); thinAttribute(out.body); } ageFace(out.body, face, { detail }); swellLips(out.body, face, sagAmount(face)); sealLips(out.body); } // thickness is read before ageing: an aged fold's overhang is still full-thickness tissue, not a thin edge // the lips' volume (face_lips.js) // closed lips meet (expressions.js)
   if (out.body && out.eyes) { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); } // the eyes in the lids' opening (eye_socket.js)
   return out;
 }

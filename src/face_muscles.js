@@ -72,7 +72,7 @@ export const FACE_MUSCLES = {
     // upper lip raiser: levator labii superioris (infraorbital margin -> upper lip)
     { au: 'AU10', name: 'levator labii superioris', kind: 'line', i: [0.011, 1.679], o: [0.023, 1.729, 0.135], pull: 0.0035, width: 0.008, fan: 0.3, beyond: 0.003, taper: 1, lips: 0.3, gates: [{ id: 'nl', keep: 0.2 }] },
     // lip corner puller: zygomaticus major (zygomatic bone by the zygomaticotemporal suture -> modiolus)
-    { au: 'AU12', name: 'zygomaticus major', kind: 'line', i: [0.029, 1.672], o: [0.061, 1.716, 0.112], pull: 0.0095, width: 0.009, fan: 0.6, beyond: 0.005, taper: 0.8, lips: 0.75, belly: 0.0032, gates: [{ id: 'nl', keep: 0.45 }], knot: true },
+    { au: 'AU12', name: 'zygomaticus major', kind: 'line', i: [0.029, 1.672], o: [0.061, 1.716, 0.112], pull: 0.0095, width: 0.009, fan: 0.6, beyond: 0.005, taper: 0.8, lips: 0.75, belly: 0.0032, gates: [{ id: 'nl', keep: 0.45 }], knot: true, thin: 0.35 },
     // lip corner depressor: depressor anguli oris (oblique line of the mandible -> modiolus)
     { au: 'AU15', name: 'depressor anguli oris', kind: 'line', i: [0.028, 1.668], o: [0.037, 1.628, 0.130], pull: 0.0035, width: 0.007, fan: 0.5, beyond: 0.004, taper: 1, lips: 0.45, knot: true },
     // lower lip depressor: depressor labii inferioris (mandible, symphysis to mental foramen -> lower lip)
@@ -89,9 +89,15 @@ export const FACE_MUSCLES = {
    * The modiolus: the fibromuscular knot lateral to the mouth's corner where nine muscles meet (zygomaticus major,
    * risorius, depressor and levator anguli oris, buccinator, orbicularis oris...). A muscle marked `knot` moves it as
    * one unit: its pull is felt evenly over this ellipse (centre [X, y], radii, m; `out`: its radius toward the cheek, which
-   * moves with it more broadly than the lips) besides its own field.
+   * moves with it more broadly than the lips) besides its own field. `back`: m the knot goes back (-z) per m it moves
+   * in the front plane, lining and skin alike (its pullers' origins lie behind it, on the zygomatic bone and the
+   * masseter; without it the corner stood proud of the lips sliding back beside it) [guess]. `thin`: a muscle with
+   * `thin` k draws the upper lip's outer end up less than the corner, k × pull / `ref` m per m of height above the lip
+   * line, up to `reach` m and fading out by `above` × reach, over X `x` (in from [0] to [1], out from [2] to [3]): the
+   * stretched lip thins into the corner instead of ending square above it (the short slash up from a smiling corner)
+   * [sizes guesses, by eye on the lab's mesh].
    */
-  modiolus: { c: [0.0285, 1.6715], r: [0.0095, 0.009], out: 0.016 },
+  modiolus: { c: [0.0285, 1.6715], r: [0.0095, 0.009], out: 0.016, back: 0.35, thin: { ref: 0.0095, reach: 0.005, above: 4, x: [0.014, 0.021, 0.026, 0.032] } },
   /**
    * Retaining ligaments (spec §2.2): firmness k (0..1, from penetration force / 9.16 N with true ligaments raised; the
    * spec's guesses), the skin's motion × (1 - k) at the line, back to full over `w` (m). line: polyline [X, y];
@@ -229,7 +235,7 @@ function compileMuscle(m, F, M) {
   const c = { kind: m.kind === 'ring' ? RING : m.kind === 'blob' ? BLOB : LINE, ix: 0, iy: 0, ox: 0, oy: 0, oz: 0, ux: 0, uy: 0, L: 1, pull: 0, width: 1, fan: 0, beyond: 1, taper: 1, lips: 0, belly: 0, knot: 0, kx: 0, ky: 0, krx: 1, kry: 1, kro: 1,
     cx: 0, cy: 0, cz: 0, rx: 1, ry: 1, rz: 1, strain: 0, sx: 0, sy: 0, floor: 1, b0: 0, b1: 0, b2: 0, b3: 0, mz: 0, dx: 0, dy: 0, dz: 0, gates: [], box: [0, 0, 0, 0] };
   if (c.kind === LINE) {
-    Object.assign(c, { ix: m.i[0], iy: m.i[1], ox: m.o[0], oy: m.o[1], oz: m.o[2], pull: m.pull, width: m.width, fan: m.fan || 0, beyond: m.beyond, taper: m.taper ?? 1, lips: m.lips || 0, belly: m.belly || 0 });
+    Object.assign(c, { ix: m.i[0], iy: m.i[1], ox: m.o[0], oy: m.o[1], oz: m.o[2], pull: m.pull, width: m.width, fan: m.fan || 0, beyond: m.beyond, taper: m.taper ?? 1, lips: m.lips || 0, belly: m.belly || 0, thin: m.thin || 0 });
     if (m.knot) { const K = M.modiolus; Object.assign(c, { knot: 1, kx: K.c[0], ky: K.c[1], krx: K.r[0], kry: K.r[1], kro: K.out ?? K.r[0] }); }
     c.L = Math.hypot(c.ox - c.ix, c.oy - c.iy); c.ux = (c.ox - c.ix) / c.L; c.uy = (c.oy - c.iy) / c.L;
     for (const g of m.gates || []) c.gates.push({ gi: F.gateIx[g.id], G: M.gates[g.id], keep: g.keep, side: -polyDist(M.gates[g.id].line, c.ix, c.iy)[1] });
@@ -370,7 +376,7 @@ export function auDisplacement(F, au, M = FACE_MUSCLES) {
       if (r[4]) { ex += w * dx; ey += w * dy; ez += w * dz; continue; } // a direct move (rings, lids): kept sharp, not relaxed
       // along the fibres, kept on the surface: the front-plane direction with the depth change the surface's slope asks
       const SN = F.snrm, nx = SN[k * 3] * s, ny = SN[k * 3 + 1], nz = SN[k * 3 + 2];
-      dz = nz > M.slope ? Math.max(-1, Math.min(1, -(nx * dx + ny * dy) / nz)) * (1 - r[6]) : 0; // facing away (the lining, under the jaw): in the front plane; the modiolus moves as one, lining and skin alike
+      dz = (nz > M.slope ? Math.max(-1, Math.min(1, -(nx * dx + ny * dy) / nz)) * (1 - r[6]) : 0) - (M.modiolus.back || 0) * r[6]; // facing away (the lining, under the jaw): in the front plane; the modiolus moves as one, lining and skin alike, back toward the muscle's origin (modiolus.back)
       const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, f = Math.sqrt(dx * dx + dy * dy) / l;
       vx += w * dx * f; vy += w * dy * f; vz += w * dz * f;
     }
@@ -449,6 +455,13 @@ export function auDisplacement(F, au, M = FACE_MUSCLES) {
   }
   for (let k = 0; k < nc; k++) { h[k] += belly[k]; if (F.snrm[k * 3 + 2] < M.slope) h[k] = 0; } // only the face's front swells (not the mouth's lining)
   for (let k = 0; k < nc; k++) if (h[k]) { d[k * 3] += h[k] * N[k * 3]; d[k * 3 + 1] += h[k] * N[k * 3 + 1]; d[k * 3 + 2] += h[k] * N[k * 3 + 2]; }
+  // the upper lip thins as the corner draws it up (`thin`, m per m of height above the line): its outer end keeps its
+  // taper into the corner instead of standing square above it
+  const TH = M.modiolus.thin, thin = TH ? ms.reduce((a, m) => a + (m.thin || 0) * m.pull / TH.ref, 0) : 0;
+  if (thin) for (let k = 0; k < nc; k++) {
+    const X = F.X[k], dy = F.Y[k] - LIP_Y; if (dy <= 0 || dy >= TH.above * TH.reach || X < TH.x[0] || X > TH.x[3]) continue;
+    d[k * 3 + 1] -= thin * dy * (1 - sm(TH.reach, TH.above * TH.reach, dy)) * sm(TH.x[0], TH.x[1], X) * (1 - sm(TH.x[2], TH.x[3], X));
+  }
   for (let i = 0; i < F.count; i++) { const k = F.weld[i]; if (k < 0) continue; out[i * 3] = d[k * 3]; out[i * 3 + 1] = d[k * 3 + 1]; out[i * 3 + 2] = d[k * 3 + 2]; }
   return out;
 }

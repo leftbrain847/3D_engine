@@ -254,6 +254,23 @@ export const FACE_RENDER = {
     colour: { light: [0.83, 0.6, 0.64], dark: [0.95, 0.86, 0.9], mix: [0.7, 1.2], designed: 0.2 },
     lines: { spacing: 0.0009, w: 0.00012, depth: 0.00003, shade: 0.05 },
     rough: 0.42,
+    /**
+     * The lips' volume, baked into the shape (face_lips.js swellLips): inside the outline the skin moves forward (+z,
+     * rest m) by a bell across each lip's height. Upper lip: t = dy / its border's height (0 where the lips meet, 1 at
+     * the border), forward `upper` m × exp(-((t - upPeak) / upW)²), eased in from the lips' meeting over `inner` (the
+     * lip rolls in to the line) and out above the border by t = 1 + `above` (the white roll comes forward with the
+     * vermilion, the philtrum's skin above stays). Lower lip: s = dy / its border's depth, `lower` m at loPeak, out
+     * below the border by s = 1 + `below` (its lower half turns down: the shadow under it). Across: `centre`[0] of it
+     * at the middle, full by `centre`[1] m out (the middle already meets the norms below; the fitted heads are fitted
+     * there), full to `fade`[0] × the corner's X, none by `fade`[1] (the corners stay where the smile's knot pulls them). Only skin facing
+     * forward (the shaped normal's z from `facing`[0] to [1]), not the slit or the mouth's lining. `aged` [upper,
+     * lower]: the share lost at full sag (the upper lip thins and flattens most with age: Iblher et al. 2008, JPRAS
+     * 61:1170). Targets: the profile norms of Legan & Burstone 1980 (J Oral Surg 38:744): the upper lip's most forward
+     * point 3 ± 1 mm and the lower's 2 ± 1 mm ahead of the subnasale to soft-chin line; the base head already meets
+     * them at the middle (3.0, 1.9 mm, measured) but its outer thirds are flat (0.4 mm of upper-lip projection 18 mm
+     * out) and its upper vermilion slopes back 45° to the line. Sizes and the bells' shapes are guesses, by eye.
+     */
+    volume: { upper: 0.0011, upPeak: 0.6, upW: 0.5, lower: 0.0013, loPeak: 0.5, loW: 0.5, inner: 0.3, above: 0.6, below: 0.5, centre: [0.3, 0.012], fade: [0.6, 0.95], facing: [0.15, 0.45], aged: [0.6, 0.35] },
   },
   /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
   mouth: [0.1608, 0.1595, 0.035, 0.007, 0.006, 1.6707],
