@@ -73,7 +73,6 @@ export const SAG = {
   folds: [
     { a: [0.0170, 1.705], b: [0.0365, 1.657], edge: 0.0015, over: 0.0019, lift: 0.0056, roll: 0.0080, fall: 0.028, sink: 0.0018, groove: 0.0032, drop: 0.0020, taper: [0.15, 0.2] },  // the cheek over the nose-to-mouth line
     { a: [0.027, 1.666], b: [0.034, 1.618], edge: 0.0016, over: 0.0012, lift: 0.0024, roll: 0.0070, fall: 0.022, sink: 0.0007, groove: 0.0032, drop: 0.0040, taper: [0.2, 0.25] }, // the jowl over the line down from the mouth's corner
-    { a: [0.019, 1.7545], b: [0.053, 1.7500], up: true, edge: 0.0012, over: 0.0015, lift: 0.0018, roll: 0.0030, fall: 0.010, sink: 0.0006, groove: 0.0015, drop: 0.0014, taper: [0.4, 0.12] }, // the hood over the lid's crease
     { a: [0.020, 1.7315], b: [0.046, 1.7300], up: true, edge: 0.0010, over: 0.0008, lift: 0.0012, roll: 0.0030, fall: 0.008, sink: 0.0004, groove: 0.0020, drop: 0.0, taper: [0.25, 0.25] },   // the bag's lower edge over the lid-cheek groove
   ],
 };
