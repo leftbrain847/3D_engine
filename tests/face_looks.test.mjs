@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { FACES, faceSpec } from '../src/faces.js';
 import { loadFigureAssets, makeFigure, skinMaterial } from '../src/figures.js';
-import { bakeFace, hairMeshes, faceSkinMaterial, eyeMaterial, shiftTone, prepareNails, FACE_RENDER } from '../src/face_render.js';
+import { bakeFace, hairMeshes, hairThin, hairMaterial, faceSkinMaterial, eyeMaterial, shiftTone, prepareNails, FACE_RENDER } from '../src/face_render.js';
 import { creatureParts, hornCurve, tailCurve, CREATURE } from '../src/creature_parts.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
 
@@ -46,6 +46,54 @@ test('blush, eye make-up and nail polish reach the skin layer with their colours
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
   m.onBeforeCompile(sh, null);
   for (const s of ['fBlush.w', 'fMakeup.w', 'fNailK', 'attribute vec2 fnail', 'skPore *= 1.0 - fNailK']) assert.ok((sh.vertexShader + sh.fragmentShader).includes(s), s);
+});
+
+test('aged skin: crepe lines, coarser pores, uneven colour and soft light ride on the sag, so a young face keeps its look', () => {
+  assert.equal(skinU({ age: 25 }).fSag.value, 0, 'a young face: no aged skin');
+  assert.ok(skinU({ age: 70 }).fSag.value > 0.5, 'an old face: most of it');
+  assert.equal(skinU({ age: 25, values: { skin_sag: 0.8 } }).fSag.value, 0.8, 'the skin_sag control sets it');
+  const AG = FACE_RENDER.aged;
+  assert.ok(AG.lines.fine < AG.lines.coarse && AG.lines.coarse < 0.003, 'fine lines at sub-mm to mm spacing');
+  assert.ok(AG.soft[0] >= AG.soft[1] && AG.soft[1] >= AG.soft[2], 'red light blurs the relief most');
+  const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 70, choices: {}, values: {}, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  m.onBeforeCompile(sh, null); const f = sh.fragmentShader;
+  // every aged layer is gated or scaled by fSag (0 on a young face: the shader's old result)
+  assert.equal((f.match(/if \(fSag > 0\.0\)/g) || []).length, 2, 'colour and lines are gated');
+  for (const s of ['* fSag; }', '* fSag * head; // aged: the even orange-peel', 'fSoftN = nonPerturbedNormal', 'fCrepeFar *', 'fCav * ']) assert.ok(f.includes(s), s);
+  if (THREE.ShaderChunk.lights_physical_pars_fragment.includes('vec3 irradiance = dotNL * directLight.color;')) assert.ok(f.includes('fSoftK()') && f.includes('fCurvW()'), 'the diffuse light uses the per-channel soft normals');
+});
+
+test('aged skin texture: dapple and relief octaves between the pores and the blotches, each gone before its cell is a pixel, all × the sag', () => {
+  const TX = FACE_RENDER.aged.texture;
+  assert.ok(TX.fade[0] < TX.fade[1] && TX.fade[1] <= 1, 'an octave is gone once its cell is a pixel (no sparkle)');
+  assert.equal(TX.dapple.cells.length, TX.dapple.weight.length); assert.equal(TX.relief.cells.length, TX.relief.height.length);
+  for (const F of [...TX.dapple.cells, ...TX.relief.cells]) assert.ok(1 / F > 0.0005 && 1 / F < 0.01, 'patches between ~0.5 mm and 1 cm');
+  assert.ok(TX.relief.height.every((h) => h < 0.0001), 'lumps of tens of microns: texture, not pebbles');
+  assert.ok(TX.dapple.far[0] < TX.dapple.far[1] && TX.dapple.far[2] > 0, 'the dapple gathers the shade of what is under a pixel');
+  const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 70, choices: {}, values: {}, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  m.onBeforeCompile(sh, null); const f = sh.fragmentShader;
+  for (const F of TX.dapple.cells) assert.ok(f.includes(`fN(q * ${F.toFixed(1)} +`), `dapple octave ${F}`);
+  for (const F of TX.relief.cells) assert.ok(f.includes(`fPix * ${F.toFixed(1)}); fHairH += fSag * head * fTexZ * rv`), `relief octave ${F}, × the sag`);
+  assert.ok(f.includes('dp /= 1.0 + abs(dp)'), 'soft-clipped (odd, so the tone keeps its mean)');
+  assert.ok(f.includes('fReliefFar * '), 'relief under a pixel becomes roughness');
+  // both live inside the sag-gated blocks: a young face renders as before
+  const gate = f.indexOf('if (fSag > 0.0)'), gate2 = f.indexOf('if (fSag > 0.0)', gate + 1);
+  assert.ok(gate > 0 && f.indexOf('dp *=') > gate && f.indexOf('fReliefFar = 0.0;', gate2) > gate2);
+});
+
+test('aged lips: colour toward the skin, thinner, furrows and lines above the lip, all × the sag; closed lips meet in a dark line', () => {
+  const LA = FACE_RENDER.lipsAged;
+  assert.ok(LA.colour.toward > 0 && LA.upper > 0 && LA.upper < 1 && LA.lower < LA.upper, 'the upper lip thins most');
+  assert.ok(LA.perioral[0] > LA.furrows[0], 'lines above the lip are wider apart than the lips\' own furrows');
+  assert.ok(LA.seam[1] >= LA.seam[0], 'an old face\'s lip line is darker');
+  const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 70, choices: {}, values: {}, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  m.onBeforeCompile(sh, null); const f = sh.fragmentShader;
+  for (const s of ['float fLipsA(vec3 q)', 'float fVLine(', 'fSag > 0.0 ? fLipsA(q) : lp', '* fSag) * lipTex', 'fLipK * fSag)', 'hk *= 1.0 - fSeamK']) assert.ok(f.includes(s), s);
+  // the lips' new layers are all scaled by fSag: a young face's lips keep their colour and shape
+  assert.ok(/c = mix\(c, lc, la \* fAge\.w\)/.test(f) && f.includes('min(1.0, ' + LA.colour.toward.toFixed(3) + ' * fSag)'));
 });
 
 test('eyes: iris size and a tint on the whites make their own texture; the defaults keep the old one', () => {
@@ -112,7 +160,7 @@ test('hair tips: the tip colour reaches the scalp hair, not the beard', async ()
   const assets = await realAssets(), f = face({ hair_tip_mix: 0.7 }, { hair: 'textured', beard: 'full' }, { hair_tip: '#ff0000' });
   const ms = hairMeshes(bakeFace(assets, bodySpec('qb'), f).body, f);
   for (const m of ms) {
-    if (m.name === 'lashes') continue; // lashes take no tip colour
+    if (m.name === 'lashes' || m.name === 'brows') continue; // lashes and brows take no tip colour
     const T = m.material.userData.hairUniforms.fTip.value;
     if (m.name === 'beard') assert.equal(T.w, 0); else { assert.equal(T.w, 0.7, m.name); assert.ok(T.x > 0.99 && T.y < 0.01); }
   }
@@ -166,4 +214,75 @@ test('a figure wears horns and a tail on its Head and Hips bones, at every detai
   for (const k of [0, 1, 2]) { fig.setLevel(k); assert.ok(fig.extras.every((m) => m.visible), `level ${k}`); }
   let freed = 0; for (const m of fig.extras) m.geometry.addEventListener('dispose', () => { freed++; });
   fig.dispose(); assert.equal(freed, 3);
+});
+
+test('thinning hair: age, grey and hair_thin thin it; thin hair goes see-through, sheds cards, grows flyaways and fades in at the hairline', async () => {
+  assert.equal(hairThin({ age: 25, values: { hair_grey: 0 } }), 0, 'a young dark head keeps full hair');
+  const old = { age: 67, values: { hair_grey: 0.95 } };
+  assert.ok(hairThin(old) > 0.4 && hairThin(old) < 1, `an old grey head thins: ${hairThin(old)}`);
+  assert.ok(hairThin({ age: 25, values: { hair_thin: 0.5 } }) === 0.5 && hairThin({ age: 90, values: { hair_grey: 1, hair_thin: 1 } }) === 1);
+  const assets = await realAssets(), young = { ...face({ hair_grey: 0, hair_thin: 0 }, { hair: 'slick', beard: 'clean' }), age: 25 }, aged = { ...young, age: 67, values: { ...young.values, hair_grey: 0.95 } };
+  const geo = bakeFace(assets, bodySpec('qb'), young).body, hy = hairMeshes(geo, young), ho = hairMeshes(geo, aged), by = (ms, n) => ms.find((m) => m.name === n);
+  // young: opaque shells, as before; old: see-through shells, fewer cards, more flyaways
+  assert.equal(by(hy, 'hair').material.alphaToCoverage, false); assert.equal(by(ho, 'hair').material.alphaToCoverage, true);
+  assert.equal(by(hy, 'hair').material.userData.hairUniforms.fThinH.value.x, 0);
+  assert.ok(by(ho, 'hair').material.userData.hairUniforms.fThinH.value.y < 1, 'thin strands are see-through');
+  const quads = (m) => m.geometry.index.count;
+  assert.ok(quads(by(ho, 'hair_cards')) < quads(by(hy, 'hair_cards')), 'thin hair: fewer cards');
+  assert.ok(quads(by(ho, 'hair_flyaways')) > quads(by(hy, 'hair_flyaways')), 'thin hair: more flyaways');
+  // the shell's density at the hairline is lower for thin hair (it fades in over a band, not on a line)
+  const edgeDens = (m) => { const d = m.geometry.attributes.fd.array; let t = 0, n = 0; for (const x of d) if (x > 0) { t += x; n++; } return t / n; }; // the mean over the hair
+  assert.ok(edgeDens(by(ho, 'hair')) < edgeDens(by(hy, 'hair')));
+  // the skin under thin hair knows it (the painted cover thins, the scalp shows)
+  assert.equal(skinU({ ...young, values: { hair_grey: 0 }, choices: { hair: 'slick' } }).fThin.value.x, 0);
+  assert.ok(skinU({ ...aged, choices: { hair: 'slick' } }).fThin.value.x > 0.4);
+  assert.equal(skinU({ ...aged, choices: { hair: 'buzz' } }).fThin.value.x, 0, 'painted cuts keep their own look');
+});
+
+test('hair light: its own shadow only partly kept, edge-on shells fill in, card tips soft, white hair capped below clipping', () => {
+  const m = hairMaterial('#ddd8cf', { grey: 0.95, thin: 0.6 }), sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  m.onBeforeCompile(sh);
+  const f = sh.fragmentShader, HL = FACE_RENDER.hairLight;
+  assert.ok(HL.shadow > 0 && HL.shadow < 1 && f.includes('float fHairShadow(') && !/[^r]getShadow\( directionalShadowMap/.test(f.split('float fHairShadow(')[1]), 'directional shadows on hair go through the softened lookup');
+  assert.ok(f.includes('fHairShadow( directionalShadowMap'), 'the light loop uses it');
+  assert.ok(f.includes('float graze =') && f.includes('a *= 1.0 - '), 'edge-on fill and soft card tips');
+  assert.ok(HL.cap < 1 && f.includes(`mix(1.0, ${HL.cap.toFixed(2)}, fGrey)`), 'grey albedo cap');
+});
+
+test('brow hairs: ribbons in the brow band on both sides, slanting up and out at the head; age adds grey, white and long wiry hairs', async () => {
+  const { browGeometry, browBand, hairTone } = await import('../src/face_render.js');
+  const assets = await realAssets(), young = face({ skin_sag: 0, brow_thick: 1 }, {}, { brow_color: '#2a1d15' }), old = face({ skin_sag: 1, brow_thick: 1 }, {}, { brow_color: '#5f554d' });
+  const geo = bakeFace(assets, bodySpec('qb'), young).body, gy = browGeometry(geo, young), go = browGeometry(bakeFace(assets, bodySpec('qb'), old).body, old);
+  assert.ok(gy.userData.hairs > 200, `hairs: ${gy.userData.hairs}`);
+  assert.ok(go.userData.hairs > gy.userData.hairs, 'older brows are bushier');
+  assert.equal(gy.userData.follow.length, gy.attributes.position.count, 'every vertex follows a body vertex (expressions)');
+  const S = FACE_RENDER.brow.cards.segments, per = (S + 1) * 2, stats = (g) => {
+    const P = g.attributes.position, Cl = g.attributes.color, out = { L: 0, R: 0, lens: [], grey: 0, up: 0, n: 0 };
+    for (let h = 0; h < g.userData.hairs; h++) {
+      const a = h * per, b = a + per - 1, x = P.getX(a); out[x > 0 ? 'L' : 'R']++;
+      out.lens.push(Math.hypot(P.getX(b) - x, P.getY(b) - P.getY(a), P.getZ(b) - P.getZ(a)));
+      const r = Cl.getX(a), bl = Cl.getZ(a); if (r / Math.max(bl, 1e-4) < 1.3) out.grey++; // the brown's red over blue is far higher
+      if (Math.abs(x) < 0.02) { out.n++; if (P.getY(b) > P.getY(a) && Math.sign(P.getX(b) - x) === Math.sign(x)) out.up++; }
+    }
+    out.lens.sort((p, q) => p - q); return out;
+  };
+  const y = stats(gy), o = stats(go);
+  assert.ok(y.L > 50 && y.R > 50 && Math.abs(y.L - y.R) < 0.3 * (y.L + y.R), `both brows: ${y.L}/${y.R}`);
+  assert.ok(y.up > 0.7 * y.n, `at the head, hairs slant up and out (${y.up}/${y.n})`);
+  assert.ok(o.lens.at(-1) > 1.5 * y.lens.at(-1), `long wiry hairs with age: ${o.lens.at(-1).toFixed(4)} vs ${y.lens.at(-1).toFixed(4)}`);
+  assert.ok(o.grey > 0.1 * go.userData.hairs && y.grey === 0, `grey hairs with age: ${o.grey} vs ${y.grey}`);
+  // roots lie in the band the skin draws
+  const R = geo.attributes.frest; let inBand = 0;
+  for (let h = 0; h < gy.userData.hairs; h++) { const i = gy.userData.follow[h * per]; if (browBand(R.getX(i), R.getY(i), R.getZ(i), young.values).m > 0) inBand++; }
+  assert.ok(inBand > 0.9 * gy.userData.hairs, `roots in the band: ${inBand}/${gy.userData.hairs}`);
+  // brow_thick drives the band's height and the hair count (no cap at a middling value), and the cover fades to the edge
+  const at = (t) => browBand(0.025, 1.76, 0.15, { brow_thick: t }), thin = face({ skin_sag: 0, brow_thick: 0.7 }), thick = face({ skin_sag: 0, brow_thick: 2.2 });
+  assert.ok(at(2.2).h > 1.3 * at(1.5).h && at(1.5).h > 1.3 * at(0.7).h, 'band height grows with thickness');
+  assert.ok(browGeometry(geo, thick).userData.hairs > 1.5 * browGeometry(geo, thin).userData.hairs, 'more hairs with thickness');
+  const b = at(1), mid = browBand(0.025, b.y + 0.5 * b.h, 0.15, {}).m; assert.ok(mid > 0.2 && mid < 0.9, `a gradient, not a cut: ${mid}`);
+  // brows 'none': no hair mesh; hair is shaded as hair (a brown deepens, a grey stays grey)
+  assert.ok(hairMeshes(geo, young).some((m) => m.name === 'brows'));
+  assert.ok(!hairMeshes(geo, { ...young, choices: { ...young.choices, brows: 'none' } }).some((m) => m.name === 'brows'));
+  const base = new THREE.Color('#5f554d'), br = hairTone(base, 1.5, 1), gr = hairTone(new THREE.Color('#808080'), 1.5, 1);
+  assert.ok(br.r / br.b > base.r / base.b, 'brown deepens'); assert.ok(Math.abs(gr.r - gr.b) < 1e-6, 'grey stays grey');
 });

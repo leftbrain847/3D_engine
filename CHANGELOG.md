@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.46.0 (2026-12-08)
+
+- Aged faces: loose skin and an older skin surface, for the close-up lab first.
+  - Loose skin in the shape (src/skin_sag.js): fat pads swell and hollow, broad rolls, and folds that roll over the
+    nose-to-mouth and jowl lines; the near face is split finer (src/face_subdiv.js, ~1-2 mm edges) so folds live in the
+    geometry. Hooded lids (`SAG.hood`), thinner rolled-in lips, corners that turn down, a modiolus pad.
+  - Closed lips meet (`sealLips`, expressions.js); open, smile and talk still part them. Teeth (`teethMesh`) are shaded
+    dark behind closed lips.
+  - Eyes in the lids' opening (src/eye_socket.js): a real-sized iris, upright eye texture, aged whites and iris, socket
+    shade, caruncle and waterline.
+  - Skin: colour zones, oil breakup, creases, crepe lines, stretched pores, mottling, lentigines, telangiectasia,
+    per-channel soft normals, an oily second lobe with glints and peach fuzz (desktop), light through thin tissue
+    (src/skin_thickness.js), seeded asymmetry, and texture matched to a photo's band energy at portrait distance.
+  - Hair: thinning grey hair shows the scalp and fades in at the hairline, flyaways, softer self-shadow, edge fill.
+    Brows are lying hair ribbons that grey and grow wiry with age.
+- `makeFigure({ faceDetail })`: the close-up bake (finer face, tissue thickness; ~0.5 s a face) is opt-in, default off,
+  so game figures keep their cost. The close-up lab turns it on.
+- Close-up lab: a 'portrait' light rig (high key, cool fill, soft key specular) and an optional photo camera (grain,
+  vignette, fringe, film curve; off by default).
+
 ## 0.45.0 (2026-12-07)
 
 - Close-up lab: 23 Design controls that showed "not drawn yet" now change the figure.

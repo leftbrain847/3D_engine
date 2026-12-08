@@ -19,7 +19,7 @@ import { expressionWeights } from '../src/expressions.js';
 import { FACE_RENDER } from '../src/face_render.js';
 import { measureHead, posedPositions, HEAD_NORMS, MEASURES, normScore } from './head_measure.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
-import { makeComposer } from '../src/look.js';
+import { makeComposer, setPhoto, LOOK } from '../src/look.js';
 import { faceSpec, FACES } from '../src/faces.js';
 import { CHARACTER, CHARACTER_CONTROLS, controlGroups } from '../src/character_controls.js';
 import { clampCharacter, characterDiff, controlValue, randomCharacter } from '../src/character_spec.js';
@@ -97,6 +97,7 @@ function setLights() {
     rig.add(d, d.target); dirs.push(d);
   });
   rig.position.copy(at); rig.rotation.y = deg(S.turn); hemi.intensity = L.hemi; envStrength(L.env);
+  for (const F of [fig, twin]) for (const m of skinMats(F)) { const U = m.userData.faceUniforms; if (U?.fKeySoft) U.fKeySoft.value = L.keySoft || 0; } // the key as an area light on the skin
   for (const d of dirs) d.castShadow = d === dirs[0] && S.shadows === 'on';
 }
 function envStrength(x) { scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) m.envMapIntensity = x; }); }
@@ -136,7 +137,7 @@ function disposeFigure(F) {
 }
 /** A figure for the current spec and settings; x0: where it stands (side by side). */
 function makeOne(x0, fullBody) {
-  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, level: 0 });
+  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, faceDetail: true, skinLobes: S.lobes === 'auto' ? undefined : S.lobes === 'on', level: 0 });
   F.root.position.set(x0, F.ground, 0); F.x0 = x0;
   F.root.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.mat0 = m.material; } });
   if (fullBody) { const b = F.meshes.body, src = assets.meshes.body?.geometry; if (b && src && b.geometry.index !== src.index) { const g = b.geometry.clone(); g.setIndex(src.index); b.geometry = g; b.userData.owned = g; } }
@@ -286,8 +287,11 @@ function applyRenderer(force) {
   if (force || w !== sw || h !== sh || f !== ssUsed) { sw = w; sh = h; ssUsed = f; renderer.setPixelRatio(f); renderer.setSize(w, h, false); composer?.setSize(w, h); composer?.setPixelRatio?.(f); placeCamera(); }
   renderer.toneMapping = TONES[S.tone]; renderer.toneMappingExposure = S.exp;
   scene.background = new THREE.Color(S.bg); renderer.shadowMap.enabled = S.shadows === 'on';
-  if (S.post === 'on' && !composer) composer = makeComposer(renderer, scene, camera, w, h);
-  if (S.post === 'off' && composer) { composer.dispose?.(); composer = null; }
+  // post and the photo camera share one composer; rebuilt when either changes
+  const want = S.post === 'on' || S.photo === 'on' ? `${S.post}|${S.photo}` : null;
+  if (composer && composer.key !== want) { composer.dispose?.(); composer = null; }
+  if (want && !composer) { composer = makeComposer(renderer, scene, camera, w, h, { post: S.post === 'on', photo: S.photo === 'on' }); composer.key = want; composer.setPixelRatio?.(f); composer.setSize(w, h); }
+  if (composer?.photo) setPhoto(composer.photo, LOOK.photo, f, w / h);
 }
 
 // ---------------------------------------------------------------- GPU time (where the browser offers a timer query)
@@ -647,7 +651,7 @@ let marks3 = null, measureNorm = 'naw_m';
 function landmarks(on) {
   if (marks3) { marks3.parent?.remove(marks3); marks3.traverse((o) => o.geometry?.dispose()); marks3 = null; }
   if (!on || !fig) return null;
-  const T = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), device: S.detail, level: 0 });
+  const T = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), device: S.detail, faceDetail: true, level: 0 });
   T.root.updateMatrixWorld(true);
   const m = measureHead(posedPositions(T.meshes.body, T.root), assets.morphs);
   const hT = T.root.getObjectByName('Head'), toHead = hT.matrixWorld.clone().invert().multiply(T.root.matrixWorld);
@@ -702,10 +706,11 @@ function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   applyRenderer();
   if (fig && I.playing) { I.T = (I.T + dt * I.speed) % span(); if (I.T < (I.at ?? 0)) startMotion(); poseAt(I.T); for (const F of [fig, twin]) { const c = F?.stepCloth?.(dt * I.speed); if (c) clothMs = c.cost; } }
-  { const ew = expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); }
+  { const ew = globalThis.__exprW || expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); } // __exprW: weights set from outside (render scripts)
   if (I.skel && fig) placeMarks();
   inspectUI.tick();
   gpuPoll(); const began = gpuBegin(); const t0 = performance.now();
+  if (composer?.photo) composer.photo.uniforms.seed.value = I.playing ? now * 0.06 : 0; // live grain moves; a still keeps one
   if (composer) composer.render(); else renderer.render(scene, camera);
   gpuEnd(began); ms = ms * 0.9 + (performance.now() - t0) * 0.1;
   const info = renderer.info.render;

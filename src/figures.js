@@ -17,8 +17,9 @@ import { parseGltf, dataUriBytes } from './gltf.js';
 import { readUrl, textureUrl } from './asset_urls.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
+import { remapIndex } from './face_subdiv.js';
 import { createClothSim } from './cloth.js';
-import { addExpressions, followMorphs, mouthBag, EXPRESSIONS } from './expressions.js';
+import { addExpressions, followMorphs, mouthBag, teethMesh, shadeTeeth, EXPRESSIONS } from './expressions.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
   weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
@@ -325,8 +326,12 @@ export function setSkin(m, S) {
  * texel, and pores fixed to the body (its rest shape, so they don't stretch with the texture's layout or slide as it
  * moves), set per region. m.userData.skin holds the uniforms; setSkin(m, S) changes them live.
  */
-export function skinMaterial(map, normalMap, S = FIGURES.skin) {
-  const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(S.normalScale, S.normalScale), roughness: S.roughness });
+export function skinMaterial(map, normalMap, S = FIGURES.skin, o = {}) {
+  // o.lobes: { coat, coatRough, fuzz, fuzzRough, fuzzColor } makes it a MeshPhysicalMaterial with a second specular
+  // lobe (clearcoat) and a velvet sheen (peach fuzz); the face (face_render.js FACE_RENDER.lobes) masks both per region
+  const L = o.lobes, base = { map, normalMap, normalScale: new THREE.Vector2(S.normalScale, S.normalScale), roughness: S.roughness };
+  const m = L ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: L.coat, clearcoatRoughness: L.coatRough, sheen: L.fuzz, sheenRoughness: L.fuzzRough, sheenColor: new THREE.Color(L.fuzzColor) })
+    : new THREE.MeshStandardMaterial(base);
   if (!map) return m;
   const U = skinUniforms(S); m.userData.skin = U; m.userData.skinSettings = { ...S, regions: { ...S.regions } };
   m.onBeforeCompile = (sh) => {
@@ -415,7 +420,8 @@ export const FIGURE_TOOLKIT = { THREE: KIT_THREE, blockGlyph, paintedShellMateri
 /**
  * A dressed, shaped figure. o: { spec (character spec), skin (tone key), outfit (a kit recipe), team (teamCache()),
  * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level), face (a face
- * spec, src/faces.js: its shape on the full body and eyes, its skin, eye colour, hair and beard; `skin` is then unused) }.
+ * spec, src/faces.js: its shape on the full body and eyes, its skin, eye colour, hair and beard; `skin` is then unused),
+ * faceDetail (the close-up face bake: finer face mesh for folds, light through thin tissue; default off), skinLobes (the face skin's clearcoat and peach-fuzz lobes on or off; default: FACE_RENDER.lobes.devices has the device) }.
  * The body spec alone keys the shared geometry and gear, so a face costs one baked full body, not new gear.
  * -> { root, skeleton, meshes: { level: [meshes] }, pieces, level, setLevel(k), update(eye), cost(), lift, ground, dispose() }.
  * ground: how high to set root.position.y so the soles stand on y = 0 (the gear's lowest point at rest).
@@ -430,11 +436,11 @@ export function makeFigure(assets, o = {}) {
   skeleton.boneInverses = skeleton.boneInverses.map((m) => m.clone());
   for (const m of Object.values(meshes)) { m.skeleton = skeleton; m.geometry = body.geos[m.name] || m.geometry; m.frustumCulled = false; }
   // a face: the full body and eyes baked with it, its own skin and eyes; hair comes after the bones are shaped
-  const faced = o.face ? bakeFace(assets, spec, o.face) : null;
+  const faced = o.face ? bakeFace(assets, spec, o.face, { detail: !!o.faceDetail }) : null; // the close-up bake only where asked (it costs ~0.5 s a face)
   const expr = faced && o.expressions !== false ? addExpressions(faced.body) : null; // smile, angry, surprise, open (near level)
   if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
   if (expr && meshes.body) meshes.body.updateMorphTargets();
-  const face = faced ? faceParts(assets, o.face, { skinMaterial, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet' }) : null;
+  const face = faced ? faceParts(assets, o.face, { skinMaterial, device, lobes: o.skinLobes, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet' }) : null;
   // skin and eyes
   const skinMat = face ? face.skin : shared(assets, `skin|${o.skin}`, () => skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal));
   const eyeMat = face ? face.eyes : shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));
@@ -458,7 +464,7 @@ export function makeFigure(assets, o = {}) {
       const gm = new THREE.SkinnedMesh(own ? gear[n].gear.clone() : gear[n].gear, mat); gm.name = `${n}_gear`; gm.frustumCulled = false; if (own) gm.userData.owned = gm.geometry;
       gm.bind(skeleton, src.bindMatrix); src.parent.add(gm);
       // the body without the skin under the gear: its own geometry view over the shared attributes
-      const bg = new THREE.BufferGeometry(); for (const [a, attr] of Object.entries(src.geometry.attributes)) bg.setAttribute(a, attr); bg.setIndex(gear[n].bodyIndex);
+      const bg = new THREE.BufferGeometry(); for (const [a, attr] of Object.entries(src.geometry.attributes)) bg.setAttribute(a, attr); bg.setIndex(src.geometry.userData.subdiv ? remapIndex(src.geometry, gear[n].bodyIndex) : gear[n].bodyIndex); // a finer face (face_subdiv.js)
       bg.morphAttributes = src.geometry.morphAttributes; bg.morphTargetsRelative = src.geometry.morphTargetsRelative;
       bg.boundingSphere = src.geometry.boundingSphere; src.geometry = bg;
       meshes[gm.name] = gm;
@@ -479,7 +485,7 @@ export function makeFigure(assets, o = {}) {
     const anyMesh = meshes[levels[0]] || Object.values(meshes)[0];
     for (const h of face.hair) { attachToBone(anyMesh, 'Head', h); hairs.push({ mesh: h, upTo: h.name === 'locs' ? 1 : 0 }); }
     if (expr) for (const h of face.hair) if (h.geometry.userData.follow) { followMorphs(h.geometry, h.geometry.userData.follow, expr); h.updateMorphTargets(); }
-    if (expr) { const bag = mouthBag(faced.body); attachToBone(anyMesh, 'Head', bag); hairs.push({ mesh: bag, upTo: 0 }); }
+    if (expr) for (const part of [mouthBag(faced.body), teethMesh(faced.body)]) { attachToBone(anyMesh, 'Head', part); hairs.push({ mesh: part, upTo: 0 }); }
     // horns and a tail show at every detail level (they change the silhouette)
     for (const e of face.extras || []) { attachToBone(anyMesh, e.bone, e.mesh); hairs.push({ mesh: e.mesh, upTo: Infinity }); }
   }
@@ -527,6 +533,8 @@ export function makeFigure(assets, o = {}) {
     setExpression(w) {
       if (!expr) return; const arr = Array.isArray(w) ? w : EXPRESSIONS.names.map((n) => w?.[n] || 0);
       for (const m of [meshes.body, ...hairs.map((h) => h.mesh)]) if (m?.morphTargetInfluences) for (let k = 0; k < arr.length; k++) m.morphTargetInfluences[k] = arr[k];
+      const fu = meshes.body?.material?.userData?.faceUniforms; if (fu?.fOpen) fu.fOpen.value = arr[EXPRESSIONS.names.indexOf('open')] || 0; if (fu?.fSmile) fu.fSmile.value = arr[EXPRESSIONS.names.indexOf('smile')] || 0;
+      const teeth = hairs.find((h) => h.mesh.name === 'teeth')?.mesh; if (teeth) shadeTeeth(teeth, arr[EXPRESSIONS.names.indexOf('open')], arr[EXPRESSIONS.names.indexOf('smile')]); // behind closed lips, in shadow
     },
     /**
      * Move the loose cloth over dt seconds (after the pose is set and the root's matrices updated); near level only.
@@ -541,7 +549,7 @@ export function makeFigure(assets, o = {}) {
       for (const m of Object.values(meshes)) if (m.material !== skinMat && m.material !== eyeMat && m.material !== team.material) m.material.dispose?.();
       if (face) { face.dispose(); for (const g of Object.values(faced)) g?.dispose(); }
       if (clothMesh) { cloth?.dispose(); clothMesh.userData.owned?.dispose(); }
-      for (const h of hairs) if (h.mesh.name === 'mouth') { h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
+      for (const h of hairs) if (h.mesh.name === 'mouth' || h.mesh.name === 'teeth') { h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
       root.removeFromParent();
     },
   };

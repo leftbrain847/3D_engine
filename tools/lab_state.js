@@ -27,8 +27,10 @@ export const LAB = {
     knee: { label: 'Knee', bone: 'leg', up: 0.0, fill: 0.45, mm: 85, yaw: -20 },
   },
   // light rigs: directional lights as [intensity, colour, x, y, z from the subject: x right, y up, z toward camera]
+  // keySoft: the key (first) light's size in the skin's specular, as GGX alpha added (face_render.js FACE_RENDER.keySoft; a softbox)
   lights: {
     studio: { label: 'Studio 3-point', env: 0.35, hemi: 0.2, dirs: [[2.6, '#fff4e8', 1.2, 1.4, 1.6], [0.7, '#e8f0ff', -1.6, 0.6, 1.2], [1.8, '#ffffff', -0.8, 1.4, -1.8]] },
+    portrait: { label: 'Portrait (high key, soft fill)', env: 0.55, hemi: 0.3, keySoft: 0.25, dirs: [[3.0, '#fff4ea', 1.0, 2.4, 1.5], [0.8, '#dde6ff', -1.6, 0.2, 1.2], [1.0, '#ffffff', -0.6, 1.6, -1.8]] },
     window: { label: 'Window (soft side)', env: 0.25, hemi: 0.15, dirs: [[3.0, '#f4f7ff', 2.0, 0.6, 0.6]], soft: true },
     overcast: { label: 'Overcast', env: 1.0, hemi: 0.6, dirs: [[0.6, '#eef2f8', 0, 3, 1]] },
     sun: { label: 'Hard sun', env: 0.45, hemi: 0.25, dirs: [[4.0, '#fff1dc', 1.5, 2.5, 1.0]] },
@@ -42,6 +44,10 @@ export const LAB = {
     shadows: { label: 'Shadows', choices: ['off', 'on'], def: 'on' },
     hair: { label: 'Hair and beard', choices: ['off', 'on'], def: 'on' },
     detail: { label: 'Figure detail', choices: ['desktop', 'phone'], def: 'desktop' },
+    // the skin's oily second lobe and peach fuzz (FACE_RENDER.lobes); auto: as the detail's device has them
+    lobes: { label: 'Skin lobes (oily coat, fuzz)', choices: ['auto', 'on', 'off'], def: 'auto' },
+    // a camera's own marks (src/look.js LOOK.photo): grain, vignette, colour fringe at the corners, a film tone curve; lab only
+    photo: { label: 'Photo camera (grain, vignette, fringe)', choices: ['off', 'on'], def: 'off' },
   },
   /** Expression demos (src/expressions.js expressionWeights): the near-level face's morphs; talking moves the jaw. */
   expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking'],
@@ -122,7 +128,7 @@ export function supersample(asked, w, h, dpr = 1, L = LAB) {
  * lab as "not drawn on this subject yet": the to-do list for the realism tracks. tests/lab.test.mjs re-derives this
  * list from the engine's source, so it can't drift.
  */
-export const DRAWN = ['hair', 'hair_length', 'hair_curl', 'hair_part', 'hairline', 'hair_fade', 'beard', 'beard_length',
+export const DRAWN = ['hair', 'hair_length', 'hair_curl', 'hair_part', 'hairline', 'hair_fade', 'hair_thin', 'beard', 'beard_length',
   'beard_density', 'stubble', 'brows', 'brow_thick', 'brow_arch', 'brow_length', 'skin', 'freckles', 'age_spots', 'blemishes',
   'scars', 'under_eye', 'skin_shine', 'hair_color', 'hair_grey', 'brow_color', 'iris', 'lips', 'lips_mix',
   'skin_hue', 'skin_sat', 'skin_light', 'blush', 'blush_color', 'makeup_eyes', 'makeup_color', 'nails', 'nails_mix', 'sclera',
@@ -137,7 +143,7 @@ export function drawn(c, targets) {
 }
 
 /** Which keys need the figure rebuilt (not just the camera, lights or renderer changed). */
-export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'detail'];
+export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'detail', 'lobes'];
 export const needsRebuild = (a, b) => REBUILD_KEYS.some((k) => a[k] !== b[k]);
 
 /**

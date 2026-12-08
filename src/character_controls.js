@@ -268,6 +268,7 @@ export const CHARACTER_CONTROLS = [
   param('hair_fringe', 'hair', 'Fringe length', 0.2, 3, 1),
   param('hairline', 'hair', 'Receding hairline', 0, 1, 0),
   param('hair_fade', 'hair', 'Faded sides', 0, 1, 0, { help: 'Clippered short at the sides and back, blended up.' }),
+  param('hair_thin', 'hair', 'Thinning', 0, 1, 0, { help: 'Sparser hair, the scalp showing through (age and grey thin it too).' }),
   choice('beard', 'hair', 'Facial hair', 'beard', 'keep'),
   param('beard_length', 'hair', 'Beard length', 0, 1, 0.3),
   param('beard_density', 'hair', 'Beard density', 0, 1, 1),
