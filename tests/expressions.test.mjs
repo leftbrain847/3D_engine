@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { EXPRESSIONS, jawWeight, expressionWeights, shadeTeeth } from '../src/expressions.js';
+import { EXPRESSIONS, jawWeight, expressionWeights, shadeTeeth, seamAttribute, sealLips } from '../src/expressions.js';
 import { faceSpec } from '../src/faces.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { footballKit, bodySpec, footballOutfit, withUniformDefaults } from '../kits/football/index.js';
@@ -66,4 +66,23 @@ test('teeth sit in shadow behind closed lips and light up as the mouth opens or 
   shadeTeeth(m, 0, T.shade[1]); assert.equal(m.material.color.v, 1, 'a smile shows them');
   shadeTeeth(m, 1, 0); assert.equal(m.material.color.v, 1, 'open: lit');
   shadeTeeth(m, T.shade[1] / 2, 0); assert.ok(m.material.color.v > T.shade[0] && m.material.color.v < 1, 'in between');
+});
+
+test('closed lips meet: the bake seals the slit, and opening still parts the lips', async () => {
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  for (const age of [25, 70]) {
+    const fig = makeFigure(assets, { spec: bodySpec('qb'), face: { ...faceSpec(5), age }, team: teamCache() });
+    const g = fig.meshes.body.geometry, R = g.attributes.frest, P = g.attributes.position, seam = seamAttribute(g).array, open = g.morphAttributes.position[EXPRESSIONS.names.indexOf('open')].array;
+    // per mm strip across the mouth: the upper rim's lowest point less the lower rim's highest, closed and open
+    const up = {}, lo = {}, upO = {}, loO = {};
+    for (let i = 0; i < R.count; i++) if (seam[i]) {
+      const b = Math.floor(Math.abs(R.getX(i)) * 1000), y = P.getY(i), yo = y + open[3 * i + 1];
+      if (jawWeight(R.getX(i), R.getY(i), R.getZ(i)) > 0.5) { lo[b] = Math.max(lo[b] ?? -9, y); loO[b] = Math.max(loO[b] ?? -9, yo); } else { up[b] = Math.min(up[b] ?? 9, y); upO[b] = Math.min(upO[b] ?? 9, yo); }
+    }
+    const both = Object.keys(up).filter((b) => b in lo && +b < 20);
+    assert.ok(both.length >= 4, 'rims across the mouth');
+    for (const b of both) assert.ok(up[b] - lo[b] < EXPRESSIONS.seal.gap + 0.00025, `age ${age}, strip ${b} mm: gap ${((up[b] - lo[b]) * 1000).toFixed(2)} mm`);
+    const mid = both.filter((b) => +b < 8); assert.ok(mid.every((b) => upO[b] - loO[b] > 0.004), `age ${age}: open parts the lips`);
+    const more = sealLips(g); assert.ok(more < 0.00025, `sealed once: next to nothing left to close (${more})`); fig.dispose?.();
+  }
 });

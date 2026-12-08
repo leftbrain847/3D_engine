@@ -48,6 +48,8 @@ export const EXPRESSIONS = {
    * `shade`: the light reaching them behind closed lips [0] (a closed mouth's gap never flashes white teeth), full once
    * open or smile reaches [1].
    */
+  /** Closed lips: the slit's gap left (m), rest strips (m), how far from the lip line the move fades (m: full within `rim`, none past `reach`), how far behind the slit's front it reaches (m), passes (each closes what the fade left). */
+  seal: { gap: 0.0003, bin: 0.001, rim: 0.0008, reach: 0.0045, back: 0.006, passes: 3 },
   teeth: { half: 0.0235, depth: 0.026, front: 0.1535, widths: [0.0086, 0.0066, 0.0076, 0.007, 0.0068, 0.0095, 0.0095], lowerK: 0.72, upper: [1.6805, 1.6668], lower: [1.6695, 1.6600], behind: 0.0016, enamel: '#f2ebdd', gum: '#b5605a', shade: [0.1, 0.25] },
 };
 
@@ -151,6 +153,51 @@ export function seamAttribute(geo, J = EXPRESSIONS.jaw) {
     if (Math.max(wa, wb, wc) - Math.min(wa, wb, wc) > 0.5) seam[a] = seam[b] = seam[c] = 1;
   }
   return new THREE.BufferAttribute(seam, 1);
+}
+
+/**
+ * Closed lips meet: a head mesh's lips often rest a little apart (a dark slit the mouth's width). Per strip across the
+ * mouth (`bin` m of rest x), the gap between the slit's upper and lower rims (the seam's vertices, shaped positions) is
+ * closed to `gap` (m): each lip moves half the way, fully at its rim and fading over `reach` (m of rest height) away
+ * from the lip line. Baked into the shape before the expression morphs (relative), so open, smile and talk still part
+ * them. -> the largest move (m).
+ */
+export function sealLips(geo, J = EXPRESSIONS.jaw, L = EXPRESSIONS.seal) {
+  let most = 0; for (let k = 0; k < L.passes; k++) most = Math.max(most, sealPass(geo, J, L)); return most;
+}
+function sealPass(geo, J, L) {
+  if (!geo.index) return 0;
+  const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position, N = geo.attributes.normal, n = R.count;
+  const seam = seamAttribute(geo, J).array, nb = Math.ceil(J.slit[1] / L.bin) + 1;
+  const up = new Float32Array(nb).fill(Infinity), lo = new Float32Array(nb).fill(-Infinity);
+  for (let i = 0; i < n; i++) {
+    if (!seam[i]) continue; const b = Math.min(nb - 1, Math.floor(Math.abs(R.getX(i)) / L.bin)), y = P.getY(i);
+    if (jawWeight(R.getX(i), R.getY(i), R.getZ(i), J) > 0.5) lo[b] = Math.max(lo[b], y); else up[b] = Math.min(up[b], y);
+  }
+  const half = Array.from({ length: nb }, (_, b) => (Number.isFinite(up[b]) && Number.isFinite(lo[b]) ? Math.max(0, up[b] - lo[b] - L.gap) / 2 : NaN));
+  for (let b = 0; b < nb; b++) if (Number.isNaN(half[b])) { // a strip with no rim of its own: between its neighbours'
+    let a = b - 1, c = b + 1; while (a >= 0 && Number.isNaN(half[a])) a--; while (c < nb && Number.isNaN(half[c])) c++;
+    const ha = a >= 0 ? half[a] : NaN, hc = c < nb ? half[c] : NaN;
+    half[b] = Number.isNaN(ha) ? (Number.isNaN(hc) ? 0 : hc) : Number.isNaN(hc) ? ha : ha + (hc - ha) * (b - a) / (c - a);
+  }
+  const halfAt = (X) => { const f = X / L.bin - 0.5, b = Math.max(0, Math.min(nb - 1, Math.floor(f))), t = Math.max(0, Math.min(1, f - b)); return half[b] * (1 - t) + half[Math.min(nb - 1, b + 1)] * t; };
+  const before = new THREE.BufferGeometry(); before.setAttribute('position', P.clone()); before.setIndex(geo.index); before.computeVertexNormals();
+  let most = 0;
+  for (let i = 0; i < n; i++) {
+    const x = R.getX(i), y = R.getY(i), z = R.getZ(i), X = Math.abs(x); if (z < J.slit[0] - L.back || X > J.slit[1] + L.bin) continue;
+    const line = J.lip[0] + J.lip[1] * X * X, d = Math.abs(y - line); if (d > L.reach) continue;
+    const h = halfAt(X) * (1 - sm(L.rim, L.reach, d)) * (1 - sm(J.slit[1] - L.bin, J.slit[1] + L.bin, X)); if (!h) continue;
+    const dir = jawWeight(x, y, z, J) > 0.5 ? 1 : -1; P.setY(i, P.getY(i) + dir * h); most = Math.max(most, h);
+  }
+  if (!most) { before.dispose(); return 0; }
+  P.needsUpdate = true;
+  if (N) { // normals: the moved shape's, less the old shape's
+    const after = new THREE.BufferGeometry(); after.setAttribute('position', P); after.setIndex(geo.index); after.computeVertexNormals();
+    const A = after.attributes.normal.array, B = before.attributes.normal.array, a = N.array;
+    for (let i = 0; i < a.length; i += 3) { const dx = A[i] - B[i], dy = A[i + 1] - B[i + 1], dz = A[i + 2] - B[i + 2]; if (dx || dy || dz) { a[i] += dx; a[i + 1] += dy; a[i + 2] += dz; const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
+    N.needsUpdate = true; after.deleteAttribute('position'); after.dispose();
+  }
+  before.dispose(); return most;
 }
 
 /** A dark bag inside the mouth (hidden behind the lips' lining until the jaw opens): the head's inside never shows. */

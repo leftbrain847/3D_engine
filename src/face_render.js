@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { applySag, sagAmount, SAG } from './skin_sag.js';
 import { subdivideFace } from './face_subdiv.js';
 import { thinAttribute, SKIN_THICK } from './skin_thickness.js';
+import { sealLips } from './expressions.js';
 import { eyeFits, aimEyes, socketAttributes } from './eye_socket.js';
 import { FACES } from './faces.js';
 import { morphWeights } from './character_spec.js';
@@ -180,10 +181,10 @@ export const FACE_RENDER = {
    */
   lipsAged: {
     colour: { toward: 1.4, tint: [0.87, 0.69, 0.74], desat: 0.3 },
-    upper: 0.35, lower: 0.2, edge: 0.25, flatten: 1.2,
-    seam: [0.45, 0.7, 0.85],
+    upper: 0.35, lower: 0.2, edge: 0.5, flatten: 1.2,
+    seam: [0.35, 0.5, 0.85],
     furrows: [0.0011, 0.00016, 0.00006, 0.3],
-    perioral: [0.0024, 0.0003, 0.008, 0.5, 0.00025, 0.5],
+    perioral: [0.0036, 0.0005, 0.005, 0.5, 0.0001, 0.12],
     shadow: { under: [0.0125, 0.0045, 0.017, 0.05], corner: [0.0255, -0.0012, 0.0028, 0.22] },
     rough: [0.5, 0.18, 900],
   },
@@ -975,7 +976,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-23${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-24${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }
@@ -1757,7 +1758,7 @@ export function bakeFace(assets, bodySpec, face) {
     delete g.userData.sparseMorphs; out[n] = g;
   }
   // the near body's face split finer (face_subdiv.js) so the sag's folds live in the shape, then the sag (skin_sag.js)
-  if (out.body && face) { subdivideFace(out.body); applySag(out.body, sagAmount(face)); thinAttribute(out.body); } // and how thin the tissue is (light through the ears)
+  if (out.body && face) { subdivideFace(out.body); applySag(out.body, sagAmount(face)); sealLips(out.body); thinAttribute(out.body); } // closed lips meet (expressions.js); how thin the tissue is (light through the ears)
   if (out.body && out.eyes) { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); } // the eyes in the lids' opening (eye_socket.js)
   return out;
 }

@@ -55,3 +55,11 @@ test('aged lips thin: the upper lip rolls back, the lower pouts less, the corner
   // the moves keep the skin's order down the middle (no fold-over)
   let prev = -Infinity; for (let y = 1.645; y < 1.69; y += 0.0002) { sagAt(0, y, 0.165, t); assert.ok(y + t[1] > prev, 'monotonic'); prev = y + t[1]; }
 });
+
+test('aged mouth corners: they turn down a good way, a small knot of skin (the modiolus) beside each, the lower lip soft at its sides', () => {
+  const t = [0, 0, 0];
+  sagAt(0.027, 1.669, 0.155, t); assert.ok(t[1] < -0.004, `corners drop (${t[1]})`);
+  const mod = SAG.pads.find((p) => /modiolus/.test(String(p.note || '')) || (p.c[0] > 0.029 && p.c[0] < 0.034 && Math.abs(p.c[1] - 1.669) < 0.003));
+  assert.ok(mod && liftAt(...mod.c) > 0.001 && liftAt(-mod.c[0], mod.c[1], mod.c[2]) === liftAt(...mod.c), 'the modiolus swells, both sides');
+  sagAt(0.013, 1.658, 0.159, t); assert.ok(t[2] > 0.002, 'the shelf under the lower lip fills beside the middle too');
+});
