@@ -141,7 +141,7 @@ test('hair tips: the tip colour reaches the scalp hair, not the beard', async ()
   const assets = await realAssets(), f = face({ hair_tip_mix: 0.7 }, { hair: 'textured', beard: 'full' }, { hair_tip: '#ff0000' });
   const ms = hairMeshes(bakeFace(assets, bodySpec('qb'), f).body, f);
   for (const m of ms) {
-    if (m.name === 'lashes') continue; // lashes take no tip colour
+    if (m.name === 'lashes' || m.name === 'brows') continue; // lashes and brows take no tip colour
     const T = m.material.userData.hairUniforms.fTip.value;
     if (m.name === 'beard') assert.equal(T.w, 0); else { assert.equal(T.w, 0.7, m.name); assert.ok(T.x > 0.99 && T.y < 0.01); }
   }
@@ -228,4 +228,37 @@ test('hair light: its own shadow only partly kept, edge-on shells fill in, card 
   assert.ok(f.includes('fHairShadow( directionalShadowMap'), 'the light loop uses it');
   assert.ok(f.includes('float graze =') && f.includes('a *= 1.0 - '), 'edge-on fill and soft card tips');
   assert.ok(HL.cap < 1 && f.includes(`mix(1.0, ${HL.cap.toFixed(2)}, fGrey)`), 'grey albedo cap');
+});
+
+test('brow hairs: ribbons in the brow band on both sides, slanting up and out at the head; age adds grey, white and long wiry hairs', async () => {
+  const { browGeometry, browBand, hairTone } = await import('../src/face_render.js');
+  const assets = await realAssets(), young = face({ skin_sag: 0, brow_thick: 1 }, {}, { brow_color: '#2a1d15' }), old = face({ skin_sag: 1, brow_thick: 1 }, {}, { brow_color: '#5f554d' });
+  const geo = bakeFace(assets, bodySpec('qb'), young).body, gy = browGeometry(geo, young), go = browGeometry(bakeFace(assets, bodySpec('qb'), old).body, old);
+  assert.ok(gy.userData.hairs > 200, `hairs: ${gy.userData.hairs}`);
+  assert.ok(go.userData.hairs > gy.userData.hairs, 'older brows are bushier');
+  assert.equal(gy.userData.follow.length, gy.attributes.position.count, 'every vertex follows a body vertex (expressions)');
+  const S = FACE_RENDER.brow.cards.segments, per = (S + 1) * 2, stats = (g) => {
+    const P = g.attributes.position, Cl = g.attributes.color, out = { L: 0, R: 0, lens: [], grey: 0, up: 0, n: 0 };
+    for (let h = 0; h < g.userData.hairs; h++) {
+      const a = h * per, b = a + per - 1, x = P.getX(a); out[x > 0 ? 'L' : 'R']++;
+      out.lens.push(Math.hypot(P.getX(b) - x, P.getY(b) - P.getY(a), P.getZ(b) - P.getZ(a)));
+      const r = Cl.getX(a), bl = Cl.getZ(a); if (r / Math.max(bl, 1e-4) < 1.3) out.grey++; // the brown's red over blue is far higher
+      if (Math.abs(x) < 0.02) { out.n++; if (P.getY(b) > P.getY(a) && Math.sign(P.getX(b) - x) === Math.sign(x)) out.up++; }
+    }
+    out.lens.sort((p, q) => p - q); return out;
+  };
+  const y = stats(gy), o = stats(go);
+  assert.ok(y.L > 50 && y.R > 50 && Math.abs(y.L - y.R) < 0.3 * (y.L + y.R), `both brows: ${y.L}/${y.R}`);
+  assert.ok(y.up > 0.7 * y.n, `at the head, hairs slant up and out (${y.up}/${y.n})`);
+  assert.ok(o.lens.at(-1) > 1.5 * y.lens.at(-1), `long wiry hairs with age: ${o.lens.at(-1).toFixed(4)} vs ${y.lens.at(-1).toFixed(4)}`);
+  assert.ok(o.grey > 0.1 * go.userData.hairs && y.grey === 0, `grey hairs with age: ${o.grey} vs ${y.grey}`);
+  // roots lie in the band the skin draws
+  const R = geo.attributes.frest; let inBand = 0;
+  for (let h = 0; h < gy.userData.hairs; h++) { const i = gy.userData.follow[h * per]; if (browBand(R.getX(i), R.getY(i), R.getZ(i), young.values).m > 0) inBand++; }
+  assert.ok(inBand > 0.9 * gy.userData.hairs, `roots in the band: ${inBand}/${gy.userData.hairs}`);
+  // brows 'none': no hair mesh; hair is shaded as hair (a brown deepens, a grey stays grey)
+  assert.ok(hairMeshes(geo, young).some((m) => m.name === 'brows'));
+  assert.ok(!hairMeshes(geo, { ...young, choices: { ...young.choices, brows: 'none' } }).some((m) => m.name === 'brows'));
+  const base = new THREE.Color('#5f554d'), br = hairTone(base, 1.5, 1), gr = hairTone(new THREE.Color('#808080'), 1.5, 1);
+  assert.ok(br.r / br.b > base.r / base.b, 'brown deepens'); assert.ok(Math.abs(gr.r - gr.b) < 1e-6, 'grey stays grey');
 });
