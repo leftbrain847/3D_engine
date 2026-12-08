@@ -9,7 +9,8 @@ A sub-agent only knows what the brief says. Fill in this template and keep it un
 
 ```
 Goal: <one sentence, the visible result J will judge>.
-Done when: <a test that passes and a render that shows it>.
+Done when: <a test that passes and a render that shows it>. Visual target: <what a pass looks like next to a real
+photo, and what counts as a fail>.
 
 Repo: 3D_engine (three.js r160, MakeHuman meshes, rest space `frest` in metres, +z forward). Work in your worktree,
 commit there, don't push. Start from: <files and functions>. Already ruled out: <what failed, why>.
@@ -24,10 +25,13 @@ Rules:
 - Don't work around a denied tool call. Report it.
 - Label guesses as guesses. Cite the source of every number.
 
-Report (inline, as your final message): what changed (file:function), the commit sha, test counts, before/after
-render paths, known flaws, and what you'd do next. No file-based reports.
+Before calling it final, render one before/after sheet (same view, same lighting) and look at it against the target.
+
+Report (inline, final message, under 25 lines): what changed (file:function), the commit sha, test counts, the
+before/after sheet path, known flaws, and what you'd do next. No file-based reports.
 ```
 
 Also:
 - Give overlapping agents disjoint files where you can, and name the shared ones so they edit only their own keys.
-- Run independent agents in the background, in parallel. Don't also do their task yourself.
+- Run independent agents in the background, in parallel, at most 2-3 at once (J's token budget). Don't also do
+  their task yourself.

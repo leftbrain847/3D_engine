@@ -100,7 +100,7 @@ test('a fold stands out of the surface: the rim rolls out over the line, the gro
 test('the real face: split within budget, watertight, measured at the old vertices; folds, expressions and the slit still work', async () => {
   const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
   const f = { ...faceSpec(11), age: 70 }, coarse = assets.meshes.body.geometry;
-  const t0 = performance.now(), { body } = bakeFace(assets, { values: {} }, f), ms = performance.now() - t0;
+  const c0 = process.cpuUsage(), t0 = performance.now(), { body } = bakeFace(assets, { values: {} }, f), u0 = process.cpuUsage(c0), ms = Math.min((u0.user + u0.system) / 1000, performance.now() - t0); // CPU time: runners alongside don't count
   const sd = body.userData.subdiv, [T0, T1] = sd.tris;
   assert.equal(T0, coarse.index.count / 3);
   assert.ok(T1 > T0 * 2 && T1 <= FACE_SUBDIV.maxTris, `triangles ${T0} -> ${T1} (budget ${FACE_SUBDIV.maxTris})`);
