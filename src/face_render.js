@@ -153,9 +153,23 @@ export const FACE_RENDER = {
    */
   aged: {
     lines: { fine: 0.00055, coarse: 0.0017, stretch: 7, width: 0.11, depth: [0.00006, 0.00002], cross: 0.45, fade: [0.35, 0.8], far: 0.1, cavity: 0.22, specOcc: 0.75 },
-    pores: { cells: 950, stretch: 1.8, pit: [0.8, 0.9], depth: 0.00008 },
+    pores: { cells: 950, stretch: 1.8, pit: [0.8, 0.9], depth: 0.00008, fade: [0.2, 0.5] },
     colour: { desat: 0.28, yellow: 0.03, speckle: [260, 620, 1500, 0.18], pores: 0.35, blotch: [45, 0.12, 0.06], lentigo: [210, 0.38, 0.2, 0.3], telang: [330, 0.06, 0.45] },
     soft: [0.7, 0.4, 0.1], curv: [60, 300, 0.3],
+    /**
+     * The skin's texture between the pores and the blotches (a portrait sees it at ~0.5 mm a pixel): `dapple`, uneven
+     * pigment in patches a few mm across (octaves of noise, cells per m, weights; `gain` sharpens the patches' edges;
+     * `amount`: how much darker and browner (× `tint` r g b) a patch is, the gaps paler; `blood`: an independent field of
+     * redder patches at the same scales; `far` [pixel from, full (m), gain]: the dapple grows by gain once the pores
+     * and fine lines are under a pixel, their shade gathered into the patches). `zone`: × on the taut forehead, + on the cheeks and nose (sun-worn, their blood
+     * showing). `relief`: the surface's lumps (cells per m, height m per octave). Every octave
+     * fades once its cell nears a pixel (`fade`, × cells in px): the colour's to its mean, the relief's into `far` roughness.
+     */
+    texture: {
+      dapple: { cells: [140, 300, 600, 1150], weight: [0.1, 0.25, 0.35, 0.3], gain: 1.2, amount: 0.35, far: [0.00025, 0.00055, 1.8], tint: [0.9, 1.0, 1.15], blood: 0.08 },
+      relief: { cells: [300, 650, 1300], height: [0.00005, 0.00004, 0.00003], far: 0.06 },
+      fade: [0.4, 0.8], zone: [0.6, 0.5],
+    },
   },
   /**
    * Upper lashes: cards along the lid's edge, found as the skin that touches the eyeball (within `gap` of its sphere,
@@ -572,7 +586,7 @@ const DIR_INDEX = (() => {
  * (short cuts, the root of every cut, fades), and brows. make: (map, normalMap) -> material (figures.js skinMaterial).
  */
 export function faceSkinMaterial(assets, face, make, o = {}) {
-  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
+  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
   const m = make(tex, assets.normal, undefined, lobes ? { lobes: LB } : {}); m.roughness = FACE_RENDER.roughness.skin;
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
@@ -629,7 +643,7 @@ float fSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(
 uniform vec4 fBlush; uniform vec4 fMakeup; uniform vec4 fNail; varying vec2 vNail; float fMakeRough; float fNailK;
 float fCoatK = 1.0; float fFuzzK = 1.0; float fCoatR = 0.0; // the oily lobe's and the peach fuzz's share here, the oily lobe's added roughness (FACE_RENDER.lobes)
 // aged skin (FACE_RENDER.aged): the smooth normal and its curvature (1/m), a line's floor, fine lines under a pixel
-vec3 fSoftN = vec3(0.0, 0.0, 1.0); float fCurv = 0.0; float fCav = 0.0; float fCrepeFar = 0.0;
+vec3 fSoftN = vec3(0.0, 0.0, 1.0); float fCurv = 0.0; float fCav = 0.0; float fCrepeFar = 0.0; float fReliefFar = 0.0; float fTexZ = 1.0;
 vec3 fSoftK() { return vec3(${AG.soft.map((x) => x.toFixed(3)).join(', ')}) * fSag; }
 vec3 fCurvW() { return vec3(1.0, 0.55, 0.35) * ${AG.curv[2].toFixed(3)} * smoothstep(${AG.curv[0].toFixed(1)}, ${AG.curv[1].toFixed(1)}, fCurv) * fSag; }
 ${NOISE}${REGIONS(FACE_RENDER.at)}
@@ -695,6 +709,14 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
       vec3 spF = vec3(${AG.colour.speckle.slice(0, 3).map((x) => x.toFixed(1)).join(', ')}), spV = 1.0 - smoothstep(vec3(0.3), vec3(0.7), fPix * spF);
       float sp0 = (fN(q * spF.x + 51.0) - 0.5) * spV.x, sp1 = (fN(q * spF.y + 61.0) - 0.5) * spV.y, sp2 = (fN(q * spF.z + 77.0) - 0.5) * spV.z, spR = (fN(q * spF.x * 1.3 + 93.0) - 0.5) * spV.x;
       c *= 1.0 + ag * ${AG.colour.speckle[3].toFixed(3)} * 2.0 * ((sp0 * 0.45 + sp1 * 0.35 + sp2 * 0.2) * vec3(1.0) + spR * vec3(0.7, -0.5, -0.4));
+      { // dapple (FACE_RENDER.aged.texture): pigment and blood in patches a few mm across, each octave faded under a pixel
+        float dp = 0.0, db = 0.0, dv;
+        ${TX.dapple.cells.map((F, i) => `dv = 1.0 - smoothstep(${TX.fade[0].toFixed(2)}, ${TX.fade[1].toFixed(2)}, fPix * ${F.toFixed(1)});
+        dp += ${TX.dapple.weight[i].toFixed(3)} * (fN(q * ${F.toFixed(1)} + ${(113 + 17 * i).toFixed(1)}) - 0.5) * dv; db += ${TX.dapple.weight[i].toFixed(3)} * (fN(q * ${(F * 1.1).toFixed(1)} + ${(127 + 19 * i).toFixed(1)}) - 0.5) * dv;`).join('\n        ')}
+        dp *= ${(TX.dapple.gain * 4).toFixed(2)}; db *= ${(TX.dapple.gain * 4).toFixed(2)}; dp /= 1.0 + abs(dp); db /= 1.0 + abs(db); // soft-clipped: patches, not ripples (zero mean)
+        float tz = mix(1.0, ${TX.zone[0].toFixed(2)}, foreZ) + ${TX.zone[1].toFixed(2)} * clamp(fCheek + noseZ, 0.0, 1.0); fTexZ = tz;
+        c *= 1.0 - ag * tz * (${TX.dapple.amount.toFixed(3)} * (1.0 + ${TX.dapple.far[2].toFixed(2)} * smoothstep(${TX.dapple.far[0].toExponential(2)}, ${TX.dapple.far[1].toExponential(2)}, fPix)) * dp * vec3(${TX.dapple.tint.map((x) => x.toFixed(3)).join(', ')}) + ${TX.dapple.blood.toFixed(3)} * db * vec3(-0.3, 1.0, 0.8));
+      }
       c *= 1.0 + ag * bz * (vec3(1.0, -0.55, -0.45) * ${AG.colour.blotch[1].toFixed(3)} * 2.0 * bR) + ag * ${AG.colour.blotch[2].toFixed(3)} * 2.0 * bL;
       float lz = smoothstep(1.69, 1.705, q.y) * step(0.07, q.z) * (1.0 - fLips(q)) * (0.5 + 0.5 * smoothstep(0.03, 0.05, X) + foreZ);
       float lr = ${AG.colour.lentigo[1].toFixed(3)} * (0.6 + 0.8 * fN(q * ${(AG.colour.lentigo[0] * 3.0).toFixed(1)})); // ragged edges
@@ -912,9 +934,14 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
         fCav = clamp(lf.x * fdF * 0.5 + lf.y * fdC * 0.4, 0.0, 1.0);
         fCrepeFar = ((1.0 - fdF) * 0.6 + (1.0 - fdC) * 0.4) * ak;
         // pores: coarser on the cheeks and nose, stretched down as the skin hangs
-        float pz = clamp(fCheek * 1.2 + noseZ, 0.0, 1.0) * fSag * head, pfd = 1.0 - smoothstep(0.35, 0.8, fPix * ${AG.pores.cells.toFixed(1)});
+        float pz = clamp(fCheek * 1.2 + noseZ, 0.0, 1.0) * fSag * head, pfd = 1.0 - smoothstep(${AG.pores.fade[0].toFixed(2)}, ${AG.pores.fade[1].toFixed(2)}, fPix * ${AG.pores.cells.toFixed(1)}); // a pit under ~2 px is a speck: gone (the relief's finest octave and roughness carry it)
         if (pz * pfd > 0.0) { float pn = fN(vec3(X * ${AG.pores.cells.toFixed(1)}, q.y * ${(AG.pores.cells / AG.pores.stretch).toFixed(1)}, q.z * ${AG.pores.cells.toFixed(1)}) + 41.0);
           float pit = smoothstep(${AG.pores.pit[0].toFixed(2)}, ${AG.pores.pit[1].toFixed(2)}, pn) * pz * pfd; fHairH -= pit * ${AG.pores.depth.toExponential(3)}; fCav = max(fCav, pit * 0.6); }
+        { // relief (FACE_RENDER.aged.texture): the surface's lumps; an octave under a pixel turns into roughness
+          float rv; fReliefFar = 0.0;
+          ${TX.relief.cells.map((F, i) => `rv = 1.0 - smoothstep(${TX.fade[0].toFixed(2)}, ${TX.fade[1].toFixed(2)}, fPix * ${F.toFixed(1)}); fHairH += fSag * head * fTexZ * rv * ${TX.relief.height[i].toExponential(3)} * (fN(q * ${F.toFixed(1)} + ${(151 + 23 * i).toFixed(1)}) - 0.5) * 2.0; fReliefFar += (1.0 - rv) * ${(TX.relief.height[i] / TX.relief.height[0]).toFixed(3)};`).join('\n          ')}
+          fReliefFar *= fSag * head * fTexZ / ${TX.relief.height.reduce((a, h) => a + h / TX.relief.height[0], 0).toFixed(3)};
+        }
         c *= 1.0 - fCav * ${AG.lines.cavity.toFixed(3)} * vec3(0.8, 1.0, 1.0);
         { // aged lips (FACE_RENDER.lipsAged): vertical furrows across the lips, vertical lines above the upper lip, shade under the lower lip and at the corners
           float my = ${FACE_RENDER.at.mouth[1].toFixed(4)}, border = my + 0.0095 * (1.0 - ${LA.upper.toFixed(3)} * fSag);
@@ -952,7 +979,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
   }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = clamp(roughnessFactor - fShine * (fAge.z - 0.15) * fShineK.x + fCheek * fShineK.y + fMakeRough + (0.5 - fOil) * ${MK.oil.rough.toFixed(3)}, 0.34, 1.0);
-roughnessFactor = clamp(roughnessFactor + fCrepeFar * ${AG.lines.far.toFixed(3)} + fCav * 0.15, 0.0, 1.0); // aged: crepe under a pixel and line floors are matte
+roughnessFactor = clamp(roughnessFactor + fCrepeFar * ${AG.lines.far.toFixed(3)} + fReliefFar * ${TX.relief.far.toFixed(3)} + fCav * 0.15, 0.0, 1.0); // aged: crepe under a pixel and line floors are matte
 roughnessFactor = mix(roughnessFactor, ${MK.nails.polishRough.toFixed(3)}, fNailK); // polish is glossy
 roughnessFactor = mix(roughnessFactor, ${FACE_RENDER.roughness.hair.toFixed(2)}, fHairCov); // hair is matte over the skin's sheen
 roughnessFactor = mix(roughnessFactor, 0.5, fMouth); // inside the mouth
@@ -976,7 +1003,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-24${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-25${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }

@@ -64,6 +64,25 @@ test('aged skin: crepe lines, coarser pores, uneven colour and soft light ride o
   if (THREE.ShaderChunk.lights_physical_pars_fragment.includes('vec3 irradiance = dotNL * directLight.color;')) assert.ok(f.includes('fSoftK()') && f.includes('fCurvW()'), 'the diffuse light uses the per-channel soft normals');
 });
 
+test('aged skin texture: dapple and relief octaves between the pores and the blotches, each gone before its cell is a pixel, all × the sag', () => {
+  const TX = FACE_RENDER.aged.texture;
+  assert.ok(TX.fade[0] < TX.fade[1] && TX.fade[1] <= 1, 'an octave is gone once its cell is a pixel (no sparkle)');
+  assert.equal(TX.dapple.cells.length, TX.dapple.weight.length); assert.equal(TX.relief.cells.length, TX.relief.height.length);
+  for (const F of [...TX.dapple.cells, ...TX.relief.cells]) assert.ok(1 / F > 0.0005 && 1 / F < 0.01, 'patches between ~0.5 mm and 1 cm');
+  assert.ok(TX.relief.height.every((h) => h < 0.0001), 'lumps of tens of microns: texture, not pebbles');
+  assert.ok(TX.dapple.far[0] < TX.dapple.far[1] && TX.dapple.far[2] > 0, 'the dapple gathers the shade of what is under a pixel');
+  const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 70, choices: {}, values: {}, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  m.onBeforeCompile(sh, null); const f = sh.fragmentShader;
+  for (const F of TX.dapple.cells) assert.ok(f.includes(`fN(q * ${F.toFixed(1)} +`), `dapple octave ${F}`);
+  for (const F of TX.relief.cells) assert.ok(f.includes(`fPix * ${F.toFixed(1)}); fHairH += fSag * head * fTexZ * rv`), `relief octave ${F}, × the sag`);
+  assert.ok(f.includes('dp /= 1.0 + abs(dp)'), 'soft-clipped (odd, so the tone keeps its mean)');
+  assert.ok(f.includes('fReliefFar * '), 'relief under a pixel becomes roughness');
+  // both live inside the sag-gated blocks: a young face renders as before
+  const gate = f.indexOf('if (fSag > 0.0)'), gate2 = f.indexOf('if (fSag > 0.0)', gate + 1);
+  assert.ok(gate > 0 && f.indexOf('dp *=') > gate && f.indexOf('fReliefFar = 0.0;', gate2) > gate2);
+});
+
 test('aged lips: colour toward the skin, thinner, furrows and lines above the lip, all × the sag; closed lips meet in a dark line', () => {
   const LA = FACE_RENDER.lipsAged;
   assert.ok(LA.colour.toward > 0 && LA.upper > 0 && LA.upper < 1 && LA.lower < LA.upper, 'the upper lip thins most');
