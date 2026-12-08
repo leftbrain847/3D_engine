@@ -6,18 +6,24 @@ import * as THREE from 'three';
 
 /**
  * Norms, mm (mean, sd). Faces: Kenyan-face study, PMC6384287 (Tables 2, 3), its North American White (NAW) and African
- * American (AA) columns and its Kenyan sample, adult males and females (the figure can't draw a female head yet: the
- * masculine-to-feminine control isn't drawn). Face widths zy-zy and go-go: the same paper's full table, which gives the Kenyan
+ * American (AA) columns and its Kenyan sample, adult males and females (Table 3 for the women's linear measures, Table
+ * 5 their angles; the women's zy-zy and go-go from Table 6's Kenyan mean and differences, as for the men). Face widths zy-zy and go-go: the same paper's full table, which gives the Kenyan
  * mean and SD and the Kenyan-minus-NAW and Kenyan-minus-AA differences; NAW and AA means are derived from those, and
  * their SDs borrow the Kenyan SD (the table repeats it). Profile angles (degrees): the paper's angle table, n = 50 per
  * comparison group. Lips ahead of the subnasale-to-chin line (ulp, llp): Legan and Burstone's soft-tissue analysis,
  * 3 ± 1 and 2 ± 1 mm, from white adults, so used for the NAW norms only (as quoted in PMC3606791). Ears: no primary table could be opened; about 60 mm long and 30 mm wide
- * for adult males comes from search excerpts of PMC10775136 (Saudi adults) and is marked unverified.
+ * for adult males comes from search excerpts of PMC10775136 (Saudi adults) and is marked unverified; the women's
+ * 57 x 29 mm is the same scaled by the face's female/male size and is a guess. East Asian women (hk_f): only the eyes,
+ * from a 3D study of Hong Kong Chinese young adults (PMC3730197, Table 2: en-en 38.27 ± 2.61, ex-ex 88.39 ± 3.74, eye
+ * width the mean of both eyes); the rest of that face is left to its seed.
  */
 export const HEAD_NORMS = {
   naw_m: { label: 'North American White, male', ns: [54.8, 3.3], sme: [72.6, 4.5], ssto: [22.3, 2.1], stosl: [19.7, 2.1], enen: [33.3, 2.7], exen: [31.3, 1.3], exex: [91.2, 3.0], alal: [34.9, 2.1], chch: [54.5, 3.0], zyzy: [139.1, 4.6], gogo: [105.6, 5.9], nla: [99.8, 11.8], lma: [113.5, 20.7], ulp: [3, 1], llp: [2, 1], ear: [60.5, 5], earW: [30.5, 5] },
   aa_m: { label: 'African American, male', ns: [51.9, 3.0], sme: [78.9, 6.7], ssto: [26.1, 2.5], stosl: [22.5, 1.9], enen: [35.8, 2.8], exen: [32.9, 1.7], exex: [96.8, 4.5], alal: [44.1, 3.4], chch: [54.6, 4.1], zyzy: [138.7, 4.6], gogo: [104.2, 5.9], nla: [71.4, 14.5], lma: [101.5, 17.7], ear: [60.5, 5], earW: [30.5, 5] },
   ke_m: { label: 'Kenyan, male', ns: [51.0, 1.9], sme: [76.4, 3.6], ssto: [25.5, 1.3], stosl: [22.5, 1.9], enen: [32.2, 1.9], exen: [34.0, 3.4], exex: [98.2, 3.5], alal: [43.2, 3.8], chch: [55.9, 3.3], zyzy: [133.8, 4.6], gogo: [106.6, 5.9], nla: [85.5, 10.1], lma: [128.2, 10.8], ear: [60.5, 5], earW: [30.5, 5] },
+  aa_f: { label: 'African American, female', ns: [48.8, 3.7], sme: [71.5, 5.2], ssto: [24.5, 3.0], stosl: [20.2, 2.4], enen: [34.4, 0.5], exen: [32.2, 2.0], exex: [92.9, 5.3], alal: [40.1, 3.2], chch: [53.6, 4.0], zyzy: [130.5, 3.5], gogo: [96.7, 2.9], nla: [73.9, 14.5], lma: [101.6, 18.0], ear: [57, 5], earW: [29, 5] },
+  ke_f: { label: 'Kenyan, female', ns: [47.6, 3.1], sme: [69.5, 4.8], ssto: [24.0, 2.5], stosl: [20.7, 1.1], enen: [32.1, 1.4], exen: [33.7, 1.5], exex: [94.4, 4.9], alal: [40.7, 3.7], chch: [52.0, 4.0], zyzy: [130.1, 3.5], gogo: [96.8, 2.9], nla: [85.2, 13.8], lma: [116.9, 21.1], ear: [57, 5], earW: [29, 5] },
+  hk_f: { label: 'Hong Kong Chinese, female (eyes only)', enen: [38.3, 2.6], exex: [88.4, 3.7], exen: [25.7, 1.8] },
   naw_f: { label: 'North American White, female', ns: [50.6, 3.1], sme: [64.3, 4.0], ssto: [20.1, 2.0], stosl: [17.8, 4.7], enen: [31.8, 2.3], exen: [30.7, 1.2], exex: [87.8, 3.2], alal: [31.4, 2.0], chch: [50.2, 3.5], zyzy: [130.0, 3.5], gogo: [94.5, 2.9], nla: [104.2, 9.8], lma: [121.4, 14.4], ulp: [3, 1], llp: [2, 1], ear: [57, 5], earW: [29, 5] },
 };
 export const MEASURES = {
