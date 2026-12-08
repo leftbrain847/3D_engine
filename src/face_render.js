@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { applySag, sagAmount, SAG } from './skin_sag.js';
 import { subdivideFace } from './face_subdiv.js';
+import { eyeFits, aimEyes, socketAttributes } from './eye_socket.js';
 import { FACES } from './faces.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
@@ -31,8 +32,29 @@ export const FACE_RENDER = {
   /** Locs and long hair: tube count, sides, segments. */
   locs: { count: 64, sides: 6, segments: 9, radius: 0.0052, length: [0.16, 0.3] },
   long: { count: 46, sides: 5, segments: 10, radius: 0.009, length: [0.14, 0.24] },
-  /** Eye texture: iris radius (share of the half texture), pupil, ring (the light ring by the pupil, × the iris colour), sclera centre and edge, lid shadow, catchlight [x, y, r] in iris radii; the iris_size range and step (the texture cache's key) and the largest iris (share of the half texture). */
-  eye: { iris: 0.78, pupil: 0.22, ring: 1.9, sclera: ['#e6ddd2', '#b8ada2'], lidShadow: 0.45, catchlight: [-0.3, -0.34, 0.12], irisRange: [0.5, 2.2, 0.02], irisMax: 1.4 },
+  /**
+   * Eyes. Texture (size px): iris radius (share of the half texture = the eyeball's radius: 0.4 is a real ~5.8 mm
+   * iris on the ~14.5 mm ball), pupil (share of the natural iris), ring (the light ring by the pupil, × the iris
+   * colour), limbal ring strength, fibres and crypts (counts), sclera centre and edge, the corners' redness and its
+   * vessel colour, vessels [count, strength], catchlight [x, y (canvas: down), r in iris radii, strength]; the
+   * iris_size range and step (the texture cache's key) and the largest iris. `aged` (× the face's sag amount): the
+   * whites' yellow tone and how far toward it, more redness and vessels, the iris duller (toward grey) and darker
+   * (× factor), the pupil smaller (× factor), an arcus and pinguecula, a flatter iris (less of its light ring). Surface: roughness under a wet clearcoat.
+   * `socket` (shader, by the lids' opening, eye_socket.js): shade under the upper lid (strength, band m), at the
+   * lower lid, in the corners, overall (base); age adds to the lid's shade, its band, the corners and lowers the base;
+   * the caruncle's colour and mix at the inner corner (and the outer corner's share), the tear line's brightness.
+   */
+  eye: {
+    size: 512, iris: 0.4, pupil: 0.3, ring: 1.9, limbal: 0.55, fibres: 420, crypts: 26, sclera: ['#ebe4da', '#c2b6a9'],
+    red: 0.1, vessel: '#b0453a', vessels: [34, 0.1], catchlight: [0.32, -0.42, 0.13, 0.75], irisRange: [0.5, 2.2, 0.02], irisMax: 0.9,
+    aged: { sclera: '#d2bc98', yellow: 0.65, red: 0.22, vessels: 0.28, irisDull: 0.55, irisDark: 0.45, pupil: 0.8, arcus: 0.3, pinguecula: 0.35, ring: 0.5 },
+    roughness: 0.3, clearcoatRoughness: 0.06,
+    /** The lower lid's rim (skin shader): y over the eye's centre (m) + bend × dx², reach across (m), width, a tint (×) mixed by `mix`, its roughness. */
+    waterline: { y: -0.0058, bend: 9, reach: 0.013, width: 0.0012, tint: [0.85, 0.5, 0.48], mix: 0.7, rough: 0.75 },
+    /** Aged socket on the skin (× sag): an ellipse over the upper lid and hood (y over the eye's centre, radii, strength) and a deeper spot by the nose [x in, y, radius, strength] (m). */
+    socketSkin: { y: 0.005, rx: 0.018, ry: 0.0085, k: 0.45, med: [0.011, 0.005, 0.008, 0.35] },
+    socket: { up: 0.65, band: 0.0028, lo: 0.25, corner: 0.35, base: 0.95, agedUp: 0.25, agedBand: 1.6, agedCorner: 0.3, agedBase: 0.85, caruncle: ['#c06a5e', 0.85], temporal: 0.3, tear: 0.05 },
+  },
   /** Body macros capped above the neck (blended in from `from` to `to`, rest y in metres): a heavy build keeps a strong, not swollen, face. */
   headMacro: { cap: { weight: 0.1, muscle: 0.5 }, from: 1.56, to: 1.63 },
   /** Hairline: the shell starts `shellIn` above the painted edge and rises over `ramp`; painted single hairs reach `fringe` below it; the painted cover softens over `soft` (m). */
@@ -122,8 +144,11 @@ export const FACE_RENDER = {
    * eyeball [x, y, z, radius], rest space) and turns in toward it (normal · radial under `turn`), `front` of its centre and
    * no lower than `below` under it. `count` per eye, `length` (m, longest mid-lid), `width`, `lift` and `splay` (how
    * far up and out they point), `curl` (upward curve, × length), `shade` (× the hair colour), roots moved `forward` and down by `drop` (m) to clear the lid.
+   * `aged` (× the face's sag amount): fewer (count × 1 − count), shorter, less curled, and pointing less up (lift −), so
+   * they stay under a hooded lid.
    */
-  lashes: { eyeball: [0.0308, 1.7465, 0.1329, 0.0166], gap: 0.0012, turn: 0.45, front: 0.004, below: -0.001, count: 100, length: 0.0065, width: 0.0003, lift: 0.05, splay: 0.35, curl: 0.3, shade: 0.5, forward: 0.0015, drop: 0.0009 },
+  lashes: { eyeball: [0.0308, 1.7465, 0.1329, 0.0166], gap: 0.0012, turn: 0.45, front: 0.004, below: -0.001, count: 100, length: 0.0065, width: 0.0003, lift: 0.05, splay: 0.35, curl: 0.3, shade: 0.5, forward: 0.0015, drop: 0.0009,
+    aged: { count: 0.45, length: 0.45, curl: 0.7, lift: 0.12 } },
   /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
   mouth: [0.1608, 0.1595, 0.035, 0.007, 0.006, 1.6707],
   /** Brows: opacity on the fairest and the deepest skin (the contrast a brow makes), how much fair skin lightens it, half height at full thickness (m), strands [cells/m, length, radius (m), share of the dense-hair gap fill]. */
@@ -411,7 +436,7 @@ const WRAP_LIGHT = (() => {
  * (short cuts, the root of every cut, fades), and brows. make: (map, normalMap) -> material (figures.js skinMaterial).
  */
 export function faceSkinMaterial(assets, face, make, o = {}) {
-  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds;
+  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
   const m = make(tex, assets.normal, undefined, lobes ? { lobes: LB } : {}); m.roughness = FACE_RENDER.roughness.skin;
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
@@ -457,7 +482,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fBeard; uniform vec4 fBeardP;
-uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; varying float vSeam; varying float vFine; uniform float fCrease; uniform float fOpen; uniform float fSag; uniform float fSmile;
+uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; uniform float fCrease; uniform float fOpen; uniform float fSag; uniform float fSmile;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
 vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
 float fSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
@@ -538,6 +563,13 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     // the lid line: lashes and the lid's shadow round each eye
     float lid = 1.0 - smoothstep(0.0, 0.0035, abs(length(vec2((X - fEye.x) * 0.62, (q.y - fEye.y) * 1.15)) - 0.0087));
     c *= 1.0 - lid * step(0.15, q.z) * 0.3 * step(fEye.y - 0.004, q.y);
+    // the lower lid's rim (it faces up, toward the eye): the wet pink waterline, not skin catching the key light
+    { float wdx = X - fEye.x; float wl = fWL = (1.0 - smoothstep(${WL.reach.toFixed(4)} * 0.8, ${WL.reach.toFixed(4)}, abs(wdx))) * (1.0 - smoothstep(0.0, ${WL.width.toFixed(4)}, abs(q.y - (fEye.y + ${WL.y.toFixed(4)} + ${WL.bend.toFixed(2)} * wdx * wdx)))) * smoothstep(0.3, 0.7, fNrm.y) * step(0.14, q.z);
+      c = mix(c, c * vec3(${WL.tint.map((v) => v.toFixed(3)).join(", ")}), wl * ${WL.mix.toFixed(2)}); }
+    // aged: the socket deepens: shade over the upper lid and the hood, deepest by the nose (× fSag: none on a young face)
+    { float sk = (1.0 - smoothstep(0.3, 1.0, length(vec2((X - fEye.x) / ${SS.rx.toFixed(4)}, (q.y - fEye.y - ${SS.y.toFixed(4)}) / ${SS.ry.toFixed(4)})))) * step(0.13, q.z);
+      float skm = (1.0 - smoothstep(0.2, 1.0, length(vec2(X - fEye.x + ${SS.med[0].toFixed(4)}, q.y - fEye.y - ${SS.med[1].toFixed(4)}) / ${SS.med[2].toFixed(4)}))) * step(0.12, q.z);
+      c *= 1.0 - fSag * (sk * ${SS.k.toFixed(2)} + skm * ${SS.med[3].toFixed(2)}) * vec3(1.0, 1.08, 1.04); }
     // freckles (cheeks and nose), blemishes and moles, age spots
     float fz = (1.0 - smoothstep(0.02, 0.05, length(vec2(X - 0.03, q.y - 1.718)))) * step(0.11, q.z) * head;
     float fr = fDots(q * 720.0, 0.32, 0.45, fMarks.w * 91.0) * fz * fMarks.x;
@@ -721,7 +753,8 @@ roughnessFactor = clamp(roughnessFactor - fShine * (fAge.z - 0.15) * fShineK.x +
 roughnessFactor = clamp(roughnessFactor + fCrepeFar * ${AG.lines.far.toFixed(3)} + fCav * 0.15, 0.0, 1.0); // aged: crepe under a pixel and line floors are matte
 roughnessFactor = mix(roughnessFactor, ${MK.nails.polishRough.toFixed(3)}, fNailK); // polish is glossy
 roughnessFactor = mix(roughnessFactor, ${FACE_RENDER.roughness.hair.toFixed(2)}, fHairCov); // hair is matte over the skin's sheen
-roughnessFactor = mix(roughnessFactor, 0.5, fMouth); // inside the mouth`)
+roughnessFactor = mix(roughnessFactor, 0.5, fMouth); // inside the mouth
+roughnessFactor = mix(roughnessFactor, ${WL.rough.toFixed(2)}, fWL); // the waterline: its sheen spread, not a white rim`)
       .replace('#include <clearcoat_normal_fragment_begin>', `fSoftN = nonPerturbedNormal; fCurv = length(fwidth(nonPerturbedNormal)) / max(length(fwidth(vViewPosition)), 1e-7);
 #include <clearcoat_normal_fragment_begin>`)
       .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
@@ -739,49 +772,141 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-18${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-19${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }
 
 // ---- eyes -------------------------------------------------------------------------------------------------------------
+// The eye texture is painted as seen from the front (flipY off: canvas up is the eye's up, canvas right is +x), on the
+// eyeball's planar map (the texture's half width is the ball's radius). The lids' shade, the corners and the tear line
+// come from the shader, by where the lids open over each ball (eye_socket.js: the eyeC / eyeUp / eyeLo attributes).
+const eyeRnd = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; };
+
 /**
  * An eye texture for an iris colour (cached on the assets per look). o: { sclera: a tint the whites are multiplied by
  * (white keeps them as they are), irisSize: a factor on the iris's radius (FACE_RENDER.eye.irisRange; the pupil keeps
- * its size) }.
+ * its size), age: how aged the eyes are (0..1, the face's sag amount: duller, darker iris, yellower whites with
+ * vessels, a smaller pupil, an arcus, a heavier socket shade) }.
  */
-export function eyeMaterial(assets, iris = '#4a3324', o = {}, size = 128) {
+export function eyeMaterial(assets, iris = '#4a3324', o = {}, size = FACE_RENDER.eye.size) {
   const E0 = FACE_RENDER.eye, [lo, hi, q] = E0.irisRange, sclera = /^#[0-9a-f]{6}$/i.test(o.sclera || '') ? o.sclera.toLowerCase() : '#ffffff';
-  const irisK = Math.round(Math.min(hi, Math.max(lo, o.irisSize ?? 1)) / q) * q;
-  const key = `eyes4|${iris}|${sclera}|${irisK.toFixed(3)}`; let m = assets.materials.get(key); if (m) return m;
+  const irisK = Math.round(Math.min(hi, Math.max(lo, o.irisSize ?? 1)) / q) * q, age = Math.round(Math.min(1, Math.max(0, o.age || 0)) * 10) / 10;
+  const key = `eyes5|${iris}|${sclera}|${irisK.toFixed(3)}|${age}`; let m = assets.materials.get(key); if (m) return m;
   const can = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(size, size) : (typeof document !== 'undefined' ? document.createElement('canvas') : null);
-  let map = null;
+  let map = null; const E = FACE_RENDER.eye, A = E.aged;
   if (can) {
-    can.width = can.height = size; const x = can.getContext('2d'), h = size / 2, c = new THREE.Color(iris);
-    const E = FACE_RENDER.eye;
-    // sclera: warm off-white, greyer toward the edges, shaded under the upper lid
-    const tint = lin(sclera), tinted = (hex) => lin(hex).multiply(tint).getStyle();
-    const sr = x.createRadialGradient(h, h, h * 0.3, h, h, h * 1.05); sr.addColorStop(0, tinted(E.sclera[0])); sr.addColorStop(1, tinted(E.sclera[1]));
+    can.width = can.height = size; const x = can.getContext('2d'), h = size / 2, px = size / 512, rnd = eyeRnd(key);
+    const css = (c, a = 1) => `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`; // sRGB components
+    const srgb = (lc) => lc.clone().convertLinearToSRGB();
+    // sclera: off-white, greyer toward the ball's edge; yellower and duller with age
+    const tint = lin(sclera), s0 = lin(E.sclera[0]).lerp(lin(A.sclera), age * A.yellow).multiply(tint), s1 = lin(E.sclera[1]).lerp(lin(A.sclera).multiplyScalar(0.8), age * A.yellow).multiply(tint);
+    const sr = x.createRadialGradient(h, h, h * 0.25, h, h, h * 1.02); sr.addColorStop(0, css(srgb(s0))); sr.addColorStop(1, css(srgb(s1)));
     x.fillStyle = sr; x.fillRect(0, 0, size, size);
-    const lid = x.createLinearGradient(0, 0, 0, size); lid.addColorStop(0, `rgba(40,28,22,${E.lidShadow})`); lid.addColorStop(0.42, 'rgba(40,28,22,0)');
-    x.fillStyle = lid; x.fillRect(0, 0, size, size);
-    const dk = c.clone().multiplyScalar(0.4).getStyle(), lt = c.clone().multiplyScalar(E.ring).lerp(new THREE.Color('#d9c38a'), 0.04).getStyle(); // linear: a small lerp to gold is already a lot
-    const R = h * Math.min(E.iris * irisK, E.irisMax), g = x.createRadialGradient(h, h, 0, h, h, R);
-    // the pupil keeps its own size (a share of the natural iris), so a bigger iris shows more colour round it
-    const pu = Math.min(0.85, (E.pupil * E.iris * h) / R), mid = pu + (0.62 - E.pupil) * (1 - pu) / (1 - E.pupil);
-    g.addColorStop(0, '#050505'); g.addColorStop(pu, '#060505'); g.addColorStop(Math.min(mid - 0.01, pu + 0.05), lt); g.addColorStop(mid, c.getStyle()); g.addColorStop(0.88, dk); g.addColorStop(0.95, '#120e0b'); g.addColorStop(1, 'rgba(18,14,11,0)');
+    // the corners redden (more with age), and faint vessels run in from them toward the iris
+    const red = lin(E.vessel), redA = E.red + A.red * age;
+    for (const sd of [-1, 1]) {
+      const g = x.createRadialGradient(h + sd * 0.78 * h, h, 0, h + sd * 0.78 * h, h, 0.45 * h); g.addColorStop(0, css(srgb(red), redA)); g.addColorStop(1, css(srgb(red), 0));
+      x.fillStyle = g; x.fillRect(0, 0, size, size);
+    }
+    const R = h * Math.min(E.iris * irisK, E.irisMax);
+    x.lineCap = 'round';
+    const vessel = (x0, y0, ang, len, w, a, depth) => {
+      let cx = x0, cy = y0; x.strokeStyle = css(srgb(red), a); x.lineWidth = w; x.beginPath(); x.moveTo(cx, cy);
+      const n = Math.max(3, Math.round(len / (6 * px)));
+      for (let i = 0; i < n; i++) {
+        ang += (rnd() - 0.5) * 0.7; cx += Math.cos(ang) * len / n; cy += Math.sin(ang) * len / n;
+        if (Math.hypot(cx - h, cy - h) < R * 1.12) break; x.lineTo(cx, cy);
+        if (depth < 2 && rnd() < 0.12) { x.stroke(); vessel(cx, cy, ang + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.6), len * 0.45, w * 0.65, a * 0.8, depth + 1); x.strokeStyle = css(srgb(red), a); x.lineWidth = w; x.beginPath(); x.moveTo(cx, cy); }
+      }
+      x.stroke();
+    };
+    const vesA = E.vessels[1] + A.vessels * age;
+    for (let i = 0; i < E.vessels[0]; i++) {
+      const sd = i % 2 ? 1 : -1, y0 = h + (rnd() - 0.5) * 0.7 * h, x0 = h + sd * (0.82 + rnd() * 0.14) * h;
+      vessel(x0, y0, sd > 0 ? Math.PI + (rnd() - 0.5) * 0.6 : (rnd() - 0.5) * 0.6, (0.18 + rnd() * 0.32) * h, (0.6 + rnd() * 1.1) * px, vesA * (0.4 + rnd() * 0.6), 0);
+    }
+    // with age, a faint yellow thickening each side of the iris (pinguecula)
+    if (age > 0) for (const sd of [-1, 1]) {
+      const cx = h + sd * (R + 0.09 * h), g = x.createRadialGradient(cx, h, 0, cx, h, 0.09 * h); g.addColorStop(0, `rgba(214,190,128,${A.pinguecula * age})`); g.addColorStop(1, 'rgba(214,190,128,0)');
+      x.fillStyle = g; x.fillRect(0, 0, size, size);
+    }
+    // the limbus: the white greys into the iris's edge
+    const lm = x.createRadialGradient(h, h, R * 0.96, h, h, R * 1.16); lm.addColorStop(0, 'rgba(70,62,58,0.4)'); lm.addColorStop(1, 'rgba(70,62,58,0)');
+    x.fillStyle = lm; x.beginPath(); x.arc(h, h, R * 1.16, 0, Math.PI * 2); x.fill();
+    // iris: with age duller (toward its own grey) and darker
+    const c = new THREE.Color(iris), grey = (c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722); c.lerp(new THREE.Color(grey, grey, grey), A.irisDull * age).multiplyScalar(1 - (1 - A.irisDark) * age);
+    const dk = c.clone().multiplyScalar(0.4), lt = c.clone().multiplyScalar(1 + (E.ring - 1) * (1 - A.ring * age)).lerp(new THREE.Color('#d9c38a'), 0.04); // linear: a small lerp to gold is already a lot
+    const pupil = E.pupil * (1 - (1 - A.pupil) * age), pu = Math.min(0.85, (pupil * E.iris * h) / R), mid = pu + (0.55 - pu) * 0.5;
+    const g = x.createRadialGradient(h, h, 0, h, h, R);
+    g.addColorStop(0, '#050505'); g.addColorStop(pu, '#060505'); g.addColorStop(Math.min(mid - 0.01, pu + 0.06), css(srgb(lt))); g.addColorStop(mid, css(srgb(c))); g.addColorStop(0.86, css(srgb(dk))); g.addColorStop(0.95, '#15110e'); g.addColorStop(1, 'rgba(21,17,14,0)');
     x.fillStyle = g; x.beginPath(); x.arc(h, h, R, 0, Math.PI * 2); x.fill();
-    // iris fibres, light and dark
-    for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, r0 = R * (pu + 0.06), r1 = R * (0.8 + 0.12 * ((i * 37) % 7) / 7);
-      x.globalAlpha = 0.18; x.strokeStyle = i % 2 ? dk : lt; x.lineWidth = size / 128; x.beginPath(); x.moveTo(h + Math.cos(a) * r0, h + Math.sin(a) * r0); x.lineTo(h + Math.cos(a) * r1, h + Math.sin(a) * r1); x.stroke(); }
-    // the upper lid's shadow over the iris, and a catchlight (the key light is up and to one side)
-    x.globalAlpha = 1; const ls = x.createLinearGradient(0, h - R, 0, h); ls.addColorStop(0, `rgba(0,0,0,${E.lidShadow})`); ls.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = ls; x.beginPath(); x.arc(h, h, R, 0, Math.PI * 2); x.fill();
-    const [cx, cy, cr] = E.catchlight; const cl = x.createRadialGradient(h + cx * R, h + cy * R, 0, h + cx * R, h + cy * R, cr * R);
-    cl.addColorStop(0, 'rgba(255,255,255,0.95)'); cl.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = cl; x.fillRect(0, 0, size, size);
-    map = new THREE.CanvasTexture(can); map.colorSpace = THREE.SRGBColorSpace;
+    // fibres: wavy radial strands, light and dark, from the pupil's rim to the edge
+    x.save(); x.beginPath(); x.arc(h, h, R * 0.97, 0, Math.PI * 2); x.clip();
+    for (let i = 0; i < E.fibres; i++) {
+      const a0 = rnd() * Math.PI * 2, r0 = R * (pu + 0.02 + rnd() * 0.1), r1 = R * (0.7 + rnd() * 0.28), wob = (rnd() - 0.5) * 0.12, light = rnd() < 0.5;
+      x.strokeStyle = css(srgb(light ? lt : dk), 0.06 + rnd() * 0.16); x.lineWidth = (0.5 + rnd() * 1.1) * px; x.beginPath();
+      for (let k = 0; k <= 6; k++) { const t = k / 6, r = r0 + (r1 - r0) * t, a = a0 + wob * Math.sin(t * Math.PI * 2 + i); k ? x.lineTo(h + Math.cos(a) * r, h + Math.sin(a) * r) : x.moveTo(h + Math.cos(a) * r, h + Math.sin(a) * r); }
+      x.stroke();
+    }
+    // crypts: small dark pits in the middle band; the collarette: a pale wavy ring a third of the way out
+    for (let i = 0; i < E.crypts; i++) {
+      const a = rnd() * Math.PI * 2, r = R * (pu + 0.12 + rnd() * 0.4), w = R * (0.03 + rnd() * 0.05);
+      x.fillStyle = css(srgb(dk.clone().multiplyScalar(0.6)), 0.2 + rnd() * 0.25); x.beginPath(); x.ellipse(h + Math.cos(a) * r, h + Math.sin(a) * r, w * 0.6, w * 1.4, a, 0, Math.PI * 2); x.fill();
+    }
+    x.strokeStyle = css(srgb(lt), 0.22); x.lineWidth = 1.4 * px; x.beginPath();
+    for (let k = 0; k <= 96; k++) { const a = (k / 96) * Math.PI * 2, r = R * (pu + (1 - pu) * 0.3) * (1 + 0.05 * Math.sin(a * 17) + 0.03 * Math.sin(a * 7 + 1)); k ? x.lineTo(h + Math.cos(a) * r, h + Math.sin(a) * r) : x.moveTo(h + Math.cos(a) * r, h + Math.sin(a) * r); }
+    x.stroke(); x.restore();
+    // the limbal ring (a dark rim, fainter with age) and, with age, a grey-white arcus just inside it (top and bottom first)
+    const ring = x.createRadialGradient(h, h, R * 0.8, h, h, R); ring.addColorStop(0, 'rgba(10,8,8,0)'); ring.addColorStop(0.8, `rgba(10,8,8,${E.limbal * (1 - 0.5 * age)})`); ring.addColorStop(1, 'rgba(10,8,8,0)');
+    x.fillStyle = ring; x.beginPath(); x.arc(h, h, R, 0, Math.PI * 2); x.fill();
+    if (age > 0) {
+      x.save(); x.translate(h, h); x.scale(1, 1.0); const ar = x.createRadialGradient(0, 0, R * 0.82, 0, 0, R * 0.99); ar.addColorStop(0, 'rgba(190,190,186,0)'); ar.addColorStop(0.7, `rgba(190,190,186,${A.arcus * age})`); ar.addColorStop(1, 'rgba(190,190,186,0)');
+      x.fillStyle = ar; x.beginPath(); x.arc(0, 0, R, 0, Math.PI * 2); x.fill(); x.restore();
+    }
+    // the pupil's soft dark rim, and a small catchlight of the key light (up and to +x)
+    const pr = x.createRadialGradient(h, h, R * pu * 0.9, h, h, R * pu * 1.35); pr.addColorStop(0, 'rgba(8,6,5,0.9)'); pr.addColorStop(1, 'rgba(8,6,5,0)');
+    x.fillStyle = pr; x.beginPath(); x.arc(h, h, R * pu * 1.35, 0, Math.PI * 2); x.fill();
+    const [cx, cy, cr, ca] = E.catchlight; const cl = x.createRadialGradient(h + cx * R, h + cy * R, 0, h + cx * R, h + cy * R, cr * R);
+    cl.addColorStop(0, `rgba(255,255,255,${ca})`); cl.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = cl; x.fillRect(0, 0, size, size);
+    map = new THREE.CanvasTexture(can); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4;
   }
-  m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const S = E.socket;
+  m = new THREE.MeshPhysicalMaterial({ map, roughness: E.roughness, clearcoat: 1, clearcoatRoughness: E.clearcoatRoughness });
+  const U = {
+    eSock: { value: new THREE.Vector4(S.up + S.agedUp * age, S.band * (1 + S.agedBand * age), S.lo, S.corner + S.agedCorner * age) },
+    eSock2: { value: new THREE.Vector4(S.base - S.agedBase * age, S.tear, S.caruncle[1], S.temporal) },
+    eCar: { value: lin(S.caruncle[0]) },
+  };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 eyeC; attribute vec4 eyeUp; attribute vec4 eyeLo;\nvarying vec3 vEyeP; varying vec4 vEyeC; varying vec4 vEyeUp; varying vec4 vEyeLo;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeP = position; vEyeC = eyeC; vEyeUp = eyeUp; vEyeLo = eyeLo;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vEyeP; varying vec4 vEyeC; varying vec4 vEyeUp; varying vec4 vEyeLo;
+uniform vec4 eSock; uniform vec4 eSock2; uniform vec3 eCar;
+float eOn, eShade, eTear;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+    // the socket: shade under the upper lid (the hood), at the lower lid and in the corners; the caruncle; the tear line
+    eOn = step(1.5, vEyeC.w); eShade = 1.0; eTear = 0.0;
+    if (eOn > 0.5) {
+      vec3 ed = vEyeP - vEyeC.xyz; float ex = ed.x, ey = ed.y;
+      float yU = vEyeUp.x + vEyeUp.y * ex + vEyeUp.z * ex * ex, yL = vEyeLo.x + vEyeLo.y * ex + vEyeLo.z * ex * ex;
+      float eHalf = ex > 0.0 ? vEyeUp.w : vEyeLo.w, ax = clamp(abs(ex) / max(eHalf, 1e-4), 0.0, 1.2);
+      float nasal = step(ex * sign(vEyeC.x), 0.0);
+      float car = nasal * smoothstep(0.74, 0.97, ax) + (1.0 - nasal) * eSock2.w * smoothstep(0.86, 1.0, ax);
+      diffuseColor.rgb = mix(diffuseColor.rgb, eCar, clamp(car, 0.0, 1.0) * eSock2.z);
+      float dU = yU - ey, dL = ey - yL;
+      eShade *= 1.0 - eSock.x * (1.0 - smoothstep(0.0, eSock.y, dU));
+      eShade *= 1.0 - eSock.z * (1.0 - smoothstep(0.0, 0.0012, dL));
+      eShade *= 1.0 - eSock.w * smoothstep(0.5, 1.0, ax);
+      eShade *= eSock2.x;
+      eTear = eSock2.y * exp(-pow((dL - 0.00025) / 0.00014, 2.0)) * (1.0 - smoothstep(0.7, 0.95, ax));
+    }`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = outgoingLight * eShade + eTear * vec3(0.9, 0.92, 0.95);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'eyes-socket-1';
+  m.userData.eyeUniforms = U;
   assets.materials.set(key, m); return m;
 }
 
@@ -1126,7 +1251,8 @@ export function hairMeshes(geo, face, o = {}) {
   }
   // lashes: thin cards along each upper lid's edge (the skin there touches the eyeball and turns in toward it), curving up
   if (FACE_RENDER.lashes) {
-    const Lc = FACE_RENDER.lashes, [ex, ey, ez, er] = Lc.eyeball, R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position, N = geo.attributes.normal;
+    const L0 = FACE_RENDER.lashes, ag = sagAmount(face), LA = L0.aged || {};
+    const Lc = { ...L0, count: Math.round(L0.count * (1 - (LA.count || 0) * ag)), length: L0.length * (1 - (LA.length || 0) * ag), curl: L0.curl * (1 - (LA.curl || 0) * ag), lift: L0.lift - (LA.lift || 0) * ag }, [ex, ey, ez, er] = Lc.eyeball, R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position, N = geo.attributes.normal;
     const seen = new Set(), margin = [[], []];
     for (let i = 0; i < R.count; i++) {
       const x = R.getX(i), y = R.getY(i), z = R.getZ(i), side = x > 0 ? 0 : 1, cx = x > 0 ? ex : -ex;
@@ -1189,7 +1315,7 @@ export function hairMeshes(geo, face, o = {}) {
 export function faceParts(assets, face, o) {
   prepareFaceAssets(assets);
   const skin = faceSkinMaterial(assets, face, o.skinMaterial, { device: o.device, lobes: o.lobes });
-  const eyes = eyeMaterial(assets, face.colors?.iris || '#4a3324', { sclera: face.colors?.sclera, irisSize: face.values?.iris_size ?? 1 });
+  const eyes = eyeMaterial(assets, face.colors?.iris || '#4a3324', { sclera: face.colors?.sclera, irisSize: face.values?.iris_size ?? 1, age: sagAmount(face) });
   const hair = o.geometry ? hairMeshes(o.geometry, face, { helmet: o.helmet }) : [];
   const extras = o.geometry ? creatureParts(o.geometry, face, { helmet: o.helmet }) : [];
   const shared = new Set();
@@ -1219,5 +1345,6 @@ export function bakeFace(assets, bodySpec, face) {
   }
   // the near body's face split finer (face_subdiv.js) so the sag's folds live in the shape, then the sag (skin_sag.js)
   if (out.body && face) { subdivideFace(out.body); applySag(out.body, sagAmount(face)); }
+  if (out.body && out.eyes) { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); } // the eyes in the lids' opening (eye_socket.js)
   return out;
 }

@@ -19,8 +19,6 @@ export const SAG = {
    * smoothly to nothing at the radii.
    */
   blobs: [
-    { c: [0.041, 1.757, 0.148], r: [0.016, 0.0065, 0.014], d: [0, -0.0038, 0.0012] },     // the upper lid hoods (outer half most)
-    { c: [0.043, 1.748, 0.148], r: [0.014, 0.0055, 0.011], d: [0, -0.0048, 0.0009] },    // the outer upper lid droops under the hood
     { c: [0.047, 1.767, 0.138], r: [0.016, 0.009, 0.016], d: [0, -0.0024, 0] },           // the brow's tail drops
     { c: [0.031, 1.733, 0.150], r: [0.0135, 0.0048, 0.011], d: [0, -0.0006, 0.0010] },    // bags under the eyes slide
     { c: [0.038, 1.696, 0.140], r: [0.030, 0.026, 0.030], d: [0.0004, -0.0045, 0.0010] },  // the cheek's mass drops
@@ -49,6 +47,16 @@ export const SAG = {
    * the line (`in` spread), and a shallow `recess` (m, spread `rs`) on the other side; along the skin's normal.
    * Ends fade over `ends` (share of the line's length). The crisp groove itself is the shader's (FACE_RENDER.folds); the fine face's overhang is `folds` below.
    */
+  /**
+   * The hooded upper lid (dermatochalasis): the skin over the lid's crease slides down and forward and hangs over the
+   * lid, outer half most, while the crease itself stays tucked back; the lid under it droops a little. Across the
+   * crease (rest space): the crease's line is y = eye[1] + crease + bend * dx^2 (dx = x - eye[0], x mirrored). Above
+   * it, the skin moves down `down` and forward `fwd` (m at full sag), rising over `rise` (m) and gone `fade` (m) up;
+   * the crease's own row goes back `back` (spread `width`); the lid below droops `lid` over `lidReach` (m). Across x the
+   * hood weighs `medial` on the nose side and fully from `from` (m, dx) out, fading past `to`; past the outer corner
+   * it hangs `outer` more (× down). Skin deeper than `front` (rest z) is the lid's inside: untouched.
+   */
+  hood: { eye: [0.0309, 1.7463], crease: 0.0057, bend: -8, down: 0.0075, fwd: 0.0016, rise: 0.0016, fade: [0.004, 0.013], back: 0.0008, width: 0.0009, lid: 0.0012, lidReach: [0.0045, 0.0075], medial: 0.2, from: 0.002, to: [0.02, 0.031], outer: 0.5, front: [0.138, 0.143] },
   rolls: [
     { a: [0.017, 1.702], b: [0.035, 1.661], bulge: 0.0060, at: 0.0055, in: 0.0046, out: 0.009, recess: 0.0012, rs: 0.004, ends: 0.2 },  // nose to mouth
     { a: [0.027, 1.666], b: [0.031, 1.622], bulge: 0.0026, at: 0.0040, in: 0.0025, out: 0.008, recess: 0.0004, rs: 0.004, ends: 0.25 }, // marionette
@@ -115,6 +123,7 @@ export function sagAt(x, y, z, out = [0, 0, 0], S = SAG, nrm = null) {
     if (d >= 1) continue; const k = 1 - sm(0, 1, d);
     out[0] += b.d[0] * k * s; out[1] += b.d[1] * k; out[2] += b.d[2] * k;
   }
+  if (S.hood) { const [dy, dz] = hoodAt(X, y, z, S.hood); out[1] += dy; out[2] += dz; }
   if (z > 0.06 && S.folds?.length) {
     const f = [0, 0, 0, 0]; for (const F of S.folds) foldAt(F, X, y, s, f);
     if (f[0] || f[1] || f[2] || f[3]) {
@@ -141,6 +150,17 @@ export function foldAt(F, X, y, sx, out) {
   const g = (s + F.over * 0.5) / F.groove, sink = F.sink * Math.exp(-g * g);    // the groove under the rim
   out[0] += -nx * slide * env * sx; out[1] += -ny * slide * env; out[2] += -F.drop * hang * env; out[3] += (front - sink) * env;
   return out;
+}
+
+/** The hood's move [dy, dz] (m, full sag) at rest point (X mirrored, y, z). */
+export function hoodAt(X, y, z, H = SAG.hood) {
+  const dx = X - H.eye[0]; if (z < H.front[0] || Math.abs(dx) > H.to[1] + 0.01) return [0, 0];
+  const v = y - (H.eye[1] + H.crease + H.bend * dx * dx); if (v < -H.lidReach[1] || v > H.fade[1]) return [0, 0];
+  const across = (H.medial + (1 - H.medial) * sm(-0.012, H.from, dx)) * (1 - sm(H.to[0], H.to[1], dx)) * sm(H.front[0], H.front[1], z);
+  if (!across) return [0, 0];
+  const hang = (1 + H.outer * sm(0.004, 0.015, dx)) * sm(0, H.rise, v) * (1 - sm(H.fade[0], H.fade[1], v));
+  const crease = Math.exp(-0.5 * (v / H.width) ** 2), lid = v < 0 ? 1 - sm(H.lidReach[0], H.lidReach[1], -v) : 0;
+  return [across * (-H.down * hang - H.lid * lid), across * (H.fwd * hang - H.back * crease)];
 }
 
 /** Bake the sag into a body geometry: moves and volume (positions), and normals by the change in the shape's own normals. */
