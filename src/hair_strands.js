@@ -25,7 +25,7 @@
 //    grey is a share of white strands (some greying ones keep a little pigment), not a blend.
 import * as THREE from 'three';
 import { FACES } from './faces.js';
-import { FACE_RENDER, hairEdgeY, hairThin, hairFibreGlsl, hairFibreUniforms, hairSigmaGlsl, melaninFromColor, melaninSigma, hairMassColor } from './face_render.js';
+import { FACE_RENDER, hairEdgeY, hairThin, hairFibreGlsl, hairFibreUniforms, hairSigmaGlsl, melaninFromColor, melaninSigma, hairMassColor, hairMixColors } from './face_render.js';
 
 export const HAIR_STRANDS = {
   /** Strands where a figure is built close up (makeFigure faceDetail); off: shells and cards only. */
@@ -42,8 +42,9 @@ export const HAIR_STRANDS = {
   lod: { fullPx: 700, minPx: 260, farPx: 120, radius: 0.1 },
   /** Segments per strand: metres per segment, [min, max], extra per curl turn. */
   segments: { length: 0.0045, range: [5, 24], perTurn: 5 },
-  /** The shell kept under the strands (inner layers drawn), as hair thins (thinLayers, 0: only the painted scalp under thin hair), and no more layers than stay under `maxH` m (thick shells: one). */
-  undercoat: { layers: 2, thinLayers: 0, thinFrom: 0.45, maxH: 0.009 },
+  /** The shell kept under the strands (inner layers drawn), as hair thins (thinLayers, 0: only the painted scalp under thin hair), and no more layers than stay under `maxH` m (thick shells: one);
+   * `coiledCut`: layers under a short cut grown as coils (curl.coilFrom; none: the shell's flat sheet showed between them at a fade, the painted roots do instead). */
+  undercoat: { layers: 2, thinLayers: 0, thinFrom: 0.45, maxH: 0.009, coiledCut: 0 },
   /** Density (as the shell's), from the strands' hairline (strandEdgeY: `ear` lowers it round the ear): a floor (× 1 - thin) from `edge` m over the hairline, full over the band (m, × thin wider: FACE_RENDER.thin.band × bandK, × 1 + temple at the temples, not round the sides past angle `sides` rad: thin hair recedes at the front), thinning (× thin), crown loss and patches. */
   density: { ear: [0.016, 1.05, 1.2, 1.85, 2.15], sides: [1.0, 1.3], floor: 0.35, edge: 0.0015, band: 0.012, bandK: 0.6, temple: 0.3, thin: 0.35, crown: { at: [0, 1.872, -0.035], radius: 0.045, thin: 0.55, recede: [0.45, 1], k: 0.7 }, patch: [70, 0.35] },
   /** Length (× the style's top length) and the hair layer's height over the scalp (× the shell's own thickness), per kind. */
@@ -58,8 +59,9 @@ export const HAIR_STRANDS = {
   layerGravity: { perM: 14, from: 0.035, layerMax: 0.016, rise: 0.015 },
   /** The direction field (longFront: long hair's comb weight at the front, longOut: its sideways sweep at the back, so it falls over the shoulders): the crown whorl (rest m), its swirl (radians at the whorl) and reach (m); comb directions. */
   field: { whorl: [0.0, 1.878, -0.012], swirl: 1.2, swirlReach: 0.05, back: [0, 0.12, -1], longFront: 0.97, longOut: 0.7, sides: [0.045, 0.072], sideDown: 1.1, partX: 0.03, gravity: [0, -1, -0.12] },
-  /** Curl types by hair_curl (keys): helix radius (m), helix period (m), frizz (m); long hair × `long` [radius, period] (looser); curls over `ringlets` m radius coil together per clump; waves: amplitude (× hair_wave, m) and period (m), short / long. */
-  curl: { keys: [0, 0.35, 0.7, 1], radius: [0, 0.0005, 0.0032, 0.0014], period: [0.06, 0.04, 0.016, 0.0055], frizz: [0.00015, 0.0003, 0.0006, 0.0009], minLen: 0.035, long: [2.2, 3.2], ringlets: 0.0015 },
+  /** Curl types by hair_curl (keys): helix radius (m), helix period (m), frizz (m); long hair × `long` [radius, period] (looser); curls over `ringlets` m radius coil together per clump;
+   * `coilFrom`: hair this curly coils in any cut but a slick or parted one (short cuts too: the 'curly' kind), however short; waves: amplitude (× hair_wave, m) and period (m), short / long. */
+  curl: { keys: [0, 0.35, 0.7, 1], radius: [0, 0.0005, 0.0032, 0.0011], period: [0.06, 0.04, 0.016, 0.0042], frizz: [0.00015, 0.0003, 0.0006, 0.0009], minLen: 0.035, long: [2.2, 3.2], ringlets: 0.0015, coilFrom: 0.7 },
   wave: { amp: [0.0025, 0.012], period: [0.03, 0.07], longFrom: 0.07 },
   /** Children: clump toward the guide (at the tip, power along), length spread (shortest share), width spread (±), height spread over the layer (×). */
   child: { clump: [0.55, 1.6], curlyClump: 0.75, length: 0.3, width: 0.35, height: 0.6 },
@@ -99,7 +101,9 @@ const tangentOf = (d, n) => { const k = dot(d, n); return [d[0] - n[0] * k, d[1]
 export function strandKind(face) {
   const st = FACES.hairStyles[face?.choices?.hair];
   if (!st || HAIR_STRANDS.skip.some((k) => st[k]) || !(st.len > 0)) return null;
-  return st.long ? 'long' : st.curl ? 'curly' : st.back ? 'slick' : st.part ? 'part' : 'short';
+  // a short cut on coily hair (hair_curl from HAIR_STRANDS.curl.coilFrom) grows as coils too: they stand off the scalp
+  const coily = (face.values?.hair_curl || 0) >= HAIR_STRANDS.curl.coilFrom && !st.back && !st.part;
+  return st.long ? 'long' : st.curl || coily ? 'curly' : st.back ? 'slick' : st.part ? 'part' : 'short';
 }
 
 /**
@@ -455,13 +459,16 @@ export function strandMaterial(groom, face, o = {}) {
   const pigHex = S.grey > 0.5 && face.colors?.brow_color ? face.colors.brow_color : face.colors?.hair_color || '#2a1e16';
   const curly = S.kind === 'curly', cu = curlOf(S), ringlets = cu.radius > H.curl.ringlets;
   // melanin from the colour (FACE_RENDER.hairShade, pbrt's mapping); each strand kind's dense-mass colour from it
-  const pig = melaninFromColor(new THREE.Color(pigHex), HSh.bn), mass = (ce, cp) => new THREE.Color().setRGB(...hairMassColor(melaninSigma(ce, cp), HSh.bn), THREE.LinearSRGBColorSpace);
+  // grey: the strands' colours in company (face_shared.js hairMixColors): pigmented, greying and white, by share
+  const pig = melaninFromColor(new THREE.Color(pigHex), HSh.bn), massOf = (ce, cp) => hairMassColor(melaninSigma(ce, cp), HSh.bn);
+  const { colors: mixed } = hairMixColors([[1 - S.grey, massOf(pig.ce, pig.cp)], [S.grey / 2, massOf(pig.ce * H.color.greyPigment, pig.cp * H.color.greyPigment)], [S.grey / 2, massOf(...HSh.white)]]);
+  const rgb = (c) => new THREE.Color().setRGB(...c, THREE.LinearSRGBColorSpace);
   const U = {
     tGuide: { value: tex }, uP: { value: groom.P }, uViewH: { value: 1080 }, uWiden: { value: 1 }, uMinPx: { value: H.fibre.minPx },
     uCurl: { value: new THREE.Vector4(cu.radius, cu.period, S.wave * H.wave.amp[groom.maxLen > H.wave.longFrom ? 1 : 0], H.wave.period[groom.maxLen > H.wave.longFrom ? 1 : 0]) },
     uClump: { value: new THREE.Vector4(curly || ringlets ? H.child.curlyClump : H.child.clump[0], H.child.clump[1], layerAt(0, 1.84, 0.02, S) * H.child.height, curly || ringlets ? 0.15 : 1) },
     uFibre: { value: new THREE.Vector4(H.fibre.width * groom.represent * (1 - H.fibre.thinFiner * S.thin), H.fibre.tip, 0, cu.frizz * (1 + S.thin)) },
-    uPig: { value: mass(pig.ce, pig.cp).multiplyScalar(H.color.albedo) }, uGreyC: { value: mass(pig.ce * H.color.greyPigment, pig.cp * H.color.greyPigment) }, uWhiteC: { value: mass(...HSh.white) },
+    uPig: { value: rgb(mixed[0]).multiplyScalar(H.color.albedo) }, uGreyC: { value: rgb(mixed[1]) }, uWhiteC: { value: rgb(mixed[2]) },
     uColK: { value: new THREE.Vector4(S.grey, H.color.vary, 0, 0) },
     // the fibre light's depth into the hair at the root (m), how far along it fades, fibres per metre (thin hair: fewer)
     uDepth: { value: new THREE.Vector3(H.color.depth, H.color.depthAlong, HSh.hits * (1 - HSh.thinHits * S.thin)) },
@@ -487,7 +494,7 @@ varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; va
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   reflectedLight.indirectDiffuse *= mix( uAO.x, uAO.y, smoothstep( 0.0, 0.8, vAlong ) ); reflectedLight.indirectSpecular *= uAO.x * mix( uAO.x, uAO.y, vAlong ); // the environment's sheen on many fibres, mostly shaded by the others`);
   };
-  m.customProgramCacheKey = () => `hair-strands-${shading.key}`;
+  m.customProgramCacheKey = () => `hair-strands-2-${shading.key}`;
   m.userData.strandUniforms = U;
   // the shadow pass: the same strands, widened to a shadow texel, their coverage as alpha hash
   const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); dm.alphaHash = true;
@@ -543,7 +550,7 @@ export function hairStrandMeshes(geo, face, siblings = [], o = {}) {
   // the undercoat's height over the scalp (its kept inner layers), so strands lie over it, not inside it
   const UC = HAIR_STRANDS.undercoat, layersOf = (m) => Math.max(1, Math.round(1 / m.geometry.attributes.fl.array[0]));
   const shellH = shell ? shell.geometry.attributes.fh.array.reduce((a, b) => Math.max(a, b), 0) : 0;
-  const underK = (thin) => { if (!shell) return 0; const n = layersOf(shell), want = thin >= UC.thinFrom ? UC.thinLayers : UC.layers; return want ? Math.max(1, Math.min(n, want, Math.floor((UC.maxH * n) / Math.max(1e-6, shellH)))) / n : 0; };
+  const underK = (thin) => { if (!shell) return 0; const n = layersOf(shell), coiledCut = strandKind(face) === 'curly' && !FACES.hairStyles[face.choices?.hair]?.curl, want = thin >= UC.thinFrom ? UC.thinLayers : coiledCut ? UC.coiledCut : UC.layers; return want ? Math.max(1, Math.min(n, want, Math.floor((UC.maxH * n) / Math.max(1e-6, shellH)))) / n : 0; };
   const build = () => {
     if (done || gone) return groom; done = true;
     const uk = underK(hairThin(face));

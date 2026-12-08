@@ -4,7 +4,7 @@ import { sagAmount } from './skin_sag.js';
 import { FACES } from './faces.js';
 import { hairStrandMeshes } from './hair_strands.js';
 import { FACE_RENDER } from './face_config.js';
-import { hairThin, massK, melaninSigma, hairMassColor, melaninFromColor, seedOf, NOISE, smooth, rng } from './face_shared.js';
+import { hairThin, massK, melaninSigma, hairMassColor, melaninFromColor, hairMixColors, seedOf, NOISE, smooth, rng } from './face_shared.js';
 import { browGeometry, browMaterial } from './face_brows.js';
 /** The same scalp edge as the shader's fHairY, in JS (shell extents). */
 export function hairEdgeY(x, z, recede = 0, A = FACE_RENDER.at) {
@@ -149,7 +149,8 @@ export function hairSigmaGlsl(c, HS = FACE_RENDER.hairShade) {
 export function hairMaterial(color, o = {}) {
   const mode = o.mode || (o.solid ? 'solid' : 'shell'), M = { shell: 0, beard: 1, cards: 2, solid: 3 }[mode];
   const HS = FACE_RENDER.hairShade, col = new THREE.Color(color), mel = melaninFromColor(col, HS.bn), sig = melaninSigma(mel.ce, mel.cp);
-  const mass = hairMassColor(sig, HS.bn), white = hairMassColor(melaninSigma(...HS.white), HS.bn);
+  // grey: the pigmented and white strands' colours in company (hairMixColors), by the white share
+  const { colors: [mass, white] } = hairMixColors([[1 - (o.grey || 0), hairMassColor(sig, HS.bn)], [o.grey || 0, hairMassColor(melaninSigma(...HS.white), HS.bn)]]);
   const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...mass, THREE.LinearSRGBColorSpace), roughness: o.roughness ?? FACE_RENDER.roughness.hair, side: THREE.DoubleSide, envMapIntensity: 0.4 });
   const thin = o.thin || 0, TH = FACE_RENDER.thin, lite = !!o.lite;
   if (mode === 'cards' || mode === 'beard' || (mode === 'shell' && thin > 0)) m.alphaToCoverage = true; // thin shells go see-through too
@@ -185,10 +186,13 @@ uniform vec3 fWhite; uniform float fHits;
 float fHairAO = 1.0; float fLock = 0.5; float fWhiteW = 0.0;
 ${NOISE}
 // one strand per cell of a grid in rest space (leaning down as the shells go out): 0..1 coverage, and its id
+// coiled hair (fKind.x: hair_curl) winds round a helix as it leaves the skin, and lies down less (FACE_RENDER.beard.coil)
 vec2 fStrand(vec3 p, float layer, float dens, float off) {
-  p.y += layer * ${B.lean.toFixed(2)} + off; vec3 ci = floor(p + off), cf = fract(p + off);
+  p.y += layer * ${B.lean.toFixed(2)} * (1.0 - ${B.coil[2].toFixed(2)} * fKind.x) + off; vec3 ci = floor(p + off), cf = fract(p + off);
   vec3 c0 = vec3(fH(ci + fSeed), fH(ci + fSeed + 3.1), fH(ci + fSeed + 7.7)) * 0.6 + 0.2;
   float id = fH(ci + fSeed + 11.3), lenK = 0.4 + 0.6 * fH(ci + fSeed + 19.1);
+  float ca = 6.2832 * (id * 7.0 + layer * ${B.coil[1].toFixed(2)} / lenK);
+  c0 += ${B.coil[0].toFixed(2)} * fKind.x * min(1.0, layer * 4.0) * vec3(cos(ca), sin(ca), cos(ca + 2.1));
   float r = ${B.radius.toFixed(2)} * (1.0 - 0.55 * clamp(layer / lenK, 0.0, 1.0));
   float on = step(id, dens) * step(layer, lenK);
   return vec2(on * (1.0 - smoothstep(r * 0.55, r, length(cf - c0))), id);
@@ -279,7 +283,7 @@ float fHairShadow(sampler2D m, vec2 sz, float b, float r, vec4 c) { return mix(1
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   reflectedLight.indirectDiffuse *= fHairAO; reflectedLight.indirectSpecular *= fHairAO; // light from all round barely reaches into the hair`);
   };
-  m.customProgramCacheKey = () => `face-hair-6-${mode}-${lite ? 'lite' : 'full'}`;
+  m.customProgramCacheKey = () => `face-hair-7-${mode}-${lite ? 'lite' : 'full'}`;
   m.userData.hairUniforms = U;
   return m;
 }
@@ -547,7 +551,7 @@ export function hairMeshes(geo, face, o = {}) {
     // density falls toward the beard's edge, so the skin shows through and the outline is soft
     const dens = (x, y, z) => smooth(0.02, 0.7, beardReach(x, y, z, bd));
     const g = shellGeometry(geo, reach, L.beard, { lift: 0.0004, dens });
-    const m = hairMaterial(hairCol.clone().lerp(new THREE.Color('#3a2e26'), 0.12).lerp(new THREE.Color('#6a4c38'), 0.25), { ...common, tipMix: 0, mode: 'beard', density: 0.55 + 0.45 * (v.beard_density ?? 1), curl: 0.6 + 0.4 * (v.hair_curl || 0), coarse: 1, len: h, roughness: FACE_RENDER.roughness.beard });
+    const m = hairMaterial(hairCol.clone().lerp(new THREE.Color('#3a2e26'), 0.12).lerp(new THREE.Color('#6a4c38'), 0.25), { ...common, tipMix: 0, mode: 'beard', density: 0.55 + 0.45 * (v.beard_density ?? 1), curl: v.hair_curl || 0, coarse: 1, len: h, roughness: FACE_RENDER.roughness.beard });
     out.push(new THREE.Mesh(g, m)); out[out.length - 1].name = 'beard';
   }
   // GPU strands over the shell (hair_strands.js), close up only: o.strands is the device whose budget they keep

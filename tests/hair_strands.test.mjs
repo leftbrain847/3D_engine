@@ -130,8 +130,34 @@ test('strand light: the fibre light shared with the shells (melanin colour, whit
   assert.notEqual(desk.material.customProgramCacheKey(), phone.material.customProgramCacheKey());
   assert.equal(HAIR_STRAND_SHADING.key, 'fibre-1');
   const U = desk.material.userData.strandUniforms;
-  assert.ok(U.uPig.value.r < 0.05 && U.uWhiteC.value.r > 0.7 && U.uGreyC.value.r > U.uPig.value.r, 'dark pigment from melanin; white and greying strands lighter');
+  assert.ok(U.uPig.value.r < 0.05 && U.uWhiteC.value.r > 5 * U.uPig.value.r && U.uGreyC.value.r > U.uPig.value.r, 'dark pigment from melanin; white and greying strands lighter (a lone white strand among dark ones: hairMixColors)');
   assert.equal(U.uColK.value.x, 0, 'no grey set: no white strands');
   const grey = hairStrandMeshes(await bodyOf(STYLES[0]), STYLES[0], [], { device: 'desktop', lazy: false });
   assert.ok(grey.material.userData.strandUniforms.uColK.value.x > 0.9, 'grey is the share of white strands');
+  { const W = grey.material.userData.strandUniforms.uWhiteC.value.r; assert.ok(W > 0.35, `mostly grey hair: its white strands near a white mass's colour (${W.toFixed(2)})`); }
+});
+
+test('coily short cuts: a short cut on hair_curl ≥ coilFrom grows coils (the curly kind, a tight helix), however short; straight hair keeps its kind', async () => {
+  const coily = styled(21, 'fade', { hair_curl: 1, hair_grey: 0, hair_length: 0.91 }, 45), straight = styled(21, 'fade', { hair_curl: 0, hair_grey: 0 }, 45);
+  assert.equal(strandKind(coily), 'curly'); assert.equal(strandKind(straight), 'short');
+  assert.equal(strandKind(styled(21, 'slick', { hair_curl: 1 })), 'slick', 'a slick cut stays combed');
+  const geo = await bodyOf(coily), g = buildGroom(geo, coily, { device: 'desktop' });
+  const C = HAIR_STRANDS.curl, r = C.radius[C.radius.length - 1], per = C.period[C.period.length - 1];
+  assert.ok(g.style.curl >= C.coilFrom, `curl on at ${g.style.curl}`);
+  assert.ok(r > 0.0005 && r < 0.003 && per < 0.01, 'type 4 coils: a few mm across (curl diameter under 1 cm: Mkentane et al. 2017)');
+  assert.ok(g.maxLen / per >= 2, `a short coily strand still makes ${(g.maxLen / per).toFixed(1)} turns`);
+});
+
+test('grey in company (hairMixColors): the shares average to the mixed mass, a white strand among dark ones dims, one kind alone keeps its colour', async () => {
+  const { hairMixColors } = await import('../src/face_render.js');
+  const dark = [0.012, 0.007, 0.004], white = [0.8, 0.76, 0.68];
+  const alone = hairMixColors([[1, white]]), none = hairMixColors([[1, dark], [0, white]]);
+  assert.ok(alone.colors[0].every((x, i) => Math.abs(x - white[i]) < 1e-6) && none.mean.every((x, i) => Math.abs(x - dark[i]) < 1e-6), 'one kind alone: its own mass colour');
+  const m = hairMixColors([[0.62, dark], [0.38, white]]), lin = white.map((w, i) => 0.62 * dark[i] + 0.38 * w);
+  m.mean.forEach((x, i) => assert.ok(Math.abs(0.62 * m.colors[0][i] + 0.38 * m.colors[1][i] - x) < 1e-6, 'the shares average to the mixed mass'));
+  const srgb = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
+  assert.ok(srgb(m.mean[1]) < 0.45 && srgb(lin[1]) > 0.55, `38% white on black reads mid-dark (${srgb(m.mean[1]).toFixed(2)}), not the linear blend's light grey (${srgb(lin[1]).toFixed(2)})`);
+  assert.ok(m.colors[1][1] > 10 * m.colors[0][1], 'the white strands still stand out from the dark ones');
+  const g = [0.1, 0.38, 0.6, 0.9].map((s) => hairMixColors([[1 - s, dark], [s, white]]).mean[1]);
+  assert.ok(g.every((x, i) => !i || x > g[i - 1]), 'more white strands: a lighter mass');
 });
