@@ -193,21 +193,23 @@ export const FACE_RENDER = {
   brow: { opacity: [0.85, 0.92], lighten: 0.05, shift: -0.0035, height: 0.0048, strands: [1600, 0.007, 0.00004, 1],
     /**
      * The band's shape (rest m): the head starts `x0` from the middle and the brow runs `len` × brow_length out; the arch
-     * rises `arch` × brow_arch and the tail droops `droop` at its end. `edge`: how much a noise breaks the band's top and
+     * rises `arch` × brow_arch and the tail droops `droop` at its end; half height = `height` × brow_thick^`thickPow`, the cover
+     * fading from the line out to `soft` [from, to] × the half height (a gradient, not a cut). `edge`: how much a noise breaks the band's top and
      * bottom (× its half height) and the noise's cells per metre; `lowerAged`: the band sits lower with age (m at sag 1).
      */
-    shape: { x0: 0.011, len: 0.042, arch: 0.0045, droop: 0.004, edge: [0.35, 700], lowerAged: 0.003 },
+    shape: { x0: 0.011, len: 0.042, arch: 0.0045, droop: 0.004, edge: [0.5, 500], lowerAged: 0.003, thickPow: 0.8, soft: [0.0, 1.15] },
     /**
      * Drawn in the skin under the hair cards (the hairs' undercoat and the shade they cast): opacity × the band's, how
      * dark (× brow colour), and the contact shadow on the skin round the hairs (share of the skin's light taken).
      */
-    under: { opacity: 0.9, dark: 0.45, shadow: 0.25 },
+    under: { opacity: 0.5, dark: 0.45, shadow: 0.12 },
     /**
      * Brow hairs as geometry: thin ribbons rooted in the band, lying on the skin and lifted `lift` (m) off it (more toward
-     * the tip: `rise`), hairs per m² of band (`density`, × brow_thick^0.5), `length` (m, [min, max]), half `width` (m),
+     * the tip: `rise`), hairs per m² of band (`density`, × brow_thick^`densityPow`), kept with a chance that fades across the band from `edge`[0]
+     * to `edge`[1] × its half height and thins by `tail` toward the tail (skin shows between the hairs), `length` (m, [min, max]; × `headLen` at the head: short hairs there, not a tuft), half `width` (m),
      * `segments`; never drawn thinner than `minPx` pixels (their opacity cut to match). Growth: angle up from outward
      * (radians) at the head and at the tail, `herring` (lower hairs point up, upper ones down: radians across the band),
-     * `jitter` (radians). Colour: each hair's lightness varies by ± `vary`. Colour as hair shows it: hairTone (`saturate`, `dark`). Shading: `ao` (indirect light kept, hairs
+     * `jitter` (radians). Colour: each hair's lightness varies by ± `vary`, a patchy noise (`mottle` [cells/m, ±]) and the head darker by `headDark`. Colour as hair shows it: hairTone (`saturate`, `dark`). Shading: `ao` (indirect light kept, hairs
      * shade each other), `spec` [primary, sharpness, secondary (tinted), sharpness] (Kajiya-Kay along the hair; the skin plane's own specular is
      * dropped and the environment's kept × `envSpec`).
      * `aged` (× the face's sag amount): shares of grey and white hairs (`grey`, `white`, colours sRGB), wiry ones
@@ -215,8 +217,8 @@ export const FACE_RENDER = {
      * hairs (`density` ×(1 + k)).
      */
     cards: {
-      density: 3.4e6, length: [0.004, 0.0075], width: 0.000045, lift: 0.00012, rise: 0.0004, segments: 4, minPx: 0.75,
-      angle: [1.15, -0.12], herring: 0.55, jitter: 0.22, vary: 0.22, ao: 0.5, spec: [0.01, 120, 0.035, 40], saturate: 1.25, dark: 0.55, envSpec: 0.3,
+      density: 2.3e6, densityPow: 0.8, edge: [0.1, 1.2], tail: 0.55, length: [0.004, 0.0075], headLen: 0.55, width: 0.000045, lift: 0.00012, rise: 0.0004, segments: 4, minPx: 0.75,
+      angle: [0.85, -0.12], herring: 0.55, jitter: 0.2, vary: 0.22, mottle: [180, 0.45], headDark: 0.5, ao: 0.5, spec: [0.01, 120, 0.035, 40], saturate: 1.25, dark: 0.45, envSpec: 0.3,
       aged: { grey: 0.3, white: 0.04, greyColor: '#6e6a65', whiteColor: '#b8b3ab', wiry: 0.1, wiryLen: 2.1, wiryLift: 0.0022, wiryJitter: 0.45, density: 0.3 },
     },
   },
@@ -839,15 +841,16 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     // their undercoat (fine follicle strands, darker) and the shade they cast. Far off (a pixel over ~1 mm) it is the whole brow.
     float bt = (X - ${BS.x0.toFixed(4)}) / (${BS.len.toFixed(4)} * fBrow.z);
     float by = ${(FACE_RENDER.at.brow + FACE_RENDER.brow.shift).toFixed(4)} - ${BS.lowerAged.toFixed(4)} * fSag + ${BS.arch.toFixed(4)} * fBrow.y * sin(clamp(bt, 0.0, 1.0) * 2.6) - ${BS.droop.toFixed(4)} * bt * bt;
-    float btc = clamp(bt, 0.0, 1.0), bh = ${FACE_RENDER.brow.height.toFixed(4)} * min(fBrow.x, 1.25) * (1.15 - 0.75 * btc);
+    float btc = clamp(bt, 0.0, 1.0), bh = ${FACE_RENDER.brow.height.toFixed(4)} * pow(max(fBrow.x, 0.05), ${BS.thickPow.toFixed(3)}) * (1.15 - 0.75 * btc);
     float bdy = abs(q.y - by) * (1.0 + ${(2 * BS.edge[0]).toFixed(3)} * (fN(vec3(X * ${BS.edge[1].toFixed(1)}, q.y * ${BS.edge[1].toFixed(1)}, sign(q.x) * 5.0)) - 0.5)) - 0.15 * bh * (1.0 - smoothstep(0.0, 0.3, btc));
-    float bm = (1.0 - smoothstep(bh * 0.25, bh, bdy)) * smoothstep(-0.1, 0.12, bt) * (1.0 - smoothstep(0.7, 1.0, bt)) * step(0.12, q.z);
+    float bm = (1.0 - smoothstep(bh * ${BS.soft[0].toFixed(3)}, bh * ${BS.soft[1].toFixed(3)}, bdy)) * smoothstep(-0.1, 0.12, bt) * (1.0 - smoothstep(0.7, 1.0, bt)) * step(0.12, q.z);
     // the undercoat: follicle strands slanting up and out from the inner end
     vec2 bsd = vec2(0.0); if (bm > 0.0) bsd = fStrands(q, fNrm, vec3(sign(q.x) * (0.4 + 0.6 * btc), 0.55 - 0.45 * btc, 0.0), ${FACE_RENDER.brow.strands[0].toFixed(1)}, ${FACE_RENDER.brow.strands[1].toFixed(4)}, ${FACE_RENDER.brow.strands[2].toExponential(3)}, fPix, 71.0, 0.0, ${FACE_RENDER.brow.strands[3].toFixed(2)});
     float bfar = smoothstep(0.0006, 0.0015, fPix);
     float bcov = bm * fBrow.w * mix(${BU.opacity.toFixed(3)}, 1.0, bfar) * clamp(0.2 + 1.2 * bsd.x, 0.0, 1.0);
     c *= 1.0 - ${BU.shadow.toFixed(3)} * bm * (1.0 - bfar); // the hairs' shade on the skin
-    c = mix(c, fBrowC * mix(${BU.dark.toFixed(3)}, 1.0, bfar) * (0.7 + 0.6 * bsd.y), clamp(bcov, 0.0, 0.95));
+    float bmot = 1.0 + ${(2 * FACE_RENDER.brow.cards.mottle[1]).toFixed(3)} * (fN(q * ${FACE_RENDER.brow.cards.mottle[0].toFixed(1)} + 9.0) - 0.5) - ${FACE_RENDER.brow.cards.headDark.toFixed(3)} * (1.0 - smoothstep(0.0, 0.35, btc));
+    c = mix(c, fBrowC * bmot * mix(${BU.dark.toFixed(3)}, 1.0, bfar) * (0.7 + 0.6 * bsd.y), clamp(bcov, 0.0, 0.95));
     fHairCov = max(fHairCov, bm * 0.9); // hair, not skin: no oily lobe or peach fuzz there
     { // creases (a bump into the skin, and a little shade in each)
       float w = ${C.width.toFixed(5)}, k = 0.0; vec2 p = vec2(X, q.y);
@@ -1146,8 +1149,8 @@ export function beardReach(x, y, z, style, A = FACE_RENDER.at) {
 export function browBand(x, y, z, v = {}, sag = 0) {
   const B = FACE_RENDER.brow, S = B.shape, bt = (Math.abs(x) - S.x0) / (S.len * (v.brow_length ?? 1)), btc = Math.min(1, Math.max(0, bt));
   const by = FACE_RENDER.at.brow + B.shift - S.lowerAged * sag + S.arch * (v.brow_arch || 0) * Math.sin(btc * 2.6) - S.droop * bt * bt;
-  const h = B.height * Math.min(v.brow_thick ?? 1, 1.25) * (1.15 - 0.75 * btc);
-  const m = z < 0.12 ? 0 : (1 - smooth(h * 0.25, h, Math.abs(y - by))) * smooth(-0.1, 0.12, bt) * (1 - smooth(0.7, 1, bt));
+  const h = B.height * Math.pow(Math.max(0.05, v.brow_thick ?? 1), S.thickPow) * (1.15 - 0.75 * btc);
+  const m = z < 0.12 ? 0 : (1 - smooth(h * S.soft[0], h * S.soft[1], Math.abs(y - by))) * smooth(-0.1, 0.12, bt) * (1 - smooth(0.7, 1, bt));
   return { m, t: btc, u: (y - by) / h, h, y: by };
 }
 
@@ -1186,7 +1189,7 @@ export function browGeometry(geo, face) {
   };
   const browC = hairTone(new THREE.Color(face.colors?.brow_color || face.colors?.hair_color || '#2a1e16')), greyC = new THREE.Color(CA.greyColor), whiteC = new THREE.Color(CA.whiteColor);
   const greyShare = Math.min(0.85, (CA.grey + 0.1 * (v.hair_grey || 0)) * ag), whiteShare = CA.white * ag, wiryShare = CA.wiry * ag;
-  const dens = C.density * Math.sqrt(Math.min(v.brow_thick ?? 1, 1.5)) * (1 + CA.density * ag);
+  const dens = C.density * Math.pow(Math.min(3, Math.max(0.1, v.brow_thick ?? 1)), C.densityPow) * (1 + CA.density * ag);
   const pos = [], nor = [], col = [], tan = [], uv = [], fw = [], idx = [], follow = [], S = C.segments; let hairs = 0;
   for (let t = 0; t < I.length; t += 3) {
     const a = I[t], b = I[t + 1], c = I[t + 2];
@@ -1201,16 +1204,17 @@ export function browGeometry(geo, face) {
       const rp = lerp3(R), bb = browBand(rp[0], rp[1], rp[2], v, ag);
       // a broken edge: the band's top and bottom wander (a noise), the head is densest
       const en = vnoise(rp[0] * 900 + (rp[0] > 0 ? 0 : 50), rp[1] * 900), u = Math.abs(bb.u) * (1 + 0.7 * (en - 0.5)) - 0.15 * (1 - smooth(0, 0.3, bb.t));
-      const keep = Math.max(0, 1 - smooth(0.55, 1.15, u)) * smooth(-0.1, 0.12, (Math.abs(rp[0]) - FACE_RENDER.brow.shape.x0) / (FACE_RENDER.brow.shape.len * (v.brow_length ?? 1))) * (1 - smooth(0.72, 1, bb.t));
+      const keep = Math.max(0, 1 - smooth(C.edge[0], C.edge[1], u)) * (1 - C.tail * smooth(0.3, 1, bb.t)) * smooth(-0.1, 0.12, (Math.abs(rp[0]) - FACE_RENDER.brow.shape.x0) / (FACE_RENDER.brow.shape.len * (v.brow_length ?? 1))) * (1 - smooth(0.72, 1, bb.t));
       if (rp[2] < 0.12 || rnd() > keep) continue;
       const sx = rp[0] > 0 ? 1 : -1, wiry = rnd() < wiryShare;
       const ang = C.angle[0] + (C.angle[1] - C.angle[0]) * smooth(0, 0.45, bb.t) - C.herring * Math.max(-1, Math.min(1, bb.u)) * (0.4 + 0.6 * smooth(0, 0.35, bb.t))
         + (rnd() + rnd() - 1) * (C.jitter + (wiry ? CA.wiryJitter : 0));
-      const len = (C.length[0] + (C.length[1] - C.length[0]) * rnd()) * (0.7 + 0.3 * smooth(0, 0.3, bb.t)) * (1 - 0.35 * smooth(0.6, 1, bb.t)) * (wiry ? CA.wiryLen * (0.8 + 0.4 * rnd()) : 1);
+      const len = (C.length[0] + (C.length[1] - C.length[0]) * rnd()) * (C.headLen + (1 - C.headLen) * smooth(0, 0.3, bb.t)) * (1 - 0.35 * smooth(0.6, 1, bb.t)) * (wiry ? CA.wiryLen * (0.8 + 0.4 * rnd()) : 1);
       const bend = (rnd() - 0.5) * (wiry ? 3 : 0.8) / len * 0.02; // a gentle curve in the skin's plane (radians per m)
       let st = settle(lerp3(P), C.lift); if (!st) continue;
       // the hair's colour: the brow's, lighter or darker; with age some grey and white ones
-      const hc = browC.clone().multiplyScalar(1 + C.vary * (2 * rnd() - 1)); const g = rnd();
+      const mot = 1 + 2 * C.mottle[1] * (vnoise(rp[0] * C.mottle[0] + 9, rp[1] * C.mottle[0]) - 0.5) - C.headDark * (1 - smooth(0, 0.35, bb.t));
+      const hc = browC.clone().multiplyScalar(mot * (1 + C.vary * (2 * rnd() - 1))); const g = rnd();
       if (g < whiteShare) hc.lerp(whiteC, 0.85 + 0.15 * rnd()); else if (g < whiteShare + greyShare) hc.lerp(greyC, 0.4 + 0.5 * rnd());
       const halfW = C.width * (wiry ? 1.35 : 0.8 + 0.4 * rnd()), base = pos.length / 3;
       let d = [sx * Math.cos(ang), Math.sin(ang), 0]; const pts = [st];

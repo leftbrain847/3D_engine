@@ -256,6 +256,11 @@ test('brow hairs: ribbons in the brow band on both sides, slanting up and out at
   const R = geo.attributes.frest; let inBand = 0;
   for (let h = 0; h < gy.userData.hairs; h++) { const i = gy.userData.follow[h * per]; if (browBand(R.getX(i), R.getY(i), R.getZ(i), young.values).m > 0) inBand++; }
   assert.ok(inBand > 0.9 * gy.userData.hairs, `roots in the band: ${inBand}/${gy.userData.hairs}`);
+  // brow_thick drives the band's height and the hair count (no cap at a middling value), and the cover fades to the edge
+  const at = (t) => browBand(0.025, 1.76, 0.15, { brow_thick: t }), thin = face({ skin_sag: 0, brow_thick: 0.7 }), thick = face({ skin_sag: 0, brow_thick: 2.2 });
+  assert.ok(at(2.2).h > 1.3 * at(1.5).h && at(1.5).h > 1.3 * at(0.7).h, 'band height grows with thickness');
+  assert.ok(browGeometry(geo, thick).userData.hairs > 1.5 * browGeometry(geo, thin).userData.hairs, 'more hairs with thickness');
+  const b = at(1), mid = browBand(0.025, b.y + 0.5 * b.h, 0.15, {}).m; assert.ok(mid > 0.2 && mid < 0.9, `a gradient, not a cut: ${mid}`);
   // brows 'none': no hair mesh; hair is shaded as hair (a brown deepens, a grey stays grey)
   assert.ok(hairMeshes(geo, young).some((m) => m.name === 'brows'));
   assert.ok(!hairMeshes(geo, { ...young, choices: { ...young.choices, brows: 'none' } }).some((m) => m.name === 'brows'));
