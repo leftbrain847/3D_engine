@@ -527,7 +527,7 @@ export function makeFigure(assets, o = {}) {
     setExpression(w) {
       if (!expr) return; const arr = Array.isArray(w) ? w : EXPRESSIONS.names.map((n) => w?.[n] || 0);
       for (const m of [meshes.body, ...hairs.map((h) => h.mesh)]) if (m?.morphTargetInfluences) for (let k = 0; k < arr.length; k++) m.morphTargetInfluences[k] = arr[k];
-      const fu = meshes.body?.material?.userData?.faceUniforms; if (fu?.fOpen) fu.fOpen.value = arr[EXPRESSIONS.names.indexOf('open')] || 0;
+      const fu = meshes.body?.material?.userData?.faceUniforms; if (fu?.fOpen) fu.fOpen.value = arr[EXPRESSIONS.names.indexOf('open')] || 0; if (fu?.fSmile) fu.fSmile.value = arr[EXPRESSIONS.names.indexOf('smile')] || 0;
     },
     /**
      * Move the loose cloth over dt seconds (after the pose is set and the root's matrices updated); near level only.
