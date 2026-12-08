@@ -57,7 +57,7 @@ test('the shader draws the lips from the same outline, with their relief, colour
   for (const s of ['float fLipU(float X, float bk)', 'float fLipMask(', 'vec3 fLipCol(', 'vec4 fLipRelief(', 'fLipRelief(X, dyl, fLipBk)', 'fHairH += lr.x', 'fLipK * (1.0 - fSag)); // young lips']) assert.ok(f.includes(s), s);
   for (const x of [L.bow.x, L.philtrum.top[1], L.sulcus.gap, L.corners.r * L.corners.r]) assert.ok(f.includes(x.toFixed(5)) || f.includes(x.toExponential(3)), `${x} in the shader`);
   assert.ok(Math.abs(U.fLipBk.value - (1 + L.bow.k * 0.5)) < 1e-9, 'the bow follows the slider');
-  assert.match(m.customProgramCacheKey(), /face-32/);
+  assert.match(m.customProgramCacheKey(), /face-33/);
 });
 
 test('expression lines are shallow on young faces and full by old age', () => {

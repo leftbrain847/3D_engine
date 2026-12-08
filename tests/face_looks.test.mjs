@@ -87,11 +87,12 @@ test('aged lips: colour toward the skin, thinner, furrows and lines above the li
   const LA = FACE_RENDER.lipsAged;
   assert.ok(LA.colour.toward > 0 && LA.upper > 0 && LA.upper < 1 && LA.lower < LA.upper, 'the upper lip thins most');
   assert.ok(LA.perioral[0] > LA.furrows[0], 'lines above the lip are wider apart than the lips\' own furrows');
+  assert.ok(LA.perioral[1] <= 0.0003 && LA.perioralLower > 0 && LA.perioralLower < 1, 'perioral lines are fine, and fainter below the lower lip');
   assert.ok(LA.seam[1] >= LA.seam[0], 'an old face\'s lip line is darker');
   const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 70, choices: {}, values: {}, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
   m.onBeforeCompile(sh, null); const f = sh.fragmentShader;
-  for (const s of ['float fLipsA(vec3 q)', 'float fVLine(', 'fSag > 0.0 ? fLipsA(q) : lp', '* fSag) * lipTex', 'fLipK * fSag)', 'hk *= 1.0 - fSeamK']) assert.ok(f.includes(s), s);
+  for (const s of ['float fLipsA(vec3 q)', 'float fVLine(', 'fSag > 0.0 ? fLipsA(q) : lp', '* fSag) * lipTex', 'fLipK * fSag)', 'hk *= 1.0 - fSeamK', 'and down from the lower lip']) assert.ok(f.includes(s), s);
   // the lips' new layers are all scaled by fSag: a young face's lips keep their colour and shape
   assert.ok(f.includes('c = mix(c, lc, la)') && f.includes('min(1.0, ' + LA.colour.toward.toFixed(3) + ' * fSag)'));
 });

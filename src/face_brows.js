@@ -5,12 +5,22 @@ import { FACE_RENDER } from './face_config.js';
 import { hairTone, smooth, vnoise, rng } from './face_shared.js';
 
 /**
+ * The brow's line at rest (m, over FACE_RENDER.at.brow + shift) at t along it (0 head .. 1 the tail's end): the rest rise
+ * from the head to the apex, the arch, and the tail's droop past the apex (FACE_RENDER.brow.shape). The skin shader
+ * draws the same line (face_skin.js).
+ */
+export function browLine(t, arch = 0, S = FACE_RENDER.brow.shape) {
+  const tc = Math.min(1, Math.max(0, t)), past = Math.max(0, (t - S.apex) / (1 - S.apex));
+  return S.rise * Math.sin(Math.min(1, tc / S.apex) * Math.PI / 2) + S.arch * arch * Math.sin(tc * 2.6) - S.droop * past * past;
+}
+
+/**
  * The brow band at a rest point (the skin shader draws the same band, FACE_RENDER.brow.shape): m cover 0..1, t along
  * (0 head .. 1 the tail's end), u across (-1 the lower edge .. 1 the upper, at the band's half height h, m), y its line.
  */
 export function browBand(x, y, z, v = {}, sag = 0) {
   const B = FACE_RENDER.brow, S = B.shape, bt = (Math.abs(x) - S.x0) / (S.len * (v.brow_length ?? 1)), btc = Math.min(1, Math.max(0, bt));
-  const by = FACE_RENDER.at.brow + B.shift - S.lowerAged * sag + S.arch * (v.brow_arch || 0) * Math.sin(btc * 2.6) - S.droop * bt * bt;
+  const by = FACE_RENDER.at.brow + B.shift - S.lowerAged * sag + browLine(bt, v.brow_arch || 0, S);
   const h = B.height * Math.pow(Math.max(0.05, v.brow_thick ?? 1), S.thickPow) * (1.15 - 0.75 * btc);
   const m = z < 0.12 ? 0 : (1 - smooth(h * S.soft[0], h * S.soft[1], Math.abs(y - by))) * smooth(-0.1, 0.12, bt) * (1 - smooth(0.7, 1, bt));
   return { m, t: btc, u: (y - by) / h, h, y: by };
