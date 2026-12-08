@@ -63,6 +63,8 @@ export const LAB = {
   dressed: { none: 'casual', jersey: 'casual', helmet: 'casual' },
   /** Heads fitted to published face norms by tools/head_fit.mjs (designs/heads/<id>.json), offered under Looks. */
   // loading a head always lands on the face framing (from a drag or another framing alike)
+  /** The early measured heads (designs/heads): no longer offered in the lab's Looks sheet (the ten looks replace them), kept as
+   * fixtures for the fitter and measurement tests. `view` is the close-up framing the looks open in. */
   heads: { dir: '../designs/heads/', view: { cam: 'face', mm: 0, orbit: 20, tilt: 0, zoom: 1 }, list: [
     { id: 'naw_m_7', label: 'North American White man', body: 'skill' },
     { id: 'aa_m_23', label: 'African American man', body: 'big' },
