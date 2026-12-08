@@ -73,6 +73,34 @@ test('the whole-body macros leave the fingers whole (morph_denoise.js): no finge
   }
 });
 
+test('a woman\'s hand is smaller and whole (morph_denoise.js rideBones): no knuckle skin bunched, its edges scaled evenly', async () => {
+  // the bug this guards: finger skin moved by its bones' joint moves alone put the whole hand's shortening into the band
+  // where the finger base hands over to the fingers, edges there at 0.15x: a jagged ridge across every woman's knuckles
+  const A = await assets(), base = A.meshes.body.geometry.attributes.position;
+  const F = makeFigure(A, { spec: { values: { gender: 1 } } }), g = F.meshes.body.geometry, G = g.attributes.position, I = g.index.array, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+  const hand = new Set(F.skeleton.bones.map((b, i) => [b.name, i]).filter(([n]) => /^(Left|Right)(FingerBase|HandFinger1)$|^[LR]Thumb$/.test(n)).map(([, i]) => i)), r = [];
+  for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = I[t + e], b = I[t + (e + 1) % 3]; if (!hand.has(si.getX(a)) || sw.getX(a) < 0.5 || !hand.has(si.getX(b))) continue;
+    const l0 = Math.hypot(base.getX(a) - base.getX(b), base.getY(a) - base.getY(b), base.getZ(a) - base.getZ(b)); if (l0 < 1e-5) continue;
+    r.push(Math.hypot(G.getX(a) - G.getX(b), G.getY(a) - G.getY(b), G.getZ(a) - G.getZ(b)) / l0);
+  }
+  r.sort((x, y) => x - y); const q = (p) => r[Math.floor(p * (r.length - 1))];
+  assert.ok(r.length > 2000, `${r.length} hand edges`);
+  assert.ok(q(0.5) < 0.95 && q(0.5) > 0.6, `the hand is smaller: median edge ${q(0.5).toFixed(2)}x`);
+  assert.ok(q(0.005) > 0.45, `no knuckle skin bunched: 0.5th percentile ${q(0.005).toFixed(2)}x`);
+  assert.ok(q(0.995) / q(0.5) < 1.8, `none stretched: 99.5th percentile ${(q(0.995) / q(0.5)).toFixed(2)}x the median`);
+  F.dispose(); A.cache.clear();
+});
+
+test('rideBones fits each finger bone\'s skin one affine map: an evenly scaled target comes back exact', async () => {
+  const { fitBoneMaps } = await import('../src/morph_denoise.js');
+  const P = new THREE.BufferAttribute(new Float32Array(Array.from({ length: 60 }, (_, i) => [Math.sin(i), Math.cos(i * 1.3), i * 0.01]).flat()), 3);
+  const moves = new Map(); for (let i = 0; i < 20; i++) moves.set(i, [P.getX(i) * -0.2 + 0.01, P.getY(i) * -0.2, P.getZ(i) * -0.2 + 0.003 * ((i % 2) - 0.5)]); // 0.8x, a shift, ±1.5 mm of noise
+  const M = fitBoneMaps(P, moves, new Map([[0, Array.from({ length: 20 }, (_, i) => i)]])).get(0);
+  assert.ok(Math.abs(M[0] - 0.8) < 0.01 && Math.abs(M[4] - 0.8) < 0.01 && Math.abs(M[9] - 0.01) < 0.002, 'scale and shift recovered');
+  assert.ok(M.rms < 0.002, `the noise is left out: rms ${M.rms}`);
+});
+
 test('readMorphSet keeps each target\'s int8 step and the set\'s min_delta (morph_denoise.js reads them); merging keeps the larger cut', async () => {
   const { readMorphSet, mergeMorphSets } = await import('../src/gear.js');
   const json = (min) => ({ targets: ['a'], min_delta: min, joints: {}, meshes: { body: { count: 2, unit: [1, 1, 1], offset: [0, 0, 0], targets: [{ n: 1, idx: 0, d: 4, scale: 0.127 }] } } });

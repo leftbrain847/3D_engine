@@ -455,9 +455,10 @@ export const FACE_RENDER = {
    * thumb (`thumb` bones; it bulges into the palm); a thumb's nail faces away from the other finger tips, turned
    * `thumbBack` of the way to the hand's back; then each settles on its tip's flattest patch (`settle`: mean-shift
    * steps and sharpness over the tip's normals). `back`: how squarely the skin must face the back to be nail; the
-   * cuticle's softness; polish roughness.
+   * cuticle's softness; polish roughness. `apart`: once a tip is found, finger skin this far (m, over the skin) from it
+   * can't be another tip (a curled finger's pad lies ~3 cm from its tip, and once took a second nail from the next finger).
    */
-  nails: { bones: '(HandFinger|Thumb)', hand: '(Hand|FingerBase)$', thumb: 'Thumb', len: 0.0145, thumbLen: 0.016, thumbBack: 0.3, settle: [8, 10, 0.3], tipsPerHand: 5, back: 0.3, soft: 0.12, polishRough: 0.16 },
+  nails: { apart: 0.05, bones: '(HandFinger|Thumb)', hand: '(Hand|FingerBase)$', thumb: 'Thumb', len: 0.0145, thumbLen: 0.016, thumbBack: 0.3, settle: [8, 10, 0.3], tipsPerHand: 5, back: 0.3, soft: 0.12, polishRough: 0.16 },
   /**
    * Shaping the shell and card hair styles: volume adds to the shell's thickness (never below `minShare` of the style's
    * own), lift raises the crown (from `crown` y, m), wave ripples the strands (amplitude × the hair's length, `length`

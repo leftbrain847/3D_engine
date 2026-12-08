@@ -127,6 +127,15 @@ test('nails are found on the real body: five tips a hand, nail skin on the back 
   }
   // the head and the body are never nail
   for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.2) assert.equal(f[2 * i], 9);
+  // five fingers, a nail each: two tips on one (curled) finger lie a few cm apart over its skin, while different fingers'
+  // tips are joined only through the webs (FACE_RENDER.nails.apart keeps a finger's far end to one tip)
+  const g = body.geometry, I = g.index.array, key = (i) => `${Math.round(P.getX(i) * 1e5)},${Math.round(P.getY(i) * 1e5)},${Math.round(P.getZ(i) * 1e5)}`;
+  const weld = new Map(), id = (i) => { const k = key(i); if (!weld.has(k)) weld.set(k, i); return weld.get(k); }, adj = new Map();
+  for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = id(I[t + e]), b = id(I[t + (e + 1) % 3]); if (a !== b) { (adj.get(a) || adj.set(a, new Set()).get(a)).add(b); (adj.get(b) || adj.set(b, new Set()).get(b)).add(a); } }
+  const near = (p) => { let best = -1, bd = Infinity; for (let i = 0; i < P.count; i++) { const d = Math.hypot(P.getX(i) - p[0], P.getY(i) - p[1], P.getZ(i) - p[2]); if (d < bd) { bd = d; best = id(i); } } return best; };
+  const geo = (s, limit) => { const d = new Map([[s, 0]]), open = new Set([s]); while (open.size) { let u = -1, du = Infinity; for (const x of open) if (d.get(x) < du) { du = d.get(x); u = x; } open.delete(u); if (du > limit) continue; for (const v of adj.get(u) || []) { const nd = du + Math.hypot(P.getX(u) - P.getX(v), P.getY(u) - P.getY(v), P.getZ(u) - P.getZ(v)); if (nd < (d.get(v) ?? Infinity)) { d.set(v, nd); open.add(v); } } } return d; };
+  const at = tips.map(near);
+  for (const [k, a] of at.entries()) { const d = geo(a, 0.06); for (const [j, b] of at.entries()) if (j !== k) assert.ok(!(d.get(b) < 0.06), `tips ${k} and ${j} are on one finger (${(d.get(b) * 1000).toFixed(0)} mm apart over the skin)`); }
 });
 
 test('hair shaping: volume thickens the shell, lift raises the crown, wave ripples the cards, the fringe falls; the defaults change nothing', async () => {
