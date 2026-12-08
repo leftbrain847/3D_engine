@@ -1,47 +1,23 @@
-// Facial expressions as morph targets: the head has no face bones, so each expression is a displacement field over the
-// head's rest shape (src/face_render.js's rest space: `frest`, metres, +z forward, x mirrored), turned into a three.js
-// morph target on the shaped body (relative: deltas). The skin's detail rides `frest`, so pores and hair stay put on the
-// skin as it moves. The jaw opens by turning everything under the lip line about the jaw's hinge; the mouth's lining
-// is darkened in the face shader (face_render.js), so an open mouth reads as a mouth.
+// Facial expressions as morph targets: the head has no face bones, so each FACS action unit (AU) is a displacement
+// field over the head's rest shape (src/face_render.js's rest space: `frest`, metres, +z forward, x mirrored), turned
+// into a three.js morph target on the shaped body (relative: deltas). The skin's fields come from the mimetic muscles
+// (src/face_muscles.js: each AU pulls the skin toward its muscles' origins, held by the retaining ligaments, bunching
+// into folds); the jaw (AU26) opens by turning everything under the lip line about the jaw's hinge. Named looks (smile,
+// angry, surprised, talking...) are AU mixes. The skin's detail rides `frest`, so pores and hair stay put on the skin as
+// it moves; the mouth's lining is darkened in the face shader (face_render.js), so an open mouth reads as a mouth.
 //
-//   const m = expressionMorphs(geo);               // { position: [attr x4], normal: [attr x4] } in EXPRESSIONS.names order
-//   mesh.morphTargetInfluences = [smile, angry, surprise, open];
+//   const m = expressionMorphs(geo);               // { position: [attr], normal: [attr] } in EXPRESSIONS.names (AU) order
+//   mesh.morphTargetInfluences = expressionWeights('smile');
 import * as THREE from 'three';
+import { FACE_MUSCLES, muscleFrame, auDisplacement, auWeights, talkWeights } from './face_muscles.js';
 
 export const EXPRESSIONS = {
-  names: ['smile', 'angry', 'surprise', 'open'],
-  /**
-   * Each expression: blobs { c: centre [x (mirrored), y, z], r: radius [x, y, z] (an ellipsoid), d: move [x (outward), y, z] (m) }.
-   * A blob's weight falls smoothly from its centre to its edge.
-   */
-  shapes: {
-    smile: [
-      { c: [0.024, 1.6715, 0.150], r: [0.018, 0.016, 0.022], d: [0.0040, 0.0055, -0.0040] },  // the mouth's corners: up, out, back
-      { c: [0.006, 1.6728, 0.163], r: [0.024, 0.0055, 0.014], d: [0, 0.0028, -0.0006] },   // the upper lip lifts off the teeth
-      { c: [0.006, 1.6686, 0.163], r: [0.022, 0.005, 0.014], d: [0, -0.0010, -0.0004] },   // the lower lip drops a little
-      { c: [0.036, 1.700, 0.135], r: [0.024, 0.022, 0.027], d: [0.0010, 0.0040, 0.0024] },    // the cheeks rise and fill
-      { c: [0.031, 1.737, 0.146], r: [0.013, 0.007, 0.012], d: [0, 0.0018, 0.0005] },       // the lower lids push up (the eyes smile)
-      { c: [0.050, 1.747, 0.120], r: [0.010, 0.010, 0.015], d: [0, 0.0006, 0] },            // crow's feet bunch
-    ],
-    angry: [
-      { c: [0.012, 1.764, 0.150], r: [0.016, 0.012, 0.022], d: [-0.0030, -0.0050, 0.0016] }, // the inner brows: down and together
-      { c: [0.045, 1.766, 0.130], r: [0.012, 0.010, 0.02], d: [0, 0.0008, 0] },             // the outer brows hold up
-      { c: [0.031, 1.751, 0.147], r: [0.011, 0.005, 0.012], d: [0, -0.0010, 0.0003] },      // the upper lids narrow
-      { c: [0.031, 1.738, 0.146], r: [0.011, 0.005, 0.012], d: [0, 0.0007, 0] },            // the lower lids tense
-      { c: [0.014, 1.692, 0.150], r: [0.008, 0.008, 0.015], d: [0.0012, 0.0006, 0] },       // the nostrils flare
-      { c: [0.024, 1.6715, 0.150], r: [0.015, 0.013, 0.02], d: [0, -0.0030, 0] },           // the mouth's corners turn down
-      { c: [0.0, 1.6745, 0.166], r: [0.024, 0.005, 0.02], d: [0, -0.0006, -0.0006] },       // the lips press
-      { c: [0.0, 1.6665, 0.165], r: [0.024, 0.005, 0.02], d: [0, 0.0007, -0.0004] },
-      { c: [0.0, 1.640, 0.150], r: [0.02, 0.012, 0.03], d: [0, 0.0012, 0.0008] },           // the chin bunches
-    ],
-    surprise: [
-      { c: [0.030, 1.768, 0.140], r: [0.036, 0.024, 0.04], d: [0, 0.0070, 0.0006] },        // the brows lift (the forehead folds over them)
-      { c: [0.031, 1.752, 0.147], r: [0.013, 0.007, 0.012], d: [0, 0.0024, 0.0007] },       // the upper lids open wide
-      { c: [0.031, 1.737, 0.146], r: [0.011, 0.005, 0.012], d: [0, -0.0005, 0] },           // the lower lids drop a little
-    ],
-  },
-  /** The jaw: hinge [y, z] (m), how far it turns at full `open` (degrees), the lip line (y at the middle, rise to the corners); the slit's triangles: front of z, within x (m); a dark bag behind the mouth's lining (centre, radii, colour). */
-  jaw: { hinge: [1.700, 0.045], degrees: 15, lip: [1.6707, 0.9], corner: 0.026, under: [1.585, 1.615], back: [0.045, 0.075], slit: [0.152, 0.025], bag: { centre: [0, 1.662, 0.118], radius: [0.026, 0.02, 0.03], colour: '#120606' } },
+  /** The morphs, in order: FACS action units (face_muscles.js FACE_MUSCLES.aus). */
+  names: FACE_MUSCLES.aus,
+  /** The jaw: its AU; hinge [y, z] (m), how far it turns at full AU26 (degrees), the lip line (y at the middle, rise to the corners); the slit's triangles: front of z, within x (m); a dark bag behind the mouth's lining (centre, radii, colour). */
+  jaw: { au: 'AU26', hinge: [1.700, 0.045], degrees: 15, lip: [1.6707, 0.9], corner: 0.026, under: [1.585, 1.615], back: [0.045, 0.075], slit: [0.152, 0.025], bag: { centre: [0, 1.662, 0.118], radius: [0.026, 0.02, 0.03], colour: '#120606' } },
+  /** AUs whose pull bares the teeth (the teeth light up with them as with the jaw), and the AU the face shader's smile folds follow. */
+  bare: ['AU10', 'AU12', 'AU16', 'AU20'], smile: 'AU12',
   /**
    * Teeth: an arch per jaw (half width, depth back to the last tooth, front z (rest, m)), teeth per side, the upper
    * set's gum line and edge (y), the lower set's edge and root (y) and how far it sits behind, enamel and gum colours;
@@ -55,17 +31,6 @@ export const EXPRESSIONS = {
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** A field's move (m) at rest point p (x, y, z): the sum of its blobs. */
-function fieldAt(blobs, x, y, z, out) {
-  const s = Math.sign(x) || 1, X = Math.abs(x); out[0] = out[1] = out[2] = 0;
-  for (const b of blobs) {
-    const u = (X - b.c[0]) / b.r[0], v = (y - b.c[1]) / b.r[1], w = (z - b.c[2]) / b.r[2], d = Math.sqrt(u * u + v * v + w * w);
-    if (d >= 1) continue; const k = 1 - sm(0, 1, d);
-    out[0] += b.d[0] * k * s; out[1] += b.d[1] * k; out[2] += b.d[2] * k;
-  }
-  return out;
-}
-
 /** How much of the jaw a rest point moves with (0..1): under the lip line, in front of the ears, above the throat. */
 export function jawWeight(x, y, z, J = EXPRESSIONS.jaw) {
   const X = Math.abs(x), lip = J.lip[0] + J.lip[1] * X * X;           // the lip line, curving up a little to the corners
@@ -76,32 +41,55 @@ export function jawWeight(x, y, z, J = EXPRESSIONS.jaw) {
   return w;
 }
 
-/** Morph targets for a shaped body geometry with `frest` (rest positions): { position, normal } arrays of BufferAttributes. */
-export function expressionMorphs(geo, E = EXPRESSIONS) {
-  const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position, n = P.count, out = { position: [], normal: [] };
-  const t = [0, 0, 0], J = E.jaw, a = THREE.MathUtils.degToRad(J.degrees), ca = Math.cos(a), sa = Math.sin(a);
+/** The jaw's move (its AU at full) on every vertex: (y, z) turned about the hinge, opening downward, × jawWeight. */
+function jawDisplacement(geo, J) {
+  const R = geo.attributes.frest || geo.attributes.position, n = R.count, d = new Float32Array(n * 3);
+  const a = THREE.MathUtils.degToRad(J.degrees), ca = Math.cos(a), sa = Math.sin(a);
+  for (let i = 0; i < n; i++) {
+    const x = R.getX(i), y = R.getY(i), z = R.getZ(i); if (y < 1.55) continue;
+    const w = jawWeight(x, y, z, J); if (w <= 0) continue;
+    const dy = y - J.hinge[0], dz = z - J.hinge[1], ny = dy * ca - dz * sa, nz = dy * sa + dz * ca; // the chin drops and comes back a little
+    d[i * 3 + 1] = (ny - dy) * w; d[i * 3 + 2] = (nz - dz) * w;
+  }
+  return d;
+}
+
+/**
+ * Morph targets for a shaped body geometry with `frest` (rest positions): { position, normal } arrays of
+ * BufferAttributes in E.names order. Normals: the moved shape's area-weighted vertex normals less the rest shape's,
+ * recomputed only over the triangles each morph moves.
+ */
+export function expressionMorphs(geo, E = EXPRESSIONS, M = FACE_MUSCLES) {
+  const P = geo.attributes.position, n = P.count, out = { position: [], normal: [] }, F = muscleFrame(geo, M);
+  const I = geo.index ? geo.index.array : null, p = P.array, nf = I ? I.length : n;
+  const addCross = (a, b, c, d, o, k) => { // the face's (unnormalised) normal, × k, onto its three vertices
+    const ax = p[a * 3] + (d ? d[a * 3] : 0), ay = p[a * 3 + 1] + (d ? d[a * 3 + 1] : 0), az = p[a * 3 + 2] + (d ? d[a * 3 + 2] : 0);
+    const e1x = p[b * 3] + (d ? d[b * 3] : 0) - ax, e1y = p[b * 3 + 1] + (d ? d[b * 3 + 1] : 0) - ay, e1z = p[b * 3 + 2] + (d ? d[b * 3 + 2] : 0) - az;
+    const e2x = p[c * 3] + (d ? d[c * 3] : 0) - ax, e2y = p[c * 3 + 1] + (d ? d[c * 3 + 1] : 0) - ay, e2z = p[c * 3 + 2] + (d ? d[c * 3 + 2] : 0) - az;
+    const nx = k * (e1y * e2z - e1z * e2y), ny = k * (e1z * e2x - e1x * e2z), nz = k * (e1x * e2y - e1y * e2x);
+    o[a * 3] += nx; o[a * 3 + 1] += ny; o[a * 3 + 2] += nz; o[b * 3] += nx; o[b * 3 + 1] += ny; o[b * 3 + 2] += nz; o[c * 3] += nx; o[c * 3 + 1] += ny; o[c * 3 + 2] += nz;
+  };
+  const S0 = new Float32Array(n * 3), R = geo.attributes.frest || P, head = [];
+  for (let f = 0; f < nf; f += 3) {
+    const a = I ? I[f] : f, b = I ? I[f + 1] : f + 1, c = I ? I[f + 2] : f + 2; addCross(a, b, c, null, S0, 1);
+    if (R.getY(a) > 1.54 || R.getY(b) > 1.54 || R.getY(c) > 1.54) head.push(a, b, c); // only the head's triangles can move
+  }
   for (const name of E.names) {
-    const d = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const x = R.getX(i), y = R.getY(i), z = R.getZ(i);
-      if (y < 1.55) continue;
-      if (name === 'open') {
-        const w = jawWeight(x, y, z, J); if (w <= 0) continue;
-        // turn (y, z) about the hinge, opening downward (the chin drops and comes back a little)
-        const dy = y - J.hinge[0], dz = z - J.hinge[1], ny = dy * ca - dz * sa, nz = dy * sa + dz * ca;
-        d[i * 3 + 1] = (ny - dy) * w; d[i * 3 + 2] = (nz - dz) * w;
-      } else {
-        fieldAt(E.shapes[name], x, y, z, t); d[i * 3] = t[0]; d[i * 3 + 1] = t[1]; d[i * 3 + 2] = t[2];
-      }
-    }
+    const d = name === E.jaw.au ? jawDisplacement(geo, E.jaw) : auDisplacement(F, name, M);
     out.position.push(new THREE.Float32BufferAttribute(d, 3));
-    // normals: the moved shape's, less the rest shape's
-    const g = new THREE.BufferGeometry(), pos = new Float32Array(P.array.length);
-    for (let i = 0; i < n * 3; i++) pos[i] = P.array[i] + d[i];
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); if (geo.index) g.setIndex(geo.index); g.computeVertexNormals();
-    const N0 = geo.attributes.normal, N1 = g.attributes.normal, dn = new Float32Array(n * 3);
-    for (let i = 0; i < n * 3; i += 3) if (d[i] || d[i + 1] || d[i + 2]) { dn[i] = N1.array[i] - N0.array[i]; dn[i + 1] = N1.array[i + 1] - N0.array[i + 1]; dn[i + 2] = N1.array[i + 2] - N0.array[i + 2]; }
-    out.normal.push(new THREE.Float32BufferAttribute(dn, 3)); g.dispose();
+    const S1 = new Float32Array(n * 3), touched = new Uint8Array(n), moved = (v) => d[v * 3] !== 0 || d[v * 3 + 1] !== 0 || d[v * 3 + 2] !== 0;
+    for (let f = 0; f < head.length; f += 3) {
+      const a = head[f], b = head[f + 1], c = head[f + 2];
+      if (!(moved(a) || moved(b) || moved(c))) continue;
+      addCross(a, b, c, d, S1, 1); addCross(a, b, c, null, S1, -1); touched[a] = touched[b] = touched[c] = 1;
+    }
+    const dn = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      if (!touched[i]) continue; const k = i * 3, ax = S0[k], ay = S0[k + 1], az = S0[k + 2], l0 = Math.hypot(ax, ay, az) || 1;
+      const bx = ax + S1[k], by = ay + S1[k + 1], bz = az + S1[k + 2], l1 = Math.hypot(bx, by, bz) || 1;
+      dn[k] = bx / l1 - ax / l0; dn[k + 1] = by / l1 - ay / l0; dn[k + 2] = bz / l1 - az / l0;
+    }
+    out.normal.push(new THREE.Float32BufferAttribute(dn, 3));
   }
   return out;
 }
@@ -123,18 +111,14 @@ export function followMorphs(geo, follow, m) {
   geo.morphTargetsRelative = true;
 }
 
-/** Expression weights for a named look (the lab's demos). talk: a phase (s) for the mouth's movement. */
+/**
+ * Morph weights (EXPRESSIONS.names order) for a named look (face_muscles.js FACE_MUSCLES.mixes: smile, grin, angry,
+ * surprised, sad, disgust, open), 'talking' (t: seconds; the jaw and lips move), or an object of looks and AUs
+ * ({ smile: 0.5, AU4: 1 }).
+ */
 export function expressionWeights(look, t = 0) {
-  const W = { smile: 0, angry: 0, surprise: 0, open: 0 };
-  if (look === 'smile') W.smile = 1;
-  else if (look === 'grin') { W.smile = 1; W.open = 0.25; }
-  else if (look === 'angry') { W.angry = 1; }
-  else if (look === 'surprised') { W.surprise = 1; W.open = 0.55; }
-  else if (look === 'talking') { // syllables: the jaw opens and closes 4-5 times a second, unevenly
-    const s = Math.max(0, Math.sin(t * 9.1) * 0.6 + Math.sin(t * 14.3 + 1.1) * 0.35 + 0.15);
-    W.open = Math.min(0.55, s * 0.6); W.smile = 0.15 + 0.1 * Math.sin(t * 1.7);
-  }
-  return EXPRESSIONS.names.map((n) => W[n]);
+  const W = look === 'talking' ? talkWeights(t) : look && typeof look === 'object' ? auWeights(look) : auWeights({ [look]: 1 });
+  return EXPRESSIONS.names.map((n) => W[n] || 0);
 }
 
 /**
@@ -251,11 +235,11 @@ export function teethMesh(geo, J = EXPRESSIONS.jaw, T = EXPRESSIONS.teeth) {
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  // morphs in EXPRESSIONS.names order: only `open` moves the lower set (about the jaw's hinge, from its rest place)
+  // morphs in EXPRESSIONS.names order: only the jaw's AU moves the lower set (about the jaw's hinge, from its rest place)
   const a = THREE.MathUtils.degToRad(J.degrees), ca = Math.cos(a), sa = Math.sin(a);
   g.morphAttributes.position = EXPRESSIONS.names.map((name) => {
     const d = new Float32Array(pos.length);
-    if (name === 'open') for (let i = 0; i < lowerV.length; i++) if (lowerV[i]) {
+    if (name === J.au) for (let i = 0; i < lowerV.length; i++) if (lowerV[i]) {
       const dy = pos[i * 3 + 1] - off[1] - J.hinge[0], dz = pos[i * 3 + 2] - off[2] - J.hinge[1];
       d[i * 3 + 1] = dy * ca - dz * sa - dy; d[i * 3 + 2] = dy * sa + dz * ca - dz;
     }

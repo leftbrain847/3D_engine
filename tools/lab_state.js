@@ -18,6 +18,7 @@ export const LAB = {
     body: { label: 'Full body', bone: 'hips', up: 0.0, fill: 2.1, mm: 50 },
     bust: { label: 'Head & shoulders', bone: 'head', up: -0.12, fill: 0.62, mm: 85 },
     face: { label: 'Face', bone: 'head', up: 0.04, fill: 0.3, mm: 85 },
+    mouth: { label: 'Mouth and cheeks', bone: 'head', up: -0.002, fill: 0.15, mm: 100 },
     eye: { label: 'Eye macro', bone: 'head', up: 0.07, side: 0.032, fill: 0.075, mm: 100 },
     skin: { label: 'Cheek macro', bone: 'head', up: 0.0, side: 0.05, fill: 0.06, mm: 100 },
     profile: { label: 'Profile', bone: 'head', up: 0.04, fill: 0.32, mm: 85, yaw: 90 },
@@ -53,8 +54,8 @@ export const LAB = {
     // still-frame accumulation (src/scene_pass.js): this many sub-pixel-jittered frames averaged while paused; restarts on any change
     still: { label: 'Still-frame accumulation (paused)', choices: ['off', '8', '16', '32'], def: '16' },
   },
-  /** Expression demos (src/expressions.js expressionWeights): the near-level face's morphs; talking moves the jaw. */
-  expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking'],
+  /** Expression demos (src/expressions.js expressionWeights; AU mixes in src/face_muscles.js): the near-level face's morphs; talking moves the jaw and lips. */
+  expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking', 'sad', 'disgust'],
   bodies: ['skill', 'back', 'qb', 'big', 'lineman', 'kicker', 'official'],
   /** Seeded faces as a man or a woman (src/faces.js faceSpec's sex; FACES.sexes). */
   sexes: { m: 'male', f: 'female' },

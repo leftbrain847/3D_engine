@@ -26,13 +26,15 @@ export const FACE_SUBDIV = {
       { a: [0.025, 1.672], b: [0.040, 1.612], w: 0.012 },   // the mouth's corner down past the jaw (marionette, jowl)
       { a: [0.016, 1.754], b: [0.056, 1.750], w: 0.008 },   // the upper lid's hood
       { a: [0.016, 1.732], b: [0.050, 1.732], w: 0.008 },   // the bag under the eye
+      { a: [0.022, 1.672], b: [0.040, 1.672], w: 0.009 },   // the mouth's corner (the modiolus: expressions pull it hardest, face_muscles.js)
     ] },
   ],
   /**
    * Left as they are (a pass never splits them, nor does keeping the mesh conforming): where the lips meet, whose
    * triangles bridge the jaw's seam (expressions.js: the slit opens there; split, its stretch would hang in the mouth).
+   * Short of the corners, which expressions move hardest.
    */
-  keep: [{ box: [[0, 0.031], [1.6655, 1.6765], [0.12]] }],
+  keep: [{ box: [[0, 0.024], [1.6665, 1.6755], [0.12]] }],
   /** The curved midpoint's push off the flat edge is capped at this share of the edge's length. */
   curveCap: 0.2,
   /** A budget: the near body may not grow past this many triangles (the passes stop early if it would). */
