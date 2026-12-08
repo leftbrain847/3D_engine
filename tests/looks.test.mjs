@@ -1,0 +1,24 @@
+// The ten stock looks (src/looks.js): five men and five women, all different (faceDistance over 2 for every pair;
+// two seeds of one look are about 2.9 apart), on lab bodies, with their pinned choices.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LOOKS, lookSpec } from '../src/looks.js';
+import { faceDistance } from '../src/faces.js';
+import { LAB } from '../tools/lab_state.js';
+
+test('ten looks: five men, five women, distinct faces, pinned hair and beard, on lab bodies', () => {
+  assert.equal(LOOKS.length, 10);
+  assert.equal(LOOKS.filter((l) => l.sex === 'female').length, 5);
+  assert.equal(new Set(LOOKS.map((l) => l.id)).size, 10);
+  const specs = LOOKS.map((l) => lookSpec(l));
+  specs.forEach((s, i) => {
+    const L = LOOKS[i];
+    assert.ok(LAB.bodies.includes(L.body), `${L.id} body`);
+    assert.equal(s.age, L.age); assert.equal(s.choices.hair, L.choices.hair);
+    if (L.sex === 'female') assert.equal(s.choices.beard, 'clean', `${L.id} no beard`);
+    else assert.equal(s.choices.beard, L.choices.beard);
+  });
+  for (let i = 0; i < specs.length; i++) for (let j = i + 1; j < specs.length; j++) assert.ok(faceDistance(specs[i], specs[j]) > 2, `${LOOKS[i].id} vs ${LOOKS[j].id}`);
+  assert.deepEqual(lookSpec('f_afro_24'), lookSpec('f_afro_24'), 'stable');
+  assert.throws(() => lookSpec('nobody'));
+});

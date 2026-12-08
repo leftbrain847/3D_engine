@@ -20,10 +20,13 @@ export function hairEdgeY(x, z, recede = 0, A = FACE_RENDER.at) {
 /** Beard reach (0..1) at a rest point, for a style: the shader's fBeardParts in JS. */
 export function beardReach(x, y, z, style, A = FACE_RENDER.at) {
   const X = Math.abs(x), a = Math.atan2(X, z - A.centre[2]);
-  const front = smooth(A.earX - 0.01, A.earX - 0.025, X) * (z > -0.01 ? 1 : 0);
-  let top = 1.712 + (1.738 - 1.712) * smooth(0.55, 1.0, a); top += (A.noseBase[1] - top) * (1 - smooth(0.022, 0.04, X));
+  const BL = FACE_RENDER.beardLine, front = smooth(BL.ear[0], BL.ear[1], z); // in front of the ear, to the sideburn
+  let top = 1.712 + (1.738 - 1.712) * smooth(0.55, 1.0, a);
+  top = Math.min(top, BL.inner[1] + (BL.outer[1] - BL.inner[1]) * smooth(BL.inner[0], BL.outer[0], X)); // slopes from the moustache, not up beside the nose
+  top += (A.noseBase[1] - top) * (1 - smooth(0.022, BL.inner[0], X));
+  top += BL.ragged * (Math.sin(x * 900 + y * 370) * Math.sin(z * 610 + x * 230)); // a ragged edge (the shader uses its noise)
   const jawY = 1.638 + (1.676 - 1.638) * smooth(0.3, 1.1, a), under = smooth(jawY - 0.03, jawY - 0.016, y);
-  const cheek = (1 - smooth(top - 0.006, top + 0.004, y)) * front * under;
+  const cheek = (1 - smooth(top - BL.fade, top + 0.004, y)) * front * under;
   const chin = (1 - smooth(0.022, 0.034, X)) * (1 - smooth(1.664, 1.668, y)) * (z > 0.09 ? 1 : 0) * under;
   const lip = (1 - smooth(0.022, 0.036, X)) * smooth(1.681, 1.686, y) * (1 - smooth(A.noseBase[1], A.noseBase[1] + 0.004, y)) * (z > 0.13 ? 1 : 0);
   const jaw = (1 - smooth(jawY + 0.01, jawY + 0.02, y)) * cheek;
