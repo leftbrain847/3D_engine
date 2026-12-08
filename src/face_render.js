@@ -31,7 +31,7 @@ import { faceSkinMaterial } from './face_skin.js';
 import { eyeMaterial } from './face_eyes.js';
 import { hairMeshes } from './face_hair.js';
 export { FACE_RENDER } from './face_config.js';
-export { femininity, hairThin, hairTone, melaninSigma, hairMassColor, melaninFromColor, hairPigment, shiftTone } from './face_shared.js';
+export { femininity, hairThin, hairTone, melaninSigma, hairMassColor, melaninFromColor, hairPigment, hairMixColors, shiftTone } from './face_shared.js';
 export { faceSkinMaterial } from './face_skin.js';
 export { eyeMaterial } from './face_eyes.js';
 export { hairEdgeY, beardReach, shellGeometry, hairFibreGlsl, hairFibreUniforms, hairSigmaGlsl, hairMaterial, cardsGeometry, onShapedHead, tubesGeometry, hairMeshes } from './face_hair.js';

@@ -269,7 +269,11 @@ test('hair pigment: melanin from the hair colour (pbrt mapping), grey a share of
   assert.ok(full.f.includes('exp(17.0 * cPhi - 16.78)') && full.f.includes('exp(-3.65 * cPhi - 3.98)') && full.f.includes('Tf = pow('), 'R, TT, TRT and many-fibre scattering');
   assert.ok(!lite.f.includes('exp(17.0 * cPhi - 16.78)') && !lite.f.includes('Tf = pow(') && lite.f.includes('exp(-3.65 * cPhi - 3.98)'), 'phones: no TRT, no global scattering');
   assert.notEqual(full.m.customProgramCacheKey(), lite.m.customProgramCacheKey());
-  assert.ok(full.f.includes('fWhiteOf(') && full.m.userData.hairUniforms.fWhite.value.x > 0.7, 'white strands mixed per strand');
+  assert.ok(full.f.includes('fWhiteOf(') && compile({ grey: 1 }).m.userData.hairUniforms.fWhite.value.x > 0.7, 'white strands mixed per strand');
+  const salt = compile({ grey: 0.38 }).m.userData.hairUniforms;
+  assert.ok(salt.fWhite.value.x < 0.5, 'grey 0.38: a white strand among dark ones shows less than a white mass (hairMixColors)');
+  const beard = compile({ mode: 'beard', curl: 1 });
+  assert.ok(beard.f.includes('vec3(cos(ca), sin(ca), cos(ca + 2.1))') && beard.m.userData.hairUniforms.fKind.value.x === 1, 'beard hairs coil by hair_curl');
   const assets = await realAssets(), f = face({ hair_grey: 0.5 }, { hair: 'textured', beard: 'clean' }), geo = bakeFace(assets, bodySpec('qb'), f).body;
   const ph = hairMeshes(geo, f, { device: 'phone' }), dt = hairMeshes(geo, f, { device: 'desktop' });
   assert.ok(ph.find((m) => m.name === 'hair').material.customProgramCacheKey().endsWith('lite') && dt.find((m) => m.name === 'hair').material.customProgramCacheKey().endsWith('full'));

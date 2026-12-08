@@ -57,6 +57,25 @@ export function melaninFromColor(c, bn = FACE_RENDER.hairShade.bn, W = FACE_REND
   return { ce: best.ce, cp: best.cp };
 }
 /**
+ * Grey hair's strands in company (FACE_RENDER.hairShade.mix): a dense mass's colour is mostly light that bounced
+ * through many fibres, so a white strand among dark ones shows far less than a white mass does (the dark fibres round
+ * it drink the light it would get back). Each mass colour C is taken back to a fibre's single-scattering albedo w by
+ * the inverse of Hapke's diffusive reflectance r0 = (1 - g) / (1 + g), g = sqrt(1 - w) (Hapke, J. Geophys. Res. 86,
+ * 1981; isotropic scattering in a half-space); the strands' mean albedo w̄ (by share) gives the mixed mass's colour
+ * r0(w̄), and each strand shows w × r0(w̄) / w̄ (per channel): the shares then average to the mixed mass's colour, a
+ * white strand stays brighter than its dark neighbours, and one kind of strand alone keeps its own colour.
+ * parts: [[share, [r, g, b] mass colour (linear)], ...] -> { colors: each strand kind's colour in the mix, mean }.
+ */
+export function hairMixColors(parts, M = FACE_RENDER.hairShade.mix) {
+  const total = parts.reduce((a, [s]) => a + Math.max(0, s), 0) || 1;
+  if (!M.on) return { colors: parts.map(([, c]) => c.slice()), mean: [0, 1, 2].map((i) => parts.reduce((a, [s, c]) => a + Math.max(0, s) * c[i], 0) / total) };
+  const albedo = (C) => { const x = Math.min(M.maxC, Math.max(0, C)), g = (1 - x) / (1 + x); return 1 - g * g; };
+  const r0 = (w) => { const g = Math.sqrt(Math.max(0, 1 - w)); return (1 - g) / (1 + g); };
+  const wb = [0, 1, 2].map((i) => parts.reduce((a, [s, c]) => a + Math.max(0, s) * albedo(c[i]), 0) / total), mean = wb.map(r0);
+  return { colors: parts.map(([, c]) => c.map((x, i) => (wb[i] > 1e-9 ? (albedo(x) * mean[i]) / wb[i] : x))), mean };
+}
+
+/**
  * A face's hair pigment: eumelanin and pheomelanin from its hair colour (pbrt's inverse), the grey share (hair_grey:
  * the share of strands that are white, not a colour blend) and the white strands' own trace pigment
  * (FACE_RENDER.hairShade.white). -> { ce, cp, grey, sigma (pigmented strands), sigmaWhite, color (linear mass colour) }.
