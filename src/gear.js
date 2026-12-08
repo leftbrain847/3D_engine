@@ -50,6 +50,9 @@ export const GEAR = {
   maxBands: 4,
   /** Positions closer than this (m) are welded before a shell is built, so UV seams don't split its normals. */
   weld: 1e-4,
+  /** A shell's pieces smaller than this share of its biggest piece's triangles are dropped (a scrap of cloth the
+   * field left on a bulge, e.g. under a double chin, apart from the garment). */
+  island: 0.02,
   /**
    * Detail levels and budgets for a crowd of dressed figures, per device. lod: distances (m) where a figure drops to the
    * next level; tris: the whole crowd's triangle budget; draws: its draw calls. A football field is 22 players and up
@@ -269,6 +272,7 @@ export function garmentShell(geometry, garment, ctx, o = {}) {
     }
     for (let k = 1; k + 1 < poly.length; k++) tris.push([poly[0], poly[k], poly[k + 1]]);
   }
+  dropIslands(tris, V.length, garment.island ?? GEAR.island);
   const edge = edgeDistance(V.map((v) => v.p), tris, garment.edgeSeed ? (k) => garment.edgeSeed(V[k].p, ctx) : null);
   // attributes
   const n_ = V.length, pos = new Float32Array(n_ * 3), nor = new Float32Array(n_ * 3), si = new Uint16Array(n_ * 4), sw = new Float32Array(n_ * 4);
@@ -323,6 +327,17 @@ export function edgeDistance(points, tris, seed = null) {
   for (const { x, y, n: c } of edges.values()) if (c === 1) for (const v of [x, y]) if (dist[v] && (!seed || seed(v))) { dist[v] = 0; push(0, v); }
   while (heap.length) { const [d, i] = pop(); if (d > dist[i]) continue; for (const [j, w] of nb[i]) if (d + w < dist[j]) { dist[j] = d + w; push(d + w, j); } }
   return dist;
+}
+
+/** Drop the triangles of pieces (connected by shared vertices) smaller than `share` of the biggest, in place. */
+export function dropIslands(tris, n, share) {
+  if (!share || !tris.length) return tris;
+  const par = Int32Array.from({ length: n }, (_, i) => i), f = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+  for (const [a, b, c] of tris) { const r = f(a); par[f(b)] = r; par[f(c)] = r; }
+  const size = new Map(); for (const [a] of tris) { const r = f(a); size.set(r, (size.get(r) || 0) + 1); }
+  const min = Math.max(...size.values()) * share; let w = 0;
+  for (const t of tris) if (size.get(f(t[0])) >= min) tris[w++] = t;
+  tris.length = w; return tris;
 }
 
 /** Average a per-vertex attribute (itemSize `size`) with its neighbours over the triangles, `passes` times, in place. */
