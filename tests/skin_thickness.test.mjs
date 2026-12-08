@@ -33,16 +33,20 @@ test('a ray inward finds the tissue\'s far side: a thin slab is its thickness, a
   assert.ok(half.some((x) => Math.abs(x - 0.002) < 1e-5));
 });
 
-test('the real head: the ears let light through, the cheeks, forehead and lips do not', async () => {
+test('the real head: the ears let light through, the cheeks, forehead, lips and lower lids do not', async () => {
   const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
   const c0 = process.cpuUsage(), t0 = performance.now(); const { body } = bakeFace(assets, { values: {} }, { ...faceSpec(11), age: 70 }); const u0 = process.cpuUsage(c0), ms = Math.min((u0.user + u0.system) / 1000, performance.now() - t0); // CPU time
   assert.ok(ms < 5000, `bake ${ms.toFixed(0)} ms`);
   const R = body.attributes.frest, A = body.attributes.fthin; assert.ok(A, 'bakeFace sets fthin');
-  const q = (fn) => { const v = []; for (let i = 0; i < R.count; i++) if (fn(Math.abs(R.getX(i)), R.getY(i), R.getZ(i))) v.push(A.getX(i)); v.sort((a, b) => a - b); return { n: v.length, p90: v[Math.floor(v.length * 0.9)], max: v[v.length - 1] }; };
+  const q = (fn) => { const v = []; for (let i = 0; i < R.count; i++) if (fn(Math.abs(R.getX(i)), R.getY(i), R.getZ(i))) v.push(A.getX(i)); v.sort((a, b) => a - b); return { n: v.length, p90: v[Math.floor(v.length * 0.9)], p99: v[Math.floor(v.length * 0.99)], max: v[v.length - 1] }; };
   const ear = q((x, y) => x > 0.075 && y > 1.69 && y < 1.8), cheek = q((x, y, z) => Math.hypot(x - 0.042, y - 1.712) < 0.01 && z > 0.1);
   const fore = q((x, y, z) => x < 0.03 && y > 1.78 && y < 1.82 && z > 0.1), lips = q((x, y, z) => x < 0.022 && Math.abs(y - 1.6715) < 0.008 && z > 0.12);
   assert.ok(ear.n > 100 && ear.p90 > 0.5, `ears ${JSON.stringify(ear)}`);
-  assert.ok(cheek.max < 0.02, `cheeks ${cheek.max}`); assert.ok(fore.max < 0.02, `forehead ${fore.max}`); // under 2% (ears: over 50%) assert.ok(lips.max < 0.05, `lips ${lips.max}`);
+  assert.ok(cheek.max < 0.02, `cheeks ${cheek.max}`); assert.ok(fore.max < 0.02, `forehead ${fore.max}`); // under 2% (ears: over 50%)
+  assert.ok(lips.p90 < 0.01 && lips.max < 0.08, `lips ${JSON.stringify(lips)}`); // one vertex at the slit reads about 6%
+  // the lower lids and bags sit on the eyeball and the orbital rim: no light through (at scale 4, p90 was 54%: a pink band)
+  const under = q((x, y, z) => x > 0.016 && x < 0.05 && y > 1.722 && y < 1.738 && z > 0.12);
+  assert.ok(under.n > 20 && under.p90 < 0.02 && under.p99 < 0.06, `under the eyes ${JSON.stringify(under)}`);
   for (let i = 0; i < A.count; i++) assert.ok(A.getX(i) >= 0 && A.getX(i) <= 1);
 });
 
