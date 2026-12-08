@@ -641,7 +641,7 @@ const skinUI = (() => {
   bReset.addEventListener('click', () => { SK = SKIN_DEF(); applySkin(); sync(); });
   bCopy.addEventListener('click', () => {
     const { show: _s, pick: _p, wrap, sheen, cheekRough, ...skin } = SK;
-    const text = `// src/figures.js FIGURES.skin\nskin: ${JSON.stringify(skin)},\n// src/face_render.js FACE_RENDER\nwrap: ${JSON.stringify(wrap)}, sheen: ${sheen}, cheekRough: ${cheekRough},`;
+    const text = `// src/figures.js FIGURES.skin\nskin: ${JSON.stringify(skin)},\n// src/face_config.js FACE_RENDER\nwrap: ${JSON.stringify(wrap)}, sheen: ${sheen}, cheekRough: ${cheekRough},`;
     txt.value = text; txt.hidden = false; navigator.clipboard?.writeText(text).catch(() => {});
   });
   foot.append(bReset, bCopy); P.append(foot, txt);
