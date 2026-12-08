@@ -21,6 +21,9 @@ export const CASUAL = {
     sleeveEase: [0.008, 0.024], // the sleeve's room over the arm, at the shoulder and at the hem (m)
     thick: 0.004,              // cloth off the skin where it lies on it
     smooth: 30,                // smoothing passes (the skin's detail doesn't print through)
+    // ... in front none from [0] under the neck to full from [1], x the neck's height over the shoulder joints; behind, over
+    // `back` (m): smoothing there pulls the cloth in over the shoulder blades
+    neckSmooth: [0.6, 1.2], neckSmoothBack: [0.06, 0.16],
     pin: { hemFree: 0.26, sleeveFree: [0.25, 1] }, // the hem swings over this height (m); the sleeve from/to (fraction to its hem)
     // the hang: from this far under the hull's top (m; about the armpits) down, the cloth falls straight from whatever
     // stands furthest out above it (a chest, bust, belly or the shoulder blades) and spans the hollows between
@@ -192,6 +195,13 @@ export function casualGarments() {
     return { x: x / l, y: y / l, z: z / l };
   };
   const armA = (w) => Math.min(1, 2 * (w(ARM('Left')) + w(ARM('Right'))));
+  // smoothing eases off toward the collar (it keeps the neckline's shape) over a band scaled by the drop from the neck to
+  // the shoulders (CASUAL.shirt.neckSmooth): a fixed band left a short body's shoulders unsmoothed (skin creases through)
+  const neckSmooth = (p, ctx) => {
+    const ny = ctx.j('Neck').y, d = ny - ctx.j('LeftArm').y, N = T.neckSmooth, B = T.neckSmoothBack;
+    const front = sm(ny - N[0] * d, ny - N[1] * d, p.y), back = sm(ny - B[0], ny - B[1], p.y);
+    return back + (front - back) * sm(-0.02, 0.02, p.z - ctx.j('Neck').z);
+  };
   const stood = new WeakMap(); // skin point -> how far the shirt stands off it (offset -> smoothing mask; the same point object)
   const push = (p, n, ctx) => {
     const at = (t) => inside(p.x + n.x * t, p.y + n.y * t, p.z + n.z * t, ctx);
@@ -240,7 +250,7 @@ export function casualGarments() {
     },
     // smoothing hides the skin's detail where the cloth lies on it; where it stands off on the hull it is smooth already
     // (and smoothing would pull it back in under a bust or belly)
-    smooth: { passes: T.smooth, mask: (p, ctx) => sm(ctx.j('Neck').y - 0.06, ctx.j('Neck').y - 0.16, p.y) * (1 - T.standSmooth[2] * sm(T.standSmooth[0], T.standSmooth[1], stood.get(p) ?? 0)) },
+    smooth: { passes: T.smooth, mask: (p, ctx) => neckSmooth(p, ctx) * (1 - T.standSmooth[2] * sm(T.standSmooth[0], T.standSmooth[1], stood.get(p) ?? 0)) },
     // after smoothing: cloth on the curtain that smoothing pulled inside the hull (a crowded navel, under a bust) goes
     // back out onto it, level and away from the torso's middle
     after: (q, p, ctx) => {
