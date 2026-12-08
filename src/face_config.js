@@ -240,10 +240,10 @@ export const FACE_RENDER = {
    */
   lipsAged: {
     colour: { toward: 1.4, tint: [0.87, 0.69, 0.74], desat: 0.3 },
-    upper: 0.35, lower: 0.2, edge: 0.5, flatten: 1.2,
+    upper: 0.55, lower: 0.2, edge: 0.5, flatten: 1.2,
     seam: [0.35, 0.5, 0.85],
     furrows: [0.0011, 0.00016, 0.00006, 0.3],
-    perioral: [0.003, 0.0003, 0.005, 0.9, 0.0001, 0.12], perioralLower: 0.5,
+    perioral: [0.003, 0.0003, 0.005, 0.9, 0.0001, 0.2], perioralLower: 0.5,
     shadow: { under: [0.0125, 0.0045, 0.017, 0.05], corner: [0.0255, -0.0012, 0.0028, 0.22] },
     rough: [0.5, 0.18, 900],
   },
@@ -299,7 +299,30 @@ export const FACE_RENDER = {
      * them at the middle (3.0, 1.9 mm, measured) but its outer thirds are flat (0.4 mm of upper-lip projection 18 mm
      * out) and its upper vermilion slopes back 45° to the line. Sizes and the bells' shapes are guesses, by eye.
      */
-    volume: { upper: 0.0011, upPeak: 0.6, upW: 0.5, lower: 0.0013, loPeak: 0.5, loW: 0.5, inner: 0.3, above: 0.6, below: 0.5, centre: [0.3, 0.012], fade: [0.6, 0.95], facing: [0.15, 0.45], aged: [0.6, 0.35] },
+    /**
+     * The aged lips' shape (face_lips.js ageLips, × the face's sag): the upper lip lengthens by `lengthen` (m) at its
+     * front, full up to `reach`[0] over the line and none by [1] (the nose stays), none by `fade` × the corner's X;
+     * below its front the drop falls to nothing where the lips meet (rest z, so the line stays and the overhang
+     * between the lips steepens: the red rolls in). The corners turn down by `droop`[0] (m) over a gaussian of
+     * `droop`[2] (m) about each corner, `droop`[1] × narrower across X. `curve`: the line's rise to the corners (× X²,
+     * as EXPRESSIONS.jaw.lip); `seam`: rest dy under which the upper lip counts as meeting the lower; `minZ`: rest z of
+     * the face (not the mouth's lining); `bin`: the strips (m). With age the upper lip lengthens (subnasale to stomion)
+     * and its vermilion shows less (Iblher et al. 2008, JPRAS 61:1170, photogrammetry and MRI); the orbicularis thins
+     * (Penna et al. 2009, PRS 124:624, histology). Both recalled, not opened here; the sizes are guesses by eye.
+     * `retrude`: both lips sit back by `depth` (m) at the line, a bell of `up` / `down` (m) over and under it, less from
+     * `fade`[0] × the corner's X to none by [1] (a guess: the thinned lips project less; by eye, the fitted heads' lips
+     * stood out pursed at 61).
+     * `drape`: closed lips press on each other (thinner, they meet over their faces, not in a V open at the front):
+     * the upper lip's underside within `reach` (rest m) over the line, full to `full` × it, comes down onto the lower
+     * lip's top (`gap` m over it; shaped z from `z`[0] to [1] in `bins`), or `over` m under its front edge's height where
+     * it stands ahead of the lower lip, by at most `most` (m), × min(1, `k` × sag), smoothed `smooth` passes over the skin; none by `fade` × the corner's X. A
+     * guess, by eye: the fitted heads' closed lips met only at the slit, a V ~3 mm open at the front.
+     */
+    aged: { lengthen: 0.0024, reach: [0.006, 0.016], fade: [0.6, 1.0], droop: [0.0008, 1.0, 0.005], curve: 0.9, seam: 0.0008, minZ: 0.14, bin: 0.001,
+      far: false, // a far, low-detail bake (bakeFace o.detail false) keeps the base lips: their few pixels show none of it
+      retrude: { depth: 0.003, up: 0.009, down: 0.011, fade: [0.55, 1.1] },
+      drape: { k: 2.5, reach: 0.0045, full: 0.4, gap: 0.0001, over: 0.001, most: 0.004, z: [0.14, 0.18], bins: 80, fade: [0.75, 1.0], smooth: 12 } },
+    volume: { upper: 0.0011, upPeak: 0.6, upW: 0.5, lower: 0.0013, loPeak: 0.5, loW: 0.5, inner: 0.3, above: 0.6, below: 0.5, centre: [0.3, 0.012], fade: [0.6, 0.95], facing: [0.15, 0.45], aged: [0.9, 0.5] },
   },
   /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
   mouth: [0.1608, 0.1595, 0.035, 0.007, 0.006, 1.6707],

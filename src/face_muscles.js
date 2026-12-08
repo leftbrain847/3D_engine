@@ -309,7 +309,7 @@ export function muscleFrame(geo, M = FACE_MUSCLES) {
   const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position, n = R.count, Rg = M.region, ra = R.array, rs = R.itemSize || 3;
   const weld = new Int32Array(n).fill(-1), keyMap = new Map(), canon = [];
   for (let i = 0; i < n; i++) {
-    const x = ra[i * rs], y = ra[i * rs + 1], z = ra[i * rs + 2]; if (y < Rg.minY || z < Rg.minZ) continue;
+    const x = ra[i * rs], y = ra[i * rs + 1], z = ra[i * rs + 2]; if (y < Rg.minY || z < Rg.minZ || y > (Rg.maxY ?? Infinity) || Math.abs(x) > (Rg.maxX ?? Infinity) || Math.abs(x) < (Rg.minX ?? 0)) continue;
     const key = `${Math.round(x * 1e6)},${Math.round(y * 1e6)},${Math.round(z * 1e6)}`;
     let c = keyMap.get(key); if (c === undefined) { c = canon.length; keyMap.set(key, c); canon.push(i); }
     weld[i] = c;

@@ -66,3 +66,21 @@ test('the lids rest open to a normal fissure (8-11 mm): a man\'s narrow head ope
     assert.ok(openLids(body, eyes) < 0.15, 'opened once: little left to open');
   }
 });
+
+test('openLids works on the eye region only (the same move as on the whole face), reuses a shape it has seen, and a far bake skips it', async () => {
+  const assets = await realAssets(), f = { ...faceSpec(101), age: 34 };
+  const whole = { ...EYE_SOCKET, open: { ...EYE_SOCKET.open, region: null, cache: 0 } };
+  const a = bakeFace(assets, f, f, { lids: false }), b = bakeFace(assets, f, f, { lids: false }), c = bakeFace(assets, f, f, { lids: false });
+  const kA = openLids(a.body, a.eyes, whole), kB = openLids(b.body, b.eyes), kC = openLids(c.body, c.eyes);
+  assert.ok(kA > 0.5, `the head's lids open (AU5 ${kA.toFixed(2)})`);
+  const most = (g, h, attr) => { const A = g.attributes[attr].array, B = h.attributes[attr].array; let m = 0; for (let i = 0; i < A.length; i++) m = Math.max(m, Math.abs(A[i] - B[i])); return m; };
+  assert.equal(kB, kA); assert.ok(most(a.body, b.body, 'position') < 1e-7 && most(a.body, b.body, 'normal') < 1e-6, 'the eye region\'s move is the whole face\'s');
+  assert.equal(kC, kB); assert.equal(most(b.body, c.body, 'position'), 0, 'the cached move is the same');
+  // a far, low-detail bake keeps the head's own lids (EYE_SOCKET.open.far); asked, it opens them
+  const far = bakeFace(assets, f, f, { detail: false }), shut = bakeFace(assets, f, f, { detail: false, lids: false });
+  assert.equal(EYE_SOCKET.open.far, false); assert.equal(most(far.body, shut.body, 'position'), 0, 'far: not opened');
+  const asked = bakeFace(assets, f, f, { detail: false, lids: true }); assert.ok(most(asked.body, shut.body, 'position') > 1e-4, 'asked: opened');
+  // lids already at the target are left alone (never opened past it)
+  const wide = { ...EYE_SOCKET, open: { ...EYE_SOCKET.open, fissure: 0.004, cache: 0 } }, d = bakeFace(assets, f, f, { lids: false });
+  assert.equal(openLids(d.body, d.eyes, wide), 0);
+});

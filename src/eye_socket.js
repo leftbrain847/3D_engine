@@ -9,7 +9,7 @@
 // against the skin round the eye (a ray toward +z); the lids' edges are where the visible run of each column ends.
 // Each lid's edge is then a parabola over x (rest space, metres, relative to the eyeball's centre).
 import * as THREE from 'three';
-import { muscleFrame, auDisplacement } from './face_muscles.js';
+import { muscleFrame, auDisplacement, FACE_MUSCLES } from './face_muscles.js';
 
 export const EYE_SOCKET = {
   /** The grid over the eyeball's front: columns across (share of its half width each side), steps down a column. */
@@ -31,29 +31,89 @@ export const EYE_SOCKET = {
    * eye_open slider moves it under 1 mm), so men read sleepy without this; 9 mm puts the iris's top ~2 mm under
    * the lid (MRD1 ~3.7 mm with overLower; 9.5 mm read wide-eyed in the lab). A guess within the norm, by eye.
    */
-  open: { fissure: 0.009, most: 2.6 },
+  open: { fissure: 0.009, most: 2.6,
+    /**
+     * openLids works on the body's part in this box only (rest m: |x| from minX to maxX, y from minY to maxY, z ≥
+     * minZ) with only AU5's muscles: on the whole close-up body (42k vertices) it took ~350-400 ms. AU5 moves skin over
+     * |x| 0.018-0.047, y 1.733-1.760 (measured on f_bun_61), and the rays of eyeFits cross only the skin over each
+     * eyeball's front, so the box keeps ~1 cm round both (the move comes out the same to the bit, tests/eye_socket).
+     * `far`: whether a far, low-detail bake (bakeFace o.detail false) opens them at all (its lids are a few pixels
+     * high). Only lids under `fissure` open, never past it by more than the one linear step's error (f_bun_47: 7.9 →
+     * 9.1 mm, MRD1 2.7 → 3.8 mm, under the ~4-5 mm norm).
+     */
+    region: { minX: 0.008, maxX: 0.058, minY: 1.722, maxY: 1.770, minZ: 0.10 }, far: false,
+    /** Moves kept for this many eye-region shapes (keyed by a hash of the part's and the eyes' positions): the lab rebuilds the figure, face unchanged, on every outfit, hair or detail change. */
+    cache: 8 },
 };
 
 /**
+ * The part of a body inside a rest-space box (rest m: |x| from minX to maxX, y from minY to maxY, z ≥ minZ): the triangles with all
+ * three corners in it, as a small geometry (position, normal and frest copied) and `ix`, each of its vertices' index in
+ * the body. -> { geo, ix }
+ */
+export function bodyPart(body, box) {
+  const R = body.attributes.frest || body.attributes.position, P = body.attributes.position, N = body.attributes.normal, n = R.count, ra = R.array, rs = R.itemSize;
+  const map = new Int32Array(n).fill(-1), ix = [];
+  for (let i = 0; i < n; i++) {
+    const x = ra[i * rs], y = ra[i * rs + 1], z = ra[i * rs + 2];
+    if (y >= box.minY && y <= box.maxY && Math.abs(x) >= (box.minX ?? 0) && Math.abs(x) <= box.maxX && z >= box.minZ) { map[i] = ix.length; ix.push(i); }
+  }
+  const I = body.index.array, tri = [];
+  for (let t = 0; t < I.length; t += 3) { const a = map[I[t]], b = map[I[t + 1]], c = map[I[t + 2]]; if (a >= 0 && b >= 0 && c >= 0) tri.push(a, b, c); }
+  const geo = new THREE.BufferGeometry(), m = ix.length, pick = (A) => { const o = new Float32Array(m * 3); for (let k = 0; k < m; k++) for (let j = 0; j < 3; j++) o[k * 3 + j] = A.array[ix[k] * A.itemSize + j]; return new THREE.BufferAttribute(o, 3); };
+  geo.setAttribute('position', pick(P)); if (N) geo.setAttribute('normal', pick(N)); if (body.attributes.frest) geo.setAttribute('frest', pick(R));
+  geo.setIndex(tri); return { geo, ix: Int32Array.from(ix) };
+}
+
+const LIDS_CACHE = new Map();
+/** FNV-1a over a float array's bits. */
+function hashFloats(a) {
+  const u = new Uint32Array(a.buffer, a.byteOffset, a.length); let h = 0x811c9dc5;
+  for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
+}
+
+/**
  * Open the lids to their resting height (EYE_SOCKET.open): bake that much of AU5 into the shaped body (positions and
- * normals), measured with eyeFits on the eyes as placed. Before aimEyes. -> the AU5 weight baked (0: already open enough).
+ * normals), measured with eyeFits on the eyes as placed. Before aimEyes. Works on the body's part round the eyes
+ * (bodyPart, O.region) and writes the move back; a shape seen before reuses its move (O.cache). -> the AU5 weight baked
+ * (0: already open enough).
  */
 export function openLids(body, eyes, S = EYE_SOCKET) {
   const O = S.open; if (!O) return 0;
   const height = (fits) => { const h = fits.filter((F) => F.up && F.lo).map((F) => F.up[0] - F.lo[0]); return h.length ? h.reduce((a, b) => a + b, 0) / h.length : null; };
-  const h0 = height(eyeFits(body, eyes, S)); if (h0 == null || h0 >= O.fissure) return 0;
-  const P = body.attributes.position, N = body.attributes.normal, P0 = Float32Array.from(P.array);
-  const d = auDisplacement(muscleFrame(body), 'AU5');
-  const put = (k) => { for (let i = 0; i < P0.length; i++) P.array[i] = P0[i] + k * d[i]; P.needsUpdate = true; };
-  put(1); const h1 = height(eyeFits(body, eyes, S)); // the AU's gain in opening, measured (the lids' edges are found by rays)
-  const k = h1 != null && h1 > h0 ? Math.min(O.most, (O.fissure - h0) / (h1 - h0)) : 0;
-  put(k); if (!k) return 0;
-  if (N && body.index) { // normals: the moved shape's, less the old shape's
-    const geoAt = (arr) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); g.setIndex(body.index); g.computeVertexNormals(); return g; };
+  const part = body.index && O.region ? bodyPart(body, O.region) : { geo: body, ix: null }, G = part.geo;
+  const P = G.attributes.position, N = G.attributes.normal, P0 = Float32Array.from(P.array);
+  const key = O.cache ? `${S === EYE_SOCKET ? '' : JSON.stringify(S)}|${P0.length}|${hashFloats(P0)}|${hashFloats(eyes.attributes.position.array)}` : null;
+  let hit = key && LIDS_CACHE.get(key);
+  if (!hit) {
+    const h0 = height(eyeFits(G, eyes, S));
+    if (h0 == null || h0 >= O.fissure) hit = { k: 0, d: null };
+    else {
+      const M = { ...FACE_MUSCLES, region: O.region || FACE_MUSCLES.region, muscles: FACE_MUSCLES.muscles.filter((m) => m.au === 'AU5'), gates: {} }; // AU5's muscles lag across no crease
+      const d = auDisplacement(muscleFrame(G, M), 'AU5', M);
+      for (let i = 0; i < P0.length; i++) P.array[i] = P0[i] + d[i];
+      const h1 = height(eyeFits(G, eyes, S)); // the AU's gain in opening, measured (the lids' edges are found by rays)
+      hit = { k: h1 != null && h1 > h0 ? Math.min(O.most, (O.fissure - h0) / (h1 - h0)) : 0, d };
+    }
+    if (key) { LIDS_CACHE.set(key, hit); while (LIDS_CACHE.size > O.cache) LIDS_CACHE.delete(LIDS_CACHE.keys().next().value); }
+  }
+  const { k, d } = hit;
+  for (let i = 0; i < P0.length; i++) P.array[i] = P0[i] + (k ? k * d[i] : 0); P.needsUpdate = true;
+  if (k && N && G.index) { // normals: the moved shape's, less the old shape's
+    const geoAt = (arr) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); g.setIndex(G.index); g.computeVertexNormals(); return g; };
     const before = geoAt(P0), after = geoAt(Float32Array.from(P.array)), A = after.attributes.normal.array, B = before.attributes.normal.array, a = N.array;
     for (let i = 0; i < a.length; i += 3) { const dx = A[i] - B[i], dy = A[i + 1] - B[i + 1], dz = A[i + 2] - B[i + 2]; if (dx || dy || dz) { a[i] += dx; a[i + 1] += dy; a[i + 2] += dz; const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
-    N.needsUpdate = true; before.dispose(); after.dispose();
+    before.dispose(); after.dispose();
   }
+  if (part.ix) { // the part's move back into the body
+    if (k) {
+      const BP = body.attributes.position, BN = body.attributes.normal;
+      for (let j = 0; j < part.ix.length; j++) { const i = part.ix[j]; BP.setXYZ(i, P.getX(j), P.getY(j), P.getZ(j)); if (BN && N) BN.setXYZ(i, N.getX(j), N.getY(j), N.getZ(j)); }
+      BP.needsUpdate = true; if (BN) BN.needsUpdate = true;
+    }
+    G.dispose();
+  } else if (N) N.needsUpdate = true;
   return k;
 }
 
@@ -86,15 +146,17 @@ export function eyeFits(body, eyes, S = EYE_SOCKET) {
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), o = new THREE.Vector3(), d = new THREE.Vector3(0, 0, 1), hit = new THREE.Vector3();
   const ray = new THREE.Ray(o, d);
   for (const E of balls) {
-    const [cx, cy, cz] = E.c, [rx, ry, rz] = E.r, near = (i) => Math.hypot(B.getX(i) - cx, B.getY(i) - cy, B.getZ(i) - cz) < S.reach;
-    const tris = [];
+    const [cx, cy, cz] = E.c, [rx, ry, rz] = E.r, ba = B.array, bs = B.itemSize, r2 = S.reach * S.reach, isNear = new Uint8Array(B.count);
+    for (let i = 0; i < B.count; i++) { const x = ba[i * bs] - cx, y = ba[i * bs + 1] - cy, z = ba[i * bs + 2] - cz; isNear[i] = x * x + y * y + z * z < r2 ? 1 : 0; }
+    const near = (i) => isNear[i] === 1, tris = [];
     const nt = I ? I.count / 3 : B.count / 3;
-    for (let t = 0; t < nt; t++) { const i0 = I ? I.getX(t * 3) : t * 3, i1 = I ? I.getX(t * 3 + 1) : t * 3 + 1, i2 = I ? I.getX(t * 3 + 2) : t * 3 + 2; if (near(i0) || near(i1) || near(i2)) tris.push(i0, i1, i2); }
+    const ia = I ? I.array : null;
+    for (let t = 0; t < nt; t++) { const i0 = ia ? ia[t * 3] : t * 3, i1 = ia ? ia[t * 3 + 1] : t * 3 + 1, i2 = ia ? ia[t * 3 + 2] : t * 3 + 2; if (near(i0) || near(i1) || near(i2)) tris.push(i0, i1, i2); }
     // the rays all point +z: bin the triangles by their x-y box, so a ray tests only the ones under it
     const cell = S.reach / 16, grid = new Map(), keyOf = (gx, gy) => gx * 65536 + gy;
     for (let k = 0; k < tris.length; k += 3) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (let m = 0; m < 3; m++) { const x = B.getX(tris[k + m]), y = B.getY(tris[k + m]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      for (let m = 0; m < 3; m++) { const x = ba[tris[k + m] * bs], y = ba[tris[k + m] * bs + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy++) {
         const key = keyOf(gx, gy); let l = grid.get(key); if (!l) grid.set(key, (l = [])); l.push(k);
       }
