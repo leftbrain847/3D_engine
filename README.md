@@ -539,8 +539,10 @@ npm test
 node tools/bench_nav.mjs          # ms per crowd step, 50/200/500 agents: all-pairs (v0.1) vs spatial hash
 node tools/bench_vehicles.mjs     # ms per stepVehicles, 10/40 vehicles among 200 buildings: v0.1 vs prepared obstacles
 node tools/football/motions.mjs   # re-bake the football motion set after changing kits/football/motion/ (--check: exit 1 if stale)
+node tools/bench_bake.mjs         # ms per step of the close-up face bake, three looks, cold and warm: before the speed-up vs now
 ```
-`tests/ref/` holds frozen v0.1 copies of nav's step and vehicles.js: the equivalence tests and the benchmarks run against them.
+`tests/ref/` holds frozen v0.1 copies of nav's step and vehicles.js, and in `tests/ref/bake_v0/` the face bake's modules
+from before its speed-up: the equivalence tests and the benchmarks run against them.
 
 ## Preview
 ```

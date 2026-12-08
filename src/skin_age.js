@@ -26,6 +26,7 @@
 // layer's stiffnesses) the value is tuned and marked TUNED.
 import * as THREE from 'three';
 import { applySag, sagAmount, SAG } from './skin_sag.js';
+import { shiftNormals } from './mesh_ops.js';
 
 export const ANATOMY = {
   /** Which age model bakes the face: 'anatomy' (this file) or 'sag' (skin_sag.js, the hand-placed field). */
@@ -262,15 +263,23 @@ function adjacency(m, tris) {
 }
 
 // one pass of neighbour averaging (half its own, half its neighbours' mean weighted by wt) of a field of `dim` values per vertex
-function smoothPass(a, out, dim, rowPtr, col, wt) {
+// (one walk of the neighbours for all `dim` values, each value's sum adding the same terms in the same order; wq: each
+// neighbour slot's weight, wt[col[k]], and ws: each vertex's sum of them, worked out once for all the passes)
+function smoothPass(a, out, dim, rowPtr, col, wq, ws) {
   const m = rowPtr.length - 1;
   for (let w = 0; w < m; w++) {
-    const s0 = rowPtr[w], s1 = rowPtr[w + 1], c = s1 - s0;
-    for (let d = 0; d < dim; d++) { if (!c) { out[dim * w + d] = a[dim * w + d]; continue; } let s = 0, ws = 0; for (let k = s0; k < s1; k++) { const v = col[k], q = wt ? wt[v] : 1; s += q * a[dim * v + d]; ws += q; } out[dim * w + d] = 0.5 * a[dim * w + d] + 0.5 * s / ws; }
+    const s0 = rowPtr[w], s1 = rowPtr[w + 1];
+    if (s1 === s0) { for (let d = 0; d < dim; d++) out[dim * w + d] = a[dim * w + d]; continue; }
+    if (dim === 1) { let s = 0; for (let k = s0; k < s1; k++) s += wq[k] * a[col[k]]; out[w] = 0.5 * a[w] + 0.5 * s / ws[w]; }
+    else if (dim === 2) { let s = 0, t = 0; for (let k = s0; k < s1; k++) { const v = 2 * col[k], q = wq[k]; s += q * a[v]; t += q * a[v + 1]; } out[2 * w] = 0.5 * a[2 * w] + 0.5 * s / ws[w]; out[2 * w + 1] = 0.5 * a[2 * w + 1] + 0.5 * t / ws[w]; }
+    else if (dim === 3) { let s = 0, t = 0, u = 0; for (let k = s0; k < s1; k++) { const v = 3 * col[k], q = wq[k]; s += q * a[v]; t += q * a[v + 1]; u += q * a[v + 2]; } out[3 * w] = 0.5 * a[3 * w] + 0.5 * s / ws[w]; out[3 * w + 1] = 0.5 * a[3 * w + 1] + 0.5 * t / ws[w]; out[3 * w + 2] = 0.5 * a[3 * w + 2] + 0.5 * u / ws[w]; }
+    else for (let d = 0; d < dim; d++) { let s = 0; for (let k = s0; k < s1; k++) s += wq[k] * a[dim * col[k] + d]; out[dim * w + d] = 0.5 * a[dim * w + d] + 0.5 * s / ws[w]; }
   }
 }
 function smooth(arr, dim, passes, rowPtr, col, wt) {
-  let a = arr, b = new Float64Array(arr.length); for (let p = 0; p < passes; p++) { smoothPass(a, b, dim, rowPtr, col, wt); [a, b] = [b, a]; } return a;
+  const m = rowPtr.length - 1, wq = new Float64Array(col.length), ws = new Float64Array(m);
+  for (let w = 0; w < m; w++) { let s = 0; for (let k = rowPtr[w]; k < rowPtr[w + 1]; k++) { const q = wt ? wt[col[k]] : 1; wq[k] = q; s += q; } ws[w] = s; }
+  let a = arr, b = new Float64Array(arr.length); for (let p = 0; p < passes; p++) { smoothPass(a, b, dim, rowPtr, col, wq, ws); [a, b] = [b, a]; } return a;
 }
 
 /** A triangle's area kept after a move: the moved area vector's dot with the rest one, over the rest one's square (<0: turned over). */
@@ -405,17 +414,14 @@ export function applyAging(geo, amount, A = ANATOMY) {
   if (!(amount > 0)) return geo;
   const P = geo.attributes.position, N = geo.attributes.normal, { move, crease, stats } = agingField(geo, amount, A);
   geo.setAttribute('ffold', new THREE.BufferAttribute(crease, 1));
-  const before = new THREE.BufferGeometry(); before.setAttribute('position', P.clone()); before.setIndex(geo.index); before.computeVertexNormals();
-  const p = P.array; for (let k = 0; k < move.length; k++) p[k] += move[k]; P.needsUpdate = true;
+  const p = P.array, old = Float32Array.from(p); for (let k = 0; k < move.length; k++) p[k] += move[k]; P.needsUpdate = true;
   if (N) {
-    const after = new THREE.BufferGeometry(); after.setAttribute('position', P); after.setIndex(geo.index); after.computeVertexNormals();
-    const a = after.attributes.normal.array, b = before.attributes.normal.array, nn = N.array;
-    for (let i = 0; i < nn.length; i += 3) { const dx = a[i] - b[i], dy = a[i + 1] - b[i + 1], dz = a[i + 2] - b[i + 2]; if (dx || dy || dz) { nn[i] += dx; nn[i + 1] += dy; nn[i + 2] += dz; const l = Math.hypot(nn[i], nn[i + 1], nn[i + 2]) || 1; nn[i] /= l; nn[i + 1] /= l; nn[i + 2] /= l; } }
-    N.needsUpdate = true; after.deleteAttribute('position'); after.dispose();
+    shiftNormals(N, old, p, geo.index.array); // the shape's own normals' change (mesh_ops.js)
   }
-  before.dispose(); geo.userData.aging = stats;
+  geo.userData.aging = stats;
   return geo;
 }
+
 
 /**
  * Age a baked face by the chosen model: the anatomy here or skin_sag.js's hand-placed field (ANATOMY.model for the

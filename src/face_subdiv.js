@@ -11,6 +11,7 @@
 //   subdivideFace(geo)                  // geo: the body baked with its face, before the sag; -> geo (in place)
 //   remapIndex(geo, coarseIndex)        // an index over the coarse triangles (gear's uncovered body) -> the fine ones
 import * as THREE from 'three';
+import { weldIds } from './mesh_ops.js';
 
 export const FACE_SUBDIV = {
   /** Off: the face keeps the head mesh's own triangles. */
@@ -90,103 +91,162 @@ export function inPass(pass, x, y, z) {
   return !pass.bands || pass.bands.some((B) => near(X, y, B));
 }
 
-// welded vertices: the same rest position (UV seams split a vertex into copies); each names its group's first copy.
-// Sorted on the rounded coordinates, not keyed by strings (a string per vertex per pass was most of the bake's GC).
-function weldOf(R) {
-  const n = R.count, weld = new Int32Array(n), q = new Int32Array(3 * n), ord = new Uint32Array(n);
-  for (let i = 0; i < n; i++) { q[3 * i] = Math.round(R.getX(i) * 1e6); q[3 * i + 1] = Math.round(R.getY(i) * 1e6); q[3 * i + 2] = Math.round(R.getZ(i) * 1e6); ord[i] = i; }
-  ord.sort((a, b) => q[3 * a] - q[3 * b] || q[3 * a + 1] - q[3 * b + 1] || q[3 * a + 2] - q[3 * b + 2] || a - b);
-  for (let k = 0; k < n;) {
-    let e = k + 1; const a = ord[k];
-    while (e < n && q[3 * ord[e]] === q[3 * a] && q[3 * ord[e] + 1] === q[3 * a + 1] && q[3 * ord[e] + 2] === q[3 * a + 2]) e++;
-    for (let j = k; j < e; j++) weld[ord[j]] = a; k = e;
-  }
-  return weld;
+/**
+ * Regions (inPass's: a box with optional bands, or boxes) flattened into arrays for a test run once per triangle per
+ * pass: -> (x, y, z) => in any of them, the same answer as inPass with the same arithmetic.
+ */
+export function regionTest(regions) {
+  const box = [], band = [];
+  const add = (r) => {
+    if (r.boxes) { for (const b of r.boxes) add(b); return; }
+    const [bx, by, bz] = r.box, b0 = band.length / 5; for (const B of r.bands || []) band.push(B.a[0], B.a[1], B.b[0], B.b[1], B.w);
+    box.push(bx[0], bx[1], by[0], by[1], bz[0], bz[1] ?? Infinity, r.bands ? b0 : -1, band.length / 5);
+  };
+  for (const r of regions) add(r);
+  const Bx = Float64Array.from(box), Bd = Float64Array.from(band), nb = Bx.length / 8;
+  return (x, y, z) => {
+    const X = Math.abs(x);
+    for (let k = 0; k < nb; k++) {
+      const o = 8 * k; if (X < Bx[o] || X > Bx[o + 1] || y < Bx[o + 2] || y > Bx[o + 3] || z < Bx[o + 4] || z > Bx[o + 5]) continue;
+      if (Bx[o + 6] < 0) return true;
+      for (let q = Bx[o + 6]; q < Bx[o + 7]; q++) { // near(X, y, band q)
+        const a0 = Bd[5 * q], a1 = Bd[5 * q + 1], dx = Bd[5 * q + 2] - a0, dy = Bd[5 * q + 3] - a1, t = Math.min(1, Math.max(0, ((X - a0) * dx + (y - a1) * dy) / (dx * dx + dy * dy)));
+        if (Math.hypot(X - a0 - t * dx, y - a1 - t * dy) < Bd[5 * q + 4]) return true;
+      }
+    }
+    return false;
+  };
 }
 
-/** One pass: split the triangles `pick(f)` chooses (and what keeping the mesh conforming needs). -> the new geometry's parts. */
+// welded vertices: the same rest position to a micrometre (UV seams split a vertex into copies); each names its
+// group's first copy (mesh_ops.js: a hash on the rounded coordinates, no strings and no sort)
+const weldOf = (R) => weldIds(R, 1e6);
+
+// a normalized attribute's scale (three.js normalize/denormalize), for the arrays the fast paths handle; 0: not handled
+const UNORM = (A) => (!A.normalized ? 1 : A.array.constructor === Uint8Array ? 255 : A.array.constructor === Uint16Array ? 65535 : 0);
+
+/**
+ * One pass: split the triangles `pick[f]` marks (and what keeping the mesh conforming needs; never those `kept[f]`
+ * marks). -> the new geometry's parts. All on typed arrays: welded edges get ids (grouped by their lower end), the
+ * triangles on each edge are a flat list, and the new vertices' attributes are written straight into their arrays with
+ * the same arithmetic three.js's getters and setters do (normalized values divided out and rounded back).
+ */
 function refine(geo, pick, origin, S, kept) {
-  const P = geo.attributes.position, N = geo.attributes.normal, R = geo.attributes.frest || P, I = geo.index.array, T = I.length / 3, n = P.count;
-  const weld = weldOf(R), ek = (a, b) => { const x = weld[a], y = weld[b]; return x < y ? x * n + y : y * n + x; };
-  const red = new Uint8Array(T), split = new Set();
-  for (let f = 0; f < T; f++) if (pick(f)) { red[f] = 1; split.add(ek(I[3 * f], I[3 * f + 1])); split.add(ek(I[3 * f + 1], I[3 * f + 2])); split.add(ek(I[3 * f + 2], I[3 * f])); }
-  if (!split.size) return null;
-  // closure: a triangle with two split edges is split fully (its third edge too), until none is left
-  const byEdge = new Map(); // welded edge -> triangles on it
-  for (let f = 0; f < T; f++) for (let k = 0; k < 3; k++) { const e = ek(I[3 * f + k], I[3 * f + (k + 1) % 3]); let l = byEdge.get(e); if (!l) byEdge.set(e, l = []); l.push(f); }
-  const count = (f) => (split.has(ek(I[3 * f], I[3 * f + 1])) ? 1 : 0) + (split.has(ek(I[3 * f + 1], I[3 * f + 2])) ? 1 : 0) + (split.has(ek(I[3 * f + 2], I[3 * f])) ? 1 : 0);
-  let todo = new Set(); for (const e of split) for (const f of byEdge.get(e) || []) if (!red[f]) todo.add(f);
-  while (todo.size) {
-    const next = new Set();
-    for (const f of todo) {
-      if (red[f] || kept(f) || count(f) < 2) continue; red[f] = 1;
-      for (let k = 0; k < 3; k++) { const e = ek(I[3 * f + k], I[3 * f + (k + 1) % 3]); if (!split.has(e)) { split.add(e); for (const g of byEdge.get(e)) if (!red[g]) next.add(g); } }
-    }
-    todo = next;
+  const P = geo.attributes.position, N = geo.attributes.normal, R = geo.attributes.frest || P, I = geo.index.array, T = I.length / 3, n = P.count, H = 3 * T;
+  const weld = weldOf(R);
+  // welded edges: half-edge h = 3f + k runs from corner k to k + 1; edge ids by the lower welded end, then the higher
+  const lo = new Int32Array(H), hi = new Int32Array(H), first = new Int32Array(n + 1), byLo = new Int32Array(H), edgeOf = new Int32Array(H);
+  for (let h = 0; h < H; h++) { const f3 = h - (h % 3), x = weld[I[h]], y = weld[I[f3 + ((h - f3 + 1) % 3)]]; lo[h] = x < y ? x : y; hi[h] = x < y ? y : x; first[lo[h] + 1]++; }
+  for (let v = 0; v < n; v++) first[v + 1] += first[v];
+  { const fill = first.slice(0, n); for (let h = 0; h < H; h++) byLo[fill[lo[h]]++] = h; }
+  let E = 0;
+  for (let v = 0; v < n; v++) for (let q = first[v]; q < first[v + 1]; q++) {
+    const h = byLo[q]; let e = -1;
+    for (let r = first[v]; r < q; r++) if (hi[byLo[r]] === hi[h]) { e = edgeOf[byLo[r]]; break; }
+    edgeOf[h] = e < 0 ? E++ : e;
   }
-  // welded normals (the curved midpoint is the same for every copy of an edge)
-  const wn = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { const w = weld[i] * 3; wn[w] += N.getX(i); wn[w + 1] += N.getY(i); wn[w + 2] += N.getZ(i); }
+  // the triangles on each edge (a flat list, by edge)
+  const et0 = new Int32Array(E + 1), etf = new Int32Array(H);
+  for (let h = 0; h < H; h++) et0[edgeOf[h] + 1]++;
+  for (let e = 0; e < E; e++) et0[e + 1] += et0[e];
+  { const fill = et0.slice(0, E); for (let h = 0; h < H; h++) etf[fill[edgeOf[h]]++] = (h / 3) | 0; }
+  const red = new Uint8Array(T), split = new Uint8Array(E); let any = false;
+  for (let f = 0; f < T; f++) if (pick[f]) { red[f] = 1; split[edgeOf[3 * f]] = split[edgeOf[3 * f + 1]] = split[edgeOf[3 * f + 2]] = 1; any = true; }
+  if (!any) return null;
+  // closure: a triangle with two split edges is split fully (its third edge too), until none is left (the least such
+  // set: the same whatever order the triangles are visited in)
+  const todo = [];
+  for (let e = 0; e < E; e++) if (split[e]) for (let q = et0[e]; q < et0[e + 1]; q++) if (!red[etf[q]]) todo.push(etf[q]);
+  while (todo.length) {
+    const f = todo.pop(); if (red[f] || kept[f] || split[edgeOf[3 * f]] + split[edgeOf[3 * f + 1]] + split[edgeOf[3 * f + 2]] < 2) continue; red[f] = 1;
+    for (let k = 0; k < 3; k++) { const e = edgeOf[3 * f + k]; if (!split[e]) { split[e] = 1; for (let q = et0[e]; q < et0[e + 1]; q++) if (!red[etf[q]]) todo.push(etf[q]); } }
+  }
+  // welded normals (the curved midpoint is the same for every copy of an edge); summed in float32, as before
+  const wn = new Float32Array(n * 3), NA = N.isInterleavedBufferAttribute ? null : N.array;
+  for (let i = 0; i < n; i++) { const w = weld[i] * 3; wn[w] += NA ? NA[3 * i] : N.getX(i); wn[w + 1] += NA ? NA[3 * i + 1] : N.getY(i); wn[w + 2] += NA ? NA[3 * i + 2] : N.getZ(i); }
   for (let i = 0; i < n; i++) if (weld[i] === i) { const l = Math.hypot(wn[3 * i], wn[3 * i + 1], wn[3 * i + 2]) || 1; wn[3 * i] /= l; wn[3 * i + 1] /= l; wn[3 * i + 2] /= l; }
-  // new vertices: one per split edge per pair of copies (uv may differ across a seam; the position doesn't)
-  const mids = new Map(), pairs = [];
-  const mid = (a, b) => { const k = a < b ? a * n + b : b * n + a; let m = mids.get(k); if (m === undefined) { m = n + pairs.length / 2; mids.set(k, m); pairs.push(a < b ? a : b, a < b ? b : a); } return m; };
-  const idx = [], org = [];
-  const tri = (a, b, c, o) => { idx.push(a, b, c); org.push(o); };
+  // new vertices: one per split edge per pair of copies (uv may differ across a seam; the position doesn't), numbered
+  // in the order the triangles first ask for them; an edge's first pair kept with it, a seam's others in a map
+  const eA = new Int32Array(E).fill(-1), eB = new Int32Array(E), eM = new Int32Array(E), more = new Map(), pairs = [];
+  const mid = (h, a, b) => {
+    const x = a < b ? a : b, y = a < b ? b : a, e = edgeOf[h];
+    if (eA[e] === x && eB[e] === y) return eM[e];
+    let m;
+    if (eA[e] < 0) { eA[e] = x; eB[e] = y; m = eM[e] = n + pairs.length / 2; } else { const k = x * n + y; m = more.get(k); if (m !== undefined) return m; m = n + pairs.length / 2; more.set(k, m); }
+    pairs.push(x, y); return m;
+  };
+  const idx = new Uint32Array(12 * T), org = new Int32Array(4 * T); let nt = 0;
+  const tri = (a, b, c, o) => { idx[3 * nt] = a; idx[3 * nt + 1] = b; idx[3 * nt + 2] = c; org[nt++] = o; };
   for (let f = 0; f < T; f++) {
-    const v = [I[3 * f], I[3 * f + 1], I[3 * f + 2]], s = [0, 1, 2].map((k) => split.has(ek(v[k], v[(k + 1) % 3]))), c = s.filter(Boolean).length, o = origin[f];
-    if (c === 0) tri(v[0], v[1], v[2], o);
+    const h = 3 * f, v0 = I[h], v1 = I[h + 1], v2 = I[h + 2], s0 = split[edgeOf[h]], s1 = split[edgeOf[h + 1]], s2 = split[edgeOf[h + 2]], c = s0 + s1 + s2, o = origin[f];
+    if (c === 0) tri(v0, v1, v2, o);
     else if (c === 3) {
-      const m0 = mid(v[0], v[1]), m1 = mid(v[1], v[2]), m2 = mid(v[2], v[0]);
-      tri(v[0], m0, m2, o); tri(m0, v[1], m1, o); tri(m2, m1, v[2], o); tri(m0, m1, m2, o);
-    } else if (c === 1) { // one split edge: halved through the opposite corner
-      const k = s.indexOf(true), a = v[k], b = v[(k + 1) % 3], d = v[(k + 2) % 3], m = mid(a, b);
-      tri(a, m, d, o); tri(m, b, d, o);
-    } else { // two (beside a kept triangle): the corner they share cut off, the rest in two
-      const u = s.indexOf(false), a = v[u], b = v[(u + 1) % 3], d = v[(u + 2) % 3], m1 = mid(b, d), m2 = mid(d, a);
-      tri(m1, d, m2, o); tri(a, b, m1, o); tri(a, m1, m2, o);
+      const m0 = mid(h, v0, v1), m1 = mid(h + 1, v1, v2), m2 = mid(h + 2, v2, v0);
+      tri(v0, m0, m2, o); tri(m0, v1, m1, o); tri(m2, m1, v2, o); tri(m0, m1, m2, o);
+    } else {
+      const v = [v0, v1, v2];
+      if (c === 1) { // one split edge: halved through the opposite corner
+        const k = s0 ? 0 : s1 ? 1 : 2, a = v[k], b = v[(k + 1) % 3], d = v[(k + 2) % 3], m = mid(h + k, a, b);
+        tri(a, m, d, o); tri(m, b, d, o);
+      } else { // two (beside a kept triangle): the corner they share cut off, the rest in two
+        const u = !s0 ? 0 : !s1 ? 1 : 2, a = v[u], b = v[(u + 1) % 3], d = v[(u + 2) % 3], m1 = mid(h + (u + 1) % 3, b, d), m2 = mid(h + (u + 2) % 3, d, a);
+        tri(m1, d, m2, o); tri(a, b, m1, o); tri(a, m1, m2, o);
+      }
     }
   }
-  // the new vertices' attributes
+  // the new vertices' attributes: the mean of the edge's ends
   const M = pairs.length / 2, total = n + M, attrs = {};
   for (const [name, A] of Object.entries(geo.attributes)) {
     const sz = A.itemSize, Arr = (A.isInterleavedBufferAttribute ? A.data.array : A.array).constructor, arr = new Arr(total * sz);
     const B = new THREE.BufferAttribute(arr, sz, A.normalized); attrs[name] = B;
     if (A.isInterleavedBufferAttribute) { for (let i = 0; i < n; i++) for (let k = 0; k < sz; k++) arr[i * sz + k] = A.data.array[i * A.data.stride + A.offset + k]; } else arr.set(A.array.subarray(0, n * sz));
     if (name === 'skinIndex' || name === 'skinWeight') continue; // below, together
-    for (let j = 0; j < M; j++) {
-      const a = pairs[2 * j], b = pairs[2 * j + 1], t = n + j;
-      for (let k = 0; k < sz; k++) B.setComponent(t, k, (comp(A, a, k) + comp(A, b, k)) / 2);
-    }
+    if (name === 'position' || name === 'frest') continue; // below, on the curved surface
+    const D = A.isInterleavedBufferAttribute ? 0 : UNORM(A), src = A.array;
+    if (D === 1) for (let j = 0; j < M; j++) { const a = pairs[2 * j] * sz, b = pairs[2 * j + 1] * sz, t = (n + j) * sz; for (let k = 0; k < sz; k++) arr[t + k] = (src[a + k] + src[b + k]) / 2; }
+    else if (D) for (let j = 0; j < M; j++) { const a = pairs[2 * j] * sz, b = pairs[2 * j + 1] * sz, t = (n + j) * sz; for (let k = 0; k < sz; k++) arr[t + k] = Math.round(((src[a + k] / D + src[b + k] / D) / 2) * D); }
+    else for (let j = 0; j < M; j++) { const a = pairs[2 * j], b = pairs[2 * j + 1], t = n + j; for (let k = 0; k < sz; k++) B.setComponent(t, k, (comp(A, a, k) + comp(A, b, k)) / 2); }
   }
   // positions (baked and rest) on the curved surface: the PN triangle's edge midpoint, from the welded normals
   for (const name of ['position', 'frest']) {
     const A = geo.attributes[name], B = attrs[name]; if (!A) continue;
+    const src = A.isInterleavedBufferAttribute ? Float64Array.from({ length: 3 * n }, (_, q) => comp(A, (q / 3) | 0, q % 3)) : A.array, dst = B.array;
     for (let j = 0; j < M; j++) {
-      const a = weld[pairs[2 * j]], b = weld[pairs[2 * j + 1]], t = n + j;
-      const ex = A.getX(b) - A.getX(a), ey = A.getY(b) - A.getY(a), ez = A.getZ(b) - A.getZ(a), L = Math.hypot(ex, ey, ez);
+      const a = weld[pairs[2 * j]], b = weld[pairs[2 * j + 1]], t = 3 * (n + j), ax = src[3 * a], ay = src[3 * a + 1], az = src[3 * a + 2], bx = src[3 * b], by = src[3 * b + 1], bz = src[3 * b + 2];
+      const ex = bx - ax, ey = by - ay, ez = bz - az, L = Math.hypot(ex, ey, ez);
       const wa = ex * wn[3 * a] + ey * wn[3 * a + 1] + ez * wn[3 * a + 2], wb = -(ex * wn[3 * b] + ey * wn[3 * b + 1] + ez * wn[3 * b + 2]);
       let ox = -(wa * wn[3 * a] + wb * wn[3 * b]) / 8, oy = -(wa * wn[3 * a + 1] + wb * wn[3 * b + 1]) / 8, oz = -(wa * wn[3 * a + 2] + wb * wn[3 * b + 2]) / 8;
       const ol = Math.hypot(ox, oy, oz), cap = S.curveCap * L; if (ol > cap) { ox *= cap / ol; oy *= cap / ol; oz *= cap / ol; }
-      B.setXYZ(t, (A.getX(a) + A.getX(b)) / 2 + ox, (A.getY(a) + A.getY(b)) / 2 + oy, (A.getZ(a) + A.getZ(b)) / 2 + oz);
+      dst[t] = (ax + bx) / 2 + ox; dst[t + 1] = (ay + by) / 2 + oy; dst[t + 2] = (az + bz) / 2 + oz;
     }
   }
-  if (attrs.normal) for (let j = n; j < total; j++) { const B = attrs.normal, l = Math.hypot(B.getX(j), B.getY(j), B.getZ(j)) || 1; B.setXYZ(j, B.getX(j) / l, B.getY(j) / l, B.getZ(j) / l); }
-  // skin: both ends' bones merged, the strongest four kept, weights summing to one
+  if (attrs.normal) { const Q = attrs.normal.array; for (let t = 3 * n; t < 3 * total; t += 3) { const l = Math.hypot(Q[t], Q[t + 1], Q[t + 2]) || 1; Q[t] /= l; Q[t + 1] /= l; Q[t + 2] /= l; } }
+  // skin: both ends' bones merged, the strongest four kept (ties in the order met), weights summing to one
   const SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight;
   if (SI && SW) {
-    const BI = attrs.skinIndex, BW = attrs.skinWeight, acc = new Map();
+    const BI = attrs.skinIndex, BW = attrs.skinWeight, fast = !SI.isInterleavedBufferAttribute && !SW.isInterleavedBufferAttribute && UNORM(SI) === 1 && UNORM(SW) > 1;
+    const bone = new Float64Array(8), wt = new Float64Array(8), DW = fast ? UNORM(SW) : 0, si = SI.array, sw = SW.array, bi = BI.array, bw = BW.array;
     for (let j = 0; j < M; j++) {
-      acc.clear();
-      for (const v of [pairs[2 * j], pairs[2 * j + 1]]) for (let k = 0; k < 4; k++) { const w = comp(SW, v, k); if (w > 0) { const b = comp(SI, v, k); acc.set(b, (acc.get(b) || 0) + w / 2); } }
-      const top = [...acc].sort((p, q) => q[1] - p[1]).slice(0, 4), sum = top.reduce((s, p) => s + p[1], 0) || 1;
-      for (let k = 0; k < 4; k++) { BI.setComponent(n + j, k, top[k] ? top[k][0] : 0); BW.setComponent(n + j, k, top[k] ? top[k][1] / sum : 0); }
+      let m = 0;
+      for (let e = 0; e < 2; e++) {
+        const v = pairs[2 * j + e];
+        for (let k = 0; k < 4; k++) {
+          const w = fast ? sw[4 * v + k] / DW : comp(SW, v, k); if (!(w > 0)) continue;
+          const b = fast ? si[4 * v + k] : comp(SI, v, k); let q = 0; while (q < m && bone[q] !== b) q++;
+          if (q === m) { bone[m] = b; wt[m++] = 0 + w / 2; } else wt[q] += w / 2;
+        }
+      }
+      // a stable sort, heaviest first (insertion: equal weights keep their order)
+      for (let p = 1; p < m; p++) { const b = bone[p], w = wt[p]; let q = p - 1; while (q >= 0 && wt[q] - w < 0) { bone[q + 1] = bone[q]; wt[q + 1] = wt[q]; q--; } bone[q + 1] = b; wt[q + 1] = w; }
+      const top = Math.min(4, m); let sum = 0; for (let k = 0; k < top; k++) sum += wt[k]; sum = sum || 1;
+      if (fast) for (let k = 0; k < 4; k++) { bi[4 * (n + j) + k] = k < top ? bone[k] : 0; bw[4 * (n + j) + k] = Math.round((k < top ? wt[k] / sum : 0) * DW); }
+      else for (let k = 0; k < 4; k++) { BI.setComponent(n + j, k, k < top ? bone[k] : 0); BW.setComponent(n + j, k, k < top ? wt[k] / sum : 0); }
       if (BW.normalized) { // quantised weights: make them sum to exactly one, the rounding on the largest
-        const arr = BW.array, o = (n + j) * 4, max = arr.constructor === Uint8Array ? 255 : 65535; let s = 0; for (let k = 0; k < 4; k++) s += arr[o + k]; arr[o] += max - s;
+        const o = (n + j) * 4, max = bw.constructor === Uint8Array ? 255 : 65535; let s = 0; for (let k = 0; k < 4; k++) s += bw[o + k]; bw[o] += max - s;
       }
     }
   }
-  return { attrs, index: idx, origin: Int32Array.from(org) };
+  return { attrs, index: idx.subarray(0, 3 * nt), origin: org.slice(0, nt) };
 }
 
 /**
@@ -196,8 +256,8 @@ function refine(geo, pick, origin, S, kept) {
 export function relaxRegion(geo, region, n, R = FACE_SUBDIV.relax) {
   const P = geo.attributes.position, F = geo.attributes.frest || P, N = geo.attributes.normal, I = geo.index.array, nv = P.count;
   if (!(n > 0)) return 0;
-  const weld = weldOf(P), inR = new Uint8Array(nv);
-  for (let i = 0; i < nv; i++) if (inPass(region, F.getX(i), F.getY(i), F.getZ(i))) inR[weld[i]] = 1;
+  const weld = weldOf(P), inR = new Uint8Array(nv), inRegion = regionTest([region]);
+  for (let i = 0; i < nv; i++) if (inRegion(F.getX(i), F.getY(i), F.getZ(i))) inR[weld[i]] = 1;
   // welded neighbours; a welded vertex any of whose copies sits outside, or with a neighbour outside, is the border
   const nb = new Map(), free = new Uint8Array(nv);
   for (let i = 0; i < nv; i++) if (weld[i] === i && inR[i]) free[i] = 1;
@@ -241,7 +301,8 @@ export function relaxRegion(geo, region, n, R = FACE_SUBDIV.relax) {
  * Split the face's triangles (FACE_SUBDIV.passes), in place. Keeps userData.subdiv = { coarse: the old index, origin:
  * each fine triangle's coarse one, tris: [before, after], verts: [before, after] } (the old vertices come first). Morph attributes are not carried: run it on a baked body.
  */
-export function subdivideFace(geo, S = FACE_SUBDIV) {
+export function subdivideFace(geo, S = FACE_SUBDIV, timings = null) {
+  const t0 = performance.now();
   if (!S.on || !geo.index || !geo.attributes.position) return geo;
   const coarse = geo.index.array.slice(), T0 = coarse.length / 3, V0 = geo.attributes.position.count;
   let origin = new Int32Array(T0); for (let f = 0; f < T0; f++) origin[f] = f;
@@ -250,14 +311,22 @@ export function subdivideFace(geo, S = FACE_SUBDIV) {
   const regions = S.outline?.regions || {};
   for (const [name, n] of Object.entries(S.relax?.iterations || {})) if (regions[name] && n > 0) relaxed[name] = relaxRegion(geo, S.relax.regions?.[name] || regions[name], n, S.relax);
   const outline = { boxes: Object.values(regions) };
-  for (const pass of [...S.passes, ...Array(S.outline?.passes || 0).fill(outline)]) {
-    const R = geo.attributes.frest || geo.attributes.position, I = geo.index.array;
-    const at = (f, test) => { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const i = I[3 * f + k]; x += R.getX(i); y += R.getY(i); z += R.getZ(i); } return test(x / 3, y / 3, z / 3); };
-    const kept = (f) => at(f, (x, y, z) => (S.keep || []).some((K) => inPass(K, x, y, z)));
-    const r = refine(geo, (f) => !kept(f) && at(f, (x, y, z) => inPass(pass, x, y, z)), origin, S, kept); if (!r) continue;
+  if (timings) timings.relax = performance.now() - t0;
+  const all = [...S.passes, ...Array(S.outline?.passes || 0).fill(outline)];
+  for (let p = 0; p < all.length; p++) {
+    const pass = all[p], tp = performance.now(), R = geo.attributes.frest || geo.attributes.position, I = geo.index.array, T = I.length / 3;
+    // each triangle's rest centroid: kept (S.keep), or picked by the pass
+    const kept = new Uint8Array(T), pick = new Uint8Array(T), inKeep = regionTest(S.keep || []), inThis = regionTest([pass]), RA = R.isInterleavedBufferAttribute ? null : R.array;
+    for (let f = 0; f < T; f++) {
+      let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const i = I[3 * f + k]; if (RA) { x += RA[3 * i]; y += RA[3 * i + 1]; z += RA[3 * i + 2]; } else { x += R.getX(i); y += R.getY(i); z += R.getZ(i); } }
+      x /= 3; y /= 3; z /= 3;
+      if (inKeep(x, y, z)) kept[f] = 1; else if (inThis(x, y, z)) pick[f] = 1;
+    }
+    const r = refine(geo, pick, origin, S, kept); if (!r) continue;
     if (r.index.length / 3 > S.maxTris) break; // over budget: stop at the last pass that fit
     for (const [name, A] of Object.entries(r.attrs)) geo.setAttribute(name, A);
     geo.setIndex(new THREE.BufferAttribute(Uint32Array.from(r.index), 1)); origin = r.origin;
+    if (timings) timings[p < S.passes.length ? 'split' : 'outline'] = (timings[p < S.passes.length ? 'split' : 'outline'] || 0) + performance.now() - tp;
   }
   geo.userData.subdiv = { coarse, origin, tris: [T0, geo.index.count / 3], verts: [V0, geo.attributes.position.count], relaxed };
   // the face shader's mark for a body whose folds are in the shape (the far levels have none: it reads 0 there)

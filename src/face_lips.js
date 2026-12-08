@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { FACE_RENDER } from './face_config.js';
 import { jawWeight, EXPRESSIONS } from './expressions.js';
+import { shiftNormals } from './mesh_ops.js';
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const g = (u) => Math.exp(-u * u);
@@ -63,18 +64,13 @@ export function swellLips(geo, face, sag = 0, L = FACE_RENDER.lips) {
   // the same rest point (uv seams' copies) moves the same: the largest of its copies' moves (a copy facing away keeps none)
   const key = (i) => `${Math.round(R.getX(i) * 1e6)},${Math.round(R.getY(i) * 1e6)},${Math.round(R.getZ(i) * 1e6)}`, top = new Map();
   for (let i = 0; i < R.count; i++) if (d[i]) { const k = key(i); top.set(k, Math.max(top.get(k) || 0, d[i])); }
-  const before = N && geo.index ? (() => { const b = new THREE.BufferGeometry(); b.setAttribute('position', P.clone()); b.setIndex(geo.index); b.computeVertexNormals(); return b; })() : null;
+  const before = N && geo.index ? Float32Array.from(P.array) : null; // the old shape, for the normals' change
   for (let i = 0; i < R.count; i++) {
     const X = Math.abs(R.getX(i)); if (X >= L.corner || R.getZ(i) < 0.1) continue;
     const h = top.get(key(i)); if (h) P.setZ(i, P.getZ(i) + h);
   }
   P.needsUpdate = true;
-  if (before) { // normals: the moved shape's, less the old shape's
-    const after = new THREE.BufferGeometry(); after.setAttribute('position', P); after.setIndex(geo.index); after.computeVertexNormals();
-    const A = after.attributes.normal.array, B = before.attributes.normal.array, a = N.array;
-    for (let i = 0; i < a.length; i += 3) { const dx = A[i] - B[i], dy = A[i + 1] - B[i + 1], dz = A[i + 2] - B[i + 2]; if (dx || dy || dz) { a[i] += dx; a[i + 1] += dy; a[i + 2] += dz; const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
-    N.needsUpdate = true; after.deleteAttribute('position'); after.dispose(); before.dispose();
-  }
+  if (before) shiftNormals(N, before, P.array, geo.index.array); // normals: the moved shape's, less the old shape's (mesh_ops.js)
   return most;
 }
 
@@ -112,17 +108,12 @@ export function ageLips(geo, sag = 0, L = FACE_RENDER.lips) {
     const T = A.retrude, u = Math.abs(dy) / (dy >= 0 ? T.up : T.down), rb = Math.exp(-u * u) * (1 - sm(1.5, 2, u)) * (1 - sm(T.fade[0] * L.corner, T.fade[1] * L.corner, X)); // cut by 2 spreads (the nose and chin stay)
     if (rb > 1e-3) { back[i] = T.depth * rb * sag; most = Math.max(most, back[i]); }
   }
-  const before = N && geo.index ? (() => { const b = new THREE.BufferGeometry(); b.setAttribute('position', P.clone()); b.setIndex(geo.index); b.computeVertexNormals(); return b; })() : null;
+  const before = N && geo.index ? Float32Array.from(P.array) : null; // the old shape, for the normals' change
   for (let i = 0; i < R.count; i++) { if (d[i]) P.setY(i, P.getY(i) - d[i]); if (back[i]) P.setZ(i, P.getZ(i) - back[i]); }
   most = Math.max(most, drapeLips(geo, Math.min(1, A.drape.k * sag), A));
-  if (!most) { before?.dispose(); return 0; }
+  if (!most) return 0;
   P.needsUpdate = true;
-  if (before) { // normals: the moved shape's, less the old shape's
-    const after = new THREE.BufferGeometry(); after.setAttribute('position', P); after.setIndex(geo.index); after.computeVertexNormals();
-    const An = after.attributes.normal.array, B = before.attributes.normal.array, a = N.array;
-    for (let i = 0; i < a.length; i += 3) { const dx = An[i] - B[i], dy = An[i + 1] - B[i + 1], dz = An[i + 2] - B[i + 2]; if (dx || dy || dz) { a[i] += dx; a[i + 1] += dy; a[i + 2] += dz; const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
-    N.needsUpdate = true; after.deleteAttribute('position'); after.dispose(); before.dispose();
-  }
+  if (before) shiftNormals(N, before, P.array, geo.index.array); // normals: the moved shape's, less the old shape's (mesh_ops.js)
   return most;
 }
 

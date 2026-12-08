@@ -19,6 +19,12 @@
   so game figures keep their cost. The close-up lab turns it on.
 - Close-up lab: a 'portrait' light rig (high key, cool fill, soft key specular) and an optional photo camera (grain,
   vignette, fringe, film curve; off by default).
+- The close-up face bake is about 2.5-3.3x faster warm and ~1.9x cold, with the same output to the bit (tests compare
+  three looks against the frozen old modules in tests/ref/bake_v0; `node tools/bench_bake.mjs` times each step). The
+  face's split passes work on typed arrays (welded edges by id, no Maps or Sets); the tissue-thickness rays test
+  precomputed triangles from a flat grid, and its blur walks flat cell-sorted arrays and skips vertices no glow reaches;
+  the lips, sealing and ageing take the normals' change only round the triangles that moved (src/mesh_ops.js); welds hash
+  the rounded positions instead of sorting them. `bakeFace(..., { timings })` reports ms per step.
 
 ## 0.45.0 (2026-12-07)
 

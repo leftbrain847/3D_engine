@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { FACE_MUSCLES, muscleFrame, auDisplacement, auWeights, talkWeights } from './face_muscles.js';
 import { dentitionMesh } from './dentition.js';
+import { shiftNormals } from './mesh_ops.js';
 
 export const EXPRESSIONS = {
   /** The morphs, in order: FACS action units (face_muscles.js FACE_MUSCLES.aus). */
@@ -208,7 +209,7 @@ function sealPass(geo, J, L) {
   } return h; };
   fill(half); fill(dzU); fill(dzL);
   const at = (h, X) => { const f = X / L.bin - 0.5, b = Math.max(0, Math.min(nb - 1, Math.floor(f))), t = Math.max(0, Math.min(1, f - b)); return h[b] * (1 - t) + h[Math.min(nb - 1, b + 1)] * t; };
-  const before = new THREE.BufferGeometry(); before.setAttribute('position', P.clone()); before.setIndex(geo.index); before.computeVertexNormals();
+  const before = Float32Array.from(P.array); // the old shape, for the normals' change
   let most = 0;
   for (let i = 0; i < n; i++) {
     const x = R.getX(i), y = R.getY(i), z = R.getZ(i), X = Math.abs(x); if (z < J.slit[0] - L.back || X > J.slit[1] + L.bin) continue;
@@ -217,15 +218,10 @@ function sealPass(geo, J, L) {
     const lower = jawWeight(x, y, z, J) > 0.5, h = at(half, X) * k, dz = at(lower ? dzL : dzU, X) * k;
     P.setY(i, P.getY(i) + (lower ? h : -h)); P.setZ(i, P.getZ(i) + dz); most = Math.max(most, h, Math.abs(dz));
   }
-  if (!most) { before.dispose(); return 0; }
+  if (!most) return 0;
   P.needsUpdate = true;
-  if (N) { // normals: the moved shape's, less the old shape's
-    const after = new THREE.BufferGeometry(); after.setAttribute('position', P); after.setIndex(geo.index); after.computeVertexNormals();
-    const A = after.attributes.normal.array, B = before.attributes.normal.array, a = N.array;
-    for (let i = 0; i < a.length; i += 3) { const dx = A[i] - B[i], dy = A[i + 1] - B[i + 1], dz = A[i + 2] - B[i + 2]; if (dx || dy || dz) { a[i] += dx; a[i + 1] += dy; a[i + 2] += dz; const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
-    N.needsUpdate = true; after.deleteAttribute('position'); after.dispose();
-  }
-  before.dispose(); return most;
+  if (N) shiftNormals(N, before, P.array, geo.index.array); // normals: the moved shape's, less the old shape's (mesh_ops.js)
+  return most;
 }
 
 /** A dark bag inside the mouth (hidden behind the lips' lining until the jaw opens): the head's inside never shows. */
