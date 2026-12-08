@@ -92,6 +92,13 @@ export const FACE_RENDER = {
    */
   creases: { smile: 0.8, depth: 0.00035, width: 0.0007, age: [20, 65], young: 0.35, forehead: 0.6, crow: 0.7, under: 0.35, fold: 0.5, foldWidth: 3.0, shade: 0.12 },
   /**
+   * Expression lines by age: the drawn lines and fold shades a smile or frown adds (auCreases, the folds' and fineFolds'
+   * `smile` terms) are × `young` up to age `age[0]`, rising to × 1 by `age[1]` (years). Young skin's elastic dermis
+   * springs back, so its dynamic lines are shallow and fade; they deepen as elasticity falls with age (Luebberding et al.
+   * 2014, Dermatol Surg 40:22-32, wrinkle depth rising with age in both sexes). The shares and ages are guesses.
+   */
+  exprAge: { young: 0.35, age: [25, 60] },
+  /**
    * Expression wrinkles: fine lines the muscles' pulls make, too small for the mesh, drawn as creases weighted by the AUs
    * (src/face_muscles.js) and lying across each muscle's fibres (Kraissl's lines): `aus` sets the uniform fAU's order.
    * Gains (× the crease's depth, on top of the age's own lines): forehead lines by the frontalis (AU1 inner, AU2 outer),
@@ -210,6 +217,43 @@ export const FACE_RENDER = {
     perioral: [0.0036, 0.0005, 0.005, 0.5, 0.0001, 0.12],
     shadow: { under: [0.0125, 0.0045, 0.017, 0.05], corner: [0.0255, -0.0012, 0.0028, 0.22] },
     rough: [0.5, 0.18, 900],
+  },
+  /**
+   * The lips at any age (src/face_lips.js; the shader's lip mask, relief and colour). Rest m, y from FACE_RENDER.at.mouth.
+   * Outline: measured on the base mesh's rest shape (the ridge where the profile turns from lip to skin): the corner
+   * `corner` m out at `cornerY`; the upper lip's border `upper` high at the middle, falling to the corner as
+   * (1 - t²)^`upperPow` (t = X / corner), with the cupid's bow (two peaks `bow.h` high, `bow.x` out, `bow.w` wide, and a
+   * dip `bow.dip` at the middle, `bow.dw` wide; × (1 + `bow.k` × the cupids_bow slider)); the lower lip's border `lower`
+   * low as (1 - t²)^`lowerPow` (taller than the upper, as on real lips: Farkas 1994 gives the lower vermilion as the
+   * taller of the two in young adults). `edge`: soft width of the border [upper: a sharp line, lower: soft] (m).
+   * `roll`: the white roll, a pale ridge of skin just above the upper border (centre `at` m above it, half width `w`,
+   * lightening `light`, ridge `height` m). `philtrum`: two columns from the bow's peaks up to `top` [X, y] (ridge `ridge` m
+   * high, half width `rw`) with a groove `groove` m deep, `gw` wide between them, shading it by `shade`. `tubercle`:
+   * the upper lip's central bulge (centre, radii, height m); `lowerFull`: the lower lip's round (centre, radii, height).
+   * `sulcus`: the mentolabial fold under the lower lip, `gap` m under its border (half width `w`, `x` its half length,
+   * groove `depth` m, shade). `corners`: the commissures tuck in and shade (radius m, shade, depth m). `seam`: where the
+   * lips meet, a dark line (half width m, strength) that varies along its length (`vary`: its share that wavers over
+   * `cells` per m; darker at the middle and corners). `colour`: the lips darker and redder than the skin, × `light` on
+   * fair skin and `dark` on deep skin (linear rgb multipliers, raised to mix[0]..mix[1] by lips_mix); `designed`: the
+   * face's own lip colour's share. Target from the brief: about 10-20% darker and redder on light skin, less on dark skin
+   * (lips' lower L* and higher a* than the cheek's: Porcheron et al. 2013, PLoS ONE 8:e57985; the multipliers are tuned
+   * guesses). `lines`: fine vertical lines across the lips at any age (spacing, half width, depth m, shade). `rough`: the
+   * young lips' roughness (moist: glossier than skin) [guess].
+   */
+  lips: {
+    corner: 0.0255, cornerY: -0.0002, upper: 0.0099, upperPow: 0.45, lower: 0.0125, lowerPow: 0.4,
+    bow: { x: 0.0052, w: 0.0026, h: 0.0009, dip: 0.0005, dw: 0.0018, k: 0.5 },
+    edge: [0.0003, 0.0011],
+    roll: { at: 0.0006, w: 0.0006, light: 0.05, height: 0.00012 },
+    philtrum: { top: [0.0036, 0.0185], ridge: 0.0003, rw: 0.0011, groove: 0.0002, gw: 0.0016, shade: 0.08 },
+    tubercle: { c: [0, 0.0028], r: [0.0065, 0.003], h: 0.0004 },
+    lowerFull: { c: [0, -0.0065], r: [0.014, 0.0045], h: 0.0005 },
+    sulcus: { gap: 0.0050, w: 0.0032, x: 0.017, depth: 0.0004, shade: 0.12 },
+    corners: { r: 0.0024, shade: 0.3, depth: 0.0003 },
+    seam: { w: 0.00035, k: 0.35, vary: 0.5, cells: 260 },
+    colour: { light: [0.83, 0.6, 0.64], dark: [0.95, 0.86, 0.9], mix: [0.7, 1.2], designed: 0.2 },
+    lines: { spacing: 0.0009, w: 0.00012, depth: 0.00003, shade: 0.05 },
+    rough: 0.42,
   },
   /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
   mouth: [0.1608, 0.1595, 0.035, 0.007, 0.006, 1.6707],

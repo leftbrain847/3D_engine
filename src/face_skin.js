@@ -13,7 +13,7 @@ import { femininity, hairThin, lin, hairTone, shiftTone, seedOf, NOISE, REGIONS,
  * (short cuts, the root of every cut, fades), and brows. make: (map, normalMap) -> material (figures.js skinMaterial).
  */
 export function faceSkinMaterial(assets, face, make, o = {}) {
-  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, AC = FACE_RENDER.auCreases, FL = FACE_RENDER.foreheadLines, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
+  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, AC = FACE_RENDER.auCreases, FL = FACE_RENDER.foreheadLines, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, LP = FACE_RENDER.lips, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
   const FF = FACE_RENDER.female.fine, fk = femininity(face) * (1 - sagAmount(face)), fine = { pores: 1 + (FF.pores - 1) * fk, cells: 1 + (FF.cells - 1) * fk, grain: 1 + (FF.grain - 1) * fk }; // a young woman's finer skin
   const m = make(tex, assets.normal, undefined, { ...(lobes ? { lobes: LB } : {}), fine }); m.roughness = FACE_RENDER.roughness.skin;
@@ -50,6 +50,8 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
     fCrease: { value: (() => { const C = FACE_RENDER.creases, a = Math.min(1, Math.max(0, ((face.age ?? 30) - C.age[0]) / (C.age[1] - C.age[0]))); return C.young + (1 - C.young) * a; })() },
     fAge: { value: new THREE.Vector4(v.under_eye || 0, v.age_spots || 0, v.skin_shine ?? 0.5, v.lips_mix ?? 0.4) },
     fLipC: { value: lin(face.colors?.lips || '#9a5a4a') },
+    fLipBk: { value: 1 + LP.bow.k * (v.cupids_bow || 0) }, // the cupid's bow's depth (FACE_RENDER.lips.bow)
+    fExprAge: { value: (() => { const E = FACE_RENDER.exprAge, a = Math.min(1, Math.max(0, ((face.age ?? 30) - E.age[0]) / (E.age[1] - E.age[0]))); return E.young + (1 - E.young) * a; })() }, // expression lines by age
     fShineK: { value: new THREE.Vector2(FACE_RENDER.sheen, FACE_RENDER.cheekRough) },
     // follicles: scalp strand length (m; 0: the scalp is painted as before), beard strand length (m), stubble amount
     fFol: { value: new THREE.Vector4(folScalp ? st.len * (v.hair_length ?? 1) : 0, FB.beardLen[0] + (FB.beardLen[1] - FB.beardLen[0]) * stubble, stubble, v.hair_curl || 0) },
@@ -66,7 +68,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine; vThin = fthin; vFold = ffold;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; varying float vThin; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
-uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; varying float vFold; uniform float fCrease; uniform vec4 fSex; uniform float fOpen; uniform float fSag; uniform float fSmile; uniform float fAU[8];
+uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; varying float vFold; uniform float fCrease; uniform vec4 fSex; uniform float fOpen; uniform float fSag; uniform float fSmile; uniform float fAU[8]; uniform float fLipBk; uniform float fExprAge;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
 vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
 float fSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
@@ -79,9 +81,8 @@ vec3 fCurvW() { return vec3(1.0, 0.55, 0.35) * ${AG.curv[2].toFixed(3)} * smooth
 ${NOISE}${REGIONS(FACE_RENDER.at)}
 // aged lips (FACE_RENDER.lipsAged): the coloured lips as the upper lip thins and its border blurs; the lips' mask and the closed seam for the light
 float fLipK = 0.0; float fSeamK = 0.0;
-float fLipsA(vec3 q) { float my = ${FACE_RENDER.at.mouth[1].toFixed(4)}, up = step(my, q.y);
-  vec2 d = vec2(q.x / 0.0245, (q.y - my) / mix(0.0115 * (1.0 - ${LA.lower.toFixed(3)} * fSag), 0.0095 * (1.0 - ${LA.upper.toFixed(3)} * fSag), up));
-  float e = ${LA.edge.toFixed(3)} * fSag; return (1.0 - smoothstep(0.75 - e, 1.05 + e * 0.6, length(d))) * step(0.14, q.z); }
+float fLipsA(vec3 q) { // the outline's heights shrink (the upper most) and its edge blurs
+  return fLipMask(abs(q.x), q.y - ${FACE_RENDER.at.mouth[1].toFixed(4)}, fLipBk, 1.0 - ${LA.upper.toFixed(3)} * fSag, 1.0 - ${LA.lower.toFixed(3)} * fSag, ${(LA.edge * 0.002).toExponential(3)} * fSag) * step(0.14, q.z); }
 // short vertical lines, one per cell of width 1/F (m) across x, each at its own place, strength and length (h: height
 // along the line from its root, m; reach: the longest, m); w: half width (m), widened to a pixel and dimmed to match
 float fVLine(float x, float h, float F, float w, float reach, float s, float pix) { float g = x * F, ci = floor(g);
@@ -159,10 +160,15 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     // lips
     float lp = fLips(q);
     { // aged (× fSag): the lips' colour goes toward the skin's, a little darker and rosier, greyer; the upper lip thins
-      float la = fSag > 0.0 ? fLipsA(q) : lp; vec3 lc = fLipC * mix(1.0, clamp(mix(L / fMeanL, 1.0, min(1.0, ${LA.flatten.toFixed(3)} * fSag) * lipTex), 0.6, 1.3), 0.6);
+      float la = fSag > 0.0 ? fLipsA(q) : lp; vec3 lc = fLipCol(c, fLipC * mix(1.0, shadeK, ${FACE_RENDER.detailMix.toFixed(2)}), fAge.w, dark);
       lc = mix(lc, c * vec3(${LA.colour.tint.map((x) => x.toFixed(3)).join(', ')}), min(1.0, ${LA.colour.toward.toFixed(3)} * fSag));
       lc = mix(lc, vec3(dot(lc, vec3(0.299, 0.587, 0.114))), ${LA.colour.desat.toFixed(3)} * fSag);
-      c = mix(c, lc, la * fAge.w); fLipK = la; }
+      c = mix(c, lc, la); fLipK = la; }
+    { // the lips' relief and shade (FACE_RENDER.lips): white roll, philtrum, tubercle, lower lip's round, mentolabial fold, corners, the line where they meet; fine vertical lines at any age
+      float dyl = q.y - ${FACE_RENDER.at.mouth[1].toFixed(4)}; vec4 lr = fLipRelief(X, dyl, fLipBk) * head * step(0.12, q.z) * vec4(1.0, 1.0, 1.0 - fLipK, 1.0 - smoothstep(0.02, 0.15, fOpen));
+      fHairH += lr.x; c *= (1.0 - lr.y) * (1.0 + lr.z); c *= 1.0 - ${LP.seam.k.toFixed(3)} * lr.w;
+      float yl = fVLine(X, abs(dyl), ${(1 / LP.lines.spacing).toFixed(1)}, ${LP.lines.w.toExponential(3)}, 0.02, 7.0, fPix) * fLipK * (1.0 - fSag);
+      fHairH -= yl * ${LP.lines.depth.toExponential(3)}; c *= 1.0 - yl * ${LP.lines.shade.toFixed(3)}; }
     // inside the mouth (the lips' lining, behind the lips): dark and wet, shown when the jaw opens
     fMouth = (1.0 - smoothstep(0.024, 0.034, X)) * smoothstep(1.642, 1.648, q.y) * (1.0 - smoothstep(1.688, 1.694, q.y)) * (1.0 - smoothstep(${FACE_RENDER.mouth[1].toFixed(4)}, ${FACE_RENDER.mouth[0].toFixed(4)}, q.z)) * step(0.09, q.z) * max(1.0 - smoothstep(-0.2, 0.35, fNrm.z), smoothstep(0.45, 0.7, abs(fNrm.y))); // facing back, up or down: the lining, not the face
     fMouth = max(fMouth, smoothstep(0.02, 0.15, fOpen) * (1.0 - smoothstep(0.022, 0.03, X)) * (1.0 - smoothstep(0.1618, 0.1632, q.z)) * smoothstep(0.6, 0.85, abs(fNrm.y)) * (1.0 - smoothstep(0.0015, 0.0035, abs(q.y - ${FACE_RENDER.mouth[5].toFixed(4)})))); // the lips' inner faces at the line
@@ -338,23 +344,23 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
       vec2 n0 = vec2(0.019, ${(FACE_RENDER.at.noseBase[1] + 0.008).toFixed(4)}), n1 = vec2(0.028, 1.688), n2 = vec2(0.035, ${(FACE_RENDER.at.mouth[1] - 0.004).toFixed(4)});
       float kN = ${C.fold.toFixed(2)} * (1.0 - vFine * ${(1 - FG.crease).toFixed(2)}) * exp(-pow(min(fSeg(p, n0, n1), fSeg(p, n1, n2)) / (w * ${C.foldWidth.toFixed(2)}), 2.0));
       float fSide = clamp(q.x / 0.01, -1.0, 1.0) * (fMarks.w < 0.5 ? -1.0 : 1.0); // the seed's more lined side
-      k = (kF + kC + kU + kN) * fCrease + kE * (0.6 + 0.4 * fCrease); // the age's lines, and the expression's (deeper on older skin)
+      k = (kF + kC + kU + kN) * fCrease + kE * fExprAge; // the age's lines, and the expression's (FACE_RENDER.exprAge: shallow on young skin)
       k *= 1.0 + ${MK.asym.creases.toFixed(3)} * fSide;
       k *= head * step(0.1, q.z) * (1.0 - fLips(q));
       // loose skin's folds: the cheek hangs over the nose-to-mouth line, the jowl over the line down from the mouth's corner
       float foldH = 0.0, foldK = 0.0;
       ${(FACE_RENDER.folds).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'});
-        float env = smoothstep(-0.15, 0.1, f.y) * (1.0 - smoothstep(0.9, 1.15, f.y)) * (${F.base.toFixed(2)} + fSag + ${(F.smile || 0).toFixed(2)} * fSmile);
+        float env = smoothstep(-0.15, 0.1, f.y) * (1.0 - smoothstep(0.9, 1.15, f.y)) * (${F.base.toFixed(2)} + fSag + ${(F.smile || 0).toFixed(2)} * fSmile * fExprAge);
         float u = (f.x - ${F.at.toFixed(4)}) / (f.x < ${F.at.toFixed(4)} ? ${F.in.toFixed(4)} : ${F.out.toFixed(4)});
         foldH += env * (1.0 - vFine) * (${F.bulge.toExponential(2)} * exp(-0.5 * u * u) - ${F.groove.toExponential(2)} * exp(-0.5 * pow(f.x / ${F.gw.toFixed(4)}, 2.0)));
         float sv = (f.x - (${F.so.toFixed(4)})) / (f.x < ${F.so.toFixed(4)} ? ${F.sw.toFixed(4)} : ${F.swOut.toFixed(4)});
         foldK += env * (1.0 - vFine) * (${F.shade.toFixed(2)} * (1.0 - ${(F.taper || 0).toFixed(2)} * clamp(f.y, 0.0, 1.0)) * exp(-0.5 * sv * sv) - ${(F.light || 0).toFixed(3)} * exp(-0.5 * u * u)); }`).join('\n      ')}
       // on the fine face the folds are in the shape: with the anatomy (skin_age.js) a shade where the aged shape gained a
       // crease (attribute ffold); with the hand-placed sag (skin_sag.js SAG.folds), a soft shade in the groove under each rim
-      ${ANATOMY.model !== 'sag' ? `foldK += vFine * vFold * ${FG.anatomy.toFixed(2)} * (1.0 + ${FG.smile.toFixed(2)} * fSmile);` : ''}
+      ${ANATOMY.model !== 'sag' ? `foldK += vFine * vFold * ${FG.anatomy.toFixed(2)} * (1.0 + ${FG.smile.toFixed(2)} * fSmile * fExprAge);` : ''}
       ${(ANATOMY.model === 'sag' ? SAG.folds || [] : []).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'});
         float env = smoothstep(${(-F.taper[0]).toFixed(3)}, ${F.taper[0].toFixed(3)}, f.y) * (1.0 - smoothstep(${(1 - F.taper[1]).toFixed(3)}, ${(1 + F.taper[1]).toFixed(3)}, f.y));
-        foldK += vFine * env * (fSag + ${(FG.smile).toFixed(2)} * fSmile) * ${FG.shade.toFixed(2)} * exp(-pow((f.x + ${(F.over * FG.at).toFixed(5)}) / ${(F.groove * FG.width).toFixed(5)}, 2.0)); }`).join('\n      ')}
+        foldK += vFine * env * (fSag + ${(FG.smile).toFixed(2)} * fSmile * fExprAge) * ${FG.shade.toFixed(2)} * exp(-pow((f.x + ${(F.over * FG.at).toFixed(5)}) / ${(F.groove * FG.width).toFixed(5)}, 2.0)); }`).join('\n      ')}
       foldH *= head * step(0.1, q.z) * (1.0 + ${MK.asym.folds.toFixed(3)} * fSide); foldK *= head * step(0.1, q.z) * (1.0 - fLips(q)) * (1.0 + ${MK.asym.folds.toFixed(3)} * fSide);
       c *= 1.0 + ${MK.asym.tone.toFixed(3)} * fSide * head * vec3(1.0, -0.4, -0.6);
       fHairH += foldH; c *= 1.0 - clamp(foldK, -0.15, 0.6);
@@ -441,6 +447,7 @@ roughnessFactor = mix(roughnessFactor, ${MK.nails.polishRough.toFixed(3)}, fNail
 roughnessFactor = mix(roughnessFactor, ${FACE_RENDER.roughness.hair.toFixed(2)}, fHairCov); // hair is matte over the skin's sheen
 roughnessFactor = mix(roughnessFactor, 0.5, fMouth); // inside the mouth
 roughnessFactor = mix(roughnessFactor, ${WL.rough.toFixed(2)}, fWL); // the waterline: its sheen spread, not a white rim
+roughnessFactor = mix(roughnessFactor, ${LP.rough.toFixed(3)}, fLipK * (1.0 - fSag)); // young lips: moist, glossier than skin
 roughnessFactor = mix(roughnessFactor, ${LA.rough[0].toFixed(3)} + ${LA.rough[1].toFixed(3)} * (fN(vRest * ${LA.rough[2].toFixed(1)} + 17.0) - 0.5) * 2.0, fLipK * fSag); // aged lips: moist and dry patches break the sheen up`)
       .replace('#include <clearcoat_normal_fragment_begin>', `fSoftN = nonPerturbedNormal; fCurv = length(fwidth(nonPerturbedNormal)) / max(length(fwidth(vViewPosition)), 1e-7);
 #include <clearcoat_normal_fragment_begin>`)
@@ -460,7 +467,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-29${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-30${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }
