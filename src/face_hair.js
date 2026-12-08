@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { sagAmount } from './skin_sag.js';
 import { FACES } from './faces.js';
 import { hairStrandMeshes } from './hair_strands.js';
+import { beardStrandMeshes } from './beard_strands.js';
 import { FACE_RENDER } from './face_config.js';
 import { hairThin, massK, melaninSigma, hairMassColor, melaninFromColor, hairMixColors, seedOf, NOISE, smooth, rng } from './face_shared.js';
 import { browGeometry, browMaterial } from './face_brows.js';
@@ -557,6 +558,9 @@ export function hairMeshes(geo, face, o = {}) {
   }
   // GPU strands over the shell (hair_strands.js), close up only: o.strands is the device whose budget they keep
   if (o.strands && !o.helmet && shellReach) { const s = hairStrandMeshes(geo, face, out, { device: o.strands, reach: shellReach }); if (s) out.push(s); }
+  // and over the beard (beard_strands.js): close up only, under a helmet too (the beard shows)
+  const beardShell = out.find((m) => m.name === 'beard');
+  if (o.strands && beardShell) { const s = beardStrandMeshes(geo, face, beardShell, { device: o.strands }); if (s) out.push(s); }
   for (const m of out) { m.castShadow = true; m.frustumCulled = false; }
   // brow hairs: ribbons lying on the skin over the brow band the skin draws (it keeps their undercoat and shade)
   if (FACE_RENDER.brow.cards && face.choices?.brows !== 'none') {
