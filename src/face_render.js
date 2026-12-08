@@ -20,6 +20,7 @@ import { eyeFits, aimEyes, socketAttributes } from './eye_socket.js';
 import { FACES } from './faces.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
+import { applyBodyFat, withFatMorphs } from './body_fat.js';
 import { creatureParts } from './creature_parts.js';
 import { hairStrandMeshes } from './hair_strands.js';
 
@@ -1936,17 +1937,19 @@ export function faceParts(assets, face, o) {
  */
 export function bakeFace(assets, bodySpec, face, o = {}) {
   prepareFaceAssets(assets);
-  const values = { ...(bodySpec?.values || {}), ...(face?.values || {}) }, w = morphWeights({ values }), out = {};
+  const values = { ...(bodySpec?.values || {}), ...(face?.values || {}) }, age = face?.age ?? bodySpec?.age, out = {};
   // the body's weight and muscle macros also fill the head: above the neck they are capped (FACE_RENDER.headMacro)
   const HM = FACE_RENDER.headMacro, capped = { ...values }; let blend = null;
   for (const [k, cap] of Object.entries(HM.cap)) if ((capped[k] ?? 0) > cap) capped[k] = cap;
-  if (Object.keys(HM.cap).some((k) => capped[k] !== values[k])) blend = { weights: morphWeights({ values: capped }), mask: (x, y) => smooth(HM.from, HM.to, y) };
+  // the chin and face fat (body_fat.js fatMorphs) sit on the head, so they follow the capped macros too
+  const w = withFatMorphs(morphWeights({ values }), { values: capped, age });
+  if (Object.keys(HM.cap).some((k) => capped[k] !== values[k])) blend = { weights: withFatMorphs(morphWeights({ values: capped }), { values: capped, age }), mask: (x, y) => smooth(HM.from, HM.to, y) };
   for (const n of ['body', 'eyes']) {
     const src = assets.meshes[n]?.geometry; if (!src) { out[n] = null; continue; }
     const g = new THREE.BufferGeometry();
     for (const [a, attr] of Object.entries(src.attributes)) g.setAttribute(a, a === 'position' || a === 'normal' ? attr.clone() : attr);
     g.setIndex(src.index); g.userData.sparseMorphs = src.userData.sparseMorphs;
-    if (g.userData.sparseMorphs) bakeGeometry(g, w, { blend });
+    if (g.userData.sparseMorphs) { bakeGeometry(g, w, { blend }); if (n === 'body') applyBodyFat(g, values, assets.joints, { age, blend: blend && { values: capped, mask: blend.mask } }); } // where the weight goes (body_fat.js)
     delete g.userData.sparseMorphs; out[n] = g;
   }
   // the near body's face split finer (face_subdiv.js) so the sag's folds live in the shape, then the sag (skin_sag.js)
