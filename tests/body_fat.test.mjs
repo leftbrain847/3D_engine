@@ -15,7 +15,7 @@ const read = async (u) => { const b = await readFile(new URL(u)); return b.buffe
 // the full morph set: the gender macro (female bodies) is in it
 const assetsP = loadFigureAssets({ body: footballKit.figures.body, read, textures: false, morphs: { extra: [footballKit.morphSets.full] } });
 const SEXES = { M: 0, F: 1 }, WEIGHTS = [-0.6, 0, 0.6, 1.2];
-const specOf = (sex, w, age) => ({ kind: 'character', values: { weight: w, gender: SEXES[sex] }, ...(age ? { age } : {}) });
+const specOf = (sex, w, age, height = 0) => ({ kind: 'character', values: { weight: w, gender: SEXES[sex], ...(height ? { height } : {}) }, ...(age ? { age } : {}) });
 
 test('fat regions scale as configured: by weight, sex and age', () => {
   const R = FAT.regions;
@@ -71,7 +71,7 @@ function fitReport(a, spec) {
   const gap = (sel) => {
     const g = [];
     for (let i = 0; i < P.count; i++) {
-      p.fromBufferAttribute(P, i); if (!sel(p)) continue; n.fromBufferAttribute(N, i).normalize();
+      p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i).normalize(); if (!sel(p, n)) continue;
       const h = hit(q.copy(p).addScaledVector(n, -0.0005), n, 0.25); if (h) g.push(h.distance);
     }
     g.sort((x, y) => x - y); return g.length ? g[g.length >> 1] : NaN;
@@ -80,7 +80,7 @@ function fitReport(a, spec) {
     hipSide: gap((v) => Math.abs(v.y - J.Hips.y + 0.07) < 0.015 && Math.abs(v.z) < 0.03 && Math.abs(v.x) > 0.1),
     seat: gap((v) => Math.abs(v.y - J.Hips.y + 0.08) < 0.015 && v.z < -0.04 && Math.abs(v.x) > 0.03 && Math.abs(v.x) < 0.12),
     thigh: gap((v) => Math.abs(v.y - (J.LeftUpLeg.y * 0.65 + J.LeftLeg.y * 0.35)) < 0.015 && v.x > 0.03),
-    shoulder: gap((v) => Math.abs(v.x - J.LeftArm.x * 0.75) < 0.015 && v.y > J.LeftArm.y && Math.abs(v.z) < 0.03),
+    shoulder: gap((v, u) => Math.abs(v.x - J.LeftArm.x * 0.7) < 0.03 && u.y > 0.5 && Math.abs(v.z - J.LeftArm.z) < 0.03), // the top of the shoulder
   };
   // clipping: drawn skin a garment covers whose outward ray misses the cloth while the cloth lies under it
   let clip = 0, worst = 0;
@@ -131,6 +131,21 @@ test('casual clothes grade with weight, both sexes: same ease, a straight hang, 
 });
 const base0 = (a) => fitReport(a, specOf('M', 0));
 
+test('casual clothes grade with height too: tall and short, thin and heavy, the same ease and hang', async () => {
+  const a = await assetsP;
+  for (const sex of Object.keys(SEXES)) for (const h of [-1, 1]) {
+    const base = fitReport(a, specOf(sex, 0, undefined, h));
+    for (const w of [-0.6, 1.2]) {
+      const r = fitReport(a, specOf(sex, w, undefined, h)), tag = `${sex} height ${h} weight ${w}`;
+      if (process.env.FIT_LOG) console.log(tag, JSON.stringify({ ...r, body: undefined }));
+      assert.equal(r.clip, 0, `${tag}: covered skin through the cloth at ${r.clip} points (worst ${(r.worst * 1000).toFixed(1)} mm)`);
+      for (const [k, g] of Object.entries(r.gaps)) assert.ok(Math.abs(g - base.gaps[k]) < 0.005, `${tag}: ${k} ease ${(g * 1000).toFixed(1)} mm vs ${(base.gaps[k] * 1000).toFixed(1)} mm at average`);
+      assert.ok(r.hemN > 10 && r.hemSpread < 0.015, `${tag}: the hem is level (${(r.hemSpread * 100).toFixed(1)} cm over ${r.hemN} points)`);
+      assert.ok(r.shirtFront >= r.bodyFront, `${tag}: the shirt hangs from the furthest-forward point`);
+    }
+  }
+});
+
 test('cloth capsules follow the body: they grow with weight', async () => {
   const a = await assetsP, radii = (w) => {
     const f = makeFigure(a, { spec: specOf('M', w), outfit: casualOutfit(), team: teamCache() }); f.root.updateMatrixWorld(true);
@@ -139,4 +154,28 @@ test('cloth capsules follow the body: they grow with weight', async () => {
   const r0 = radii(0), r1 = radii(1.2);
   assert.ok(r1[0] > r0[0] + 0.002, `the hips-to-spine capsule grows (${r0[0].toFixed(3)} -> ${r1[0].toFixed(3)} m)`);
   assert.ok(r1[3] > r0[3] + 0.005, `the thigh capsule grows (${r0[3].toFixed(3)} -> ${r1[3].toFixed(3)} m)`);
+});
+
+test('casual shirt: the collar stays off the chin and the cloth spans the navel, both sexes, heavy', async () => {
+  const a = await assetsP;
+  for (const sex of Object.keys(SEXES)) for (const w of [0, 1.2]) {
+    const spec = specOf(sex, w), body = bodyFor(a, spec), G = gearFor(a, spec, casualOutfit()).body.gear, J = body.joints, tag = `${sex} weight ${w}`;
+    const GP = G.attributes.position, slot = G.attributes.gslot, P = body.geos.body.attributes.position;
+    let high = 0, dent = 0;
+    for (let i = 0; i < GP.count; i++) {
+      if (Math.round(slot.getX(i)) !== CASUAL.slots.shirt) continue;
+      if (GP.getY(i) > J.Neck.y + 0.012 && GP.getZ(i) > J.Neck.z + 0.03 && Math.abs(GP.getX(i)) < 0.03) high++;
+    }
+    // the front midline of the shirt from under the chest to above the hem: no hollow (a navel) deeper than 3 mm
+    const yTop = J.Spine1.y, yBot = J.Hips.y + 0.02, bins = 24, front = new Array(bins).fill(-Infinity);
+    for (let i = 0; i < GP.count; i++) {
+      const y = GP.getY(i); if (Math.round(slot.getX(i)) !== CASUAL.slots.shirt || Math.abs(GP.getX(i)) > 0.012 || y > yTop || y < yBot || GP.getZ(i) < J.Hips.z) continue;
+      const b = Math.min(bins - 1, Math.floor(((y - yBot) / (yTop - yBot)) * bins)); front[b] = Math.max(front[b], GP.getZ(i));
+    }
+    const f = front.filter(Number.isFinite);
+    for (let k = 1; k < f.length - 1; k++) dent = Math.max(dent, Math.min(f[k - 1], f[k + 1]) - f[k]);
+    assert.equal(high, 0, `${tag}: ${high} shirt points above the neck's base in front (a band under the chin)`);
+    assert.ok(f.length > bins / 2 && dent < 0.003, `${tag}: a ${(dent * 1000).toFixed(1)} mm hollow in the shirt front (over ${f.length} bins)`);
+    void P;
+  }
 });
