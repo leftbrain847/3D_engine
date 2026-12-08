@@ -52,19 +52,26 @@ export const FACE_RENDER = {
   oil: { scale: [220, 700], rough: 0.2, spec: [0.45, 1.3] },
   /**
    * Creases as a bump (m): forehead lines, crow's feet, under-eye, the nose-to-mouth fold. depth and width (m), age
-   * [no lines, full] (years) and the share a young face keeps, each crease's weight, and the shade a crease adds.
+   * [no lines, full] (years) and the share a young face keeps, each crease's weight (the fold's line `foldWidth` × the
+   * width: soft, the broad fold itself is FACE_RENDER.folds), and the shade a crease adds.
    */
-  creases: { smile: 0.8, depth: 0.00035, width: 0.0007, age: [20, 65], young: 0.35, forehead: 0.6, crow: 0.7, under: 0.6, fold: 1.0, shade: 0.12 },
+  creases: { smile: 0.8, depth: 0.00035, width: 0.0007, age: [20, 65], young: 0.35, forehead: 0.6, crow: 0.7, under: 0.6, fold: 0.5, foldWidth: 3.0, shade: 0.12 },
   /**
-   * Folds of loose skin (with skin_sag.js's drop): a line a → b (front plane, x mirrored, m); the outer side stands
-   * `height` (m) proud at the line, falling away over `fall`; the groove's `shade`; `base`: how much a young face has.
+   * Folds of loose skin (with skin_sag.js's volume, which carries the broad roll): a line a → b (front plane, x
+   * mirrored, m; + is the hanging side, away from the middle, or up with `up`). Across it a soft rolling `bulge` (m)
+   * peaking `at` (m) out on the hanging side (spread `in` toward the line, `out` away), a shallow `groove` (m, spread
+   * `gw`) where the skin folds under, and a broad soft shadow (`shade`, centred `so` m off the line, spread `sw` on the
+   * side it is cast onto and `swOut` up the hanging side). Strength: `base` (a young face's share) + the sag amount +
+   * `smile` × the smile. `taper`: how much of the shade is gone by the line's end. `light`: how much the bulge's crest lightens (the roll catching the light).
    */
   folds: [
-    { a: [0.017, 1.702], b: [0.033, 1.664], height: 0.0016, fall: 0.012, shade: 0.28, base: 0.25, smile: 1.2 },  // nose to mouth
-    { a: [0.027, 1.666], b: [0.031, 1.622], height: 0.0012, fall: 0.010, shade: 0.22, base: 0.0 },   // the mouth's corner down (marionette)
-    // the upper lid's hood: the skin under the brow hangs over the lid's crease (+ is up: the hanging side)
-    { a: [0.0205, 1.7535], b: [0.034, 1.7545], height: 0.0010, fall: 0.006, shade: 0.30, base: 0.2, up: true },
-    { a: [0.034, 1.7545], b: [0.0505, 1.7495], height: 0.0013, fall: 0.007, shade: 0.38, base: 0.2, up: true },
+    { a: [0.017, 1.702], b: [0.035, 1.661], bulge: 0.0008, at: 0.004, in: 0.0025, out: 0.006, groove: 0.0012, gw: 0.0018, shade: 0.6, taper: 0.55, sw: 0.0036, swOut: 0.0014, so: -0.0010, light: 0.07, base: 0.2, smile: 1.2 },  // nose to mouth
+    { a: [0.027, 1.666], b: [0.031, 1.622], bulge: 0.0006, at: 0.004, in: 0.0025, out: 0.005, groove: 0.0008, gw: 0.0018, shade: 0.30, sw: 0.0035, swOut: 0.0015, so: -0.0008, light: 0.05, base: 0.0 },   // the mouth's corner down (marionette)
+    // the bag under the eye sits on the lid-cheek junction (+ up: the bag)
+    { a: [0.019, 1.729], b: [0.046, 1.7255], bulge: 0.0006, at: 0.0018, in: 0.0012, out: 0.003, groove: 0.0004, gw: 0.0010, shade: 0.22, sw: 0.0025, swOut: 0.0010, so: -0.0008, base: 0.1, up: true },
+    // the upper lid's hood: the skin under the brow hangs over the lid's crease
+    { a: [0.0205, 1.7535], b: [0.034, 1.7545], bulge: 0.0006, at: 0.0015, in: 0.001, out: 0.003, groove: 0.0004, gw: 0.0008, shade: 0.22, sw: 0.0014, swOut: 0.0008, so: -0.0006, base: 0.2, up: true },
+    { a: [0.034, 1.7545], b: [0.0505, 1.7495], bulge: 0.0008, at: 0.0015, in: 0.001, out: 0.0035, groove: 0.0005, gw: 0.0009, shade: 0.45, sw: 0.0024, swOut: 0.0010, so: -0.0007, base: 0.2, up: true },
   ],
   zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.22, 0.14] },
   /**
@@ -552,16 +559,18 @@ ${NOISE}${REGIONS(FACE_RENDER.at)}`)
       for (int i = -1; i <= 1; i++) { float a = float(i) * 0.4; k += ${C.crow.toFixed(2)} * exp(-pow(fSeg(p, ec, ec + 0.011 * vec2(cos(a), sin(a))) / w, 2.0)); }
       k += ${C.under.toFixed(2)} * exp(-pow((length(vec2((X - fEye.x) * 0.8, q.y - fEye.y - 0.004)) - 0.0165) / w, 2.0)) * (1.0 - smoothstep(fEye.y - 0.008, fEye.y - 0.004, q.y)) * (1.0 - smoothstep(0.012, 0.02, abs(X - fEye.x)));
       vec2 n0 = vec2(0.019, ${(FACE_RENDER.at.noseBase[1] + 0.008).toFixed(4)}), n1 = vec2(0.028, 1.688), n2 = vec2(0.035, ${(FACE_RENDER.at.mouth[1] - 0.004).toFixed(4)});
-      k += ${C.fold.toFixed(2)} * exp(-pow(min(fSeg(p, n0, n1), fSeg(p, n1, n2)) / (w * 1.8), 2.0));
+      k += ${C.fold.toFixed(2)} * exp(-pow(min(fSeg(p, n0, n1), fSeg(p, n1, n2)) / (w * ${C.foldWidth.toFixed(2)}), 2.0));
       k *= (fCrease + ${C.smile.toFixed(2)} * fSmile * smoothstep(fEye.y - 0.012, fEye.y - 0.004, q.y)) * head * step(0.1, q.z) * (1.0 - fLips(q)); // a smile bunches the crow's feet and lower lids
       // loose skin's folds: the cheek hangs over the nose-to-mouth line, the jowl over the line down from the mouth's corner
       float foldH = 0.0, foldK = 0.0;
       ${(FACE_RENDER.folds).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'});
         float env = smoothstep(-0.15, 0.1, f.y) * (1.0 - smoothstep(0.9, 1.15, f.y)) * (${F.base.toFixed(2)} + fSag + ${(F.smile || 0).toFixed(2)} * fSmile);
-        foldH += env * ${F.height.toExponential(2)} * smoothstep(-0.0006, 0.0012, f.x) * (1.0 - smoothstep(0.001, ${F.fall.toFixed(4)}, f.x));
-        foldK += env * ${F.shade.toFixed(2)} * exp(-pow((f.x + 0.0004) / 0.0011, 2.0)); }`).join('\n      ')}
+        float u = (f.x - ${F.at.toFixed(4)}) / (f.x < ${F.at.toFixed(4)} ? ${F.in.toFixed(4)} : ${F.out.toFixed(4)});
+        foldH += env * (${F.bulge.toExponential(2)} * exp(-0.5 * u * u) - ${F.groove.toExponential(2)} * exp(-0.5 * pow(f.x / ${F.gw.toFixed(4)}, 2.0)));
+        float sv = (f.x - (${F.so.toFixed(4)})) / (f.x < ${F.so.toFixed(4)} ? ${F.sw.toFixed(4)} : ${F.swOut.toFixed(4)});
+        foldK += env * (${F.shade.toFixed(2)} * (1.0 - ${(F.taper || 0).toFixed(2)} * clamp(f.y, 0.0, 1.0)) * exp(-0.5 * sv * sv) - ${(F.light || 0).toFixed(3)} * exp(-0.5 * u * u)); }`).join('\n      ')}
       foldH *= head * step(0.1, q.z); foldK *= head * step(0.1, q.z) * (1.0 - fLips(q));
-      fHairH += foldH; c *= 1.0 - min(foldK, 0.6);
+      fHairH += foldH; c *= 1.0 - clamp(foldK, -0.15, 0.6);
       fHairH -= k * ${C.depth.toFixed(5)}; c *= 1.0 - min(k, 1.0) * ${C.shade.toFixed(2)};
     }
     // oil and pores in patches: the sheen breaks up (a real highlight is never one smooth sheet)
