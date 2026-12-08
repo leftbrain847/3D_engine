@@ -23,7 +23,11 @@ export const SAG = {
     { c: [0.031, 1.733, 0.150], r: [0.0135, 0.0048, 0.011], d: [0, -0.0006, 0.0010] },    // bags under the eyes slide
     { c: [0.038, 1.696, 0.140], r: [0.030, 0.026, 0.030], d: [0.0004, -0.0045, 0.0010] },  // the cheek's mass drops
     { c: [0.044, 1.640, 0.118], r: [0.028, 0.026, 0.040], d: [0.0010, -0.0055, 0.0006] },  // the jowl's mass drops past the jaw
-    { c: [0.026, 1.669, 0.155], r: [0.009, 0.007, 0.012], d: [0, -0.0013, -0.0003] },     // the mouth's corners turn down
+    { c: [0.027, 1.669, 0.155], r: [0.011, 0.008, 0.013], d: [0, -0.0034, -0.0004] },     // the mouth's corners turn down
+    { c: [0.0, 1.6730, 0.169], r: [0.026, 0.0062, 0.010], d: [0, -0.0006, -0.0035] },     // the upper lip thins and rolls in (its lower half most), pressed down on the lower
+    { c: [0.0, 1.6800, 0.168], r: [0.026, 0.0060, 0.010], d: [0, -0.0025, -0.0012] },    // the upper lip's border drops toward the line
+    { c: [0.0, 1.6620, 0.165], r: [0.025, 0.0085, 0.011], d: [0, 0.0050, -0.0050] },     // the lower lip thins: its lower edge rises and pouts less
+    { c: [0.0, 1.6555, 0.161], r: [0.022, 0.0055, 0.008], d: [0, 0.0015, 0.0035] },     // the fold under it fills (no deep shelf under a full lip)
     { c: [0.0, 1.612, 0.075], r: [0.05, 0.022, 0.05], d: [0, -0.0050, 0.0022] },          // under the chin, the skin lets go
     { c: [0.0, 1.585, 0.06], r: [0.035, 0.03, 0.03], d: [0, -0.003, 0.003] },             // the neck's front (the wattle)
   ],

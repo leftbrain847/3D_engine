@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SAG, sagAmount, liftAt, foldCoord, foldProfile, applySag } from '../src/skin_sag.js';
+import { SAG, sagAmount, sagAt, liftAt, foldCoord, foldProfile, applySag } from '../src/skin_sag.js';
 
 // a sheet facing +z over the cheek, mouth and jaw (rest space, both sides), 1 mm apart
 const sheet = (z = 0.14) => {
@@ -40,4 +40,18 @@ test('the nose-to-mouth fold is a broad soft roll: a bulge out on the cheek side
   let steep = 0; for (let d = -0.015; d < 0.02; d += 0.0002) steep = Math.max(steep, Math.abs(foldProfile(d + 0.0002, 0.5, F) - foldProfile(d, 0.5, F)) / 0.0002);
   assert.ok(steep < 1.0, `no crack: the slope stays under 45 degrees (${steep.toFixed(2)})`);
   assert.equal(foldProfile(F.at, -0.5, F), 0, 'nothing past the line\'s ends');
+});
+
+test('aged lips thin: the upper lip rolls back, the lower pouts less, the corners turn down; nothing crosses the lip line', () => {
+  const t = [0, 0, 0], y0 = 1.6707; // the lip line (expressions.js EXPRESSIONS.jaw.lip)
+  sagAt(0, 1.674, 0.168, t); assert.ok(t[2] < -0.002, `the upper lip goes back (${t[2]})`);
+  sagAt(0, 1.6625, 0.165, t); assert.ok(t[2] < -0.003 && t[1] > 0.002, 'the lower lip goes back and its lower edge rises');
+  sagAt(0.027, 1.669, 0.155, t); assert.ok(t[1] < -0.002, 'the corners drop');
+  // no upper-lip point moves below the line and no lower-lip point above it, at full sag
+  for (let y = 1.655; y < 1.69; y += 0.0002) for (const x of [0, 0.01, 0.02]) {
+    sagAt(x, y, 0.165, t); if (y > y0 + 0.0006) assert.ok(y + t[1] > y0 - 0.0008, `upper lip ${y.toFixed(4)} stays up`);
+    if (y < y0 - 0.0006) assert.ok(y + t[1] < y0, `lower lip ${y.toFixed(4)} stays down`);
+  }
+  // the moves keep the skin's order down the middle (no fold-over)
+  let prev = -Infinity; for (let y = 1.645; y < 1.69; y += 0.0002) { sagAt(0, y, 0.165, t); assert.ok(y + t[1] > prev, 'monotonic'); prev = y + t[1]; }
 });

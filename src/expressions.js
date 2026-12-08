@@ -44,9 +44,11 @@ export const EXPRESSIONS = {
   jaw: { hinge: [1.700, 0.045], degrees: 15, lip: [1.6707, 0.9], corner: 0.026, under: [1.585, 1.615], back: [0.045, 0.075], slit: [0.152, 0.025], bag: { centre: [0, 1.662, 0.118], radius: [0.026, 0.02, 0.03], colour: '#120606' } },
   /**
    * Teeth: an arch per jaw (half width, depth back to the last tooth, front z (rest, m)), teeth per side, the upper
-   * set's gum line and edge (y), the lower set's edge and root (y) and how far it sits behind, enamel and gum colours.
+   * set's gum line and edge (y), the lower set's edge and root (y) and how far it sits behind, enamel and gum colours;
+   * `shade`: the light reaching them behind closed lips [0] (a closed mouth's gap never flashes white teeth), full once
+   * open or smile reaches [1].
    */
-  teeth: { half: 0.0235, depth: 0.026, front: 0.1535, widths: [0.0086, 0.0066, 0.0076, 0.007, 0.0068, 0.0095, 0.0095], lowerK: 0.72, upper: [1.6805, 1.6668], lower: [1.6695, 1.6600], behind: 0.0016, enamel: '#f2ebdd', gum: '#b5605a' },
+  teeth: { half: 0.0235, depth: 0.026, front: 0.1535, widths: [0.0086, 0.0066, 0.0076, 0.007, 0.0068, 0.0095, 0.0095], lowerK: 0.72, upper: [1.6805, 1.6668], lower: [1.6695, 1.6600], behind: 0.0016, enamel: '#f2ebdd', gum: '#b5605a', shade: [0.1, 0.25] },
 };
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -162,6 +164,11 @@ export function mouthBag(geo, J = EXPRESSIONS.jaw) {
   return m;
 }
 
+/** The teeth's light by the mouth's opening and smile (EXPRESSIONS.teeth.shade): in shadow behind closed lips. */
+export function shadeTeeth(mesh, open, smile, T = EXPRESSIONS.teeth) {
+  const k = Math.min(1, Math.max(open || 0, smile || 0) / T.shade[1]); mesh.material.color.setScalar(T.shade[0] + (1 - T.shade[0]) * k);
+}
+
 /** Teeth: two arches inside the mouth (rest space, moved with the shaped lips like the bag); the lower set opens with the jaw. */
 export function teethMesh(geo, J = EXPRESSIONS.jaw, T = EXPRESSIONS.teeth) {
   const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position; let best = -1, bd = Infinity;
@@ -209,5 +216,6 @@ export function teethMesh(geo, J = EXPRESSIONS.jaw, T = EXPRESSIONS.teeth) {
   });
   g.morphTargetsRelative = true;
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: THREE.DoubleSide })); m.name = 'teeth'; m.updateMorphTargets();
+  shadeTeeth(m, 0, 0, T);
   return m;
 }

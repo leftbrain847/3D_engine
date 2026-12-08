@@ -64,6 +64,19 @@ test('aged skin: crepe lines, coarser pores, uneven colour and soft light ride o
   if (THREE.ShaderChunk.lights_physical_pars_fragment.includes('vec3 irradiance = dotNL * directLight.color;')) assert.ok(f.includes('fSoftK()') && f.includes('fCurvW()'), 'the diffuse light uses the per-channel soft normals');
 });
 
+test('aged lips: colour toward the skin, thinner, furrows and lines above the lip, all × the sag; closed lips meet in a dark line', () => {
+  const LA = FACE_RENDER.lipsAged;
+  assert.ok(LA.colour.toward > 0 && LA.upper > 0 && LA.upper < 1 && LA.lower < LA.upper, 'the upper lip thins most');
+  assert.ok(LA.perioral[0] > LA.furrows[0], 'lines above the lip are wider apart than the lips\' own furrows');
+  assert.ok(LA.seam[1] >= LA.seam[0], 'an old face\'s lip line is darker');
+  const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 70, choices: {}, values: {}, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  m.onBeforeCompile(sh, null); const f = sh.fragmentShader;
+  for (const s of ['float fLipsA(vec3 q)', 'float fVLine(', 'fSag > 0.0 ? fLipsA(q) : lp', '* fSag) * lipTex', 'fLipK * fSag)', 'hk *= 1.0 - fSeamK']) assert.ok(f.includes(s), s);
+  // the lips' new layers are all scaled by fSag: a young face's lips keep their colour and shape
+  assert.ok(/c = mix\(c, lc, la \* fAge\.w\)/.test(f) && f.includes('min(1.0, ' + LA.colour.toward.toFixed(3) + ' * fSag)'));
+});
+
 test('eyes: iris size and a tint on the whites make their own texture; the defaults keep the old one', () => {
   const assets = { materials: new Map() };
   const a = eyeMaterial(assets, '#4a3324'), b = eyeMaterial(assets, '#4a3324', { irisSize: 1 }), c = eyeMaterial(assets, '#4a3324', { sclera: '#ffffff' });

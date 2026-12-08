@@ -19,7 +19,7 @@ import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
 import { remapIndex } from './face_subdiv.js';
 import { createClothSim } from './cloth.js';
-import { addExpressions, followMorphs, mouthBag, teethMesh, EXPRESSIONS } from './expressions.js';
+import { addExpressions, followMorphs, mouthBag, teethMesh, shadeTeeth, EXPRESSIONS } from './expressions.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
   weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
@@ -534,6 +534,7 @@ export function makeFigure(assets, o = {}) {
       if (!expr) return; const arr = Array.isArray(w) ? w : EXPRESSIONS.names.map((n) => w?.[n] || 0);
       for (const m of [meshes.body, ...hairs.map((h) => h.mesh)]) if (m?.morphTargetInfluences) for (let k = 0; k < arr.length; k++) m.morphTargetInfluences[k] = arr[k];
       const fu = meshes.body?.material?.userData?.faceUniforms; if (fu?.fOpen) fu.fOpen.value = arr[EXPRESSIONS.names.indexOf('open')] || 0; if (fu?.fSmile) fu.fSmile.value = arr[EXPRESSIONS.names.indexOf('smile')] || 0;
+      const teeth = hairs.find((h) => h.mesh.name === 'teeth')?.mesh; if (teeth) shadeTeeth(teeth, arr[EXPRESSIONS.names.indexOf('open')], arr[EXPRESSIONS.names.indexOf('smile')]); // behind closed lips, in shadow
     },
     /**
      * Move the loose cloth over dt seconds (after the pose is set and the root's matrices updated); near level only.

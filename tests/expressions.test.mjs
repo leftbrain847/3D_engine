@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { EXPRESSIONS, jawWeight, expressionWeights } from '../src/expressions.js';
+import { EXPRESSIONS, jawWeight, expressionWeights, shadeTeeth } from '../src/expressions.js';
 import { faceSpec } from '../src/faces.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { footballKit, bodySpec, footballOutfit, withUniformDefaults } from '../kits/football/index.js';
@@ -58,4 +58,12 @@ test('a figure with a face carries the morphs, the slit and the mouth bag, and t
   const lashes = fig.hair.find((m) => m.name === 'lashes'); if (lashes) assert.equal(lashes.morphTargetInfluences[0], 1);
   fig.setExpression([0, 0, 0, 0]); assert.equal(fig.meshes.body.morphTargetInfluences[0], 0);
   fig.dispose();
+});
+
+test('teeth sit in shadow behind closed lips and light up as the mouth opens or smiles', () => {
+  const m = { material: { color: { v: -1, setScalar(x) { this.v = x; } } } }, T = EXPRESSIONS.teeth;
+  shadeTeeth(m, 0, 0); assert.equal(m.material.color.v, T.shade[0], 'closed: dark');
+  shadeTeeth(m, 0, T.shade[1]); assert.equal(m.material.color.v, 1, 'a smile shows them');
+  shadeTeeth(m, 1, 0); assert.equal(m.material.color.v, 1, 'open: lit');
+  shadeTeeth(m, T.shade[1] / 2, 0); assert.ok(m.material.color.v > T.shade[0] && m.material.color.v < 1, 'in between');
 });

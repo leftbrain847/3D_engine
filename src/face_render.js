@@ -149,6 +149,27 @@ export const FACE_RENDER = {
    */
   lashes: { eyeball: [0.0308, 1.7465, 0.1329, 0.0166], gap: 0.0012, turn: 0.45, front: 0.004, below: -0.001, count: 100, length: 0.0065, width: 0.0003, lift: 0.05, splay: 0.35, curl: 0.3, shade: 0.5, forward: 0.0015, drop: 0.0009,
     aged: { count: 0.45, length: 0.45, curl: 0.7, lift: 0.12 } },
+  /**
+   * Aged lips and the skin round them, all × the sag (fSag: 0 on a young face, which keeps its lips). `colour`: the lip
+   * colour goes `toward` the skin's own (× `tint`: a little darker and rosier) and loses saturation (`desat`);
+   * `upper`, `lower`: the share of each lip's coloured height lost as it thins (the upper rolls in), `edge`: how much wider the
+   * vermilion's border blurs (share of the lips' ellipse), `flatten`: how much of the detail texture's painted (full,
+   * young) lips is dropped (× fSag, so the geometry's thinner lips read). `seam`: the line where closed lips meet darkens by [0] on a
+   * young face, [1] on an old one, its sheen cut by [2]. `furrows`: vertical lines across the lips (spacing m,
+   * half width m, depth m, shade). `perioral`: vertical lines rising from the upper lip's border (spacing m, half width m,
+   * longest reach m, fan: how far they lean out from the middle, depth m, shade); each line its own place, length and strength. `shadow`: under the lower lip [y below
+   * the mouth m, spread m, half width m, strength] and at the corners [x m, y m, radius m, strength]. `rough`: the lips'
+   * roughness swing between moist and dry patches [mean, swing, noise per m].
+   */
+  lipsAged: {
+    colour: { toward: 1.4, tint: [0.87, 0.69, 0.74], desat: 0.3 },
+    upper: 0.35, lower: 0.2, edge: 0.25, flatten: 1.2,
+    seam: [0.45, 0.7, 0.85],
+    furrows: [0.0011, 0.00016, 0.00006, 0.3],
+    perioral: [0.0024, 0.0003, 0.008, 0.5, 0.00025, 0.5],
+    shadow: { under: [0.0125, 0.0045, 0.017, 0.05], corner: [0.0255, -0.0012, 0.0028, 0.22] },
+    rough: [0.5, 0.18, 900],
+  },
   /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
   mouth: [0.1608, 0.1595, 0.035, 0.007, 0.006, 1.6707],
   /** Brows: opacity on the fairest and the deepest skin (the contrast a brow makes), how much fair skin lightens it, half height at full thickness (m), strands [cells/m, length, radius (m), share of the dense-hair gap fill]. */
@@ -436,7 +457,7 @@ const WRAP_LIGHT = (() => {
  * (short cuts, the root of every cut, fades), and brows. make: (map, normalMap) -> material (figures.js skinMaterial).
  */
 export function faceSkinMaterial(assets, face, make, o = {}) {
-  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
+  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
   const m = make(tex, assets.normal, undefined, lobes ? { lobes: LB } : {}); m.roughness = FACE_RENDER.roughness.skin;
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
@@ -493,6 +514,17 @@ vec3 fSoftN = vec3(0.0, 0.0, 1.0); float fCurv = 0.0; float fCav = 0.0; float fC
 vec3 fSoftK() { return vec3(${AG.soft.map((x) => x.toFixed(3)).join(', ')}) * fSag; }
 vec3 fCurvW() { return vec3(1.0, 0.55, 0.35) * ${AG.curv[2].toFixed(3)} * smoothstep(${AG.curv[0].toFixed(1)}, ${AG.curv[1].toFixed(1)}, fCurv) * fSag; }
 ${NOISE}${REGIONS(FACE_RENDER.at)}
+// aged lips (FACE_RENDER.lipsAged): the coloured lips as the upper lip thins and its border blurs; the lips' mask and the closed seam for the light
+float fLipK = 0.0; float fSeamK = 0.0;
+float fLipsA(vec3 q) { float my = ${FACE_RENDER.at.mouth[1].toFixed(4)}, up = step(my, q.y);
+  vec2 d = vec2(q.x / 0.0245, (q.y - my) / mix(0.0115 * (1.0 - ${LA.lower.toFixed(3)} * fSag), 0.0095 * (1.0 - ${LA.upper.toFixed(3)} * fSag), up));
+  float e = ${LA.edge.toFixed(3)} * fSag; return (1.0 - smoothstep(0.75 - e, 1.05 + e * 0.6, length(d))) * step(0.14, q.z); }
+// short vertical lines, one per cell of width 1/F (m) across x, each at its own place, strength and length (h: height
+// along the line from its root, m; reach: the longest, m); w: half width (m), widened to a pixel and dimmed to match
+float fVLine(float x, float h, float F, float w, float reach, float s, float pix) { float g = x * F, ci = floor(g);
+  float off = 0.2 + 0.6 * fH(vec3(ci, s, 1.0)), d = abs(fract(g) - off) / F, we = max(w, pix * 0.8);
+  float len = reach * (0.35 + 0.65 * fH(vec3(ci, s, 2.0))), on = step(0.3, fH(vec3(ci, s, 3.0))) * (0.5 + 0.5 * fH(vec3(ci, s, 4.0)));
+  return (1.0 - smoothstep(0.0, we, d)) * (w / we) * on * (1.0 - smoothstep(len * 0.5, len, h)); }
 // fine lines running along uv.y, F per metre across (uv in m): parallel lines wavering and broken into dashes about st
 // spacings long (contours of plain noise would close into cells, a reptile's scales); 1 on a line, w its half width (share of a spacing)
 // pw: a pixel in spacings; a line thinner than a pixel widens to one and dims to match (no sparkle)
@@ -512,6 +544,9 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     float texBrow = smoothstep(0.006, 0.014, X) * (1.0 - smoothstep(0.052, 0.066, X)) * smoothstep(fEye.y + 0.003, fEye.y + 0.008, q.y)
       * (1.0 - smoothstep(${(FACE_RENDER.at.brow + 0.004).toFixed(4)}, ${(FACE_RENDER.at.brow + 0.012).toFixed(4)}, q.y)) * step(0.11, q.z);
     float shadeK = mix(clamp(L / fMeanL, ${FACE_RENDER.shade[0].toFixed(2)}, ${FACE_RENDER.shade[1].toFixed(2)}), 1.0, texBrow * 0.9);
+    // aged lips: the detail texture's painted full lips (fixed on the skin) give way to the geometry's thinner ones
+    float lipTex = (1.0 - smoothstep(0.9, 1.35, length(vec2(q.x / 0.0245, (q.y - ${FACE_RENDER.at.mouth[1].toFixed(4)}) / 0.0115)))) * step(0.13, q.z);
+    shadeK = mix(shadeK, 1.0, min(1.0, ${LA.flatten.toFixed(3)} * fSag) * lipTex);
     c = fTone * mix(1.0, shadeK, ${FACE_RENDER.detailMix.toFixed(2)});
     float head = smoothstep(1.56, 1.6, q.y);
     float dark = 1.0 - smoothstep(0.02, 0.3, dot(fTone, vec3(0.3, 0.55, 0.15)));
@@ -550,13 +585,21 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
       c *= 1.0 - tl * clamp(fCheek * 0.8 + noseZ, 0.0, 1.0) * ag * ${AG.colour.telang[2].toFixed(3)} * vec3(-0.25, 0.8, 0.6);
     }
     // lips
-    float lp = fLips(q); c = mix(c, fLipC * mix(1.0, clamp(L / fMeanL, 0.6, 1.3), 0.6), lp * fAge.w);
+    float lp = fLips(q);
+    { // aged (× fSag): the lips' colour goes toward the skin's, a little darker and rosier, greyer; the upper lip thins
+      float la = fSag > 0.0 ? fLipsA(q) : lp; vec3 lc = fLipC * mix(1.0, clamp(mix(L / fMeanL, 1.0, min(1.0, ${LA.flatten.toFixed(3)} * fSag) * lipTex), 0.6, 1.3), 0.6);
+      lc = mix(lc, c * vec3(${LA.colour.tint.map((x) => x.toFixed(3)).join(', ')}), min(1.0, ${LA.colour.toward.toFixed(3)} * fSag));
+      lc = mix(lc, vec3(dot(lc, vec3(0.299, 0.587, 0.114))), ${LA.colour.desat.toFixed(3)} * fSag);
+      c = mix(c, lc, la * fAge.w); fLipK = la; }
     // inside the mouth (the lips' lining, behind the lips): dark and wet, shown when the jaw opens
     fMouth = (1.0 - smoothstep(0.024, 0.034, X)) * smoothstep(1.642, 1.648, q.y) * (1.0 - smoothstep(1.688, 1.694, q.y)) * (1.0 - smoothstep(${FACE_RENDER.mouth[1].toFixed(4)}, ${FACE_RENDER.mouth[0].toFixed(4)}, q.z)) * step(0.09, q.z) * max(1.0 - smoothstep(-0.2, 0.35, fNrm.z), smoothstep(0.45, 0.7, abs(fNrm.y))); // facing back, up or down: the lining, not the face
     fMouth = max(fMouth, smoothstep(0.02, 0.15, fOpen) * (1.0 - smoothstep(0.022, 0.03, X)) * (1.0 - smoothstep(0.1618, 0.1632, q.z)) * smoothstep(0.6, 0.85, abs(fNrm.y)) * (1.0 - smoothstep(0.0015, 0.0035, abs(q.y - ${FACE_RENDER.mouth[5].toFixed(4)})))); // the lips' inner faces at the line
     fMouth = max(fMouth, smoothstep(0.35, 0.9, vSeam) * smoothstep(0.02, 0.15, fOpen));
     if (vSeam > 0.5 && fOpen > 0.02) discard; // open: the slit's stretched triangles would curtain the teeth // the slit between the lips (expressions.js): dark as the jaw opens, a line when closed
     c = mix(c, vec3(${FACE_RENDER.mouth.slice(2, 5).map((x) => x.toFixed(3)).join(', ')}) * (0.4 + 0.6 * smoothstep(0.13, 0.158, q.z)), fMouth);
+    // closed lips meet in a dark line, not a lit ledge: the slit, and the lips' inner faces at the line (facing up or down)
+    fSeamK = max(smoothstep(0.4, 1.0, vSeam), (1.0 - smoothstep(0.022, 0.03, X)) * (1.0 - smoothstep(0.1618, 0.1632, q.z)) * smoothstep(0.5, 0.85, abs(fNrm.y)) * (1.0 - smoothstep(0.0015, 0.0035, abs(q.y - ${FACE_RENDER.mouth[5].toFixed(4)})))) * (1.0 - smoothstep(0.02, 0.15, fOpen));
+    c *= 1.0 - fSeamK * mix(${LA.seam[0].toFixed(3)}, ${LA.seam[1].toFixed(3)}, fSag);
     // under the eyes
     float ue = (1.0 - smoothstep(0.004, 0.013, length(vec2((X - fEye.x) * 0.55, q.y - (fEye.y - 0.0115))))) * step(0.13, q.z);
     c *= 1.0 - ue * fAge.x * vec3(0.2, 0.25, 0.19);
@@ -726,6 +769,18 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
         if (pz * pfd > 0.0) { float pn = fN(vec3(X * ${AG.pores.cells.toFixed(1)}, q.y * ${(AG.pores.cells / AG.pores.stretch).toFixed(1)}, q.z * ${AG.pores.cells.toFixed(1)}) + 41.0);
           float pit = smoothstep(${AG.pores.pit[0].toFixed(2)}, ${AG.pores.pit[1].toFixed(2)}, pn) * pz * pfd; fHairH -= pit * ${AG.pores.depth.toExponential(3)}; fCav = max(fCav, pit * 0.6); }
         c *= 1.0 - fCav * ${AG.lines.cavity.toFixed(3)} * vec3(0.8, 1.0, 1.0);
+        { // aged lips (FACE_RENDER.lipsAged): vertical furrows across the lips, vertical lines above the upper lip, shade under the lower lip and at the corners
+          float my = ${FACE_RENDER.at.mouth[1].toFixed(4)}, border = my + 0.0095 * (1.0 - ${LA.upper.toFixed(3)} * fSag);
+          float fu = fVLine(X, abs(q.y - my), 1.0 / ${LA.furrows[0].toExponential(3)}, ${LA.furrows[1].toExponential(3)}, 0.02, 11.0, fPix) * fLipK * (1.0 - fSeamK);
+          float ph = q.y - border, pz = smoothstep(-0.0008, 0.0004, ph) * (1.0 - smoothstep(0.017, 0.022, X)) * step(0.13, q.z);
+          float pl = fVLine(X + ${LA.perioral[3].toFixed(2)} * X / 0.02 * ph, ph, 1.0 / ${LA.perioral[0].toExponential(3)}, ${LA.perioral[1].toExponential(3)}, ${LA.perioral[2].toFixed(4)}, 13.0, fPix) * pz;
+          fHairH -= fSag * (fu * ${LA.furrows[2].toExponential(3)} + pl * ${LA.perioral[4].toExponential(3)});
+          c *= 1.0 - fSag * (fu * ${LA.furrows[3].toFixed(3)} + pl * ${LA.perioral[5].toFixed(3)});
+          vec4 su = vec4(${LA.shadow.under.map((x) => x.toFixed(4)).join(', ')}), sc = vec4(${LA.shadow.corner.map((x) => x.toFixed(4)).join(', ')});
+          float under = exp(-0.5 * pow((q.y - (my - su.x)) / su.y, 2.0)) * (1.0 - smoothstep(su.z * 0.6, su.z, X)) * step(0.13, q.z);
+          float corner = exp(-0.5 * dot(vec2(X - sc.x, q.y - my - sc.y), vec2(X - sc.x, q.y - my - sc.y)) / (sc.z * sc.z)) * step(0.13, q.z);
+          c *= 1.0 - fSag * head * (under * su.w + corner * sc.w) * vec3(0.9, 1.0, 1.0);
+        }
       }
     }
     // oil and pores in patches: the sheen breaks up (a real highlight is never one smooth sheet)
@@ -754,7 +809,8 @@ roughnessFactor = clamp(roughnessFactor + fCrepeFar * ${AG.lines.far.toFixed(3)}
 roughnessFactor = mix(roughnessFactor, ${MK.nails.polishRough.toFixed(3)}, fNailK); // polish is glossy
 roughnessFactor = mix(roughnessFactor, ${FACE_RENDER.roughness.hair.toFixed(2)}, fHairCov); // hair is matte over the skin's sheen
 roughnessFactor = mix(roughnessFactor, 0.5, fMouth); // inside the mouth
-roughnessFactor = mix(roughnessFactor, ${WL.rough.toFixed(2)}, fWL); // the waterline: its sheen spread, not a white rim`)
+roughnessFactor = mix(roughnessFactor, ${WL.rough.toFixed(2)}, fWL); // the waterline: its sheen spread, not a white rim
+roughnessFactor = mix(roughnessFactor, ${LA.rough[0].toFixed(3)} + ${LA.rough[1].toFixed(3)} * (fN(vRest * ${LA.rough[2].toFixed(1)} + 17.0) - 0.5) * 2.0, fLipK * fSag); // aged lips: moist and dry patches break the sheen up`)
       .replace('#include <clearcoat_normal_fragment_begin>', `fSoftN = nonPerturbedNormal; fCurv = length(fwidth(nonPerturbedNormal)) / max(length(fwidth(vViewPosition)), 1e-7);
 #include <clearcoat_normal_fragment_begin>`)
       .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
@@ -763,7 +819,7 @@ clearcoatNormal = normalize(mix(clearcoatNormal, normal, ${LB.coatBump.toFixed(3
 #endif`)
       .replace('#include <lights_physical_pars_fragment>', WRAP_LIGHT)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-{ float hk = (1.0 - ${FACE_RENDER.hairSpecCut.toFixed(2)} * fHairCov) * (1.0 - 0.85 * fMouth); hk *= mix(${MK.oil.spec[0].toFixed(2)}, ${MK.oil.spec[1].toFixed(2)}, fOil); hk *= 1.0 - fCav * ${AG.lines.specOcc.toFixed(2)}; material.specularColor *= hk; material.specularF90 *= hk; } // coiled hair shades its own sheen; inside the mouth is in shadow
+{ float hk = (1.0 - ${FACE_RENDER.hairSpecCut.toFixed(2)} * fHairCov) * (1.0 - 0.85 * fMouth); hk *= mix(${MK.oil.spec[0].toFixed(2)}, ${MK.oil.spec[1].toFixed(2)}, fOil); hk *= 1.0 - fCav * ${AG.lines.specOcc.toFixed(2)}; hk *= 1.0 - fSeamK * ${LA.seam[2].toFixed(2)}; material.specularColor *= hk; material.specularF90 *= hk; } // coiled hair shades its own sheen; inside the mouth is in shadow
 #ifdef USE_CLEARCOAT
 material.clearcoat *= fCoatK; material.clearcoatRoughness = clamp(material.clearcoatRoughness + fCoatR, 0.0, 1.0);
 #endif
@@ -772,7 +828,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-19${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-20${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }
