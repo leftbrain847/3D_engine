@@ -97,11 +97,11 @@ export function readMorphSet(json, bin) {
       const e = m.targets[k]; if (!e) return;
       const idx = new Uint16Array(buf, e.idx, e.n), q = new Int8Array(buf, e.d, e.n * 3), d = new Float32Array(e.n * 3);
       for (let i = 0; i < d.length; i++) d[i] = (q[i] / 127) * e.scale; // metres
-      targets.set(t, { idx, d });
+      targets.set(t, { idx, d, step: e.scale / 127 }); // step: one int8 step (m), for morph_denoise.js
     });
     meshes[name] = { count: m.count, unit: m.unit, offset: m.offset, targets };
   }
-  return { targets: json.targets, joints: json.joints || {}, meshes };
+  return { targets: json.targets, joints: json.joints || {}, meshes, minDelta: json.min_delta || 0 };
 }
 
 /**
@@ -112,7 +112,7 @@ export function readMorphSet(json, bin) {
 export function mergeMorphSets(...sets) {
   const [first, ...rest] = sets.filter(Boolean);
   if (!first) return null;
-  const out = { targets: [...first.targets], joints: { ...first.joints }, meshes: {} };
+  const out = { targets: [...first.targets], joints: { ...first.joints }, meshes: {}, minDelta: Math.max(...sets.filter(Boolean).map((x) => x.minDelta || 0)) };
   for (const [n, m] of Object.entries(first.meshes)) out.meshes[n] = { ...m, targets: new Map(m.targets) };
   const have = new Set(out.targets), close = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 1e-6 * Math.max(1, Math.abs(x)));
   for (const s of rest) {

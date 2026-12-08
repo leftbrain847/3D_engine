@@ -56,7 +56,20 @@ export function eyeFits(body, eyes, S = EYE_SOCKET) {
     const tris = [];
     const nt = I ? I.count / 3 : B.count / 3;
     for (let t = 0; t < nt; t++) { const i0 = I ? I.getX(t * 3) : t * 3, i1 = I ? I.getX(t * 3 + 1) : t * 3 + 1, i2 = I ? I.getX(t * 3 + 2) : t * 3 + 2; if (near(i0) || near(i1) || near(i2)) tris.push(i0, i1, i2); }
-    const covered = (x, y, z) => { o.set(x, y, z + 1e-5); for (let k = 0; k < tris.length; k += 3) { a.fromBufferAttribute(B, tris[k]); b.fromBufferAttribute(B, tris[k + 1]); c.fromBufferAttribute(B, tris[k + 2]); if (ray.intersectTriangle(a, b, c, false, hit)) return true; } return false; };
+    // the rays all point +z: bin the triangles by their x-y box, so a ray tests only the ones under it
+    const cell = S.reach / 16, grid = new Map(), keyOf = (gx, gy) => gx * 65536 + gy;
+    for (let k = 0; k < tris.length; k += 3) {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let m = 0; m < 3; m++) { const x = B.getX(tris[k + m]), y = B.getY(tris[k + m]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy++) {
+        const key = keyOf(gx, gy); let l = grid.get(key); if (!l) grid.set(key, (l = [])); l.push(k);
+      }
+    }
+    const covered = (x, y, z) => {
+      o.set(x, y, z + 1e-5); const l = grid.get(keyOf(Math.floor(x / cell), Math.floor(y / cell))); if (!l) return false;
+      for (const k of l) { a.fromBufferAttribute(B, tris[k]); b.fromBufferAttribute(B, tris[k + 1]); c.fromBufferAttribute(B, tris[k + 2]); if (ray.intersectTriangle(a, b, c, false, hit)) return true; }
+      return false;
+    };
     const ups = [], los = [], half = [0, 0];
     for (let j = 0; j < S.cols; j++) {
       const u = (j / (S.cols - 1) * 2 - 1) * S.span, dx = u * rx; let top = null, bot = null;

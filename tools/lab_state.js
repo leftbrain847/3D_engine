@@ -43,21 +43,32 @@ export const LAB = {
     ss: { label: 'Supersampling', choices: ['1', '2', '3'], def: '2' },
     shadows: { label: 'Shadows', choices: ['off', 'on'], def: 'on' },
     hair: { label: 'Hair and beard', choices: ['off', 'on'], def: 'on' },
+    // GPU hair strands (src/hair_strands.js) over the shells; off: the shells and cards alone
+    strands: { label: 'Hair strands', choices: ['on', 'off'], def: 'on' },
     detail: { label: 'Figure detail', choices: ['desktop', 'phone'], def: 'desktop' },
     // the skin's oily second lobe and peach fuzz (FACE_RENDER.lobes); auto: as the detail's device has them
     lobes: { label: 'Skin lobes (oily coat, fuzz)', choices: ['auto', 'on', 'off'], def: 'auto' },
     // a camera's own marks (src/look.js LOOK.photo): grain, vignette, colour fringe at the corners, a film tone curve; lab only
     photo: { label: 'Photo camera (grain, vignette, fringe)', choices: ['off', 'on'], def: 'off' },
+    // still-frame accumulation (src/scene_pass.js): this many sub-pixel-jittered frames averaged while paused; restarts on any change
+    still: { label: 'Still-frame accumulation (paused)', choices: ['off', '8', '16', '32'], def: '16' },
   },
   /** Expression demos (src/expressions.js expressionWeights): the near-level face's morphs; talking moves the jaw. */
   expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking'],
   bodies: ['skill', 'back', 'qb', 'big', 'lineman', 'kicker', 'official'],
+  /** Seeded faces as a man or a woman (src/faces.js faceSpec's sex; FACES.sexes). */
+  sexes: { m: 'male', f: 'female' },
+  /** Choosing a woman swaps these outfits for everyday clothes (the lab is public: a woman is never shown undressed or in pads by default). */
+  dressed: { none: 'casual', jersey: 'casual', helmet: 'casual' },
   /** Heads fitted to published face norms by tools/head_fit.mjs (designs/heads/<id>.json), offered under Looks. */
   // loading a head always lands on the face framing (from a drag or another framing alike)
   heads: { dir: '../designs/heads/', view: { cam: 'face', mm: 0, orbit: 20, tilt: 0, zoom: 1 }, list: [
     { id: 'naw_m_7', label: 'North American White man', body: 'skill' },
     { id: 'aa_m_23', label: 'African American man', body: 'big' },
     { id: 'ke_m_41', label: 'Kenyan man', body: 'back' },
+    { id: 'naw_f_3', label: 'North American White woman, 27', body: 'kicker', outfit: 'casual' },
+    { id: 'aa_f_19', label: 'African American woman, 46', body: 'kicker', outfit: 'casual' },
+    { id: 'hk_f_52', label: 'East Asian woman, 66 (eyes fitted)', body: 'kicker', outfit: 'casual' },
   ] },
   outfits: ['none', 'jersey', 'helmet', 'casual'],
   bg: { def: '#3a3d42' },
@@ -76,6 +87,7 @@ const int = (min, max) => (s) => { const n = num(min, max)(s); return n === unde
 export const STATE_KEYS = {
   seed: { def: 7, parse: int(0, 2 ** 31 - 1) },
   body: { def: 'skill', parse: pick(LAB.bodies) },
+  sex: { def: 'm', parse: pick(Object.keys(LAB.sexes)) },
   age: { def: 0, parse: int(0, LAB.ages.max) }, // 0: the seed's own age
   outfit: { def: 'jersey', parse: pick(LAB.outfits) },
   cam: { def: 'face', parse: pick(Object.keys(LAB.cameras)) },
@@ -143,7 +155,7 @@ export function drawn(c, targets) {
 }
 
 /** Which keys need the figure rebuilt (not just the camera, lights or renderer changed). */
-export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'detail', 'lobes'];
+export const REBUILD_KEYS = ['seed', 'body', 'sex', 'age', 'outfit', 'hair', 'strands', 'detail', 'lobes'];
 export const needsRebuild = (a, b) => REBUILD_KEYS.some((k) => a[k] !== b[k]);
 
 /**

@@ -1,0 +1,28 @@
+---
+name: lab-render
+description: Render the 3D_engine close-up lab (tools/closeup_lab.html) headlessly to a PNG, with an optional head design, state and load timing, without starting a web server. Use whenever a change to faces, skin, hair, clothes or lighting needs a look, a before/after, or a load-time number.
+---
+
+# Render the close-up lab
+
+Local web servers can be refused in cloud sessions, so this script answers every request from the repo through Playwright routing.
+
+```
+node .claude/skills/lab-render/render.mjs --out shot.png \
+  [--query "cam=face&outfit=none"] [--spec design.json] [--set '{"orbit":30,"light":"portrait"}'] \
+  [--size 640] [--time] [--ui]
+```
+
+- `--query`: lab URL state (the same keys as `stateQuery` in tools/lab_state.js).
+- `--spec`: a head or body design JSON (`{spec}` or a bare spec), applied with `__lab.setSpec`.
+- `--set`: state patch through `__lab.set`.
+- `--time`: prints the ms until `__lab.ready()`.
+- `--ui`: keeps the panels, which are hidden by default.
+- The lab averages 16 jittered frames while paused, and the script waits for them (slow in SwiftShader). Add `still=off` to `--query` for a quick single frame.
+
+## Rules
+- Write output to the scratchpad, never the repo. Renders are not committed.
+- Designs of real people stay out of the repo. Pass them by path from the scratchpad.
+- For a before/after, render with `git stash` applied, then again with it popped. Compare at the same `--size` and state.
+- Swiftshader is software GL. Its timings show what changed, not what a phone will see.
+- Look at the PNG yourself (Read the file) before describing it. Send J the image with SendUserFile when it matters.

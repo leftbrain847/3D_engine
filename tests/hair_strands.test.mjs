@@ -1,0 +1,119 @@
+// GPU hair strands (src/hair_strands.js): the groom is deterministic from the face and seed, the density map keeps
+// hair above the hairline and recedes with it, an LOD prefix keeps the summed coverage, and a head stays within its
+// device's strand and vertex budget.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { faceSpec } from '../src/faces.js';
+import { loadFigureAssets, makeFigure } from '../src/figures.js';
+import { bakeFace, hairEdgeY, hairMeshes } from '../src/face_render.js';
+import { HAIR_STRANDS, strandEdgeY, buildGroom, groomHash, scalpDensity, strandLod, prefixCoverage, strandVertices, strandKind } from '../src/hair_strands.js';
+import { footballKit, bodySpec } from '../kits/football/index.js';
+
+const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+const styled = (seed, hair, values = {}, age = 30) => { const f = faceSpec(seed); return { ...f, age, choices: { ...f.choices, hair }, values: { ...f.values, ...values } }; };
+// the test styles: short slick grey thinning, a young short cut, wavy medium, long straight, coily
+const STYLES = [
+  styled(7, 'slick', { hair_grey: 0.95, hairline: 0.35, hair_thin: 0, hair_volume: 0.012, hair_wave: 0.15 }, 67),
+  styled(11, 'textured', { hair_grey: 0, hairline: 0, hair_thin: 0, hair_fade: 0.5 }, 24),
+  styled(12, 'side_part', { hair_grey: 0, hairline: 0, hair_length: 2.4, hair_wave: 0.85, hair_curl: 0.35 }, 30),
+  styled(13, 'long', { hair_grey: 0, hairline: 0, hair_length: 1.6 }, 28),
+  styled(14, 'afro', { hair_grey: 0, hairline: 0, hair_curl: 1 }, 26),
+];
+
+let assets = null; const bodies = new Map();
+const bodyOf = async (face) => {
+  assets ||= await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  if (!bodies.has(face)) bodies.set(face, bakeFace(assets, bodySpec('skill'), face, { detail: false }).body);
+  return bodies.get(face);
+};
+
+test('the same face and seed give the same guide texture; another seed another', async () => {
+  const f = STYLES[0], body = await bodyOf(f);
+  const a = buildGroom(body, f), b = buildGroom(body, f);
+  assert.equal(groomHash(a), groomHash(b)); assert.equal(a.strands.count, b.strands.count);
+  assert.deepEqual(a.strands.aB, b.strands.aB);
+  assert.notEqual(groomHash(buildGroom(body, { ...f, seed: f.seed + 1 })), groomHash(a));
+  assert.ok(a.guides >= HAIR_STRANDS.guides.min && a.guides <= HAIR_STRANDS.guides.max, `${a.guides} guides`);
+  assert.ok(a.P >= 4 && a.P <= 16 && a.tex.length === (a.P + 1) * a.guides * 4);
+});
+
+test('guides sit on the scalp, above the hairline (less the margin that lets their triangles cover it)', async () => {
+  for (const f of STYLES) {
+    const g = buildGroom(await bodyOf(f), f), recede = f.values.hairline || 0;
+    for (const r of g.roots) {
+      assert.ok(r.q[1] > strandEdgeY(r.q[0], r.q[2], recede) - HAIR_STRANDS.guides.below - 1e-9, `${f.choices.hair}: a guide below the hairline`);
+      const p0 = [0, 1, 2].map((c) => g.tex[g.roots.indexOf(r) * (g.P + 1) * 4 + 4 + c]); // its first point: on the skin
+      assert.ok(Math.hypot(p0[0] - r.p[0], p0[1] - r.p[1], p0[2] - r.p[2]) < 0.001);
+    }
+  }
+});
+
+test('density is zero below the hairline and never rises as the hairline recedes', () => {
+  const base = styled(21, 'crew', { hair_thin: 0.3 }, 50);
+  for (let i = 0; i < 400; i++) {
+    const a = (i / 400) * Math.PI * 2.4 - Math.PI * 1.2, el = 0.2 + (i % 17) / 17 * 1.4;
+    const x = Math.sin(a) * Math.sin(el) * 0.09, z = 0.035 + Math.cos(a) * Math.sin(el) * 0.1, y = 1.75 + Math.cos(el) * 0.11;
+    let last = Infinity;
+    for (const recede of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+      const f = { ...base, values: { ...base.values, hairline: recede } }, d = scalpDensity(x, y, z, f);
+      if (y <= strandEdgeY(x, z, recede)) assert.equal(d, 0, `below the hairline at ${[x, y, z]}`);
+      assert.ok(d >= 0 && d <= 1 && d <= last + 1e-12, `density rose with the hairline at ${[x, y, z]}: ${d} > ${last}`);
+      last = d;
+    }
+    // the strands' hairline is the skin's (hairEdgeY), only lower round the ear
+    const e0 = hairEdgeY(x, z, 0), e1 = strandEdgeY(x, z, 0); assert.ok(e1 <= e0 && e0 - e1 <= HAIR_STRANDS.density.ear[0] + 1e-12);
+  }
+  // and the kept strands' roots are all on hair
+  const f = STYLES[0];
+  return bodyOf(f).then((body) => {
+    const g = buildGroom(body, f), { aG, aB } = g.strands;
+    for (let i = 0; i < Math.min(2000, g.strands.count); i++) {
+      const w = [aB[i * 4], aB[i * 4 + 1], 1 - aB[i * 4] - aB[i * 4 + 1]], q = [0, 1, 2].map((c) => w.reduce((s, wk, k) => s + wk * g.roots[aG[i * 3 + k]].q[c], 0));
+      assert.ok(scalpDensity(q[0], q[1], q[2], f) > 0, 'a strand rooted where the density is zero');
+    }
+  });
+});
+
+test('an LOD prefix keeps the summed coverage within 1%', async () => {
+  for (const f of [STYLES[0], STYLES[3]]) for (const device of ['desktop', 'phone']) {
+    const g = buildGroom(await bodyOf(f), f, { device }), all = prefixCoverage(g, g.strands.count);
+    for (const px of [HAIR_STRANDS.lod.farPx + 1, 300, 450, 600, 2000]) {
+      const l = strandLod(g, px); assert.ok(!l.far && l.count > 0);
+      const k = prefixCoverage(g, l.count, l.widen) / all;
+      assert.ok(Math.abs(k - 1) <= 0.01, `${f.choices.hair} at ${px}px: ${l.count} strands cover ${k.toFixed(3)}`);
+    }
+    assert.ok(strandLod(g, HAIR_STRANDS.lod.farPx - 1).far, 'far heads fall back to the shells');
+    assert.ok(strandLod(g, 300).count < strandLod(g, 600).count, 'fewer strands on a smaller head');
+  }
+});
+
+test('every test style stays within its device budget (strands and vertices)', async () => {
+  for (const f of STYLES) {
+    const body = await bodyOf(f); assert.ok(strandKind(f), f.choices.hair);
+    for (const device of ['desktop', 'phone']) {
+      const g = buildGroom(body, f, { device }), B = HAIR_STRANDS.budget[device];
+      assert.ok(g.strands.count > 0 && g.strands.count <= B.strands[1], `${f.choices.hair} ${device}: ${g.strands.count} strands`);
+      assert.ok(strandVertices(g) <= B.vertices, `${f.choices.hair} ${device}: ${strandVertices(g)} vertices`);
+    }
+  }
+});
+
+test('hairMeshes adds one strand draw when asked, retiring the cards, and none by default or under a helmet', async () => {
+  const f = STYLES[1], body = await bodyOf(f);
+  assert.ok(!hairMeshes(body, f).some((m) => m.name === 'hair_strands'));
+  assert.ok(!hairMeshes(body, f, { strands: 'desktop', helmet: true }).some((m) => m.name === 'hair_strands'));
+  const hm = hairMeshes(body, f, { strands: 'phone' }), s = hm.find((m) => m.name === 'hair_strands');
+  assert.ok(s && s.geometry.isInstancedBufferGeometry && s.geometry.instanceCount > 0 && s.customDepthMaterial);
+  assert.equal(hm.find((m) => m.name === 'hair_cards').geometry.drawRange.count, 0);
+  const shell = hm.find((m) => m.name === 'hair'); assert.ok(shell.geometry.drawRange.count < shell.geometry.index.count, 'the shell is an undercoat');
+  assert.equal(strandKind(styled(3, 'buzz')), null); assert.equal(strandKind(styled(3, 'locs')), null);
+});
+
+test('makeFigure: strands only close up (faceDetail) and only while hairStrands is on', async () => {
+  const f = STYLES[1]; await bodyOf(f);
+  const has = (o) => { const F = makeFigure(assets, { spec: bodySpec('skill'), face: f, device: 'phone', level: 0, ...o }); const r = F.hair.some((m) => m.name === 'hair_strands'); F.dispose(); return r; };
+  assert.equal(has({ faceDetail: false }), false, 'game figures have no strands');
+  assert.equal(has({ faceDetail: true, hairStrands: false }), false, 'strands off');
+  assert.equal(has({ faceDetail: true }), HAIR_STRANDS.on, 'close up: strands by default');
+});

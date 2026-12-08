@@ -17,9 +17,11 @@ import { loadFigureAssets, makeFigure, teamCache, FIGURES, SKIN_REGIONS, setSkin
 import { casualOutfit } from '../src/casual_outfit.js';
 import { expressionWeights } from '../src/expressions.js';
 import { FACE_RENDER } from '../src/face_render.js';
+import { strandsPending } from '../src/hair_strands.js';
 import { measureHead, posedPositions, HEAD_NORMS, MEASURES, normScore } from './head_measure.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { makeComposer, setPhoto, LOOK } from '../src/look.js';
+import { BUDGETS } from '../src/budget.js';
 import { faceSpec, FACES } from '../src/faces.js';
 import { CHARACTER, CHARACTER_CONTROLS, controlGroups } from '../src/character_controls.js';
 import { clampCharacter, characterDiff, controlValue, randomCharacter } from '../src/character_spec.js';
@@ -118,7 +120,7 @@ const xrayM = new THREE.MeshBasicMaterial({ color: K.xray, transparent: true, op
 
 /** The look being designed: one character spec, a face from the seed on the chosen body type. */
 function seedSpec() {
-  const f = faceSpec(S.seed, { build: S.body, ...(S.age ? { age: S.age } : {}) }), b = bodySpec(S.body);
+  const f = faceSpec(S.seed, { build: S.body, sex: LAB.sexes[S.sex], ...(S.age ? { age: S.age } : {}) }), b = bodySpec(S.body);
   return clampCharacter({ ...f, values: { ...(b.values || {}), ...f.values }, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices } }, CONTROLS);
 }
 let spec = seedSpec();
@@ -137,7 +139,7 @@ function disposeFigure(F) {
 }
 /** A figure for the current spec and settings; x0: where it stands (side by side). */
 function makeOne(x0, fullBody) {
-  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, faceDetail: true, skinLobes: S.lobes === 'auto' ? undefined : S.lobes === 'on', level: 0 });
+  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, faceDetail: true, hairStrands: S.strands === 'on', skinLobes: S.lobes === 'auto' ? undefined : S.lobes === 'on', level: 0 });
   F.root.position.set(x0, F.ground, 0); F.x0 = x0;
   F.root.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.mat0 = m.material; } });
   if (fullBody) { const b = F.meshes.body, src = assets.meshes.body?.geometry; if (b && src && b.geometry.index !== src.index) { const g = b.geometry.clone(); g.setIndex(src.index); b.geometry = g; b.userData.owned = g; } }
@@ -288,9 +290,12 @@ function applyRenderer(force) {
   renderer.toneMapping = TONES[S.tone]; renderer.toneMappingExposure = S.exp;
   scene.background = new THREE.Color(S.bg); renderer.shadowMap.enabled = S.shadows === 'on';
   // post and the photo camera share one composer; rebuilt when either changes
-  const want = S.post === 'on' || S.photo === 'on' ? `${S.post}|${S.photo}` : null;
+  // (and still-frame accumulation: the composer's scene pass draws MSAA and averages jittered still frames)
+  const still = S.still === 'off' ? 0 : Number(S.still);
+  const msaa = BUDGETS[S.detail === 'phone' ? 'phone' : 'desktop'].msaa; // the detail's device, not this window's width
+  const want = S.post === 'on' || S.photo === 'on' || still ? `${S.post}|${S.photo}|${still}|${msaa}` : null;
   if (composer && composer.key !== want) { composer.dispose?.(); composer = null; }
-  if (want && !composer) { composer = makeComposer(renderer, scene, camera, w, h, { post: S.post === 'on', photo: S.photo === 'on' }); composer.key = want; composer.setPixelRatio?.(f); composer.setSize(w, h); }
+  if (want && !composer) { composer = makeComposer(renderer, scene, camera, w, h, { post: S.post === 'on', photo: S.photo === 'on', still, msaa }); composer.key = want; composer.setPixelRatio?.(f); composer.setSize(w, h); }
   if (composer?.photo) setPhoto(composer.photo, LOOK.photo, f, w / h);
 }
 
@@ -386,7 +391,7 @@ const design = (() => {
   async function loadHead(h) {
     try {
       const r = await fetch(new URL(`${LAB.heads.dir}${h.id}.json`, import.meta.url)); if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = await r.json(); setState({ body: h.body, ...LAB.heads.view }); measureNorm = d.normId || measureNorm; setSpec(d.spec);
+      const d = await r.json(); setState({ body: h.body, ...LAB.heads.view, ...(h.outfit ? { outfit: h.outfit } : {}) }); measureNorm = d.normId || measureNorm; setSpec(d.spec);
     } catch (err) { note.textContent = `Couldn't load ${h.label} (${String(err.message || err).slice(0, 60)}).`; }
   }
   bMeasure.addEventListener('click', () => openSheet((s) => {
@@ -408,9 +413,10 @@ const design = (() => {
     const ageIn = el('input'); ageIn.type = 'number'; ageIn.value = String(S.age); ageIn.min = '0'; ageIn.max = String(LAB.ages.max);
     field(s, 'Seed', seedIn); field(s, 'Age (0: seed\'s)', ageIn);
     const bodies = segOf(LAB.bodies.map((b) => [b, b]), S.body, (b) => { S.body = b; bodies.sync(b); }); field(s, 'Body type', bodies);
+    const sexes = segOf(Object.keys(LAB.sexes).map((k) => [k, k === 'f' ? 'Woman' : 'Man']), S.sex, (k) => { S.sex = k; if (k === 'f' && LAB.dressed[S.outfit]) S.outfit = LAB.dressed[S.outfit]; sexes.sync(k); fillSeeds(+g1.dataset.from || S.seed); }); field(s, 'Sex', sexes);
     const go = btn('New face from seed', 'btn pri'); go.addEventListener('click', () => { S.seed = Math.max(0, +seedIn.value | 0); S.age = Math.max(0, Math.min(LAB.ages.max, +ageIn.value | 0)); setSpec(seedSpec()); closeSheet(); syncUrl(); });
     const next = btn('Next 12 seeds', 'btn'); const g1 = el('div', 'cards');
-    const fillSeeds = (from) => { g1.replaceChildren(); for (let i = 0; i < 12; i++) { const sd = from + i, f = faceSpec(sd, { build: S.body }); g1.append(card(`Seed ${sd}`, `${f.age} · ${Object.keys(f.ancestry).join(' / ').replace(/_/g, ' ')}`, () => { S.seed = sd; setSpec(seedSpec()); syncUrl(); })); } };
+    const fillSeeds = (from) => { g1.replaceChildren(); for (let i = 0; i < 12; i++) { const sd = from + i, f = faceSpec(sd, { build: S.body, sex: LAB.sexes[S.sex] }); g1.append(card(`Seed ${sd}`, `${f.age} · ${Object.keys(f.ancestry).join(' / ').replace(/_/g, ' ')}`, () => { S.seed = sd; setSpec(seedSpec()); syncUrl(); })); } };
     next.addEventListener('click', () => fillSeeds(+g1.dataset.from + 12 || S.seed + 12)); g1.dataset.from = String(S.seed); fillSeeds(S.seed);
     const a1 = el('div', 'foot'); a1.append(go, next); s.append(a1, g1);
     s.append(el('div', 'sec', 'Measured heads'), el('p', 'note', 'Face proportions fitted to published adult norms (tools/head_fit.mjs). Measure shows how close each is.'));
@@ -545,6 +551,7 @@ const look = (() => {
   const exprSeg = segOf(LAB.expressions.map((c) => [c, c]), S.expr, (v) => setState({ expr: v })); field(P, 'Expression', exprSeg);
   const techs = {}; for (const [k, t] of Object.entries(LAB.techniques)) { techs[k] = segOf(t.choices.map((c) => [c, c]), S[k], (v) => setState({ [k]: v })); field(P, t.label, techs[k]); }
   const bodies = segOf(LAB.bodies.map((b) => [b, b]), S.body, (b) => { setState({ body: b }); design.setSpec(seedSpec()); }); field(P, 'Body type', bodies);
+  const sexes = segOf(Object.keys(LAB.sexes).map((k) => [k, k === 'f' ? 'Woman' : 'Man']), S.sex, (k) => { setState({ sex: k, ...(k === 'f' && LAB.dressed[S.outfit] ? { outfit: LAB.dressed[S.outfit] } : {}) }); design.setSpec(seedSpec()); }); field(P, 'Sex (seeded faces)', sexes);
   const outfits = segOf(LAB.outfits.map((o) => [o, o]), S.outfit, (o) => setState({ outfit: o })); field(P, 'Outfit', outfits);
   P.append(el('div', 'sec', 'Compare'));
   const refIn = el('input'); refIn.type = 'file'; refIn.accept = 'image/*'; field(P, 'Reference photo', refIn);
@@ -584,6 +591,7 @@ function skinMats(F) {
   return [...out];
 }
 function applySkin() {
+  stillReset();
   for (const F of [fig, twin]) for (const m of skinMats(F)) {
     setSkin(m, SK);
     const U = m.userData.faceUniforms; if (U) { U.fWrap.value.set(...SK.wrap); U.fShineK?.value.set(SK.sheen, SK.cheekRough); }
@@ -670,6 +678,7 @@ function setState(patch) {
   syncAll();
 }
 function syncAll() {
+  stillReset();
   root.dataset.ui = I.ui; $('show').hidden = I.ui !== 'clear';
   modes.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   for (const [k, p] of Object.entries(panes)) p.hidden = k !== mode;
@@ -701,17 +710,32 @@ function facets() {
   return { edges: lens.length, p90: +q(0.9).toFixed(1), max: +q(1).toFixed(1), over: lens.filter((x) => x > LAB.facets.maxPx).length, limit: LAB.facets.maxPx };
 }
 
+// Still frames: the composer's scene pass averages jittered frames while nothing moves. It sees the camera itself; the
+// lab restarts it on everything else (a state or skin change, any UI input, a new figure, a moving expression, play).
+let stillKey = '', stillShown = false;
+function stillReset() { composer?.scenePass?.reset(); stillShown = false; }
+for (const ev of ['input', 'change', 'pointerdown', 'wheel', 'keydown']) document.addEventListener(ev, stillReset, true);
+function stillTick(ew) {
+  const p = composer?.scenePass; if (!p) return true;
+  const key = `${I.playing}|${fig?.root.uuid}|${twin?.root.uuid}|${ew ? Array.from(ew, (x) => x.toFixed(4)).join(',') : ''}`;
+  if (key !== stillKey || p.cameraMoved()) { stillKey = key; stillReset(); } // the camera too: a converged frame isn't drawn, so the pass can't see it move
+  p.still = !I.playing;
+  if (p.done && stillShown) return false; // converged and on screen (the canvas keeps it): nothing to draw
+  stillShown = p.done; return true;
+}
+
 let clothMs = null;
 function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   applyRenderer();
   if (fig && I.playing) { I.T = (I.T + dt * I.speed) % span(); if (I.T < (I.at ?? 0)) startMotion(); poseAt(I.T); for (const F of [fig, twin]) { const c = F?.stepCloth?.(dt * I.speed); if (c) clothMs = c.cost; } }
-  { const ew = globalThis.__exprW || expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); } // __exprW: weights set from outside (render scripts)
+  const ew = globalThis.__exprW || expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); // __exprW: weights set from outside (render scripts)
+  const draw = stillTick(ew);
   if (I.skel && fig) placeMarks();
   inspectUI.tick();
   gpuPoll(); const began = gpuBegin(); const t0 = performance.now();
   if (composer?.photo) composer.photo.uniforms.seed.value = I.playing ? now * 0.06 : 0; // live grain moves; a still keeps one
-  if (composer) composer.render(); else renderer.render(scene, camera);
+  if (!draw) { /* the still frame is done and on screen */ } else if (composer) composer.render(); else renderer.render(scene, camera);
   gpuEnd(began); ms = ms * 0.9 + (performance.now() - t0) * 0.1;
   const info = renderer.info.render;
   hud.textContent = `${(info.triangles / 1000).toFixed(0)}k tris · ${info.calls} draws · cpu ${ms.toFixed(1)} ms${gpuMs != null ? ` · gpu ${gpuMs.toFixed(1)} ms` : ''} · ${ssUsed.toFixed(2)}× pixels · build ${buildMs.toFixed(0)} ms · ${LAB.cameras[S.cam].label}, ${S.mm || LAB.cameras[S.cam].mm} mm`;
@@ -728,8 +752,9 @@ window.__lab = {
   set: (patch) => setState(patch), spec: () => spec, setSpec: (s) => design.setSpec(s), control: (id, v) => design.set(id, v), mode: (m) => { mode = m; syncAll(); },
   action: (a, from = '') => { I.action = a; I.from = from; I.T = 0; scan(); syncAll(); }, frame: (f) => inspectUI.gotoFrame(f), pause: () => { I.playing = false; syncAll(); },
   xray: (x) => { I.xray = x; applyLook(); syncAll(); }, skeleton: (on) => { I.skel = !!on; applyLook(); syncAll(); }, masks: (m) => { I.masks = m; rebuild(); }, hide: (keys) => { I.hidden = new Set(keys); applyLook(); syncAll(); }, ui: (u) => setUi(u),
-  reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer, built: () => built,
+  reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer && !strandsPending(), built: () => built,
   facets: () => facets(),
+  still: () => { const p = composer?.scenePass; return p ? { frames: p.frames, of: p.accumulate, samples: p.samples, done: p.done } : null; },
   landmarks: (on = true) => { const m = landmarks(on); return m && { ...m, at: undefined }; },
   skinDebug: () => { const o = []; fig?.root.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes; o.push({ n: m.name, vis: m.visible, skin: !!m.material?.userData?.skin, face: !!m.material?.userData?.faceUniforms, A: !!a.skRegA, rest: !!a.frest, show: m.material?.userData?.skin?.skShow?.value, sample: a.skRegA ? [...a.skRegA.array.slice(0, 8)].map((x) => +x.toFixed(2)) : null }); } }); return o; },
   undrawn: () => CONTROLS.filter((c) => !drawn(c, targets)).map((c) => c.id), counts: () => ({ controls: CONTROLS.length, drawn: CONTROLS.filter((c) => drawn(c, targets)).length }),
