@@ -28,7 +28,7 @@ export const SKIN_THICK = {
     { box: [[0, 0.055], [1.612, 1.692], [0.05]], scale: 50 },       // the lips and the cheeks beside them: teeth, gums and the mouth behind
     { box: [[0.022, 0.055], [1.692, 1.706], [0.05]], scale: 50 },   // the cheek beside the nose's wing (over the gums)
     { box: [[0.012, 0.064], [1.746, 1.772], [0.09]], scale: 3.5 },  // the upper lids: the eyeball behind, the hood's fold (two layers and fat)
-    { box: [[0.012, 0.058], [1.718, 1.746], [0.09]], scale: 4.0 },  // the lower lids and the bags under them: the eyeball, the fat pad
+    { box: [[0.012, 0.058], [1.718, 1.746], [0.09]], scale: 50 },   // the lower lids and the bags under them: the eyeball and the orbital rim stop the light (4 glowed them pink)
     { box: [[0, 0.024], [1.686, 1.708], [0.11]], scale: 2.0 },      // the nostrils: their insides are in shadow, the wings only glow faintly
     { box: [[0.062, 0.12], [1.67, 1.82], [-0.06]], scale: 0.5 },    // the ears
   ],
