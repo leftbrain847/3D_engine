@@ -28,24 +28,68 @@ export const FACES = {
    * freckles: the odds of any; beard: how full facial hair grows (0..1).
    */
   profiles: {
-    west_african: { face: { african: 0.85 }, melanin: [0.76, 0.12], undertone: [0.15, 0.35], hair: { coily: 0.96, curly: 0.04 }, hairColor: { black: 0.82, dark_brown: 0.18 }, eyes: { dark_brown: 0.86, brown: 0.14 }, freckles: 0.02, beard: 0.75 },
+    west_african: { face: { african: 0.85 }, melanin: [0.76, 0.121], undertone: [0.15, 0.073], hair: { coily: 0.96, curly: 0.04 }, hairColor: { black: 0.82, dark_brown: 0.18 }, eyes: { dark_brown: 0.86, brown: 0.14 }, freckles: 0.02, beard: 0.75 },
     east_african: { face: { african: 0.55, european: 0.15 }, melanin: [0.72, 0.1], undertone: [0.25, 0.3], hair: { coily: 0.8, curly: 0.2 }, hairColor: { black: 0.85, dark_brown: 0.15 }, eyes: { dark_brown: 0.85, brown: 0.15 }, freckles: 0.01, beard: 0.6 },
-    european: { face: { european: 0.8 }, melanin: [0.16, 0.1], undertone: [0.0, 0.45], hair: { straight: 0.45, wavy: 0.4, curly: 0.15 }, hairColor: { black: 0.06, dark_brown: 0.36, brown: 0.27, light_brown: 0.13, blond: 0.12, red: 0.06 }, eyes: { brown: 0.28, hazel: 0.18, green: 0.1, blue: 0.34, grey: 0.1 }, freckles: 0.3, beard: 0.95 },
-    mediterranean: { face: { european: 0.65, african: 0.05 }, melanin: [0.33, 0.1], undertone: [0.45, 0.3], hair: { straight: 0.3, wavy: 0.5, curly: 0.2 }, hairColor: { black: 0.4, dark_brown: 0.5, brown: 0.1 }, eyes: { dark_brown: 0.35, brown: 0.35, hazel: 0.2, green: 0.07, blue: 0.03 }, freckles: 0.08, beard: 1 },
+    european: { face: { european: 0.8 }, melanin: [0.16, 0.179], undertone: [0, 0.259], hair: { straight: 0.45, wavy: 0.4, curly: 0.15 }, hairColor: { black: 0.06, dark_brown: 0.36, brown: 0.27, light_brown: 0.13, blond: 0.12, red: 0.06 }, eyes: { brown: 0.28, hazel: 0.18, green: 0.1, blue: 0.34, grey: 0.1 }, freckles: 0.3, beard: 0.95 },
+    mediterranean: { face: { european: 0.65, african: 0.05 }, melanin: [0.33, 0.295], undertone: [0.45, 0.353], hair: { straight: 0.3, wavy: 0.5, curly: 0.2 }, hairColor: { black: 0.4, dark_brown: 0.5, brown: 0.1 }, eyes: { dark_brown: 0.35, brown: 0.35, hazel: 0.2, green: 0.07, blue: 0.03 }, freckles: 0.08, beard: 1 },
     latino: { face: { european: 0.4, asian: 0.2, african: 0.1 }, melanin: [0.42, 0.13], undertone: [0.4, 0.3], hair: { straight: 0.45, wavy: 0.4, curly: 0.15 }, hairColor: { black: 0.55, dark_brown: 0.42, brown: 0.03 }, eyes: { dark_brown: 0.6, brown: 0.3, hazel: 0.1 }, freckles: 0.05, beard: 0.7 },
     pacific: { face: { asian: 0.35, african: 0.25, european: 0.05 }, melanin: [0.55, 0.1], undertone: [0.45, 0.25], hair: { wavy: 0.35, curly: 0.55, straight: 0.1 }, hairColor: { black: 0.8, dark_brown: 0.2 }, eyes: { dark_brown: 0.85, brown: 0.15 }, freckles: 0.02, beard: 0.6 },
-    east_asian: { face: { asian: 0.85 }, melanin: [0.28, 0.08], undertone: [0.35, 0.3], hair: { straight: 0.85, wavy: 0.15 }, hairColor: { black: 0.85, dark_brown: 0.15 }, eyes: { dark_brown: 0.9, brown: 0.1 }, freckles: 0.03, beard: 0.35 },
-    south_asian: { face: { european: 0.45, asian: 0.1, african: 0.1 }, melanin: [0.55, 0.12], undertone: [0.45, 0.25], hair: { straight: 0.35, wavy: 0.5, curly: 0.15 }, hairColor: { black: 0.75, dark_brown: 0.25 }, eyes: { dark_brown: 0.75, brown: 0.2, hazel: 0.05 }, freckles: 0.02, beard: 0.95 },
+    east_asian: { face: { asian: 0.85 }, melanin: [0.28, 0.331], undertone: [0.35, 0.003], hair: { straight: 0.85, wavy: 0.15 }, hairColor: { black: 0.85, dark_brown: 0.15 }, eyes: { dark_brown: 0.9, brown: 0.1 }, freckles: 0.03, beard: 0.35 },
+    south_asian: { face: { european: 0.45, asian: 0.1, african: 0.1 }, melanin: [0.55, 0.17], undertone: [0.45, 0.377], hair: { straight: 0.35, wavy: 0.5, curly: 0.15 }, hairColor: { black: 0.75, dark_brown: 0.25 }, eyes: { dark_brown: 0.75, brown: 0.2, hazel: 0.05 }, freckles: 0.02, beard: 0.95 },
   },
   /** A pro league's mix of profiles (weights), and how often a face blends two of them. */
   mix: { west_african: 0.5, east_african: 0.03, european: 0.26, mediterranean: 0.05, latino: 0.06, pacific: 0.05, east_asian: 0.02, south_asian: 0.03 },
   blendOdds: 0.16,
-  /** Skin ramp: melanin 0..1 (sRGB anchors, evenly spaced), then the undertone moves it toward pink (cool) or olive gold (warm). */
+  /**
+   * Skin ramp: melanin 0..1 (sRGB anchors, evenly spaced), then the undertone moves it toward pink (cool) or olive gold
+   * (warm). The anchors are the face shader's tone (src/face_skin.js fTone), fitted by tools/fit_skin_ramp.mjs so that
+   * the rendered cheek (skinSites in face_skin.js: tone x the texture's shade x the cheek's blood, read as the archive
+   * reads it, with the specular FACE_RENDER.measuredSpecular) follows
+   * `target`: CIELAB D65 knots [melanin, L*, a*, b*] at undertone 0, set at each profile's mean melanin to the ISSA cheek
+   * p50 of its nearest measured group (data/skin_measured.json: International Skin Spectra Archive, Xiao et al.,
+   * Scientific Data 2025): european 0.16 caucasian; east_asian 0.28 chinese and japanese; mediterranean 0.33 arabian and
+   * iraqi; south_asian 0.55 south asian; west_african 0.76 african (its p10-p90 L* 33-49 is the melanin spread's).
+   * The ends are guesses: melanin 0 a fair skin lighter than the caucasian p50 (inside its p90, L* 66), and melanin 1
+   * L* 27, deeper than ISSA's deepest p10 (L* 33), as real skin goes darker than the archive's sample.
+   */
   skin: {
-    ramp: ['#ddaa8c', '#d6a080', '#d09875', '#cb926d', '#c0845d', '#a96d47', '#8f5836', '#73442a', '#5b3420', '#45271a', '#342017'],
+    ramp: ['#b29385', '#ab8b7b', '#a78574', '#a48270', '#9e7c67', '#977860', '#896b54', '#75553f', '#61422d', '#503320', '#3e220e'],
+    target: [[0, 66.5, 11.5, 12.5], [0.16, 61.8, 12.6, 14.2], [0.28, 61.5, 12.0, 14.2], [0.33, 59.5, 12.6, 16.0], [0.55, 55.6, 9.8, 17.2], [0.76, 39.5, 10.5, 14.9], [1, 27, 8, 9]],
     cool: [0.03, -0.01, 0.01], warm: [0.012, 0.008, -0.025],
     /** How much of a step either way the undertone makes at its ends, per melanin (less on deep skin). */
     undertone: 1.0,
+    /**
+     * People differ in redness (blood) and yellowness (carotenoids, pheomelanin) apart from melanin, so a population's
+     * a* and b* spread more than one melanin and undertone axis gives. `red` and `yellow`: each sRGB channel × (1 +
+     * draw × this), the draw [mean, sd] by profile in `vary` (a face's own stream, faceSpec). The melanin and undertone
+     * spreads in `profiles` and these are fitted by tools/fit_skin_spread.mjs so 500 drawn faces per profile give the
+     * matching ISSA groups' cheek p25, p50 and p75 in L*, a* and b* (data/skin_measured.json). latino, pacific and
+     * east_african have no measured group: `default` (a guess between the others).
+     */
+    red: [0.05, -0.02, -0.02], yellow: [0.02, 0.01, -0.07],
+    vary: {
+      default: { red: [0, 0.45], yellow: [0, 0.4] }, // a guess
+      european: { red: [0.133, 0.536], yellow: [-0.025, 0.432] }, east_asian: { red: [0.104, 0.527], yellow: [-0.209, 0.023] },
+      mediterranean: { red: [0.281, 0.49], yellow: [-0.049, 0.25] }, south_asian: { red: [-0.26, 0.4], yellow: [0.292, 0.393] },
+      west_african: { red: [0.123, 0.525], yellow: [0.117, 1.775] },
+    },
+    /**
+     * How much each measured site differs from the cheek on the same face (ISSA's within-person differences, site minus
+     * cheek, CIELAB dL*, da*, db*; data/skin_measured.json site_offsets): percentiles `q` (p5 .. p95) per channel, at
+     * the two cheek L* in `at`: `deep` the african group's (cheek L* 39.5), `light` pooled over every group (n-weighted
+     * by the archive; L* 59.9 is the non-african groups' mean cheek), blended by the face's own cheek L* (held at the
+     * ends). Each face draws its own quantile per site and channel (skinSiteDraws, its own stream), so faces vary from
+     * site to site as people do, with the measured IQR; channels and sites are drawn independently (their correlation
+     * isn't in the data: an assumption). The face shader tints each site's patch to it (face_skin.js skinSites).
+     */
+    sites: {
+      at: [39.5, 59.9], q: [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95],
+      forehead: { deep: [[-5.36, -4.31, -2.38, -0.06, 1.25, 2.99, 3.52], [-2.28, -1.87, -0.65, 0.19, 0.97, 1.67, 2.19], [-3.75, -3.56, -1.99, -0.79, 0.61, 1.64, 2.09]], light: [[-8.47, -7.16, -4.79, -2.47, 0.04, 1.94, 3.12], [-3.73, -2.71, -1.12, 0.4, 1.74, 3.15, 4.01], [-2.8, -1.95, -0.83, 0.54, 1.9, 3.26, 4.05]] },
+      nose: { deep: [[-1.34, 0.58, 1.95, 3.52, 5.65, 6.72, 9.29], [1.7, 1.85, 2.17, 3.32, 4.1, 4.62, 5.39], [-1.11, -0.43, 0.18, 3.17, 4.42, 4.76, 6.48]], light: [[-7.48, -5.49, -2.61, -0.56, 1.58, 4.1, 5.68], [-3.4, -2.25, -0.58, 1.37, 3.25, 4.88, 6.1], [-2.83, -1.88, -0.64, 0.96, 2.62, 4.27, 5.12]] },
+      chin: { deep: [[-7.28, -5.18, -3.15, -1.09, 0.42, 2.32, 3.29], [-1.83, -1.37, -0.6, 0.39, 1.15, 1.91, 2.85], [-4.68, -4.11, -3.08, -1.78, -0.47, 0.93, 1.52]], light: [[-7.63, -5.89, -3.67, -1.55, 0.31, 2.01, 3.11], [-3.56, -2.17, -0.45, 1.33, 3, 4.51, 5.47], [-4.25, -3.37, -1.76, -0.31, 1.3, 2.8, 3.62]] },
+      neck: { deep: [[-9.56, -8.59, -5.04, -2.79, -0.86, 1.4, 2.78], [-2.66, -2.24, -1.36, -0.59, 0.21, 1.13, 1.73], [-4.04, -3.65, -2.17, -0.75, 1.01, 3.26, 4.37]], light: [[-8.44, -6.26, -3.54, -1.02, 2.01, 4.49, 5.58], [-7.9, -6.86, -5.01, -2.66, -0.67, 0.71, 1.72], [-2.13, -0.9, 0.67, 2.37, 4.14, 5.57, 6.69]] },
+      hand: { deep: [[-8.15, -6.8, -4.5, -2.11, 0.88, 3.26, 5.27], [-2.39, -1.76, -0.92, 0.08, 0.89, 2.21, 2.53], [-4.93, -4.52, -2.47, -0.48, 1.55, 3.59, 4.85]], light: [[-9.55, -7.72, -5.19, -2.44, 0.14, 2.46, 4.46], [-6.95, -5.79, -3.36, -1.36, 0.27, 1.65, 2.44], [-2.9, -1.96, -0.33, 1.4, 2.97, 4.51, 5.38]] },
+    },
   },
   hairColors: {
     black: '#1b1512', dark_brown: '#2b1e16', brown: '#4a3222', light_brown: '#76553a', blond: '#b08f5e', red: '#8a3e1f',
@@ -206,12 +250,51 @@ const hexRgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 2
 const rgbHex = (c) => `#${c.map((x) => Math.round(clamp(x, 0, 1) * 255).toString(16).padStart(2, '0')).join('')}`;
 const mixRgb = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 
-/** Skin colour (#hex) for melanin 0..1 and undertone -1 (cool, pink) .. 1 (warm, olive gold). */
-export function skinTone(melanin, undertone = 0, S = FACES.skin) {
+/**
+ * Skin colour (#hex) for melanin 0..1 and undertone -1 (cool, pink) .. 1 (warm, olive gold); v: { red, yellow } the
+ * skin's own redness and yellowness (FACES.skin.vary draws, in sd units), each channel × (1 + v × FACES.skin.red/yellow).
+ */
+export function skinTone(melanin, undertone = 0, S = FACES.skin, v = {}) {
   const m = clamp(melanin, 0, 1) * (S.ramp.length - 1), i = Math.min(S.ramp.length - 2, Math.floor(m));
   const c = mixRgb(hexRgb(S.ramp[i]), hexRgb(S.ramp[i + 1]), m - i);
   const u = clamp(undertone, -1, 1) * S.undertone * (1 - 0.6 * clamp(melanin, 0, 1)), d = u < 0 ? S.cool : S.warm, k = u < 0 ? -u : u;
-  return rgbHex(c.map((x, j) => x + d[j] * k * (0.5 + x)));
+  const red = v.red || 0, yellow = v.yellow || 0;
+  return rgbHex(c.map((x, j) => (x + d[j] * k * (0.5 + x)) * (1 + red * S.red[j] + yellow * S.yellow[j])));
+}
+
+// CIELAB D65 from linear sRGB and back (IEC 61966-2-1 primaries, CIE 1976 L*a*b*; white Xn, Yn, Zn of D65).
+const D65 = [0.95047, 1, 1.08883];
+const labF = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+const labFi = (f) => (f ** 3 > 216 / 24389 ? f ** 3 : (116 * f - 16) / (24389 / 27));
+/** CIELAB (D65) of a linear-sRGB colour [r, g, b]. */
+export function linToLab([r, g, b]) {
+  const X = 0.4124564 * r + 0.3575761 * g + 0.1804375 * b, Y = 0.2126729 * r + 0.7151522 * g + 0.072175 * b, Z = 0.0193339 * r + 0.119192 * g + 0.9503041 * b;
+  const fx = labF(X / D65[0]), fy = labF(Y / D65[1]), fz = labF(Z / D65[2]);
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+/** Linear sRGB [r, g, b] of a CIELAB (D65) colour (unclamped). */
+export function labToLin([L, a, b]) {
+  const fy = (L + 16) / 116, X = D65[0] * labFi(fy + a / 500), Y = D65[1] * labFi(fy), Z = D65[2] * labFi(fy - b / 200);
+  return [3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z, -0.969266 * X + 1.8760108 * Y + 0.041556 * Z, 0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z];
+}
+/** Linear sRGB of an sRGB #hex. */
+export const hexLin = (h) => hexRgb(h).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+/** sRGB #hex of a linear-sRGB colour (clamped). */
+export const linHex = (c) => rgbHex(c.map((x) => { x = clamp(x, 0, 1); return x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055; }));
+/** The value at quantile u of a distribution given by its percentiles v at q (linear between, held past the ends). */
+const quantile = (q, v, u) => { if (u <= q[0]) return v[0]; for (let i = 1; i < q.length; i++) if (u <= q[i]) return v[i - 1] + (v[i] - v[i - 1]) * (u - q[i - 1]) / (q[i] - q[i - 1]); return v[v.length - 1]; };
+/**
+ * How a site's colour differs from the cheek's on one face (FACES.skin.sites): [dL*, da*, db*] for a cheek at L*, at
+ * quantiles u [uL, ua, ub] of the measured within-person spread (0.5 each: the median face).
+ */
+export function skinSiteOffset(site, cheekL, u = [0.5, 0.5, 0.5], S = FACES.skin.sites) {
+  const [lo, hi] = S.at, t = clamp((cheekL - lo) / (hi - lo), 0, 1), { deep, light } = S[site];
+  return [0, 1, 2].map((i) => { const d = quantile(S.q, deep[i], u[i]), l = quantile(S.q, light[i], u[i]); return d + (l - d) * t; });
+}
+/** A face's own quantiles for each site's offset ({ site: [uL, ua, ub] }), from a stream of its own; no seed: the median. */
+export function skinSiteDraws(seed, sites = ['forehead', 'nose', 'chin', 'neck', 'hand']) {
+  if (seed == null) return Object.fromEntries(sites.map((s) => [s, [0.5, 0.5, 0.5]]));
+  const r = faceRng(`${seed}|sites`); return Object.fromEntries(sites.map((s) => [s, [r(), r(), r()]]));
 }
 
 function jitter(hex, r, amount) {
@@ -242,7 +325,8 @@ const odds = (anc, F, key) => {
 /**
  * A face for a seed, as a character spec. o: { age (years; default drawn), build (a body type: lineman, big, back,
  * skill, qb, kicker, official), profile (force one ancestry profile), sex ('male' default, or 'female':
- * FACES.sexes), config (FACES by default) }.
+ * FACES.sexes), config (FACES by default), skin ({ red, yellow }: the skin's own redness and yellowness, sd units,
+ * in place of the drawn ones: FACES.skin.vary) }.
  */
 export function faceSpec(seed, o = {}) {
   const F = o.config || FACES, r = faceRng(seed), values = {}, colors = {}, choices = {};
@@ -254,7 +338,10 @@ export function faceSpec(seed, o = {}) {
   // skin
   const melanin = clamp(mean(anc, F, (p) => p.melanin[0]) + normal(r) * mean(anc, F, (p) => p.melanin[1]) * 0.8, 0, 1);
   const undertone = clamp(mean(anc, F, (p) => p.undertone[0]) + normal(r) * mean(anc, F, (p) => p.undertone[1]) * 0.8, -1, 1);
-  colors.skin = skinTone(melanin, undertone, F.skin);
+  // the skin's own redness and yellowness (FACES.skin.vary), drawn from a stream of their own so every other draw keeps its order
+  const rs = faceRng(`${faceSeed(seed)}|skin`), vary = (k) => mean(anc, F, (p, n) => (F.skin.vary[n] || F.skin.vary.default)[k][0]) + normal(rs) * mean(anc, F, (p, n) => (F.skin.vary[n] || F.skin.vary.default)[k][1]);
+  const drawnRed = vary('red'), drawnYellow = vary('yellow'), red = o.skin?.red ?? drawnRed, yellow = o.skin?.yellow ?? drawnYellow; // o.skin pins them (a stock look)
+  colors.skin = skinTone(melanin, undertone, F.skin, { red, yellow });
   // shape: face blends, factors, own noise, traits
   const blend = { african: 0, asian: 0, european: 0 };
   for (const [p, w] of Object.entries(anc)) for (const [k, v] of Object.entries(F.profiles[p].face)) blend[k] += w * v;

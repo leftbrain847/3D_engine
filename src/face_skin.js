@@ -2,9 +2,50 @@
 import * as THREE from 'three';
 import { sagAmount, SAG } from './skin_sag.js';
 import { ANATOMY } from './skin_age.js';
-import { FACES } from './faces.js';
+import { FACES, linToLab, labToLin, skinSiteOffset, skinSiteDraws } from './faces.js';
 import { FACE_RENDER } from './face_config.js';
-import { femininity, hairThin, lin, hairTone, hairMixColors, shiftTone, seedOf, NOISE, REGIONS, wrapLight, DIR_INDEX } from './face_shared.js';
+import { femininity, hairThin, lin, hairTone, hairMixColors, shiftTone, seedOf, NOISE, REGIONS, wrapLight, DIR_INDEX, smooth } from './face_shared.js';
+
+// ---- the measured skin sites --------------------------------------------------------------------------------------------
+/** The tinted sites, in the order of the shader's fSiteT (the cheek is the reference: its tint is 1). */
+export const SITE_ORDER = ['forehead', 'nose', 'chin', 'neck', 'hand'];
+/** GLSL for a round site patch (FACE_RENDER.sites: at, scale, r, z) in rest space: 1 in its middle, 0 outside. */
+const sitePatch = (P) => `(1.0 - smoothstep(${P.r[0].toFixed(4)}, ${P.r[1].toFixed(4)}, length(vec2((${P.at[0] ? 'X' : 'q.x'} - ${P.at[0].toFixed(4)}) * ${P.scale[0].toFixed(2)}, (q.y - ${P.at[1].toFixed(4)}) * ${P.scale[1].toFixed(2)})))) * step(${P.z.toFixed(3)}, q.z)`;
+
+/**
+ * A face's skin at the measured sites (FACES.skin.sites, from ISSA: data/skin_measured.json): each site's rendered
+ * diffuse albedo (linear sRGB) at the middle of its patch; `measured`, what a spectrophotometer would read off it
+ * (diffuse + the specular the archive's readings include, FACE_RENDER.measuredSpecular), and its CIELAB `lab`, both
+ * to compare with the archive; and the tint the shader lays over each patch (fSiteT) so that the site differs from
+ * the cheek by this face's own draw of the measured within-person spread (skinSiteDraws: per seed; a face with no
+ * seed gets the median). It follows the shader's steps that set a site's mean colour: tone (shiftTone) × the detail
+ * texture's shade there (FACE_RENDER.siteShade) × the blood zones (cheeks, nose) × the site's tint, then aged colour
+ * (× sag: greyer, a little yellower) on the head's sites. The pores, sharpening and mottle average out (zero mean, or
+ * under 1%); lentigines, vessels and make-up are left out.
+ * -> { tone, albedo: { cheek, forehead, nose, chin, neck, hand }, measured, lab, tint, offset (dLab drawn) } ([r, g, b] / [L*, a*, b*]).
+ */
+export function skinSites(face, R = FACE_RENDER) {
+  const v = face.values || {}, Z = R.zones, SH = R.siteShade, k = R.measuredSpecular;
+  const tone = shiftTone(face.colors?.skin || '#c68e65', v.skin_hue || 0, v.skin_sat ?? 1, v.skin_light ?? 1).toArray();
+  const dark = 1 - smooth(0.02, 0.3, tone[0] * 0.3 + tone[1] * 0.55 + tone[2] * 0.15), vis = 1 - dark * Z.dark;
+  const blood = (b) => Z.blood.map((x) => 1 + (x - 1) * b * vis); // the shader's blood zones at full patch: cheeks 0.85, nose 0.8
+  const zone = { cheek: blood(0.85), nose: blood(0.8) };
+  const base = (s) => tone.map((t, i) => t * SH[s] * (zone[s]?.[i] ?? 1));
+  const cheek = base('cheek'), cheekLab = linToLab(cheek.map((x) => x + k)), tint = {}, albedo = { cheek }, offset = {}, u = skinSiteDraws(face.seed, SITE_ORDER);
+  for (const s of SITE_ORDER) { // the offsets are between readings (specular included): the diffuse target is the reading less it
+    const d = offset[s] = skinSiteOffset(s, cheekLab[0], u[s]), want = labToLin(cheekLab.map((x, i) => x + d[i])).map((x) => x - k), b = base(s);
+    tint[s] = want.map((w, i) => Math.max(0, w) / Math.max(1e-4, b[i]));
+    albedo[s] = b.map((x, i) => x * tint[s][i]);
+  }
+  const ag = sagAmount(face), A = R.aged.colour;
+  for (const s of ['cheek', 'forehead', 'nose', 'chin']) { // aged colour, on the head only (as the shader)
+    const c = albedo[s], l = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114;
+    albedo[s] = c.map((x, i) => (x + (l - x) * A.desat * ag) * (i === 2 ? 1 - A.yellow * ag : 1));
+  }
+  const measured = Object.fromEntries(Object.entries(albedo).map(([s, c]) => [s, c.map((x) => x + k)]));
+  const lab = Object.fromEntries(Object.entries(measured).map(([s, c]) => [s, linToLab(c)]));
+  return { tone, albedo, measured, lab, tint, offset };
+}
 
 // ---- the skin ---------------------------------------------------------------------------------------------------------
 /**
@@ -14,7 +55,7 @@ import { femininity, hairThin, lin, hairTone, hairMixColors, shiftTone, seedOf, 
  */
 export function faceSkinMaterial(assets, face, make, o = {}) {
   const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, AC = FACE_RENDER.auCreases, FL = FACE_RENDER.foreheadLines, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, LP = FACE_RENDER.lips, MC = FACE_RENDER.mouthClosed, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
-  const SSS = FACE_RENDER.sss;
+  const SSS = FACE_RENDER.sss, ST = FACE_RENDER.sites;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
   const FF = FACE_RENDER.female.fine, fk = femininity(face) * (1 - sagAmount(face)), fine = { pores: 1 + (FF.pores - 1) * fk, cells: 1 + (FF.cells - 1) * fk, grain: 1 + (FF.grain - 1) * fk }; // a young woman's finer skin
   const m = make(tex, assets.normal, undefined, { ...(lobes ? { lobes: LB } : {}), fine }); m.roughness = FACE_RENDER.roughness.skin;
@@ -30,11 +71,13 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
   const stubble = Math.max(v.stubble || 0, bd.stubble ? FB.styleStubble : 0);
   // brows: hair-coloured, lighter and fainter on fair skin (a dark band reads heavy there), stronger on deep skin
   const skinC = shiftTone(face.colors?.skin || '#c68e65', v.skin_hue || 0, v.skin_sat ?? 1, v.skin_light ?? 1), skinL = skinC.r * 0.3 + skinC.g * 0.55 + skinC.b * 0.15, fair = Math.min(1, Math.max(0, (skinL - 0.05) / 0.45));
+  const sites = skinSites(face);
   const browC = hairTone(lin(face.colors?.brow_color || face.colors?.hair_color || '#2a1e16')).lerp(skinC, FACE_RENDER.brow.lighten * fair);
   const browOpacity = FACE_RENDER.brow.opacity[1] + (FACE_RENDER.brow.opacity[0] - FACE_RENDER.brow.opacity[1]) * fair;
   const U = {
     fTone: { value: skinC.clone() },
-    fMeanL: { value: 0.38 },
+    fSiteT: { value: SITE_ORDER.map((k) => new THREE.Vector3(...sites.tint[k])) }, // the measured sites' tints (skinSites)
+    fMeanL: { value: FACE_RENDER.meanL }, // the detail texture's luma that leaves the tone as is
     fHair: { value: hair },
     fHairP: { value: new THREE.Vector4(v.hairline || 0, v.hair_fade || 0, face.choices?.hair === 'none' ? 0 : scalpCover, st.waves ? 1 : st.rows ? 2 : 0) },
     // thinning hair (FACE_RENDER.thin) over a shell cut's painted scalp: thin, hairline band (m), temple widening, paint cut
@@ -71,7 +114,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; attribute float ffine; attribute float fthin; attribute float ffold; varying vec3 vRest; varying vec2 vNail; varying float vSeam; varying float vFine; varying float vThin; varying float vFold;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine; vThin = fthin; vFold = ffold;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRest; varying float vThin; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
+varying vec3 vRest; varying float vThin; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform vec3 fSiteT[5]; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
 uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; varying float vFold; uniform float fCrease; uniform vec4 fSex; uniform float fOpen; uniform float fSag; uniform float fSmile; uniform float fAU[8]; uniform float fLipBk; uniform float fExprAge;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
 vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
@@ -123,15 +166,20 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     float head = smoothstep(1.56, 1.6, q.y);
     float dark = 1.0 - smoothstep(0.02, 0.3, dot(fTone, vec3(0.3, 0.55, 0.15)));
     // colour zones: blood in the cheeks, nose and ears, a warmer-yellow forehead, a faint mottle (less on deep skin)
-    fCheek = (1.0 - smoothstep(0.008, 0.034, length(vec2(X - 0.042, (q.y - 1.712) * 0.9)))) * step(0.1, q.z) * head;
-    float noseZ = (1.0 - smoothstep(0.006, 0.026, length(vec2(q.x, (q.y - 1.708) * 0.8)))) * step(0.14, q.z);
+    fCheek = ${sitePatch(ST.cheek)} * head;
+    float noseZ = ${sitePatch(ST.nose)};
     float earZ = smoothstep(0.06, 0.072, X) * smoothstep(1.69, 1.71, q.y) * (1.0 - smoothstep(1.77, 1.8, q.y)) * (1.0 - smoothstep(${Z.earFront[0].toFixed(4)}, ${Z.earFront[1].toFixed(4)}, q.z)); // the ear, not the jaw in front of it
-    float foreZ = smoothstep(1.765, 1.795, q.y) * (1.0 - smoothstep(0.03, 0.06, X)) * step(0.1, q.z);
+    float foreZ = smoothstep(${ST.forehead.y[0].toFixed(4)}, ${ST.forehead.y[1].toFixed(4)}, q.y) * (1.0 - smoothstep(${ST.forehead.x[0].toFixed(4)}, ${ST.forehead.x[1].toFixed(4)}, X)) * step(${ST.forehead.z.toFixed(3)}, q.z);
     float vis = head * (1.0 - dark * ${Z.dark.toFixed(2)});
     float blood = clamp(fCheek * 0.85 + noseZ * 0.8 + earZ * ${Z.ear.toFixed(3)}, 0.0, 1.0) * vis;
     c *= mix(vec3(1.0), vec3(${Z.blood.map((x) => x.toFixed(3)).join(', ')}), blood);
     c *= mix(vec3(1.0), vec3(${Z.earTint.map((x) => x.toFixed(3)).join(', ')}), earZ * vis); // the ears pinker still (thin skin over cartilage, the blood near the surface)
-    c *= mix(vec3(1.0), vec3(1.02, 1.0, 0.94), foreZ * vis);
+    { // the measured sites (FACES.skin.sites, ISSA): forehead, nose, chin, neck and hands tinted off the cheek by the measured amounts (skinSites)
+      float chinZ = ${sitePatch(ST.chin)} * head;
+      float neckZ = smoothstep(${ST.neck.y[0].toFixed(4)}, ${ST.neck.y[1].toFixed(4)}, q.y) * (1.0 - smoothstep(${ST.neck.y[2].toFixed(4)}, ${ST.neck.y[3].toFixed(4)}, q.y)) * (1.0 - smoothstep(${ST.neck.x[0].toFixed(4)}, ${ST.neck.x[1].toFixed(4)}, X));
+      float handZ = ${hasSkin ? `smoothstep(${ST.hand.share[0].toFixed(3)}, ${ST.hand.share[1].toFixed(3)}, vSkB.x / max(dot(vSkA, vec4(1.0)) + vSkB.x + vSkB.y + vSkB.z, 0.01))` : '0.0'};
+      c *= mix(vec3(1.0), fSiteT[0], foreZ * head) * mix(vec3(1.0), fSiteT[1], noseZ) * mix(vec3(1.0), fSiteT[2], chinZ) * mix(vec3(1.0), fSiteT[3], neckZ) * mix(vec3(1.0), fSiteT[4], handZ);
+    }
     // round the eyes and the mouth: darker, a little cooler (thin skin, the beard's shadow)
     float orb = (1.0 - smoothstep(0.008, 0.02, length(vec2((X - fEye.x) * 0.7, (q.y - fEye.y) * 1.1)))) * step(0.11, q.z);
     float peri = (1.0 - smoothstep(0.018, 0.032, length(vec2(X * 0.75, (q.y - ${FACE_RENDER.at.mouth[1].toFixed(4)}) * 0.9)))) * step(0.12, q.z) * (1.0 - fLips(q));
@@ -485,7 +533,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-35${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-36${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }

@@ -83,7 +83,7 @@ export const FACE_RENDER = {
    * a measurement-based skin reflectance model") fit the most specular reflectance on the forehead and nose and the
    * least, and broadest, on the cheeks and chin (recalled, the shares here are guesses).
    */
-  shade: [0.5, 1.25], sheen: 0.3, cheekRough: 0.14, cheekSpec: 0.35,
+  shade: [0.5, 1.25], meanL: 0.38, sheen: 0.3, cheekRough: 0.14, cheekSpec: 0.35,
   /**
    * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
    * share of it (`ear`) and their own extra pink (`earTint`), the eye sockets' darkening (rgb), round the mouth (fair,
@@ -165,7 +165,33 @@ export const FACE_RENDER = {
    * gained (attribute `ffold`) instead.
    */
   fineFolds: { crease: 0.2, shade: 0.7, at: 0.5, width: 1.3, smile: 0.15, anatomy: 0.35 },
-  zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.3, 0.14], bloodBlotch: 1.0, capillary: [380, 0.12], earFront: [0.064, 0.074] },
+  /**
+   * The measured skin sites (FACES.skin.sites, ISSA) in rest space (m), for the shader's site tints and skinSites:
+   * cheek and nose are the blood zones' own patches, forehead a band (rises over `y`, ends across `x`), chin a patch
+   * round the chin point (patches fall off over distance `r`, x and y × `scale`, in front of rest z `z`); the neck a
+   * band under the jaw (rises over y[0..1], ends over y[2..3] and across x; the bounds are guesses); the hands by the
+   * skin regions' weights (figures.js SKIN_REGIONS: the hands' share).
+   * `siteShade`: the detail texture's own light and shade (the shader's shadeK) over each site's patch, measured from
+   * skin_medium.webp by tools/skin_site_shade.py; a site's rendered albedo is tone × this × its zones × its tint.
+   */
+  sites: {
+    cheek: { at: [0.042, 1.712], scale: [1, 0.9], r: [0.008, 0.034], z: 0.1 },
+    nose: { at: [0, 1.708], scale: [1, 0.8], r: [0.006, 0.026], z: 0.14 },
+    forehead: { y: [1.765, 1.795], x: [0.03, 0.06], z: 0.1 },
+    chin: { at: [0, 1.632], scale: [1, 1.1], r: [0.006, 0.02], z: 0.12 },
+    neck: { y: [1.5, 1.53, 1.58, 1.61], x: [0.05, 0.065] }, hand: { share: [0.4, 0.8] },
+  },
+  siteShade: { cheek: 1.033, nose: 0.835, chin: 1.071, forehead: 0.988, neck: 1.162, hand: 0.989 },
+  /**
+   * The specular the archive's readings include (ISSA: spectrophotometer readings, specular included), as a neutral
+   * reflectance added to the diffuse albedo before comparing with it: the skin's own F0 (0.04 × FIGURES.skin.spec,
+   * about 0.028), what a d/8 instrument with the specular included reads from a surface of index ~1.4 (the archive's
+   * instrument geometry is assumed here, a guess). Without it the diffuse albedo carries the specular twice: deep skin
+   * renders grey.
+   */
+  measuredSpecular: 0.028,
+  /** blood: the blood zones' tint at full strength (cheeks × 0.85, nose × 0.8): a little redder than the unmeasured temples and jaw (a guess; ISSA's cheek is within about 1 a* of the forehead). */
+  zones: { dark: 0.2, blood: [1.08, 0.97, 0.96], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.3, 0.14], bloodBlotch: 1.0, capillary: [380, 0.12], earFront: [0.064, 0.074] },
   /**
    * Light through thin tissue (ears, the nose's wings, the lids): skin_thickness.js gives each head vertex its tissue's
    * thickness (attribute `fthin`, up to its maxT). What gets through: exp(-thickness / `mfp`) per channel (mean free
