@@ -57,7 +57,7 @@ test('the shader draws the lips from the same outline, with their relief, colour
   for (const s of ['float fLipU(float X, float bk)', 'float fLipMask(', 'vec3 fLipCol(', 'vec4 fLipRelief(', 'fLipRelief(X, dyl, fLipBk)', 'fHairH += lr.x', 'fLipK * (1.0 - fSag)); // young lips']) assert.ok(f.includes(s), s);
   for (const x of [L.bow.x, L.philtrum.top[1], L.sulcus.gap, L.corners.r * L.corners.r]) assert.ok(f.includes(x.toFixed(5)) || f.includes(x.toExponential(3)), `${x} in the shader`);
   assert.ok(Math.abs(U.fLipBk.value - (1 + L.bow.k * 0.5)) < 1e-9, 'the bow follows the slider');
-  assert.match(m.customProgramCacheKey(), /face-34/);
+  assert.match(m.customProgramCacheKey(), /face-35/);
 });
 
 test('expression lines are shallow on young faces and full by old age', () => {
@@ -102,5 +102,44 @@ test('the bake swells the lips forward on the shaped face, less with age; the li
   assert.equal(lining, 0, 'the slit and the lining stay'); assert.equal(sideways, 0, 'forward only');
   const g2 = fig.meshes.body.geometry.clone(); g2.setAttribute('position', P0.clone()); g2.setAttribute('normal', N0.clone());
   assert.ok(swellLips(g2, {}, 1) < young * 0.75, 'old lips are flatter');
+  fig.dispose?.();
+});
+
+test('aged lips: the upper lip lengthens and drapes onto the lower (no open V at the front), both sit back and the corners turn down; a young face is untouched', async () => {
+  const { ageLips } = await import('../src/face_lips.js');
+  const { jawWeight, EXPRESSIONS } = await import('../src/expressions.js');
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  const fig = makeFigure(assets, { spec: bodySpec('skill'), face: { ...faceSpec(7), age: 30 }, faceDetail: true, team: teamCache(), expressions: false });
+  const g = fig.meshes.body.geometry, R = g.attributes.frest, P0 = g.attributes.position.clone(), J = EXPRESSIONS.jaw, A = L.aged;
+  assert.equal(ageLips(g, 0), 0, 'sag 0: nothing moves');
+  // the lips' opening at their front, per mm of X: the upper lip's lowest point ahead of the lower lip's front, over the lower lip's top there
+  const opening = () => {
+    const P = g.attributes.position, fz = {}, fy = {}, uy = {};
+    for (let i = 0; i < R.count; i++) {
+      const x = R.getX(i), X = Math.abs(x), y = R.getY(i), z = R.getZ(i), dy = y - (J.lip[0] + J.lip[1] * X * X); if (X > 0.018 || z < A.minZ || Math.abs(dy) > A.drape.reach) continue;
+      if (jawWeight(x, y, z, J) > 0.5) { const b = Math.floor(X * 1000); if (!(P.getZ(i) < fz[b])) { fz[b] = P.getZ(i); fy[b] = P.getY(i); } }
+    }
+    for (let i = 0; i < R.count; i++) {
+      const x = R.getX(i), X = Math.abs(x), y = R.getY(i), z = R.getZ(i), dy = y - (J.lip[0] + J.lip[1] * X * X), b = Math.floor(X * 1000); if (X > 0.018 || z < A.minZ || dy < 0 || dy > A.drape.reach || jawWeight(x, y, z, J) > 0.5) continue;
+      if (P.getZ(i) >= fz[b]) uy[b] = Math.min(uy[b] ?? Infinity, P.getY(i));
+    }
+    const o = Object.keys(uy).map((b) => uy[b] - fy[b]); return o.reduce((s, v) => s + Math.max(0, v), 0) / Math.max(1, o.length);
+  };
+  const before = opening(), most = ageLips(g, 1), after = opening(), P = g.attributes.position;
+  assert.ok(most > 0 && most <= Math.max(A.lengthen + A.droop[0] + A.drape.most, A.retrude.depth) + 1e-9, `largest move ${(most * 1000).toFixed(2)} mm`);
+  assert.ok(after < before * 0.5 + 0.0002, `the front's opening ${(before * 1000).toFixed(2)} → ${(after * 1000).toFixed(2)} mm`);
+  let front = 0, corner = 0, nose = 0, back = 0, up = 0;
+  for (let i = 0; i < R.count; i++) {
+    const X = Math.abs(R.getX(i)), dy = R.getY(i) - (J.lip[0] + J.lip[1] * X * X), ddy = P.getY(i) - P0.getY(i), ddz = P.getZ(i) - P0.getZ(i); if (R.getZ(i) < A.minZ) continue;
+    if (X < 0.01 && dy > 0.004 && dy < 0.006) front = Math.min(front, ddy);
+    if (Math.abs(X - L.corner) < 0.001 && Math.abs(dy) < 0.001) corner = Math.min(corner, ddy);
+    if (X < 0.004 && dy > 0.02) nose = Math.max(nose, Math.abs(ddy), Math.abs(ddz));
+    if (X < 0.004 && Math.abs(dy) < 0.003) back = Math.min(back, ddz);
+    up = Math.max(up, ddy);
+  }
+  assert.ok(front < -0.5 * A.lengthen, `the upper lip's front drops ${(-front * 1000).toFixed(2)} mm`);
+  assert.ok(corner < -0.5 * A.droop[0], `the corners turn down ${(-corner * 1000).toFixed(2)} mm`);
+  assert.ok(back < -0.8 * A.retrude.depth, `the lips sit back ${(-back * 1000).toFixed(2)} mm`);
+  assert.equal(nose, 0, 'the nose stays'); assert.ok(up < 1e-9, 'nothing moves up');
   fig.dispose?.();
 });

@@ -9,9 +9,11 @@
 //   lipColour(skin, lips, mix, dark) -> the lips' linear rgb over that skin
 //   lipVolume(X, dy)        -> m forward: the lips' volume (FACE_RENDER.lips.volume)
 //   swellLips(geo, face)    -> bakes that volume into a shaped body with `frest` (face_render.js bakeFace)
+//   ageLips(geo, sag)       -> the aged upper lip's lengthening and the corners' droop (lips.aged)
 
 import * as THREE from 'three';
 import { FACE_RENDER } from './face_config.js';
+import { jawWeight, EXPRESSIONS } from './expressions.js';
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const g = (u) => Math.exp(-u * u);
@@ -72,6 +74,96 @@ export function swellLips(geo, face, sag = 0, L = FACE_RENDER.lips) {
     const A = after.attributes.normal.array, B = before.attributes.normal.array, a = N.array;
     for (let i = 0; i < a.length; i += 3) { const dx = A[i] - B[i], dy = A[i + 1] - B[i + 1], dz = A[i + 2] - B[i + 2]; if (dx || dy || dz) { a[i] += dx; a[i + 1] += dy; a[i + 2] += dz; const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
     N.needsUpdate = true; after.deleteAttribute('position'); after.dispose(); before.dispose();
+  }
+  return most;
+}
+
+/**
+ * The aged lips' shape (FACE_RENDER.lips.aged, all × sag 0..1, so a young face is untouched): the upper lip lengthens,
+ * its front dropping over the lower lip while the line where they meet stays (the overhang between them steepens into
+ * a fold that reads as one line, the red rolls in), both lips sit back, the corners turn down, and the closed lips press on each other
+ * (drapeLips). Rest space picks the skin (X = |x|, dy from the lip line), the move is in the shaped body; after sealLips
+ * (the slit's own vertices do not move, so the lips' meeting is kept). -> the largest move (m).
+ */
+export function ageLips(geo, sag = 0, L = FACE_RENDER.lips) {
+  const A = L.aged, R = geo.attributes.frest, P = geo.attributes.position, N = geo.attributes.normal; if (!A || !R || !(sag > 0)) return 0;
+  const y0 = FACE_RENDER.mouth[5], nb = Math.ceil(L.corner / A.bin) + 1, curve = (X) => y0 + A.curve * X * X;
+  // per strip of X, the upper lip's front (its most forward rest point within the vermilion) and where it meets the lower lip (its rest z at the line)
+  const zF = new Float32Array(nb).fill(-Infinity), yF = new Float32Array(nb), zS = new Float32Array(nb).fill(-Infinity);
+  for (let i = 0; i < R.count; i++) {
+    const X = Math.abs(R.getX(i)), dy = R.getY(i) - curve(X), z = R.getZ(i); if (X >= L.corner || z < A.minZ || dy < 0 || dy > L.upper) continue;
+    const b = Math.floor(X / A.bin); if (z > zF[b]) { zF[b] = z; yF[b] = dy; }
+    if (dy < A.seam && z > zS[b]) zS[b] = z;
+  }
+  const at = (h, X) => { const f = Math.min(nb - 1, X / A.bin), b = Math.floor(f), c = Math.min(nb - 1, b + 1), t = f - b; return Number.isFinite(h[b]) && Number.isFinite(h[c]) ? h[b] * (1 - t) + h[c] * t : Number.isFinite(h[b]) ? h[b] : h[c]; };
+  const d = new Float32Array(R.count), back = new Float32Array(R.count); let most = 0;
+  for (let i = 0; i < R.count; i++) {
+    const X = Math.abs(R.getX(i)), dy = R.getY(i) - curve(X), z = R.getZ(i); if (z < A.minZ || X > L.corner + A.droop[2] * 3) continue;
+    let m = 0;
+    if (dy >= 0 && dy < A.reach[1] && X < L.corner) { // the upper lip's lengthening: full up to reach[0] over the line, none by reach[1]
+      const zf = at(zF, X), zs = at(zS, X), yf = at(yF, X);
+      const depth = dy < yf ? (Number.isFinite(zs) && zf > zs ? sm(zs, zf, z) : 1) : 1; // below its front: less toward the line where the lips meet (none there)
+      m += A.lengthen * (1 - sm(A.reach[0], A.reach[1], dy)) * depth * (1 - sm(A.fade[0] * L.corner, A.fade[1] * L.corner, X));
+    }
+    // the corners turn down: both lips round each corner (a gaussian of droop[2] m about it), the skin beside it with them
+    const dc = Math.hypot(Math.max(0, L.corner - X) * A.droop[1], dy) / A.droop[2]; m += A.droop[0] * Math.exp(-dc * dc) * sm(L.corner * 0.5, L.corner * 0.9, X);
+    if (m > 0) { d[i] = m * sag; most = Math.max(most, d[i]); }
+    // both lips sit back (they lose projection): a bell over each lip's height, less toward the corners; their meeting moves with them
+    const T = A.retrude, u = Math.abs(dy) / (dy >= 0 ? T.up : T.down), rb = Math.exp(-u * u) * (1 - sm(1.5, 2, u)) * (1 - sm(T.fade[0] * L.corner, T.fade[1] * L.corner, X)); // cut by 2 spreads (the nose and chin stay)
+    if (rb > 1e-3) { back[i] = T.depth * rb * sag; most = Math.max(most, back[i]); }
+  }
+  const before = N && geo.index ? (() => { const b = new THREE.BufferGeometry(); b.setAttribute('position', P.clone()); b.setIndex(geo.index); b.computeVertexNormals(); return b; })() : null;
+  for (let i = 0; i < R.count; i++) { if (d[i]) P.setY(i, P.getY(i) - d[i]); if (back[i]) P.setZ(i, P.getZ(i) - back[i]); }
+  most = Math.max(most, drapeLips(geo, Math.min(1, A.drape.k * sag), A));
+  if (!most) { before?.dispose(); return 0; }
+  P.needsUpdate = true;
+  if (before) { // normals: the moved shape's, less the old shape's
+    const after = new THREE.BufferGeometry(); after.setAttribute('position', P); after.setIndex(geo.index); after.computeVertexNormals();
+    const An = after.attributes.normal.array, B = before.attributes.normal.array, a = N.array;
+    for (let i = 0; i < a.length; i += 3) { const dx = An[i] - B[i], dy = An[i + 1] - B[i + 1], dz = An[i + 2] - B[i + 2]; if (dx || dy || dz) { a[i] += dx; a[i + 1] += dy; a[i + 2] += dz; const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
+    N.needsUpdate = true; after.deleteAttribute('position'); after.dispose(); before.dispose();
+  }
+  return most;
+}
+
+/**
+ * Closed lips press on each other: near the line (rest dy under `drape.reach`), the upper lip's underside comes down
+ * onto the lower lip's top (shaped space, per strip of X and of depth z), or, in front of the lower lip, to its front
+ * edge's height (it hangs over it), × k. Only down, never up; nothing past the corners. -> the largest move (m).
+ */
+function drapeLips(geo, k, A, J = EXPRESSIONS.jaw) {
+  const D = A.drape, R = geo.attributes.frest, P = geo.attributes.position, L = FACE_RENDER.lips; if (!(k > 0)) return 0;
+  const nx = Math.ceil(L.corner / A.bin) + 1, nz = D.bins, z0 = D.z[0], dz = (D.z[1] - D.z[0]) / nz;
+  const lo = new Float32Array(nx * nz).fill(-Infinity), fz = new Float32Array(nx).fill(-Infinity), fy = new Float32Array(nx).fill(-Infinity);
+  const line = (X) => J.lip[0] + J.lip[1] * X * X;
+  for (let i = 0; i < R.count; i++) { // the lower lip's top: its highest point per depth, and its front
+    const x = R.getX(i), X = Math.abs(x), y = R.getY(i), z = R.getZ(i); if (X >= L.corner || z < A.minZ || line(X) - y > D.reach || y > line(X) + D.reach) continue;
+    if (jawWeight(x, y, z, J) <= 0.5) continue;
+    const b = Math.floor(X / A.bin), pz = P.getZ(i), py = P.getY(i), c = Math.floor((pz - z0) / dz);
+    if (c >= 0 && c < nz) lo[b * nz + c] = Math.max(lo[b * nz + c], py);
+    if (pz > fz[b]) { fz[b] = pz; fy[b] = py; }
+  }
+  // each upper-lip vertex's drop (0 where it already rests on the lower lip), welded across the uv seams' copies
+  const key = (i) => `${Math.round(R.getX(i) * 1e6)},${Math.round(R.getY(i) * 1e6)},${Math.round(R.getZ(i) * 1e6)}`, id = new Map(), of = new Int32Array(R.count).fill(-1), drop = [];
+  for (let i = 0; i < R.count; i++) {
+    const x = R.getX(i), X = Math.abs(x), y = R.getY(i), z = R.getZ(i), dy = y - line(X); if (z < A.minZ) continue;
+    if (dy < 0 || dy > D.reach || X >= L.corner || jawWeight(x, y, z, J) > 0.5) continue; // the upper lip by the line only
+    const kk = key(i); let v = id.get(kk); if (v === undefined) { v = drop.length; id.set(kk, v); drop.push(0); } of[i] = v;
+    const b = Math.floor(X / A.bin); if (!Number.isFinite(fz[b])) continue;
+    const pz = P.getZ(i), py = P.getY(i), c = Math.floor((pz - z0) / dz);
+    const target = pz > fz[b] ? fy[b] - D.over : c >= 0 && c < nz && Number.isFinite(lo[b * nz + c]) ? lo[b * nz + c] + D.gap : null; if (target == null || py <= target) continue;
+    const w = k * (1 - sm(D.reach * D.full, D.reach, dy)) * (1 - sm(D.fade[0] * L.corner, D.fade[1] * L.corner, X));
+    drop[v] = Math.max(drop[v], Math.min(D.most, (py - target) * w));
+  }
+  // smoothed over that skin (`smooth` passes: half its own, half its neighbours' mean), so the edge drops as one, not tooth by tooth
+  const nv = drop.length, nb = Array.from({ length: nv }, () => new Set()), I = geo.index.array;
+  for (let t = 0; t < I.length; t += 3) { const a = of[I[t]], b = of[I[t + 1]], c = of[I[t + 2]]; if (a < 0 || b < 0 || c < 0) continue; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
+  const lst = nb.map((S) => Int32Array.from(S)); let h = Float32Array.from(drop);
+  for (let p = 0; p < D.smooth; p++) { const h2 = new Float32Array(nv); for (let v = 0; v < nv; v++) { const l = lst[v]; let s2 = 0; for (let j = 0; j < l.length; j++) s2 += h[l[j]]; h2[v] = l.length ? 0.5 * h[v] + 0.5 * s2 / l.length : h[v]; } h = h2; }
+  let most = 0;
+  for (let i = 0; i < R.count; i++) {
+    const v = of[i]; if (v < 0 || !(h[v] > 0)) continue;
+    P.setY(i, P.getY(i) - h[v]); most = Math.max(most, h[v]);
   }
   return most;
 }

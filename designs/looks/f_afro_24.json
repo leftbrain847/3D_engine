@@ -160,7 +160,7 @@
     }
   },
   "measures": {
-    "ns": 46.6,
+    "ns": 46.2,
     "sme": 63.6,
     "ssto": 25.8,
     "enen": 34.4,
@@ -171,16 +171,16 @@
     "zyzy": 132.7,
     "gogo": 97,
     "stosl": 19.3,
-    "nla": 72.9,
-    "lma": 101.5,
-    "ulp": 4.5,
-    "llp": 5.6,
+    "nla": 72.2,
+    "lma": 100.5,
+    "ulp": 4.7,
+    "llp": 6,
     "ear": 56.6,
     "earW": 30.7
   },
   "score": {
     "z": {
-      "ns": -0.59,
+      "ns": -0.7,
       "sme": -1.52,
       "ssto": 0.43,
       "stosl": -0.37,
@@ -191,12 +191,12 @@
       "chch": 0,
       "zyzy": 0.63,
       "gogo": 0.1,
-      "nla": -0.07,
-      "lma": -0.01,
+      "nla": -0.12,
+      "lma": -0.06,
       "ear": -0.08,
       "earW": 0.34
     },
-    "rms": 0.53
+    "rms": 0.54
   },
   "norm": "African American, female",
   "normId": "aa_f",
