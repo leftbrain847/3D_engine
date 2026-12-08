@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { EXPRESSIONS, jawWeight, expressionWeights, shadeTeeth, seamAttribute, sealLips } from '../src/expressions.js';
 import { faceSpec } from '../src/faces.js';
+import { FACE_RENDER } from '../src/face_render.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { footballKit, bodySpec, footballOutfit, withUniformDefaults } from '../kits/football/index.js';
 
@@ -59,6 +60,7 @@ test('a figure with a face carries the morphs, the slit and the mouth bag, and t
   assert.equal(fig.meshes.body.material.userData.faceUniforms.fOpen.value, 0.5, 'the shader knows how far the jaw is open');
   const lashes = fig.hair.find((m) => m.name === 'lashes'); if (lashes) assert.equal(lashes.morphTargetInfluences[ix('AU12')], 1);
   fig.setExpression({ AU4: 1 }); assert.equal(fig.meshes.body.morphTargetInfluences[ix('AU4')], 1, 'any AU by name'); assert.equal(fig.meshes.body.morphTargetInfluences[ix('AU12')], 0);
+  const fAU = fig.meshes.body.material.userData.faceUniforms.fAU.value; assert.equal(fAU[FACE_RENDER.auCreases.aus.indexOf('AU4')], 1, "the shader draws the AU's wrinkles (glabellar lines)"); assert.equal(fAU[FACE_RENDER.auCreases.aus.indexOf('AU6')], 0);
   fig.setExpression(EXPRESSIONS.names.map(() => 0)); assert.equal(fig.meshes.body.morphTargetInfluences[ix('AU4')], 0);
   fig.dispose();
 });

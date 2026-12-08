@@ -46,11 +46,11 @@ export const FACE_MUSCLES = {
    */
   muscles: [
     // brow (frontalis, vertical fibres; galea -> brow dermis): forehead skin rides up, the brow and the lid skin under it follow
-    { au: 'AU1', name: 'frontalis (medial)', kind: 'line', i: [0.014, 1.768], o: [0.014, 1.87, 0.09], pull: 0.0055, width: 0.011, fan: 0.4, beyond: 0.009, taper: 0.8 },
-    { au: 'AU2', name: 'frontalis (lateral)', kind: 'line', i: [0.040, 1.767], o: [0.046, 1.86, 0.07], pull: 0.0055, width: 0.012, fan: 0.4, beyond: 0.009, taper: 0.8 },
+    { au: 'AU1', name: 'frontalis (medial)', kind: 'line', i: [0.014, 1.768], o: [0.014, 1.87, 0.09], pull: 0.0068, width: 0.011, fan: 0.4, beyond: 0.009, taper: 0.8 },
+    { au: 'AU2', name: 'frontalis (lateral)', kind: 'line', i: [0.040, 1.767], o: [0.046, 1.86, 0.07], pull: 0.0068, width: 0.012, fan: 0.4, beyond: 0.009, taper: 0.8 },
     // brow lowerer: corrugator (medial supraorbital ridge -> brow dermis at mid-pupil), depressor supercilii and procerus
-    { au: 'AU4', name: 'corrugator supercilii', kind: 'line', i: [0.030, 1.771], o: [0.009, 1.758, 0.140], pull: 0.0042, width: 0.006, fan: 0.2, beyond: 0.006, taper: 1.2 },
-    { au: 'AU4', name: 'depressor supercilii', kind: 'line', i: [0.014, 1.769], o: [0.011, 1.742, 0.148], pull: 0.0040, width: 0.009, fan: 0.2, beyond: 0.006, taper: 1.2 },
+    { au: 'AU4', name: 'corrugator supercilii', kind: 'line', i: [0.030, 1.771], o: [0.009, 1.758, 0.140], pull: 0.0052, width: 0.006, fan: 0.2, beyond: 0.006, taper: 1.2 },
+    { au: 'AU4', name: 'depressor supercilii', kind: 'line', i: [0.014, 1.769], o: [0.011, 1.742, 0.148], pull: 0.0050, width: 0.009, fan: 0.2, beyond: 0.006, taper: 1.2 },
     { au: 'AU4', name: 'procerus', kind: 'line', i: [0.0, 1.762], o: [0.0, 1.728, 0.160], pull: 0.0022, width: 0.007, fan: 0, beyond: 0.006, taper: 1.2 },
     // upper lid raiser (levator palpebrae, inside the orbit): the upper lid up and back under its crease
     { au: 'AU5', name: 'levator palpebrae', kind: 'blob', c: [0.031, 1.7515, 0.147], r: [0.0145, 0.0065, 0.013], d: [0, 0.0026, -0.0002] },
@@ -68,27 +68,39 @@ export const FACE_MUSCLES = {
     // upper lip raiser: levator labii superioris (infraorbital margin -> upper lip)
     { au: 'AU10', name: 'levator labii superioris', kind: 'line', i: [0.011, 1.679], o: [0.023, 1.729, 0.135], pull: 0.0035, width: 0.008, fan: 0.3, beyond: 0.003, taper: 1, lips: 0.3, gates: [{ id: 'nl', keep: 0.2 }] },
     // lip corner puller: zygomaticus major (zygomatic bone by the zygomaticotemporal suture -> modiolus)
-    { au: 'AU12', name: 'zygomaticus major', kind: 'line', i: [0.029, 1.672], o: [0.061, 1.716, 0.112], pull: 0.0095, width: 0.009, fan: 0.6, beyond: 0.005, taper: 0.8, lips: 0.75, belly: 0.0032, gates: [{ id: 'nl', keep: 0.45 }] },
+    { au: 'AU12', name: 'zygomaticus major', kind: 'line', i: [0.029, 1.672], o: [0.061, 1.716, 0.112], pull: 0.0095, width: 0.009, fan: 0.6, beyond: 0.005, taper: 0.8, lips: 0.75, belly: 0.0032, gates: [{ id: 'nl', keep: 0.45 }], knot: true },
     // lip corner depressor: depressor anguli oris (oblique line of the mandible -> modiolus)
-    { au: 'AU15', name: 'depressor anguli oris', kind: 'line', i: [0.028, 1.668], o: [0.037, 1.628, 0.130], pull: 0.0035, width: 0.007, fan: 0.5, beyond: 0.004, taper: 1, lips: 0.45 },
+    { au: 'AU15', name: 'depressor anguli oris', kind: 'line', i: [0.028, 1.668], o: [0.037, 1.628, 0.130], pull: 0.0035, width: 0.007, fan: 0.5, beyond: 0.004, taper: 1, lips: 0.45, knot: true },
     // lower lip depressor: depressor labii inferioris (mandible, symphysis to mental foramen -> lower lip)
     { au: 'AU16', name: 'depressor labii inferioris', kind: 'line', i: [0.010, 1.6655], o: [0.019, 1.636, 0.140], pull: 0.0030, width: 0.008, fan: 0.3, beyond: 0.003, taper: 1 },
     // chin raiser: mentalis (incisive fossa -> chin dermis) lifts the chin's skin, bunching it and pushing the lower lip up and out
     { au: 'AU17', name: 'mentalis', kind: 'line', i: [0.004, 1.638], o: [0.004, 1.654, 0.138], pull: 0.0030, width: 0.009, fan: 0, beyond: 0.006, taper: 0.7 },
     { au: 'AU17', name: 'mentalis (lower lip pushed up)', kind: 'blob', c: [0.0, 1.664, 0.160], r: [0.024, 0.006, 0.02], d: [0, 0.0012, 0.0012] },
     // lip stretcher: risorius (parotid / masseteric fascia -> modiolus), a near-horizontal pull
-    { au: 'AU20', name: 'risorius', kind: 'line', i: [0.029, 1.671], o: [0.064, 1.666, 0.090], pull: 0.0050, width: 0.007, fan: 0.5, beyond: 0.004, taper: 1.2, lips: 0.6, gates: [{ id: 'nl', keep: 0.6 }] },
+    { au: 'AU20', name: 'risorius', kind: 'line', i: [0.029, 1.671], o: [0.064, 1.666, 0.090], pull: 0.0050, width: 0.007, fan: 0.5, beyond: 0.004, taper: 1.2, lips: 0.6, gates: [{ id: 'nl', keep: 0.6 }], knot: true },
     // lip tightener: orbicularis oris, the ring round the mouth: narrows the mouth and thins and presses the lips
     { au: 'AU23', name: 'orbicularis oris', kind: 'ring', c: [0, 1.6707], radii: [0.029, 0.013], strain: 0.11, sector: [0, 1], floor: 1, band: [-1, 0, 1.0, 1.6], z: -0.0008 },
   ],
+  /**
+   * The modiolus: the fibromuscular knot lateral to the mouth's corner where nine muscles meet (zygomaticus major,
+   * risorius, depressor and levator anguli oris, buccinator, orbicularis oris...). A muscle marked `knot` moves it as
+   * one unit: its pull is felt evenly over this ellipse (centre [X, y], radii, m; `out`: its radius toward the cheek, which
+   * moves with it more broadly than the lips) besides its own field.
+   */
+  modiolus: { c: [0.0285, 1.6715], r: [0.0095, 0.009], out: 0.016 },
   /**
    * Retaining ligaments (spec §2.2): firmness k (0..1, from penetration force / 9.16 N with true ligaments raised; the
    * spec's guesses), the skin's motion × (1 - k) at the line, back to full over `w` (m). line: polyline [X, y];
    * patch: centre and radius. Lowered for movement (the spec's k is for gravity, a slow load): `kMove` × k.
    */
   kMove: 0.7,
-  /** A line muscle moves the skin along its fibres over the surface (the slope from normals smoothed `slopeSmooth` passes, at most 1:1); where the surface faces away (normal z under `slope`), in the front plane. */
-  slope: 0.35, slopeSmooth: 6,
+  /**
+   * A line muscle moves the skin along its fibres over the surface (the slope from normals smoothed `slopeSmooth`
+   * passes, at most 1:1); where the surface faces away (normal z under `slope`), in the front plane, and it doesn't
+   * swell there. The skin then relaxes as a membrane (`membrane` passes over the neighbours, the depth `depthSmooth`,
+   * each scaled to a `relaxEdge` m mesh) so it doesn't shear in bands a few mm wide.
+   */
+  slope: 0.35, slopeSmooth: 6, depthSmooth: 6, membrane: 6, relaxEdge: 0.002,
   anchors: [
     { id: 'zygomatic', k: 1.0, patch: [0.058, 1.713], r: 0.006, w: 0.008 },
     { id: 'tear_trough', k: 0.9, line: [[0.013, 1.737], [0.027, 1.731]], w: 0.0025 },
@@ -101,16 +113,18 @@ export const FACE_MUSCLES = {
    * Creases where mobile skin meets held skin: across one, a muscle's pull drops to its `keep` share over `w` (m), so the
    * skin bunches at the line, fading past its ends over `ends` (m). `roll`: the fold the bunching makes, per m of push
    * across the line: a rim `gain` m high centred `at` m over on the lagging side (widths `in` toward the line, `out`
-   * away), and the line held in `groove` m deep over `gw` (m) [shape: guesses, after the SAG folds' profile].
+   * away), and the line held in `groove` m deep over `gw` (m), scaled along the line from `along[0]` at its top (the
+   * alar crease) to `along[1]` at its foot [shape: guesses, after the SAG folds' profile; the fold is deepest by the
+   * nose's wing in a smile].
    */
   gates: {
-    nl: { line: [[0.0175, 1.705], [0.0295, 1.684], [0.040, 1.660]], w: 0.0025, ends: 0.008, roll: { at: 0.0035, in: 0.0018, out: 0.006, gain: 0.35, groove: 0.12, gw: 0.0015 } },
+    nl: { line: [[0.0175, 1.705], [0.0295, 1.684], [0.040, 1.660]], w: 0.004, ends: 0.008, roll: { at: 0.005, in: 0.003, out: 0.008, gain: 0.3, groove: 0.06, gw: 0.0025, along: [1.0, 0.0] } },
   },
   /**
    * Bunched skin thickens: bulge (m along the normal) = -(area change) × the soft tissue's thickness × `k`, clamped to
    * [-in, out]; `smooth`: neighbour-averaging passes. Thickness (m): `base`, plus blobs (malar fat, lips), less on the lids.
    */
-  bulge: { k: 0.5, in: 0.0008, out: 0.0028, smooth: 3, base: 0.004, pads: [
+  bulge: { k: 0.35, in: 0.0, out: 0.0028, smooth: 5, base: 0.004, pads: [
     { c: [0.036, 1.700, 0.14], r: [0.020, 0.022, 0.04], t: 0.007 },   // the malar and nasolabial fat
     { c: [0.0, 1.671, 0.16], r: [0.028, 0.010, 0.03], t: 0.003 },     // the lips
     { c: [0.0, 1.640, 0.15], r: [0.016, 0.012, 0.03], t: 0.003 },     // the chin's pad
@@ -159,10 +173,10 @@ export function talkWeights(t, M = FACE_MUSCLES) {
 
 // ---- geometry helpers (front plane, X mirrored) ----
 
-const PD = [0, 1, 0, 0, 0, 0, 0]; // polyDist's result: [distance, side, past the ends, nearest x, y, the segment's left normal x, y]
+const PD = [0, 1, 0, 0, 0, 0, 0, 0]; // polyDist's result: [distance, side, past the ends, nearest x, y, the segment's left normal x, y, how far along (0..1 of its length)]
 /** Distance from (X, y) to polyline L ([[X, y], ...]), the side (+1/-1 by the nearest segment's left normal), how far past its ends (m, 0 inside), the nearest point and that segment's left normal, into `o`. */
 function polyDist(L, X, y, o = PD) {
-  let best = Infinity;
+  let best = Infinity, total = 0, run = 0; for (let k = 0; k + 1 < L.length; k++) total += Math.hypot(L[k + 1][0] - L[k][0], L[k + 1][1] - L[k][1]);
   for (let k = 0; k + 1 < L.length; k++) {
     const ax = L[k][0], ay = L[k][1], dx = L[k + 1][0] - ax, dy = L[k + 1][1] - ay, l2 = dx * dx + dy * dy;
     const tr = ((X - ax) * dx + (y - ay) * dy) / l2, t = Math.min(1, Math.max(0, tr));
@@ -171,8 +185,9 @@ function polyDist(L, X, y, o = PD) {
       best = d; const l = Math.sqrt(l2);
       o[0] = d; o[1] = (dx * (y - ay) - dy * (X - ax)) >= 0 ? 1 : -1;
       o[2] = (k === 0 && tr < 0) ? -tr * l : (k === L.length - 2 && tr > 1) ? (tr - 1) * l : 0;
-      o[3] = qx; o[4] = qy; o[5] = -dy / l; o[6] = dx / l;
+      o[3] = qx; o[4] = qy; o[5] = -dy / l; o[6] = dx / l; o[7] = (run + t * l) / total;
     }
+    run += Math.sqrt(l2);
   }
   return o;
 }
@@ -192,7 +207,7 @@ function gateShare(G, keep, sd, past) {
   return 1 - (1 - keep) * sm(-1, 1, sd / G.w) * (1 - sm(0, G.ends, past));
 }
 
-const MA = new Float64Array(6); // muscleAt's result: [weight, dir x, y, z, direct (1: dir is the move itself), the belly's bulge (m)]
+const MA = new Float64Array(7); // muscleAt's result: [weight, dir x, y, z, direct (1: dir is the move itself), the belly's bulge (m), the modiolus's weight (not gated)]
 const LIP_Y = 1.6707; // the lip line at the middle (expressions.js EXPRESSIONS.jaw.lip)
 const LIP_REACH = [0.012, 0.03, 0.006]; // how far the modiolus drags the skin below and above the lip line (m): the lower lip, the upper lip up to the nose; and the fade past the corner
 const LINE = 0, RING = 1, BLOB = 2;
@@ -203,14 +218,16 @@ const LINE = 0, RING = 1, BLOB = 2;
  * its gates (frame gate index, keep, the insertion's side) and its reach in the front plane (box).
  */
 function compileMuscle(m, F, M) {
-  const c = { kind: m.kind === 'ring' ? RING : m.kind === 'blob' ? BLOB : LINE, ix: 0, iy: 0, ox: 0, oy: 0, oz: 0, ux: 0, uy: 0, L: 1, pull: 0, width: 1, fan: 0, beyond: 1, taper: 1, lips: 0, belly: 0,
+  const c = { kind: m.kind === 'ring' ? RING : m.kind === 'blob' ? BLOB : LINE, ix: 0, iy: 0, ox: 0, oy: 0, oz: 0, ux: 0, uy: 0, L: 1, pull: 0, width: 1, fan: 0, beyond: 1, taper: 1, lips: 0, belly: 0, knot: 0, kx: 0, ky: 0, krx: 1, kry: 1, kro: 1,
     cx: 0, cy: 0, cz: 0, rx: 1, ry: 1, rz: 1, strain: 0, sx: 0, sy: 0, floor: 1, b0: 0, b1: 0, b2: 0, b3: 0, mz: 0, dx: 0, dy: 0, dz: 0, gates: [], box: [0, 0, 0, 0] };
   if (c.kind === LINE) {
     Object.assign(c, { ix: m.i[0], iy: m.i[1], ox: m.o[0], oy: m.o[1], oz: m.o[2], pull: m.pull, width: m.width, fan: m.fan || 0, beyond: m.beyond, taper: m.taper ?? 1, lips: m.lips || 0, belly: m.belly || 0 });
+    if (m.knot) { const K = M.modiolus; Object.assign(c, { knot: 1, kx: K.c[0], ky: K.c[1], krx: K.r[0], kry: K.r[1], kro: K.out ?? K.r[0] }); }
     c.L = Math.hypot(c.ox - c.ix, c.oy - c.iy); c.ux = (c.ox - c.ix) / c.L; c.uy = (c.oy - c.iy) / c.L;
     for (const g of m.gates || []) c.gates.push({ gi: F.gateIx[g.id], G: M.gates[g.id], keep: g.keep, side: -polyDist(M.gates[g.id].line, c.ix, c.iy)[1] });
     const r = c.width * (1 + c.fan) * 2.5 + c.beyond * 3;
     c.box = [Math.min(c.ix, c.ox) - r, Math.max(c.ix, c.ox) + r, Math.min(c.iy, c.oy) - r, Math.max(c.iy, c.oy) + r];
+    if (c.knot) { c.box[0] = Math.min(c.box[0], c.kx - 3 * c.krx); c.box[1] = Math.max(c.box[1], c.kx + 3 * c.kro); c.box[2] = Math.min(c.box[2], c.ky - 3 * c.kry); c.box[3] = Math.max(c.box[3], c.ky + 3 * c.kry); }
     if (c.lips) { c.box[0] = 0; c.box[1] = Math.max(c.box[1], c.ix + 3 * LIP_REACH[2]); c.box[2] = Math.min(c.box[2], LIP_Y - LIP_REACH[0]); c.box[3] = Math.max(c.box[3], LIP_Y + LIP_REACH[1]); }
   } else if (c.kind === RING) {
     Object.assign(c, { cx: m.c[0], cy: m.c[1], rx: m.radii[0], ry: m.radii[1], strain: m.strain, sx: m.sector[0], sy: m.sector[1], floor: m.floor ?? 1, b0: m.band[0], b1: m.band[1], b2: m.band[2], b3: m.band[3], mz: m.z || 0 });
@@ -240,9 +257,11 @@ function muscleAt(m, X, y, z) {
         w = 1 - (1 - w) * (1 - lw);
       }
     }
+    // the modiolus: the knot where the lip-corner muscles meet moves as one, its pull felt evenly all round it
+    MA[6] = 0; if (m.knot) { const u = (X - m.kx) / (X > m.kx ? m.kro : m.krx), v = (y - m.ky) / m.kry, q = u * u + v * v; if (q < 9) MA[6] = Math.exp(-q); }
     // the belly thickens as it shortens: out along the normal, most at mid-belly
     MA[5] = m.belly > 0 && t > 0 && t < 1 ? m.belly * Math.sin(Math.PI * t) * Math.exp(-((across / (m.width * (1 + m.fan * t))) ** 2)) : 0;
-    if (w < 1e-4 && !MA[5]) return null;
+    if (w < 1e-4 && !MA[5] && !MA[6]) return null;
     MA[0] = w * m.pull; MA[1] = dx; MA[2] = dy; MA[3] = dz; MA[4] = 0; return MA;
   }
   if (m.kind === RING) {
@@ -252,11 +271,11 @@ function muscleAt(m, X, y, z) {
     if (m.floor < 1 && rho > 1e-6) { const c = (ex * m.sx + ey * m.sy) / rho; w *= m.floor + (1 - m.floor) * Math.max(0, c); }
     if (w < 1e-4) return null;
     // toward the centre by strain × the distance (a uniform contraction), front-plane metres
-    MA[5] = 0; MA[0] = w; MA[1] = (m.cx - X) * m.strain; MA[2] = (m.cy - y) * m.strain; MA[3] = m.mz; MA[4] = 1; return MA;
+    MA[5] = 0; MA[6] = 0; MA[0] = w; MA[1] = (m.cx - X) * m.strain; MA[2] = (m.cy - y) * m.strain; MA[3] = m.mz; MA[4] = 1; return MA;
   }
   const u = (X - m.cx) / m.rx, v = (y - m.cy) / m.ry, q = (z - m.cz) / m.rz, d = Math.sqrt(u * u + v * v + q * q);
   if (d >= 1) return null;
-  MA[5] = 0; MA[0] = 1 - sm(0, 1, d); MA[1] = m.dx; MA[2] = m.dy; MA[3] = m.dz; MA[4] = 1; return MA;
+  MA[5] = 0; MA[6] = 0; MA[0] = 1 - sm(0, 1, d); MA[1] = m.dx; MA[2] = m.dy; MA[3] = m.dz; MA[4] = 1; return MA;
 }
 
 /** Tissue thickness (m) at rest point (X, y, z). */
@@ -298,6 +317,9 @@ export function muscleFrame(geo, M = FACE_MUSCLES) {
   for (let k = 0; k < nc; k++) deg[k + 1] += deg[k];
   const nb = new Int32Array(deg[nc]), fill = deg.slice(0, nc);
   for (let k = 0; k < T.length; k += 3) { const a = T[k], b = T[k + 1], c = T[k + 2]; nb[fill[a]++] = b; nb[fill[a]++] = c; nb[fill[b]++] = a; nb[fill[b]++] = c; nb[fill[c]++] = a; nb[fill[c]++] = b; }
+  // each vertex's mean edge (m): smoothing passes act over a ring of neighbours, so they're scaled to a fixed reach
+  const edge = new Float32Array(nc);
+  for (let k = 0; k < nc; k++) { let e = 0; for (let j = deg[k]; j < deg[k + 1]; j++) { const q = nb[j]; e += Math.hypot(Pp[q * 3] - Pp[k * 3], Pp[q * 3 + 1] - Pp[k * 3 + 1], Pp[q * 3 + 2] - Pp[k * 3 + 2]); } edge[k] = deg[k + 1] > deg[k] ? e / (deg[k + 1] - deg[k]) : 1; }
   // smoothed normals for the slide's slope (the raw ones turn sharply in creases: the mouth's corners, the lids)
   let sn = nrm.slice();
   for (let p = 0; p < M.slopeSmooth; p++) {
@@ -306,14 +328,14 @@ export function muscleFrame(geo, M = FACE_MUSCLES) {
     sn = s2;
   }
   // per vertex, once: thickness, the anchors' hold, the gates' distance / side / past
-  const thick = new Float32Array(nc), keep = new Float32Array(nc), gateIx = {}, gateD = [], gateS = [], gateP = [], gateQ = [];
-  for (const [gi, id] of Object.keys(M.gates).entries()) { gateIx[id] = gi; gateD.push(new Float32Array(nc)); gateS.push(new Int8Array(nc)); gateP.push(new Float32Array(nc)); gateQ.push(new Float32Array(nc * 4)); }
+  const thick = new Float32Array(nc), keep = new Float32Array(nc), gateIx = {}, gateD = [], gateS = [], gateP = [], gateQ = [], gateT = [];
+  for (const [gi, id] of Object.keys(M.gates).entries()) { gateIx[id] = gi; gateD.push(new Float32Array(nc)); gateS.push(new Int8Array(nc)); gateP.push(new Float32Array(nc)); gateQ.push(new Float32Array(nc * 4)); gateT.push(new Float32Array(nc)); }
   const gates = Object.values(M.gates);
   for (let k = 0; k < nc; k++) {
     thick[k] = thickness(X[k], Y[k], Z[k], M.bulge); keep[k] = anchorKeep(X[k], Y[k], M);
-    for (let g = 0; g < gates.length; g++) { polyDist(gates[g].line, X[k], Y[k]); gateD[g][k] = PD[0]; gateS[g][k] = PD[1]; gateP[g][k] = PD[2]; gateQ[g].set([PD[3], PD[4], PD[5], PD[6]], k * 4); }
+    for (let g = 0; g < gates.length; g++) { polyDist(gates[g].line, X[k], Y[k]); gateD[g][k] = PD[0]; gateS[g][k] = PD[1]; gateP[g][k] = PD[2]; gateQ[g].set([PD[3], PD[4], PD[5], PD[6]], k * 4); gateT[g][k] = PD[7]; }
   }
-  const F = { geo, weld, canon: Int32Array.from(canon), X, Y, Z, S, P: Pp, nrm, tris: T, nbStart: deg, nb, count: n, thick, keep, gateIx, gateD, gateS, gateP, gateQ, snrm: sn };
+  const F = { geo, weld, canon: Int32Array.from(canon), X, Y, Z, S, P: Pp, nrm, tris: T, nbStart: deg, nb, count: n, thick, keep, gateIx, gateD, gateS, gateP, gateQ, gateT, snrm: sn, edge };
   F.muscles = M.muscles.map((m) => ({ au: m.au, c: compileMuscle(m, F, M) }));
   return F;
 }
@@ -326,27 +348,47 @@ export function muscleFrame(geo, M = FACE_MUSCLES) {
 export function auDisplacement(F, au, M = FACE_MUSCLES) {
   const nc = F.canon.length, ms = F.muscles.filter((m) => m.au === au).map((m) => m.c), d = new Float32Array(nc * 3), out = new Float32Array(F.count * 3);
   if (!ms.length) return out;
-  const N = F.nrm, B = M.bulge, box = [Infinity, -Infinity, Infinity, -Infinity], belly = new Float32Array(nc);
+  const N = F.nrm, B = M.bulge, box = [Infinity, -Infinity, Infinity, -Infinity], belly = new Float32Array(nc), de = new Float32Array(nc * 3);
   for (const m of ms) { box[0] = Math.min(box[0], m.box[0]); box[1] = Math.max(box[1], m.box[1]); box[2] = Math.min(box[2], m.box[2]); box[3] = Math.max(box[3], m.box[3]); }
   for (let k = 0; k < nc; k++) {
     if (F.X[k] < box[0] || F.X[k] > box[1] || F.Y[k] < box[2] || F.Y[k] > box[3]) continue;
-    const s = F.S[k]; let vx = 0, vy = 0, vz = 0, hb = 0;
+    const s = F.S[k]; let vx = 0, vy = 0, vz = 0, ex = 0, ey = 0, ez = 0, hb = 0;
     for (let mi = 0; mi < ms.length; mi++) {
       const m = ms[mi]; if (F.X[k] < m.box[0] || F.X[k] > m.box[1] || F.Y[k] < m.box[2] || F.Y[k] > m.box[3]) continue;
       const r = muscleAt(m, F.X[k], F.Y[k], F.Z[k]); if (!r) continue;
       let w = r[0], dx = r[1], dy = r[2], dz = r[3]; hb += r[5];
       for (let g = 0; g < m.gates.length; g++) { const gt = m.gates[g], gi = gt.gi; w *= gateShare(gt.G, gt.keep, F.gateD[gi][k] * F.gateS[gi][k] * gt.side, F.gateP[gi][k]); }
-      if (r[4]) { vx += w * dx; vy += w * dy; vz += w * dz; continue; }
+      if (r[6]) w = m.pull * (1 - (1 - w / m.pull) * (1 - r[6])); // the modiolus moves as one, across the crease too
+      if (r[4]) { ex += w * dx; ey += w * dy; ez += w * dz; continue; } // a direct move (rings, lids): kept sharp, not relaxed
       // along the fibres, kept on the surface: the front-plane direction with the depth change the surface's slope asks
       const SN = F.snrm, nx = SN[k * 3] * s, ny = SN[k * 3 + 1], nz = SN[k * 3 + 2];
-      dz = nz > M.slope ? Math.max(-1, Math.min(1, -(nx * dx + ny * dy) / nz)) : 0; // facing away (the lining, under the jaw): in the front plane
+      dz = nz > M.slope ? Math.max(-1, Math.min(1, -(nx * dx + ny * dy) / nz)) * (1 - r[6]) : 0; // facing away (the lining, under the jaw): in the front plane; the modiolus moves as one, lining and skin alike
       const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, f = Math.sqrt(dx * dx + dy * dy) / l;
       vx += w * dx * f; vy += w * dy * f; vz += w * dz * f;
     }
     if (hb) belly[k] = hb;
+    const keep = F.keep[k];
+    if (ex || ey || ez) { de[k * 3] = ex * keep * s; de[k * 3 + 1] = ey * keep; de[k * 3 + 2] = ez * keep; }
     if (!vx && !vy && !vz) continue;
-    const keep = F.keep[k]; d[k * 3] = vx * keep * s; d[k * 3 + 1] = vy * keep; d[k * 3 + 2] = vz * keep;
+    d[k * 3] = vx * keep * s; d[k * 3 + 1] = vy * keep; d[k * 3 + 2] = vz * keep;
   }
+  // skin is a membrane: it resists shearing over a few millimetres, so the slide is relaxed over the neighbours
+  // (`membrane` passes; the depth taken from the surface's slope, noisy where the surface turns sharply, `depthSmooth`;
+  // each pass's share falls as (relaxEdge / the vertex's mean edge)², so a coarse mesh is relaxed over about the same reach)
+  { const t = new Float32Array(nc * 3), passes = Math.max(M.membrane, M.depthSmooth);
+    for (let p = 0; p < passes; p++) {
+      for (let k = 0; k < nc; k++) {
+        const s0 = F.nbStart[k], s1 = F.nbStart[k + 1]; t[k * 3] = d[k * 3]; t[k * 3 + 1] = d[k * 3 + 1]; t[k * 3 + 2] = d[k * 3 + 2];
+        if (s1 === s0) continue; let ax = 0, ay = 0, az = 0, any = d[k * 3] || d[k * 3 + 1] || d[k * 3 + 2];
+        for (let j = s0; j < s1; j++) { const q = F.nb[j] * 3; ax += d[q]; ay += d[q + 1]; az += d[q + 2]; if (!any && (d[q] || d[q + 1] || d[q + 2])) any = 1; }
+        if (!any) continue; const n = s1 - s0, a = 0.6 * Math.min(1, (M.relaxEdge / F.edge[k]) ** 2), b = 1 - a; // coarse mesh: less per pass
+        if (p < M.membrane) { t[k * 3] = b * d[k * 3] + a * ax / n; t[k * 3 + 1] = b * d[k * 3 + 1] + a * ay / n; }
+        if (p < M.depthSmooth) t[k * 3 + 2] = b * d[k * 3 + 2] + a * az / n;
+      }
+      d.set(t);
+    }
+  }
+  for (let i = 0; i < d.length; i++) d[i] += de[i];
   // bunching: each triangle's area change, per vertex (area-weighted), then the bulge along the normal
   const T = F.tris, P = F.P, strain = new Float32Array(nc), wsum = new Float32Array(nc);
   const area = (a, b, c, o) => {
@@ -383,18 +425,21 @@ export function auDisplacement(F, au, M = FACE_MUSCLES) {
       let hk = 0;
       for (const m of gated) {
         const gt = m.gates.find((g) => g.G === G), far = Sd[k] * gt.side, nx = Q[k * 4 + 2] * far, ny = Q[k * 4 + 3] * far; // the line's normal toward the far side
-        const lx = Q[k * 4] - nx * G.w, ly = Q[k * 4 + 1] - ny * G.w, r = muscleAt(m, lx, ly, F.Z[k]); if (!r) continue; // the near side's move, just off the line
+        // the push: a muscle that moves the modiolus heaves the whole lip side up against the crease (its knot's move);
+        // others push only where they move the skin just off the line
+        const lx = m.knot ? m.kx : Q[k * 4] - nx * G.w, ly = m.knot ? m.ky : Q[k * 4 + 1] - ny * G.w, r = muscleAt(m, lx, ly, F.Z[k]); if (!r) continue;
         let push;
         if (r[4]) push = r[0] * (r[1] * nx + r[2] * ny);
         else { const l = Math.hypot(r[1], r[2]) || 1; push = r[0] * (r[1] * nx + r[2] * ny) / l; }
         push *= 1 - gt.keep; if (push <= 0) continue;
         const sd = D[k] * far, u = (sd - R.at) / (sd < R.at ? R.in : R.out);
-        hk += push * (R.gain * Math.exp(-0.5 * u * u) - R.groove * Math.exp(-0.5 * (sd / R.gw) ** 2)) * (1 - sm(0, G.ends, Pt[k]));
+        const ta = F.gateT[gi][k], prof = R.along ? R.along[0] + (R.along[1] - R.along[0]) * ta : 1; // stronger by the nose's wing, fading to the corner
+        hk += push * prof * (R.gain * Math.exp(-0.5 * u * u) - R.groove * Math.exp(-0.5 * (sd / R.gw) ** 2)) * (1 - sm(0, G.ends, Pt[k]));
       }
       if (hk) { if (!h[k] && !inAct[k]) { inAct[k] = 1; } h[k] += hk; }
     }
   }
-  for (let k = 0; k < nc; k++) h[k] += belly[k];
+  for (let k = 0; k < nc; k++) { h[k] += belly[k]; if (F.snrm[k * 3 + 2] < M.slope) h[k] = 0; } // only the face's front swells (not the mouth's lining)
   for (let k = 0; k < nc; k++) if (h[k]) { d[k * 3] += h[k] * N[k * 3]; d[k * 3 + 1] += h[k] * N[k * 3 + 1]; d[k * 3 + 2] += h[k] * N[k * 3 + 2]; }
   for (let i = 0; i < F.count; i++) { const k = F.weld[i]; if (k < 0) continue; out[i * 3] = d[k * 3]; out[i * 3 + 1] = d[k * 3 + 1]; out[i * 3 + 2] = d[k * 3 + 2]; }
   return out;
