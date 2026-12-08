@@ -12,6 +12,8 @@ import * as THREE from 'three';
 export const SAG = {
   /** How loose the skin is by age: none until age[0], all of it by age[1] (years), shaped by `curve`. */
   age: [32, 80], curve: 1.3,
+  /** How much of the broad rolls (`rolls`) to keep under the fine overhangs (`folds`): the two stack. */
+  rollK: 0.35,
   /**
    * Moves: blobs { c: centre [x (mirrored), y, z], r: radii, d: move [x (outward), y, z] (m) at full sag }, falling
    * smoothly to nothing at the radii.
@@ -62,7 +64,7 @@ export const SAG = {
    */
   folds: [
     { a: [0.0170, 1.705], b: [0.0365, 1.657], edge: 0.0015, over: 0.0019, lift: 0.0056, roll: 0.0080, fall: 0.028, sink: 0.0018, groove: 0.0032, drop: 0.0020, taper: [0.15, 0.2] },  // the cheek over the nose-to-mouth line
-    { a: [0.027, 1.666], b: [0.034, 1.618], edge: 0.0016, over: 0.0020, lift: 0.0038, roll: 0.0070, fall: 0.022, sink: 0.0014, groove: 0.0032, drop: 0.0040, taper: [0.2, 0.25] }, // the jowl over the line down from the mouth's corner
+    { a: [0.027, 1.666], b: [0.034, 1.618], edge: 0.0016, over: 0.0012, lift: 0.0024, roll: 0.0070, fall: 0.022, sink: 0.0007, groove: 0.0032, drop: 0.0040, taper: [0.2, 0.25] }, // the jowl over the line down from the mouth's corner
     { a: [0.019, 1.7545], b: [0.053, 1.7500], up: true, edge: 0.0012, over: 0.0015, lift: 0.0018, roll: 0.0030, fall: 0.010, sink: 0.0006, groove: 0.0015, drop: 0.0014, taper: [0.4, 0.12] }, // the hood over the lid's crease
     { a: [0.020, 1.7315], b: [0.046, 1.7300], up: true, edge: 0.0010, over: 0.0008, lift: 0.0012, roll: 0.0030, fall: 0.008, sink: 0.0004, groove: 0.0020, drop: 0.0, taper: [0.25, 0.25] },   // the bag's lower edge over the lid-cheek groove
   ],
@@ -98,7 +100,7 @@ export function liftAt(x, y, z, S = SAG) {
     const u = (X - p.c[0]) / p.s[0], v = (y - p.c[1]) / p.s[1], w = (z - p.c[2]) / p.s[2], q = u * u + v * v + w * w;
     if (q < 9) h += p.lift * Math.exp(-0.5 * q) * (1 - sm(4, 9, q));
   }
-  if (z > 0.1) for (const F of S.rolls || []) { const [d, t] = foldCoord(X, y, F); h += foldProfile(d, t, F) * sm(0.1, 0.12, z); }
+  if (z > 0.1) for (const F of S.rolls || []) { const [d, t] = foldCoord(X, y, F); h += (S.rollK ?? 1) * foldProfile(d, t, F) * sm(0.1, 0.12, z); }
   return h;
 }
 
