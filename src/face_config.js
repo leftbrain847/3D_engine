@@ -1,0 +1,344 @@
+// The face layers' settings (FACE_RENDER), split out of face_render.js.
+
+export const FACE_RENDER = {
+  /** Landmarks of the base body at rest (metres, model space, x left of the figure, y up, z forward). */
+  at: {
+    eye: [0.0309, 1.7463, 0.163], mouth: [0, 1.6715, 0.163], noseBase: [0, 1.692], chin: [0, 1.632], brow: 1.768,
+    hairFront: 1.818, aboveEar: 1.778, nape: 1.668, crown: [0, 1.86, 0.01], centre: [0, 1.75, 0.035], earX: 0.07,
+  },
+  /** The skin texture whose light and shade the face keeps (its colour comes from the face's tone). */
+  detail: 'medium', detailMix: 0.85,
+  /** Fur shells: layers per hair shell and beard shell, by device. */
+  shells: { hair: 7, beard: 8 },
+  /** Locs and long hair: tube count, sides, segments. */
+  locs: { count: 64, sides: 6, segments: 9, radius: 0.0052, length: [0.16, 0.3] },
+  long: { count: 46, sides: 5, segments: 10, radius: 0.009, length: [0.14, 0.24] },
+  /**
+   * Eyes. Texture (size px): iris radius (share of the half texture = the eyeball's radius: 0.4 is a real ~5.8 mm
+   * iris on the ~14.5 mm ball), pupil (share of the natural iris), ring (the light ring by the pupil, × the iris
+   * colour), limbal ring strength, fibres and crypts (counts), sclera centre and edge, the corners' redness and its
+   * vessel colour, vessels [count, strength], catchlight [x, y (canvas: down), r in iris radii, strength]; the
+   * iris_size range and step (the texture cache's key) and the largest iris. `aged` (× the face's sag amount): the
+   * whites' yellow tone and how far toward it, more redness and vessels, the iris duller (toward grey) and darker
+   * (× factor), the pupil smaller (× factor), an arcus and pinguecula, a flatter iris (less of its light ring). Surface: roughness under a wet clearcoat.
+   * `socket` (shader, by the lids' opening, eye_socket.js): shade under the upper lid (strength, band m), at the
+   * lower lid, in the corners, overall (base); age adds to the lid's shade, its band, the corners and lowers the base;
+   * the caruncle's colour and mix at the inner corner (and the outer corner's share), the tear line's brightness.
+   */
+  eye: {
+    size: 512, iris: 0.4, pupil: 0.3, ring: 1.9, limbal: 0.55, fibres: 420, crypts: 26, sclera: ['#ebe4da', '#c2b6a9'],
+    red: 0.1, vessel: '#b0453a', vessels: [34, 0.1], catchlight: [0.32, -0.42, 0.13, 0.75], irisRange: [0.5, 2.2, 0.02], irisMax: 0.9,
+    aged: { sclera: '#d2bc98', yellow: 0.65, red: 0.22, vessels: 0.28, irisDull: 0.55, irisDark: 0.45, pupil: 0.8, arcus: 0.3, pinguecula: 0.35, ring: 0.5 },
+    roughness: 0.3, clearcoatRoughness: 0.06,
+    /** The lower lid's rim (skin shader): y over the eye's centre (m) + bend × dx², reach across (m), width, a tint (×) mixed by `mix`, its roughness. */
+    waterline: { y: -0.0058, bend: 9, reach: 0.013, width: 0.0012, tint: [0.85, 0.5, 0.48], mix: 0.7, rough: 0.75 },
+    /** Aged socket on the skin (× sag): an ellipse over the upper lid and hood (y over the eye's centre, radii, strength) and a deeper spot by the nose [x in, y, radius, strength] (m). */
+    socketSkin: { y: 0.005, rx: 0.018, ry: 0.0085, k: 0.45, med: [0.011, 0.005, 0.008, 0.35] },
+    socket: { up: 0.65, band: 0.0028, lo: 0.25, corner: 0.35, base: 0.95, agedUp: 0.25, agedBand: 1.6, agedCorner: 0.3, agedBase: 0.85, caruncle: ['#c06a5e', 0.85], temporal: 0.3, tear: 0.05 },
+  },
+  /**
+   * Female skin and aging (× the face's femininity: the masculine-to-feminine control, 0..1). Sources: men's skin is
+   * thicker (Shuster et al. 1975, Br J Dermatol); women lose about 30% of skin collagen in the first 5 years after
+   * menopause (Brincat 2000, Maturitas); women's perioral wrinkles are more and deeper (Paes et al. 2009, Aesthet Surg J,
+   * PMID 19944990); men's wrinkles, the forehead's most, are more severe and start earlier (Tsukahara et al. 2013, PMID
+   * 24267416; Hamer et al. 2017, the Rotterdam Study, PMID 28392345). `fine`: a young woman's finer skin (pore strength ×, pore cells × (smaller pores), grain ×),
+   * fading to the shared skin as the skin loosens (sag). `lines` (aged lines, × on the male tuning): women's thinner skin
+   * after menopause crinkles finer (`fine`, `coarse`), lines round the mouth are more marked (`perioral`, also the
+   * lips' vertical furrows) and forehead lines lighter (`forehead`). `browGroomed`: groomed brows (FACES.sexes) keep
+   * hairs only to this share of the band's half height (plucked strays) and their edge noise × `edgeNoise`.
+   */
+  female: { fine: { pores: 0.7, cells: 1.25, grain: 0.8 }, lines: { fine: 1.2, coarse: 0.75, perioral: 1.6, forehead: 0.7 }, browGroomed: { edge: [0.05, 0.85], edgeNoise: 0.4 } },
+  /** Body macros capped above the neck (blended in from `from` to `to`, rest y in metres): a heavy build keeps a strong, not swollen, face. */
+  headMacro: { cap: { weight: 0.1, muscle: 0.5 }, from: 1.56, to: 1.63 },
+  /** A bun: radius (m), its rest place on the scalp (the back of the crown, followed onto the shaped head), how much of it sinks into the hair. */
+  bun: { r: 0.034, at: [0, 1.835, -0.075], sink: 0.35 },
+  /** Hairline: the shell starts `shellIn` above the painted edge and rises over `ramp`; painted single hairs reach `fringe` below it; the painted cover softens over `soft` (m). */
+  hairline: { shellIn: 0.003, ramp: 0.03, fringe: 0.006, soft: 0.01 },
+  /** Hair layers' roughness by style kind. */
+  roughness: { skin: 0.6, hair: 0.78, slick: 0.45, beard: 0.82 },
+  /** How much of the skin's specular a full cover of short hair takes away (hairs shade each other). */
+  hairSpecCut: 0.75,
+  /** Skin light: wrap per channel (red wraps furthest: a warm terminator, the cheap look of light under the skin). */
+  wrap: [0.3, 0.17, 0.12],
+  /** Skin: the detail texture's light and shade kept within [min, max] of the tone; T-zone sheen and cheek roughness. */
+  shade: [0.5, 1.25], sheen: 0.22, cheekRough: 0.08,
+  /**
+   * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
+   * share of it (`ear`) and their own extra pink (`earTint`), the eye sockets' darkening (rgb), round the mouth (fair,
+   * deep), and blotches [blood, melanin] (× noise, ±0.5).
+   */
+  /**
+   * Skin's two specular lobes and its peach fuzz (MeshPhysicalMaterial; on for `devices`, or makeFigure's skinLobes).
+   * The base specular (roughness above) is the broad lobe; `coat` adds a sharper oily one (clearcoat: strength,
+   * roughness; its normal takes `coatBump` of the pores' bump so the oily highlight breaks into crisp specks), × [off,
+   * on] the T-zone, × [low, high] the oil patches, `coatBody` of it off the head, `cheekRough` rougher on the cheeks.
+   * `fuzz`: vellus hair as a velvet sheen (sheen strength, roughness, colour), seen only at grazing angles; `fuzzNose`
+   * of it on the nose and `fuzzBody` off the head. Both lose a hair cover's and the mouth's share. `speck`: the oily
+   * lobe breaks into glints (oil beads, pore rims) [cells per m, from, full, share, the pattern's mean]; under a pixel they blend to their mean.
+   */
+  lobes: { devices: ['desktop'], coat: 0.32, coatRough: 0.4, coatBump: 0.5, tzone: [0.65, 1.0], oil: [0.35, 1.3], coatBody: 0.4, cheekRough: 0.08,
+    fuzz: 0.3, fuzzRough: 0.5, fuzzColor: '#e2c8b8', fuzzNose: 0.4, fuzzBody: 0.35, speck: [2000, 0.5, 0.8, 0.2, 0.24] },
+  /**
+   * No face is a mirror: one side (picked by the seed) has its creases and folds × (1 + k) and the other × (1 - k), and
+   * its skin a little redder (`tone`: share, the sun-facing side of a life spent driving or walking one way).
+   */
+  asym: { creases: 0.15, folds: 0.1, tone: 0.025 },
+  /** Oil and pore patches breaking up the sheen: noise scales (per m), roughness swing, specular × [low, high]. */
+  oil: { scale: [220, 700], rough: 0.2, spec: [0.45, 1.3] },
+  /**
+   * Creases as a bump (m): forehead lines, crow's feet, under-eye, the nose-to-mouth fold. depth and width (m), age
+   * [no lines, full] (years) and the share a young face keeps, each crease's weight (the fold's line `foldWidth` × the
+   * width: soft, the broad fold itself is FACE_RENDER.folds), and the shade a crease adds.
+   */
+  creases: { smile: 0.8, depth: 0.00035, width: 0.0007, age: [20, 65], young: 0.35, forehead: 0.6, crow: 0.7, under: 0.35, fold: 0.5, foldWidth: 3.0, shade: 0.12 },
+  /**
+   * Expression wrinkles: fine lines the muscles' pulls make, too small for the mesh, drawn as creases weighted by the AUs
+   * (src/face_muscles.js) and lying across each muscle's fibres (Kraissl's lines): `aus` sets the uniform fAU's order.
+   * Gains (× the crease's depth, on top of the age's own lines): forehead lines by the frontalis (AU1 inner, AU2 outer),
+   * crow's feet and lower-lid lines by the orbital orbicularis (AU6) and the lid tightener (AU7), vertical glabellar lines by
+   * the corrugator and a line across the nose's root by the procerus (AU4), bunny lines on the nose's sides (AU9), the
+   * chin's dimpling over the mentalis (AU17: pits `chin` [cell size m, share]), radial lip lines (AU23). Places [guesses]
+   * on the engine's head (FACE_RENDER.at).
+   */
+  auCreases: { aus: ['AU1', 'AU2', 'AU4', 'AU6', 'AU7', 'AU9', 'AU17', 'AU23'], forehead: 1.1, crow: 1.5, lid: 0.8, glabella: 1.4, radix: 0.8, bunny: 1.1, chin: [0.0024, 0.9], lips: 0.7 },
+  /**
+   * Folds of loose skin (with skin_sag.js's volume, which carries the broad roll): a line a → b (front plane, x
+   * mirrored, m; + is the hanging side, away from the middle, or up with `up`). Across it a soft rolling `bulge` (m)
+   * peaking `at` (m) out on the hanging side (spread `in` toward the line, `out` away), a shallow `groove` (m, spread
+   * `gw`) where the skin folds under, and a broad soft shadow (`shade`, centred `so` m off the line, spread `sw` on the
+   * side it is cast onto and `swOut` up the hanging side). Strength: `base` (a young face's share) + the sag amount +
+   * `smile` × the smile. `taper`: how much of the shade is gone by the line's end. `light`: how much the bulge's crest lightens (the roll catching the light).
+   */
+  folds: [
+    { a: [0.017, 1.702], b: [0.035, 1.661], bulge: 0.0008, at: 0.004, in: 0.0025, out: 0.006, groove: 0.0012, gw: 0.0018, shade: 0.6, taper: 0.55, sw: 0.0036, swOut: 0.0014, so: -0.0010, light: 0.07, base: 0.2, smile: 0.3 },  // nose to mouth (a smile's fold is in the shape now: face_muscles.js)
+    { a: [0.027, 1.666], b: [0.031, 1.622], bulge: 0.0006, at: 0.004, in: 0.0025, out: 0.005, groove: 0.0008, gw: 0.0018, shade: 0.30, sw: 0.0035, swOut: 0.0015, so: -0.0008, light: 0.05, base: 0.0 },   // the mouth's corner down (marionette)
+    // the bag under the eye sits on the lid-cheek junction (+ up: the bag)
+    { a: [0.019, 1.729], b: [0.046, 1.7255], bulge: 0.0006, at: 0.0018, in: 0.0012, out: 0.003, groove: 0.0004, gw: 0.0010, shade: 0.22, sw: 0.0025, swOut: 0.0010, so: -0.0008, base: 0.1, up: true },
+    // the upper lid's hood: the skin under the brow hangs over the lid's crease
+    { a: [0.0205, 1.7535], b: [0.034, 1.7545], bulge: 0.0006, at: 0.0015, in: 0.001, out: 0.003, groove: 0.0004, gw: 0.0008, shade: 0.22, sw: 0.0014, swOut: 0.0008, so: -0.0006, base: 0.2, up: true },
+    { a: [0.034, 1.7545], b: [0.0505, 1.7495], bulge: 0.0008, at: 0.0015, in: 0.001, out: 0.0035, groove: 0.0005, gw: 0.0009, shade: 0.45, sw: 0.0024, swOut: 0.0010, so: -0.0007, base: 0.2, up: true },
+  ],
+  /**
+   * On the near body's fine face (face_subdiv.js, attribute `ffine`) the folds are in the shape (skin_sag.js SAG.folds):
+   * the drawn folds above are left out, the nose-to-mouth crease line is scaled by `crease`, and each SAG fold gets a
+   * soft shade in its groove (× `shade`, × the sag, + `smile` × a smile), centred `at` × its `over` under the rim and
+   * `width` × its `groove` wide. With the anatomy model (skin_age.js) the shade is `anatomy` × the creases the aged shape
+   * gained (attribute `ffold`) instead.
+   */
+  fineFolds: { crease: 0.2, shade: 0.7, at: 0.5, width: 1.3, smile: 0.15, anatomy: 0.35 },
+  zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.22, 0.14] },
+  /**
+   * Light through thin tissue (ears, the nose's wings, the lids): skin_thickness.js gives each head vertex its tissue's
+   * thickness (attribute `fthin`, up to its maxT). What gets through: exp(-thickness / `mfp`) per channel (mean free
+   * path, m: red goes furthest), × `tint` (the blood it passed). Two terms per light: `back` × the light on the far side
+   * (N.L behind) and `fwd` × the light seen straight through (V against L bent `distort` toward the normal, ^`power`).
+   * `ambient`: thin tissue's share of the ambient light, glowing the same tint; `wrap`: its diffuse wraps further (× its
+   * thinness, per channel: light through it softens its shading). Deep skin hides it all by its own colour.
+   */
+  translucency: { mfp: [0.008, 0.0025, 0.0016], tint: [1.0, 0.42, 0.28], back: 3.0, fwd: 4.0, distort: 0.35, power: 2.0, ambient: 2.0, wrap: [0.6, 0.3, 0.2] },
+  /**
+   * The key light read as an area light in the skin's specular: the first directional light's lobes (base and oily coat)
+   * widen by `keySoft` (added to GGX alpha: about the light's angular half size); 0 keeps a point light. The lab's
+   * light rigs set their own (tools/lab_state.js LAB.lights[].keySoft); games keep this default.
+   */
+  keySoft: 0,
+  /**
+   * Aged skin, all × the skin's looseness (fSag, skin_sag.js: 0 on a young face, so it keeps its look). `lines`: crepey
+   * fine wrinkles following the face's tension lines (horizontal forehead and neck, radial crow's feet, round the lids,
+   * slanting down the cheeks, vertical on the upper lip, a crosshatch elsewhere): two octaves, spacing (m) fine and
+   * coarse, each `stretch`× longer than wide, line `width` (share of a noise cell), depth [fine, coarse] (m), `cross`: the
+   * crossing set's share; once a line is under a pixel (`fade`, × spacing in px) it adds `far` roughness instead; a line's
+   * floor darkens by `cavity` and loses `specOcc` of its sheen. `pores`: the cheeks' and nose's coarser pores, stretched
+   * down `stretch`× (cells per metre, pit threshold [from, full], depth m). `colour`: `desat` (toward grey), `yellow`
+   * (blue cut), `blotch` [scale per m, red, light], lentigines [cells per m, radius share, odds, darkening], telangiectasia
+   * [cells per m, line width, redness]. `soft`: the share of the smooth (unbumped) normal the diffuse light uses per
+   * channel, r g b (light scattered under the skin blurs its relief, red the most); `curv`: folds of high curvature
+   * (1/m, [from, full]) wrap the light further by this much (a fold's shade goes soft and warm, not black).
+   */
+  aged: {
+    lines: { fine: 0.00055, coarse: 0.0017, stretch: 7, width: 0.11, depth: [0.00006, 0.00002], cross: 0.45, fade: [0.35, 0.8], far: 0.1, cavity: 0.22, specOcc: 0.75 },
+    pores: { cells: 950, stretch: 1.8, pit: [0.8, 0.9], depth: 0.00008, fade: [0.2, 0.5] },
+    colour: { desat: 0.28, yellow: 0.03, speckle: [260, 620, 1500, 0.18], pores: 0.35, blotch: [45, 0.12, 0.06], lentigo: [210, 0.38, 0.2, 0.3], telang: [330, 0.06, 0.45] },
+    soft: [0.7, 0.4, 0.1], curv: [60, 300, 0.3],
+    /**
+     * The skin's texture between the pores and the blotches (a portrait sees it at ~0.5 mm a pixel): `dapple`, uneven
+     * pigment in patches a few mm across (octaves of noise, cells per m, weights; `gain` sharpens the patches' edges;
+     * `amount`: how much darker and browner (× `tint` r g b) a patch is, the gaps paler; `blood`: an independent field of
+     * redder patches at the same scales; `far` [pixel from, full (m), gain]: the dapple grows by gain once the pores
+     * and fine lines are under a pixel, their shade gathered into the patches). `zone`: × on the taut forehead, + on the cheeks and nose (sun-worn, their blood
+     * showing). `relief`: the surface's lumps (cells per m, height m per octave). Every octave
+     * fades once its cell nears a pixel (`fade`, × cells in px): the colour's to its mean, the relief's into `far` roughness.
+     */
+    texture: {
+      dapple: { cells: [140, 300, 600, 1150], weight: [0.1, 0.25, 0.35, 0.3], gain: 1.2, amount: 0.35, far: [0.00025, 0.00055, 1.8], tint: [0.9, 1.0, 1.15], blood: 0.08 },
+      relief: { cells: [300, 650, 1300], height: [0.00005, 0.00004, 0.00003], far: 0.06 },
+      fade: [0.4, 0.8], zone: [0.6, 0.5],
+    },
+  },
+  /**
+   * Upper lashes: cards along the lid's edge, found as the skin that touches the eyeball (within `gap` of its sphere,
+   * eyeball [x, y, z, radius], rest space) and turns in toward it (normal · radial under `turn`), `front` of its centre and
+   * no lower than `below` under it. `count` per eye, `length` (m, longest mid-lid), `width`, `lift` and `splay` (how
+   * far up and out they point), `curl` (upward curve, × length), `shade` (× the hair colour), roots moved `forward` and down by `drop` (m) to clear the lid.
+   * `aged` (× the face's sag amount): fewer (count × 1 − count), shorter, less curled, and pointing less up (lift −), so
+   * they stay under a hooded lid.
+   */
+  lashes: { eyeball: [0.0308, 1.7465, 0.1329, 0.0166], gap: 0.0012, turn: 0.45, front: 0.004, below: -0.001, count: 100, length: 0.0065, width: 0.0003, lift: 0.05, splay: 0.35, curl: 0.3, shade: 0.5, forward: 0.0015, drop: 0.0009,
+    aged: { count: 0.45, length: 0.45, curl: 0.7, lift: 0.12 } },
+  /**
+   * Aged lips and the skin round them, all × the sag (fSag: 0 on a young face, which keeps its lips). `colour`: the lip
+   * colour goes `toward` the skin's own (× `tint`: a little darker and rosier) and loses saturation (`desat`);
+   * `upper`, `lower`: the share of each lip's coloured height lost as it thins (the upper rolls in), `edge`: how much wider the
+   * vermilion's border blurs (share of the lips' ellipse), `flatten`: how much of the detail texture's painted (full,
+   * young) lips is dropped (× fSag, so the geometry's thinner lips read). `seam`: the line where closed lips meet darkens by [0] on a
+   * young face, [1] on an old one, its sheen cut by [2]. `furrows`: vertical lines across the lips (spacing m,
+   * half width m, depth m, shade). `perioral`: vertical lines rising from the upper lip's border (spacing m, half width m,
+   * longest reach m, fan: how far they lean out from the middle, depth m, shade); each line its own place, length and strength. `shadow`: under the lower lip [y below
+   * the mouth m, spread m, half width m, strength] and at the corners [x m, y m, radius m, strength]. `rough`: the lips'
+   * roughness swing between moist and dry patches [mean, swing, noise per m].
+   */
+  lipsAged: {
+    colour: { toward: 1.4, tint: [0.87, 0.69, 0.74], desat: 0.3 },
+    upper: 0.35, lower: 0.2, edge: 0.5, flatten: 1.2,
+    seam: [0.35, 0.5, 0.85],
+    furrows: [0.0011, 0.00016, 0.00006, 0.3],
+    perioral: [0.0036, 0.0005, 0.005, 0.5, 0.0001, 0.12],
+    shadow: { under: [0.0125, 0.0045, 0.017, 0.05], corner: [0.0255, -0.0012, 0.0028, 0.22] },
+    rough: [0.5, 0.18, 900],
+  },
+  /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
+  mouth: [0.1608, 0.1595, 0.035, 0.007, 0.006, 1.6707],
+  /** Brows: opacity on the fairest and the deepest skin (the contrast a brow makes), how much fair skin lightens it, half height at full thickness (m), strands [cells/m, length, radius (m), share of the dense-hair gap fill]. */
+  brow: { opacity: [0.85, 0.92], lighten: 0.05, shift: -0.0035, height: 0.0048, strands: [1600, 0.007, 0.00004, 1],
+    /**
+     * The band's shape (rest m): the head starts `x0` from the middle and the brow runs `len` × brow_length out; the arch
+     * rises `arch` × brow_arch and the tail droops `droop` at its end; half height = `height` × brow_thick^`thickPow`, the cover
+     * fading from the line out to `soft` [from, to] × the half height (a gradient, not a cut). `edge`: how much a noise breaks the band's top and
+     * bottom (× its half height) and the noise's cells per metre; `lowerAged`: the band sits lower with age (m at sag 1).
+     */
+    shape: { x0: 0.011, len: 0.042, arch: 0.0045, droop: 0.004, edge: [0.5, 500], lowerAged: 0.003, thickPow: 0.8, soft: [0.0, 1.15] },
+    /**
+     * Drawn in the skin under the hair cards (the hairs' undercoat and the shade they cast): opacity × the band's, how
+     * dark (× brow colour), and the contact shadow on the skin round the hairs (share of the skin's light taken).
+     */
+    under: { opacity: 0.5, dark: 0.45, shadow: 0.12 },
+    /**
+     * Brow hairs as geometry: thin ribbons rooted in the band, lying on the skin and lifted `lift` (m) off it (more toward
+     * the tip: `rise`), hairs per m² of band (`density`, × brow_thick^`densityPow`), kept with a chance that fades across the band from `edge`[0]
+     * to `edge`[1] × its half height and thins by `tail` toward the tail (skin shows between the hairs), `length` (m, [min, max]; × `headLen` at the head: short hairs there, not a tuft), half `width` (m),
+     * `segments`; never drawn thinner than `minPx` pixels (their opacity cut to match). Growth: angle up from outward
+     * (radians) at the head and at the tail, `herring` (lower hairs point up, upper ones down: radians across the band),
+     * `jitter` (radians). Colour: each hair's lightness varies by ± `vary`, a patchy noise (`mottle` [cells/m, ±]) and the head darker by `headDark`. Colour as hair shows it: hairTone (`saturate`, `dark`). Shading: `ao` (indirect light kept, hairs
+     * shade each other), `spec` [primary, sharpness, secondary (tinted), sharpness] (Kajiya-Kay along the hair; the skin plane's own specular is
+     * dropped and the environment's kept × `envSpec`).
+     * `aged` (× the face's sag amount): shares of grey and white hairs (`grey`, `white`, colours sRGB), wiry ones
+     * (`wiry` share, length ×`wiryLen`, rising off the skin by `wiryLift` m at the tip, `wiryJitter` radians), and more
+     * hairs (`density` ×(1 + k)).
+     */
+    cards: {
+      density: 2.3e6, densityPow: 0.8, edge: [0.1, 1.2], tail: 0.55, length: [0.004, 0.0075], headLen: 0.55, width: 0.000045, lift: 0.00012, rise: 0.0004, segments: 4, minPx: 0.75,
+      angle: [0.85, -0.12], herring: 0.55, jitter: 0.2, vary: 0.22, mottle: [180, 0.45], headDark: 0.5, ao: 0.5, spec: [0.01, 120, 0.035, 40], saturate: 1.25, dark: 0.45, envSpec: 0.3,
+      aged: { grey: 0.3, white: 0.04, greyColor: '#6e6a65', whiteColor: '#b8b3ab', wiry: 0.1, wiryLen: 2.1, wiryLift: 0.0022, wiryJitter: 0.45, density: 0.3 },
+    },
+  },
+  /** Strand cards over a hair shell: count by style kind, segments, width (m), length (× the style's top length, min m). */
+  cards: { count: { short: 700, curly: 500, long: 150 }, rise: { straight: [0.85, 0.1], curly: [0.75, 0.45] }, curlLength: [0.006, 0.35], segments: 3, width: 0.008, lengthK: 1.7, minLength: 0.016, longLength: [0.14, 0.24], longSegments: 6, longWidth: 0.018 },
+  /** Beard strands: cells per metre (one strand per cell, two grids), strand radius in a cell, lean down per layer. */
+  beard: { cells: 1300, radius: 0.5, lean: 3.2, painted: 0.6 },
+  /**
+   * Hair from follicles, drawn in the skin (as the pores are): one strand per cell of two offset grids, rooted at a
+   * jittered point and lying along the growth direction, `cells` per metre (scalp 1000: ~200 hairs/cm^2; beard 700:
+   * ~100/cm^2), strand radius (m), how much of its length shows lying down (`lie`), a soft tint for the hair under the
+   * skin and the roots (`shadow`), bump height (× radius). Up close each hair is drawn (never thinner than a pixel, its
+   * opacity cut to match); far off, the strands blend to their average cover. Paint styles (shaved, buzz) use it on the
+   * scalp, and every face uses it for stubble: beard length runs over `beardLen` (m) with the stubble slider. Curl
+   * (hair_curl) winds a hair into a coil: `coil` [width ×(1 + k·curl²), length ×(1 - k·curl)]. Curly hair over ~2 mm long
+   * clumps: `clump` [cells per metre, lump height (× length), darkest shade between lumps].
+   */
+  follicles: {
+    scalp: { cells: 1000, radius: 0.000035, lie: 0.8, shadow: 0.22, bump: 1.5, clump: [330, 0.5, 0.45] },
+    beard: { cells: 700, radius: 0.00005, lie: 0.75, shadow: 0.16, bump: 1.5, beardLen: [0.0003, 0.003], styleStubble: 0.55 },
+    steps: 8, crown: [0, 1.875, -0.01], coil: [10, 0.6],
+    /** Dense hair fills the gaps between the strands a pixel searches: (mean cover - [0]) × [1], at most [2]. */
+    fill: [0.2, 1.2, 0.9],
+    /** Cell size in pixels over which a pixel's strands give way to their mean cover (a cell under [0] px: drawn; over [1]: mean). */
+    far: [0.45, 0.9],
+  },
+  /**
+   * Scalp hair's light: `ao` the least ambient a fibre deep in the hair keeps (hairShade.ao sets how fast it falls),
+   * `locks` [cells across per m, along, darkening]: broad bands a few mm across, light and dark (as pigment);
+   * `low`: darkening where the shell thins at its edge;
+   * `shadow`: the share of a shadow map's shade kept on hair (the shadow pass sees every layer and card as solid);
+   * `graze` [from, full, cut eased]: seen edge on (1 - |N·V|), the shells' inner layers fill in so the outline's gaps
+   * read as hair, not backdrop; `cardEdge`: where a card strand's soft edge starts (share of its width); `tipFade`:
+   * card tips' opacity lost (a halo, not strips). Grey hair is a share of white strands (hairShade), not a colour.
+   */
+  hairLight: { ao: [0.3, 0.45], locks: [140, 14, 0.1], low: 0.25, shadow: 0.35, graze: [0.55, 0.92, 0.6], cardEdge: 0.15, tipFade: 0.6 },
+  /**
+   * Scalp hair, beard and locs shading: a fibre model (Marschner's three paths, in Karis's real-time form, "Physically
+   * Based Hair Shading in Unreal", SIGGRAPH 2016 course) lit along each strand's tangent, plus dual scattering
+   * (Zinke et al. 2008) cut to a closed form for the light that goes through many fibres, and self-shadow from the
+   * number of fibres between a point and the light.
+   * - `eta`: the fibre's refractive index; `shift`: the cuticle scales' tilt (radians; R shifts -2×, TT +1×, TRT +4×);
+   * - `rough`: longitudinal roughness by kind (the R lobe's width in radians is rough², TT rough²/2, TRT 2·rough²);
+   *   `bn`: azimuthal roughness (pbrt's melanin-to-colour fit is taken at it); `fitW`: channel weights fitting melanin to a colour;
+   * - `white`: a white strand's trace pigment [eumelanin, pheomelanin] (its keratin's faint ivory);
+   * - `lobes`: [R, TT, TRT] strength (1: as the model has it; TT scaled as Karis's Backlit does: light from behind
+   *   reaches a fibre through others); `backlit`: the R lobe kept lit from behind (Karis's
+   *   Backlit: its grazing Fresnel flashes on single strands);
+   * - `hits`: fibres a ray crosses per metre of full hair (× the shell's density, × (1 - `thinHits` × thin));
+   *   `minCos`: the slant past which a path into the hair stops growing; `ao`: how fast ambient falls with the same
+   *   fibre count, `aoTop` the share a fibre at the surface keeps (its neighbours hide half its sky); `gap`: the extra
+   *   depth (m) in the gaps between locks (hairLight.locks), so locks shade each other rather than change colour;
+   * - `ms`: dual scattering: `fresnel` a fibre's mean reflectance, `df`, `db` (Zinke's forward and back density
+   *   factors), `back` the back-scatter lobe's shift (radians);
+   * - `tilt`: how far each lock's tangent tips toward the scalp normal and back (breaks the highlight into locks);
+   * - `lite`: devices that drop the TRT lobe and the many-fibre (global) scattering.
+   */
+  hairShade: {
+    eta: 1.55, shift: 0.035, rough: { hair: 0.4, slick: 0.34, beard: 0.5, solid: 0.45 }, bn: 0.3, white: [0.002, 0.002],
+    lobes: [1, 0.4, 0.6], hits: 600, thinHits: 0.6, minCos: 0.2, ao: 0.2, aoTop: 0.85, gap: 0.003,
+    ms: { fresnel: 0.07, df: 0.7, db: 0.7, back: -0.07 }, tilt: 0.22, lite: ['phone'], fitW: [0.3, 0.6, 0.1], backlit: 0.25,
+  },
+  /** Skin tone shifts (skin_hue, skin_sat, skin_light) turn the tone in OKLCh (perceptual): lightness never passes `maxL`. */
+  tone: { maxL: 0.95 },
+  /** Blush: the cheek apple's centre [x, y] (m, rest), its radii [across, up], a lift toward the temple, strength at 1, and a powder's matte (+roughness). */
+  blush: { at: [0.043, 1.709], r: [0.027, 0.019], tilt: 0.35, strength: 0.5, matte: 0.06 },
+  /** Eye makeup: shadow over the upper lid (reach above the lash line, m; strength), a liner at the lash line (width m, strength) with a wing past the outer corner, and a satin sheen (−roughness). */
+  makeup: { reach: 0.011, shadow: 0.75, liner: [0.0011, 0.85], wing: 0.006, sheen: 0.12 },
+  /**
+   * Nails: found on the body once per asset (prepareNails): finger tips are the far ends of the finger bones' skin
+   * (geodesic distance from the hand), the nail is the back of each tip: `len` (m from the tip; the thumb's own). The
+   * back of each hand is found from its skin (`hand` bones): the palm's plane, on the side away from the ball of the
+   * thumb (`thumb` bones; it bulges into the palm); a thumb's nail faces away from the other finger tips, turned
+   * `thumbBack` of the way to the hand's back; then each settles on its tip's flattest patch (`settle`: mean-shift
+   * steps and sharpness over the tip's normals). `back`: how squarely the skin must face the back to be nail; the
+   * cuticle's softness; polish roughness.
+   */
+  nails: { bones: '(HandFinger|Thumb)', hand: '(Hand|FingerBase)$', thumb: 'Thumb', len: 0.0145, thumbLen: 0.016, thumbBack: 0.3, settle: [8, 10, 0.3], tipsPerHand: 5, back: 0.3, soft: 0.12, polishRough: 0.16 },
+  /**
+   * Shaping the shell and card hair styles: volume adds to the shell's thickness (never below `minShare` of the style's
+   * own), lift raises the crown (from `crown` y, m), wave ripples the strands (amplitude × the hair's length, `length`
+   * a wavelength in m, long hair's own, the shell's thickness ripple `shell` and its streaks' bend `streak` m), the
+   * fringe scales the front cards (front: rest z, y and x limits) and past 1 lets them fall over the forehead (`fall`:
+   * how far out they drift per metre; `fallDir`: down and a little forward, x following the root's side). Shell layers keep the style's spacing as the hair thickens, up to `maxLayers`.
+   */
+  hairShape: { minShare: 0.3, crown: [1.79, 1.86], wave: { amp: 0.25, maxAmp: 0.008, length: 0.03, longAmp: 0.012, longLength: 0.06, shell: 0.25, streak: 0.003 }, front: { z: 0.05, y: 1.845, x: 0.06 }, fall: 0.12, fallDir: [0.3, -1, 0.45], maxLayers: 22 },
+  /** Hair tips: where along a strand (0 root .. 1 tip) the tip colour starts and is full. */
+  tips: [0.35, 1.0],
+  /**
+   * Thinning hair (hairThin: 0 full .. 1 sparse): age thins it from `age` [0] to [1] years by up to [2], grey hair by
+   * `grey` × hair_grey (grey strands are finer), and hair_thin adds on. Thin hair lets the scalp show: the painted
+   * cover keeps 1 - `paint` × thin of itself; the shells' strands fall away (`shell`: the cut, `fine`: strands that
+   * much finer) and go see-through (`alpha` [full hair, fully thin], × coverage, as the cards); the cards thin out by
+   * `cards` (count) and their strands narrow by `narrow`. The hairline fades in over `band` m (× thin, + `temple`× more
+   * at the temples, where it recedes) instead of on a line. `scalp`: the skin under thin hair (shade from the hair,
+   * a sheen kept); `strands`: the painted thin hair's strands (cells per m across, length m, sideways warp m). `flyaway`: loose single strands standing off the hair (count [any head, + × thin], length m [min,
+   * max], width m, how far they lift away per metre [min, max], `arc` curl [sideways, down] (1/m), opacity), from roots above `above` m over the hairline.
+   */
+  thin: {
+    age: [35, 85, 0.5], grey: 0.25, paint: 0.7, shell: 0.45, fine: 0.6, alpha: [1, 0.5], cards: 0.35, narrow: 0.45,
+    band: 0.03, temple: 0.8, scalp: { shade: 0.12, spec: 0.5 }, strands: { cells: 1500, len: 0.007, warp: 0.0015 },
+    flyaway: { count: [12, 110], length: [0.008, 0.028], width: 0.0008, out: [0.2, 0.7], arc: [90, 40], opacity: 0.7, above: 0.02 },
+  },
+};
