@@ -1,7 +1,7 @@
 /**
  * The scene draw for a composer, anti-aliased. Replaces RenderPass in src/look.js makeComposer.
  *
- * - MSAA: the scene is drawn into its own multisampled target (`samples`, from BUDGETS: 4 on desktop, 2 on phone), so
+ * - MSAA: the scene is drawn into its own multisampled target (`samples`, from BUDGETS: 4 on desktop, 0 on phone), so
  *   alphaToCoverage on hair, beard, brow and card materials turns a strand's alpha into partial coverage. The
  *   composer's own targets have no MSAA (three r160 makes them with samples 0), so a RenderPass into them writes every
  *   fragment that survives its discard fully opaque. That is the hard, ragged hair outline. Only this one target is

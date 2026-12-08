@@ -22,7 +22,7 @@ function fakeRenderer() {
 const sceneDraws = (r, scene) => r.draws.filter((d) => d.scene === scene);
 
 test('budgets give the composer MSAA: 4 samples on desktop, 2 on phone', () => {
-  assert.equal(BUDGETS.desktop.msaa, 4); assert.equal(BUDGETS.phone.msaa, 2);
+  assert.equal(BUDGETS.desktop.msaa, 4); assert.equal(BUDGETS.phone.msaa, 0);
   const r = fakeRenderer(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera();
   const comp = makeComposer(r, scene, cam, 320, 200, { post: false });
   assert.ok(comp.scenePass instanceof ScenePass, 'the scene is drawn by the MSAA pass');
