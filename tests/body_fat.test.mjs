@@ -68,18 +68,18 @@ function fitReport(a, spec) {
   const boneIndex = Object.fromEntries(a.skeleton.bones.map((b, i) => [b.name, i]));
   const ctx = withWeights({ ...body.ctx, profile: body.profile, measures: body.measures }, geo, boneIndex);
   const kept = new Uint8Array(P.count); for (const i of gear.body.bodyIndex.array) kept[i] = 1;
-  const gap = (sel) => {
+  const gap = (sel, at = 0.5) => {
     const g = [];
     for (let i = 0; i < P.count; i++) {
       p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i).normalize(); if (!sel(p, n)) continue;
       const h = hit(q.copy(p).addScaledVector(n, -0.0005), n, 0.25); if (h) g.push(h.distance);
     }
-    g.sort((x, y) => x - y); return g.length ? g[g.length >> 1] : NaN;
+    g.sort((x, y) => x - y); return g.length ? g[Math.floor((g.length - 1) * at)] : NaN;
   };
   const gaps = {
     hipSide: gap((v) => Math.abs(v.y - J.Hips.y + 0.07) < 0.015 && Math.abs(v.z) < 0.03 && Math.abs(v.x) > 0.1),
     seat: gap((v) => Math.abs(v.y - J.Hips.y + 0.08) < 0.015 && v.z < -0.04 && Math.abs(v.x) > 0.03 && Math.abs(v.x) < 0.12),
-    thigh: gap((v) => Math.abs(v.y - (J.LeftUpLeg.y * 0.65 + J.LeftLeg.y * 0.35)) < 0.015 && v.x > 0.03),
+    thigh: gap((v) => Math.abs(v.y - (J.LeftUpLeg.y * 0.65 + J.LeftLeg.y * 0.35)) < 0.015 && v.x > 0.03, 0.1), // where the denim rests on the thigh (it spans the hollows)
     shoulder: gap((v, u) => Math.abs(v.x - J.LeftArm.x * 0.7) < 0.03 && u.y > 0.5 && Math.abs(v.z - J.LeftArm.z) < 0.03), // the top of the shoulder
   };
   // clipping: drawn skin a garment covers whose outward ray misses the cloth while the cloth lies under it
@@ -177,5 +177,29 @@ test('casual shirt: the collar stays off the chin and the cloth spans the navel,
     assert.equal(high, 0, `${tag}: ${high} shirt points above the neck's base in front (a band under the chin)`);
     assert.ok(f.length > bins / 2 && dent < 0.003, `${tag}: a ${(dent * 1000).toFixed(1)} mm hollow in the shirt front (over ${f.length} bins)`);
     void P;
+  }
+});
+
+test('jeans: the thigh is a smooth denim tube, no lumps or hollows, heavy and average, both sexes', async () => {
+  const a = await assetsP, K = 12, bins = 10, ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
+  for (const sex of Object.keys(SEXES)) for (const w of [0, 1.2]) {
+    const spec = specOf(sex, w), body = bodyFor(a, spec), G = gearFor(a, spec, casualOutfit()).body.gear, J = body.joints, tag = `${sex} weight ${w}`;
+    const mesh = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), top = body.measures.crotch - 0.03, bot = J.LeftLeg.y + 0.03;
+    // the left thigh's outer cloth surface: rays out level from the leg's axis at K angles and `bins` heights
+    const r = Array.from({ length: bins }, (_, b) => {
+      const y = bot + ((top - bot) * b) / (bins - 1), t = (J.LeftUpLeg.y - y) / (J.LeftUpLeg.y - J.LeftLeg.y);
+      o.set(J.LeftUpLeg.x + (J.LeftLeg.x - J.LeftUpLeg.x) * t, y, J.LeftUpLeg.z + (J.LeftLeg.z - J.LeftUpLeg.z) * t);
+      return Array.from({ length: K }, (_, k) => {
+        const th = (k / K) * Math.PI * 2; ray.set(o, d.set(Math.sin(th), 0, Math.cos(th))); ray.far = 0.3;
+        const h = ray.intersectObject(mesh, false); return h.length ? h[0].distance : NaN; // the nearest: this leg's own cloth (not the other leg's)
+      });
+    });
+    // per angle down the thigh: no height sunk more than 3 mm under the line between its neighbours (a lump's edge)
+    let dent = 0, at = '';
+    for (let k = 0; k < K; k++) for (let b = 1; b < bins - 1; b++) {
+      const v = (r[b - 1][k] + r[b + 1][k]) / 2 - r[b][k]; if (v > dent) { dent = v; at = `angle ${k * 360 / K} deg, band ${b}`; }
+    }
+    if (process.env.FIT_LOG) console.log(tag, 'thigh hollow', (dent * 1000).toFixed(1), at);
+    assert.ok(dent < 0.003, `${tag}: a ${(dent * 1000).toFixed(1)} mm hollow in the thigh's denim (${at})`);
   }
 });

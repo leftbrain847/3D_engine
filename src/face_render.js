@@ -21,6 +21,7 @@ import { FACES } from './faces.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
 import { applyBodyFat, withFatMorphs } from './body_fat.js';
+import { abductArms } from './arm_pose.js';
 import { creatureParts } from './creature_parts.js';
 import { hairStrandMeshes } from './hair_strands.js';
 
@@ -2010,6 +2011,7 @@ export function bakeFace(assets, bodySpec, face, o = {}) {
     for (const [a, attr] of Object.entries(src.attributes)) g.setAttribute(a, a === 'position' || a === 'normal' ? attr.clone() : attr);
     g.setIndex(src.index); g.userData.sparseMorphs = src.userData.sparseMorphs;
     if (g.userData.sparseMorphs) { bakeGeometry(g, w, { blend }); if (n === 'body') applyBodyFat(g, values, assets.joints, { age, blend: blend && { values: capped, mask: blend.mask } }); } // where the weight goes (body_fat.js)
+    if (n === 'body' && o.arms && (o.arms.Left || o.arms.Right)) abductArms(g, o.armJoints || assets.joints, assets.skeleton, o.arms); // the arms as the body holds them (arm_pose.js)
     delete g.userData.sparseMorphs; out[n] = g;
   }
   // the near body's face split finer (face_subdiv.js) so the sag's folds live in the shape, then the sag (skin_sag.js)

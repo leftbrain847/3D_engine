@@ -45,6 +45,11 @@ export const CASUAL = {
     // under a belly the waistband drops in front: by `k` of how far the belly stands out past the hip front beyond
     // `from` (m), at most `max`, easing round to the sides (cos^exp of the angle from the front)
     underBelly: { from: 0.03, k: 0.9, max: 0.1, exp: 2 },
+    // the thigh as stiff denim: a tube per leg from the crotch to the knee, each section the convex hull of the leg there,
+    // and each angle a straight run between its high points (no lumps of fat or muscle printed through), sections at
+    // `around` angles; blended in from `from` (m) under the crotch over `blend` (m)
+    // and on past the knee by `below` (m), so the run spans a knee's fat pad down to the straight leg
+    tube: { around: 36, from: 0.02, blend: 0.06, below: 0.12 },
   },
   shoes: { collar: 0.05, sole: 0.022, thick: 0.007, sections: 16, around: 20, exp: 2.2, toeBox: [0.046, 0.034] },
   /** Fabric shading per slot (src/gear.js garmentMaterial): weave 1 = cotton jersey knit, 2 = denim twill. */
@@ -223,22 +228,70 @@ export function casualGarments() {
     const B = J.underBelly, drop = Math.min(B.max, B.k * Math.max(0, belly(ctx) - B.from)); if (!p || !drop) return waistY0(ctx);
     const th = Math.atan2(p.x, p.z - ctx.j('Hips').z); return waistY0(ctx) - drop * Math.max(0, Math.cos(th)) ** B.exp;
   };
+  // the thigh's tube (CASUAL.jeans.tube), per leg: radii about the leg's axis by height, convex round and straight down
+  const legAxis = (ctx, s, y) => { // the leg's bone line at height y: hip to knee, then knee to ankle
+    let a = ctx.j(`${s}UpLeg`), b = ctx.j(`${s}Leg`); if (y < b.y) { a = b; b = ctx.j(`${s}Foot`); }
+    const t = Math.max(0, Math.min(1, (a.y - y) / (a.y - b.y || 1)));
+    return [a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t];
+  };
+  const tube = (ctx, s) => {
+    const key = `_jt${s}`; if (ctx[key]) return ctx[key];
+    const pr = ctx.profile, top = ctx.measures?.crotch, knee = ctx.j(`${s}Leg`).y, K = J.tube.around, sg = s === 'Left' ? 1 : -1;
+    if (!pr || !Number.isFinite(top)) return (ctx[key] = null);
+    const step = pr.step || 0.02, y0 = knee - J.tube.below, n = Math.max(2, Math.ceil((top - y0) / step) + 1), R = [];
+    for (let i = 0; i < n; i++) {
+      const y = y0 + i * step, sec = pr.section(y), mine = [];
+      for (let k = 0; k < sec.length; k += 2) if (sec[k] * sg > 0) mine.push(sec[k], sec[k + 1]);
+      const [cx, cz] = legAxis(ctx, s, y), poly = convex(mine);
+      R[i] = poly.length > 2 ? polar(poly, cx, cz, K) : new Float32Array(K);
+    }
+    for (let k = 0; k < K; k++) { // per angle: the upper hull of the radii up the leg (straight runs over the hollows)
+      const h = [];
+      for (let i = 0; i < n; i++) {
+        const q = [i, R[i][k]];
+        while (h.length >= 2) { const [a, b] = [h[h.length - 2], h[h.length - 1]]; if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0) h.pop(); else break; }
+        h.push(q);
+      }
+      for (let m = 1; m < h.length; m++) for (let i = h[m - 1][0]; i <= h[m][0]; i++) { const t = (i - h[m - 1][0]) / (h[m][0] - h[m - 1][0] || 1); R[i][k] = Math.max(R[i][k], h[m - 1][1] + (h[m][1] - h[m - 1][1]) * t); }
+    }
+    const radius = (y, th) => {
+      const f = Math.min(n - 1, Math.max(0, (y - y0) / step)), i = Math.floor(f), j = Math.min(n - 1, i + 1), t = f - i;
+      const g = ((((th / (Math.PI * 2)) % 1) + 1) % 1) * K, a = Math.floor(g) % K, b = (a + 1) % K, u = g - Math.floor(g);
+      const ra = R[i][a] + (R[i][b] - R[i][a]) * u, rb = R[j][a] + (R[j][b] - R[j][a]) * u; return ra + (rb - ra) * t;
+    };
+    return (ctx[key] = { radius, top, knee });
+  };
+  // how far out (m) a thigh point's cloth goes to reach its tube, along the normal n (0 above the tube or off it)
+  const thighOut = (p, n, ctx, ease) => {
+    const s = side(p), Tb = tube(ctx, s); if (!Tb || p.y > Tb.top - J.tube.from || p.y < Tb.knee - J.tube.below) return 0;
+    const [cx, cz] = legAxis(ctx, s, p.y), dx = p.x - cx, dz = p.z - cz, r = Math.hypot(dx, dz); if (r < 1e-4) return 0;
+    const need = Tb.radius(p.y, Math.atan2(dx, dz)) + ease - r, nr = (n.x * dx + n.z * dz) / r;
+    return Math.max(0, need) / Math.max(0.4, nr) * sm(Tb.top - J.tube.from, Tb.top - J.tube.from - J.tube.blend, p.y);
+  };
   const jeans = {
     name: 'jeans', slot: S.jeans, cover: 0.02,
     field: (p, ctx, i) => Math.min(waistY(ctx, p) - p.y, p.y - (ankleY(ctx) + J.hemAboveAnkle), 0.5 - armW(ctx, i)),
     offset: (p, n, ctx) => {
       const s = side(p), up = ctx.along(p, `${s}UpLeg`, `${s}Leg`), lo = ctx.along(p, `${s}Leg`, `${s}Foot`);
       const ease = up.t < 0.15 ? J.ease.seat + (J.ease.thigh - J.ease.seat) * sm(0, 0.15, up.t) : J.ease.thigh + (J.ease.knee - J.ease.thigh) * sm(0.5, 1, up.t);
-      if (up.t < 0.95) return J.thick + ease;
+      if (up.t < 0.95) return J.thick + Math.max(ease, thighOut(p, n, ctx, ease));
       // below the knee: out to the straight leg's radius (radial, so the normal's tilt barely matters)
       const kr = ctx.measures ? ctx.measures.limbR('LeftLeg', 'LeftFoot', 0.04) : J.kneeR; // the knee's own radius
       const R = kr + J.straight[0] + (J.straight[1] - J.straight[0]) * Math.max(0, Math.min(1, lo.t));
-      return J.thick + Math.max(J.ease.knee, R - lo.d) * sm(0.95, 1.1, up.t) + ease * (1 - sm(0.95, 1.1, up.t));
+      return J.thick + Math.max(Math.max(J.ease.knee, R - lo.d) * sm(0.95, 1.1, up.t) + ease * (1 - sm(0.95, 1.1, up.t)), thighOut(p, n, ctx, ease));
     },
     // gaux: [round the leg (m; 0 on its outside seam), down from the waist (m), the distance to the nearest edge (m)]
     coords: (p, ctx, e0) => { const e = Number.isFinite(e0) ? e0 : 1, s = side(p), a = ctx.around(p, `${s}UpLeg`, `${s}Leg`, [s === 'Left' ? 1 : -1, 0, 0]); return [a * 0.085, waistY(ctx) - p.y, e]; },
     smooth: { passes: J.crotchSmooth, mask: (p, ctx) => Math.max(0.3, sm(0.18, 0.06, Math.abs(p.x)) * sm(ctx.j('Hips').y - 0.3, ctx.j('Hips').y - 0.2, p.y)) },
     pin: (p, ctx) => 1 - (1 - J.pin.free) * (1 - sm(ankleY(ctx), ankleY(ctx) + J.pin.hemFree, p.y)),
+    // after smoothing: thigh cloth smoothing pulled inside the tube goes back out onto it (radially from the leg's axis)
+    after: (q, p, ctx) => {
+      const s = side(p), Tb = tube(ctx, s); if (!Tb || q.y > Tb.top - J.tube.from || q.y < Tb.knee - J.tube.below) return;
+      const [cx, cz] = legAxis(ctx, s, q.y), dx = q.x - cx, dz = q.z - cz, r = Math.hypot(dx, dz); if (r < 1e-4) return;
+      const k = sm(Tb.top - J.tube.from, Tb.top - J.tube.from - J.tube.blend, q.y) * sm(Tb.knee - J.tube.below, Tb.knee - J.tube.below + 0.04, q.y);
+      const R = Tb.radius(q.y, Math.atan2(dx, dz)) + J.ease.thigh + J.thick * 0.5, out = (R - r) * k; if (out <= 0) return;
+      q.x += (dx / r) * out; q.z += (dz / r) * out;
+    },
   };
   const shoe = {
     name: 'shoes', slot: S.shoes, cover: 0.0,
