@@ -20,6 +20,7 @@ import { FACES } from './faces.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
 import { creatureParts } from './creature_parts.js';
+import { hairStrandMeshes } from './hair_strands.js';
 
 export const FACE_RENDER = {
   /** Landmarks of the base body at rest (metres, model space, x left of the figure, y up, z forward). */
@@ -1585,6 +1586,7 @@ export function hairMeshes(geo, face, o = {}) {
   const phaseOf = (p) => (p[0] * 977 + p[1] * 613 + p[2] * 731) % (2 * Math.PI); // no extra draws: the layout stays the seed's
   const common = { curl: v.hair_curl || 0, seed: seedOf(face) * 7, grey: v.hair_grey || 0, tip: face.colors?.hair_tip, tipMix: v.hair_tip_mix || 0 };
   const thin = hairThin(face), TH = FACE_RENDER.thin;
+  let shellReach = null; // the shell's height function, for the strands (hair_strands.js)
   // the hair shell (not under a helmet; painted cuts have none)
   if (!o.helmet && !st.paint && len > 0) {
     const recede = v.hairline || 0, fade = v.hair_fade || 0, side = st.side ?? 0.5, thick = Math.max(len * HS.minShare, len + vol);
@@ -1600,6 +1602,7 @@ export function hairMeshes(geo, face, o = {}) {
       if (wave) r *= 1 + wave * HS.wave.shell * Math.sin((Math.hypot(x, y - HS.crown[1], z) * 2 * Math.PI) / HS.wave.length + x * 40);
       return Math.max(r, thick * HS.minShare * shape);
     };
+    shellReach = reach;
     const opts = { curve: (t) => t }, most = thick + Math.max(0, lift);
     if (st.flat) { opts.clampY = A.crown[1] + most * 0.95; opts.up = (x, y) => smooth(1.79, 1.85, y) * 1.2; }
     if (st.long || st.bun || st.locs) opts.curve = (t) => t;
@@ -1736,6 +1739,8 @@ export function hairMeshes(geo, face, o = {}) {
     const m = hairMaterial(hairCol.clone().lerp(new THREE.Color('#6a4c38'), 0.25), { ...common, tipMix: 0, mode: 'beard', density: 0.55 + 0.45 * (v.beard_density ?? 1), curl: 0.6 + 0.4 * (v.hair_curl || 0), coarse: 1, len: h, roughness: FACE_RENDER.roughness.beard });
     out.push(new THREE.Mesh(g, m)); out[out.length - 1].name = 'beard';
   }
+  // GPU strands over the shell (hair_strands.js), close up only: o.strands is the device whose budget they keep
+  if (o.strands && !o.helmet && shellReach) { const s = hairStrandMeshes(geo, face, out, { device: o.strands, reach: shellReach }); if (s) out.push(s); }
   for (const m of out) { m.castShadow = true; m.frustumCulled = false; }
   // brow hairs: ribbons lying on the skin over the brow band the skin draws (it keeps their undercoat and shade)
   if (FACE_RENDER.brow.cards && face.choices?.brows !== 'none') {
@@ -1757,7 +1762,7 @@ export function faceParts(assets, face, o) {
   prepareFaceAssets(assets);
   const skin = faceSkinMaterial(assets, face, o.skinMaterial, { device: o.device, lobes: o.lobes });
   const eyes = eyeMaterial(assets, face.colors?.iris || '#4a3324', { sclera: face.colors?.sclera, irisSize: face.values?.iris_size ?? 1, age: sagAmount(face) });
-  const hair = o.geometry ? hairMeshes(o.geometry, face, { helmet: o.helmet }) : [];
+  const hair = o.geometry ? hairMeshes(o.geometry, face, { helmet: o.helmet, strands: o.strands }) : [];
   const extras = o.geometry ? creatureParts(o.geometry, face, { helmet: o.helmet }) : [];
   const shared = new Set();
   return { skin, eyes, hair, extras, dispose() {
