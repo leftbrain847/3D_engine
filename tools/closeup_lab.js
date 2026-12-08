@@ -137,7 +137,7 @@ function disposeFigure(F) {
 }
 /** A figure for the current spec and settings; x0: where it stands (side by side). */
 function makeOne(x0, fullBody) {
-  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, skinLobes: S.lobes === 'auto' ? undefined : S.lobes === 'on', level: 0 });
+  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, faceDetail: true, skinLobes: S.lobes === 'auto' ? undefined : S.lobes === 'on', level: 0 });
   F.root.position.set(x0, F.ground, 0); F.x0 = x0;
   F.root.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.mat0 = m.material; } });
   if (fullBody) { const b = F.meshes.body, src = assets.meshes.body?.geometry; if (b && src && b.geometry.index !== src.index) { const g = b.geometry.clone(); g.setIndex(src.index); b.geometry = g; b.userData.owned = g; } }
@@ -651,7 +651,7 @@ let marks3 = null, measureNorm = 'naw_m';
 function landmarks(on) {
   if (marks3) { marks3.parent?.remove(marks3); marks3.traverse((o) => o.geometry?.dispose()); marks3 = null; }
   if (!on || !fig) return null;
-  const T = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), device: S.detail, level: 0 });
+  const T = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), device: S.detail, faceDetail: true, level: 0 });
   T.root.updateMatrixWorld(true);
   const m = measureHead(posedPositions(T.meshes.body, T.root), assets.morphs);
   const hT = T.root.getObjectByName('Head'), toHead = hT.matrixWorld.clone().invert().multiply(T.root.matrixWorld);

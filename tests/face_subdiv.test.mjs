@@ -124,3 +124,15 @@ test('the real face: split within budget, watertight, measured at the old vertic
   let moved = 0; for (let i = sd.verts[0]; i < sd.verts[1]; i++) if (m.position[0].getY(i) > 0.001) moved++; assert.ok(moved > 100, 'the smile lifts the new vertices');
   const seam = seamAttribute(body); let s = 0; for (let i = 0; i < seam.count; i++) s += seam.getX(i); assert.ok(s > 20, 'the lips\' slit is still marked');
 });
+
+test('the close-up bake is opt-in for figures: a game figure keeps the head mesh\'s own triangles and skips the thickness', async () => {
+  const { makeFigure } = await import('../src/figures.js');
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  const face = { ...faceSpec(5), age: 70 }, spec = { values: {} };
+  const game = makeFigure(assets, { spec, face }), lab = makeFigure(assets, { spec, face, faceDetail: true });
+  const g = game.root.getObjectByName('body').geometry, l = lab.root.getObjectByName('body').geometry;
+  assert.ok(l.index.count > 2 * g.index.count, `the close-up face is split finer (${l.index.count / 3} vs ${g.index.count / 3} triangles)`);
+  assert.ok(!g.attributes.fthin && !!l.attributes.fthin, 'thickness only in the close-up bake');
+  assert.equal(bakeFace(assets, spec, face).body.index.count, l.index.count, 'bakeFace alone still bakes the close-up');
+  game.dispose(); lab.dispose();
+});

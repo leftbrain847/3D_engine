@@ -421,7 +421,7 @@ export const FIGURE_TOOLKIT = { THREE: KIT_THREE, blockGlyph, paintedShellMateri
  * A dressed, shaped figure. o: { spec (character spec), skin (tone key), outfit (a kit recipe), team (teamCache()),
  * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level), face (a face
  * spec, src/faces.js: its shape on the full body and eyes, its skin, eye colour, hair and beard; `skin` is then unused),
- * skinLobes (the face skin's clearcoat and peach-fuzz lobes on or off; default: FACE_RENDER.lobes.devices has the device) }.
+ * faceDetail (the close-up face bake: finer face mesh for folds, light through thin tissue; default off), skinLobes (the face skin's clearcoat and peach-fuzz lobes on or off; default: FACE_RENDER.lobes.devices has the device) }.
  * The body spec alone keys the shared geometry and gear, so a face costs one baked full body, not new gear.
  * -> { root, skeleton, meshes: { level: [meshes] }, pieces, level, setLevel(k), update(eye), cost(), lift, ground, dispose() }.
  * ground: how high to set root.position.y so the soles stand on y = 0 (the gear's lowest point at rest).
@@ -436,7 +436,7 @@ export function makeFigure(assets, o = {}) {
   skeleton.boneInverses = skeleton.boneInverses.map((m) => m.clone());
   for (const m of Object.values(meshes)) { m.skeleton = skeleton; m.geometry = body.geos[m.name] || m.geometry; m.frustumCulled = false; }
   // a face: the full body and eyes baked with it, its own skin and eyes; hair comes after the bones are shaped
-  const faced = o.face ? bakeFace(assets, spec, o.face) : null;
+  const faced = o.face ? bakeFace(assets, spec, o.face, { detail: !!o.faceDetail }) : null; // the close-up bake only where asked (it costs ~0.5 s a face)
   const expr = faced && o.expressions !== false ? addExpressions(faced.body) : null; // smile, angry, surprise, open (near level)
   if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
   if (expr && meshes.body) meshes.body.updateMorphTargets();

@@ -1769,7 +1769,7 @@ export function faceParts(assets, face, o) {
  * The full body (and eyes) shaped by a body spec and a face together: new geometries (positions and normals baked,
  * everything else shared). -> { body, eyes } (eyes may be null).
  */
-export function bakeFace(assets, bodySpec, face) {
+export function bakeFace(assets, bodySpec, face, o = {}) {
   prepareFaceAssets(assets);
   const values = { ...(bodySpec?.values || {}), ...(face?.values || {}) }, w = morphWeights({ values }), out = {};
   // the body's weight and muscle macros also fill the head: above the neck they are capped (FACE_RENDER.headMacro)
@@ -1785,7 +1785,10 @@ export function bakeFace(assets, bodySpec, face) {
     delete g.userData.sparseMorphs; out[n] = g;
   }
   // the near body's face split finer (face_subdiv.js) so the sag's folds live in the shape, then the sag (skin_sag.js)
-  if (out.body && face) { subdivideFace(out.body); applySag(out.body, sagAmount(face)); sealLips(out.body); thinAttribute(out.body); } // closed lips meet (expressions.js); how thin the tissue is (light through the ears)
+  // o.detail (default on): the close-up bake, the face split finer (face_subdiv.js) and the tissue's thickness (light
+  // through the ears, skin_thickness.js); off, the head mesh's own triangles (~0.5 s less per face)
+  const detail = o.detail ?? true;
+  if (out.body && face) { if (detail) subdivideFace(out.body); applySag(out.body, sagAmount(face)); sealLips(out.body); if (detail) thinAttribute(out.body); } // closed lips meet (expressions.js)
   if (out.body && out.eyes) { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); } // the eyes in the lids' opening (eye_socket.js)
   return out;
 }
