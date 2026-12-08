@@ -30,13 +30,22 @@ export const EXPRESSIONS = {
   },
   /** AUs whose pull bares the teeth (the teeth light up with them as with the jaw), and the AU the face shader's smile folds follow. */
   bare: ['AU10', 'AU12', 'AU16', 'AU20'], smile: 'AU12',
-  /** Closed lips: the slit's gap left (m), rest strips (m), how far from the lip line the move fades (m: full within `rim`, none past `reach`), how far behind the slit's front it reaches (m), passes (each closes what the fade left). */
-  seal: { gap: 0.0003, bin: 0.001, rim: 0.0008, reach: 0.0045, back: 0.006, passes: 3 },
+  /**
+   * Closed lips: the slit's gap left (m), rest strips (m), how far from the lip line the move fades (m: full within `rim`, none past `reach`), how far behind the slit's front it reaches (m), passes (each closes what the fade left).
+   * `front`: the lips' fronts meet too, not only their rims' heights. Per strip, each lip's front edge is its most
+   * forward vertex within `front.edge` (m of rest height) of the line; the lip set further back comes forward and the
+   * other goes back, to `front.meet` of the way from the upper edge's depth to the lower's (0.5: halfway). Without it the
+   * fitted sliders (underbite, upper_lip, mouth_depth) leave the upper lip's edge 2-3 mm behind the lower's, so the
+   * lower lip's top shows as a lit shelf under a dark slit: lips that read parted.
+   */
+  seal: { gap: -0.0003, bin: 0.001, rim: 0.0008, reach: 0.0045, back: 0.006, passes: 3, front: { edge: 0.0012, meet: 0.75 } },
   /**
    * Teeth (their shapes, gums and tongue: src/dentition.js DENTITION). `shade`: the light reaching them behind closed
-   * lips [0] (a closed mouth's gap never flashes white teeth), full once open or smile reaches [1].
+   * lips [0] (a closed mouth's gap never flashes white teeth), full once open or smile reaches [1]. Under `hide` of
+   * that (a shut mouth at rest) they are not drawn at all: their gloss still glinted through the closed lips' line,
+   * which read as parted lips over teeth; the dark mouth bag behind shows there instead.
    */
-  teeth: { shade: [0.1, 0.25] },
+  teeth: { shade: [0.1, 0.25], hide: 0.02 },
 };
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -182,19 +191,31 @@ function sealPass(geo, J, L) {
     if (jawWeight(R.getX(i), R.getY(i), R.getZ(i), J) > 0.5) lo[b] = Math.max(lo[b], y); else up[b] = Math.min(up[b], y);
   }
   const half = Array.from({ length: nb }, (_, b) => (Number.isFinite(up[b]) && Number.isFinite(lo[b]) ? Math.max(0, up[b] - lo[b] - L.gap) / 2 : NaN));
-  for (let b = 0; b < nb; b++) if (Number.isNaN(half[b])) { // a strip with no rim of its own: between its neighbours'
-    let a = b - 1, c = b + 1; while (a >= 0 && Number.isNaN(half[a])) a--; while (c < nb && Number.isNaN(half[c])) c++;
-    const ha = a >= 0 ? half[a] : NaN, hc = c < nb ? half[c] : NaN;
-    half[b] = Number.isNaN(ha) ? (Number.isNaN(hc) ? 0 : hc) : Number.isNaN(hc) ? ha : ha + (hc - ha) * (b - a) / (c - a);
+  // the lips' front edges per strip (most forward shaped z near the line, each side): how far each moves in z to meet
+  const zu = new Float32Array(nb).fill(-Infinity), zl = new Float32Array(nb).fill(-Infinity), F = L.front;
+  if (F) for (let i = 0; i < n; i++) {
+    const x = R.getX(i), y = R.getY(i), z = R.getZ(i), X = Math.abs(x); if (z < J.slit[0] || X > J.slit[1]) continue;
+    if (Math.abs(y - (J.lip[0] + J.lip[1] * X * X)) > F.edge) continue;
+    const b = Math.min(nb - 1, Math.floor(X / L.bin)), pz = P.getZ(i);
+    if (jawWeight(x, y, z, J) > 0.5) zl[b] = Math.max(zl[b], pz); else zu[b] = Math.max(zu[b], pz);
   }
-  const halfAt = (X) => { const f = X / L.bin - 0.5, b = Math.max(0, Math.min(nb - 1, Math.floor(f))), t = Math.max(0, Math.min(1, f - b)); return half[b] * (1 - t) + half[Math.min(nb - 1, b + 1)] * t; };
+  const dzU = Array.from({ length: nb }, (_, b) => (F && Number.isFinite(zu[b]) && Number.isFinite(zl[b]) ? (zl[b] - zu[b]) * F.meet : NaN));
+  const dzL = dzU.map((d, b) => (Number.isNaN(d) ? NaN : d - (zl[b] - zu[b])));
+  const fill = (h) => { for (let b = 0; b < nb; b++) if (Number.isNaN(h[b])) { // a strip with no rim of its own: between its neighbours'
+    let a = b - 1, c = b + 1; while (a >= 0 && Number.isNaN(h[a])) a--; while (c < nb && Number.isNaN(h[c])) c++;
+    const ha = a >= 0 ? h[a] : NaN, hc = c < nb ? h[c] : NaN;
+    h[b] = Number.isNaN(ha) ? (Number.isNaN(hc) ? 0 : hc) : Number.isNaN(hc) ? ha : ha + (hc - ha) * (b - a) / (c - a);
+  } return h; };
+  fill(half); fill(dzU); fill(dzL);
+  const at = (h, X) => { const f = X / L.bin - 0.5, b = Math.max(0, Math.min(nb - 1, Math.floor(f))), t = Math.max(0, Math.min(1, f - b)); return h[b] * (1 - t) + h[Math.min(nb - 1, b + 1)] * t; };
   const before = new THREE.BufferGeometry(); before.setAttribute('position', P.clone()); before.setIndex(geo.index); before.computeVertexNormals();
   let most = 0;
   for (let i = 0; i < n; i++) {
     const x = R.getX(i), y = R.getY(i), z = R.getZ(i), X = Math.abs(x); if (z < J.slit[0] - L.back || X > J.slit[1] + L.bin) continue;
     const line = J.lip[0] + J.lip[1] * X * X, d = Math.abs(y - line); if (d > L.reach) continue;
-    const h = halfAt(X) * (1 - sm(L.rim, L.reach, d)) * (1 - sm(J.slit[1] - L.bin, J.slit[1] + L.bin, X)); if (!h) continue;
-    const dir = jawWeight(x, y, z, J) > 0.5 ? 1 : -1; P.setY(i, P.getY(i) + dir * h); most = Math.max(most, h);
+    const k = (1 - sm(L.rim, L.reach, d)) * (1 - sm(J.slit[1] - L.bin, J.slit[1] + L.bin, X)); if (!k) continue;
+    const lower = jawWeight(x, y, z, J) > 0.5, h = at(half, X) * k, dz = at(lower ? dzL : dzU, X) * k;
+    P.setY(i, P.getY(i) + (lower ? h : -h)); P.setZ(i, P.getZ(i) + dz); most = Math.max(most, h, Math.abs(dz));
   }
   if (!most) { before.dispose(); return 0; }
   P.needsUpdate = true;
@@ -225,9 +246,10 @@ function lipOffset(geo, J) {
   return best < 0 ? [0, 0, 0] : [P.getX(best) - R.getX(best), P.getY(best) - R.getY(best), P.getZ(best) - R.getZ(best)];
 }
 
-/** The teeth's light by the mouth's opening and smile (EXPRESSIONS.teeth.shade): in shadow behind closed lips. */
+/** The teeth's light by the mouth's opening and smile (EXPRESSIONS.teeth.shade): in shadow behind closed lips, not drawn while shut (EXPRESSIONS.teeth.hide). */
 export function shadeTeeth(mesh, open, smile, T = EXPRESSIONS.teeth) {
-  const k = Math.min(1, Math.max(open || 0, smile || 0) / T.shade[1]); for (const mat of [].concat(mesh.material)) mat.color.setScalar(T.shade[0] + (1 - T.shade[0]) * k);
+  const k = Math.min(1, Math.max(open || 0, smile || 0) / T.shade[1]), on = Math.max(open || 0, smile || 0) >= T.hide; // shut at rest: not drawn (no glint through the lips' line)
+  for (const mat of [].concat(mesh.material)) { mat.color.setScalar(T.shade[0] + (1 - T.shade[0]) * k); mat.visible = on; }
 }
 
 /** Teeth, gums and tongue (src/dentition.js), placed with the shaped lips like the bag; the lower set opens with the jaw. */

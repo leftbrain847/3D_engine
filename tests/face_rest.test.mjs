@@ -43,6 +43,6 @@ test("older women's mouth corners turn down a little with age (from the female a
 test('the stock looks carry the rest draws: their fitted files match lookSpec for the brow angle and mouth corners', async () => {
   for (const L of LOOKS) {
     const d = JSON.parse(await readFile(new URL(`../designs/looks/${L.id}.json`, import.meta.url), 'utf8')), s = lookSpec(L);
-    for (const k of ['brow_angle', 'mouth_corners']) assert.equal(d.spec.values[k], s.values[k], `${L.id} ${k}`);
+    for (const k of ['brow_angle', 'mouth_corners', ...Object.keys(L.values || {})]) assert.equal(d.spec.values[k], s.values[k], `${L.id} ${k}`);
   }
 });

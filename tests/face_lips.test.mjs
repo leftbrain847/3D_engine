@@ -57,7 +57,7 @@ test('the shader draws the lips from the same outline, with their relief, colour
   for (const s of ['float fLipU(float X, float bk)', 'float fLipMask(', 'vec3 fLipCol(', 'vec4 fLipRelief(', 'fLipRelief(X, dyl, fLipBk)', 'fHairH += lr.x', 'fLipK * (1.0 - fSag)); // young lips']) assert.ok(f.includes(s), s);
   for (const x of [L.bow.x, L.philtrum.top[1], L.sulcus.gap, L.corners.r * L.corners.r]) assert.ok(f.includes(x.toFixed(5)) || f.includes(x.toExponential(3)), `${x} in the shader`);
   assert.ok(Math.abs(U.fLipBk.value - (1 + L.bow.k * 0.5)) < 1e-9, 'the bow follows the slider');
-  assert.match(m.customProgramCacheKey(), /face-33/);
+  assert.match(m.customProgramCacheKey(), /face-34/);
 });
 
 test('expression lines are shallow on young faces and full by old age', () => {
@@ -89,9 +89,13 @@ test('the bake swells the lips forward on the shaped face, less with age; the li
   const young = swellLips(g, {}, 0), P = g.attributes.position;
   assert.ok(young > 0.8 * Math.max(L.volume.upper, L.volume.lower) && young <= Math.max(L.volume.upper, L.volume.lower) + 1e-9, `largest move ${(young * 1000).toFixed(2)} mm`);
   let lips = 0, other = 0, lining = 0, sideways = 0;
+  // a rest point's copies (uv seams) move as one, so a copy facing away moves with a forward-facing copy: the lining is
+  // the rest points none of whose copies faces forward
+  const key = (i) => `${Math.round(R.getX(i) * 1e6)},${Math.round(R.getY(i) * 1e6)},${Math.round(R.getZ(i) * 1e6)}`, facing = new Map();
+  for (let i = 0; i < R.count; i++) { const k = key(i); facing.set(k, Math.max(facing.get(k) ?? -1, N0.getZ(i))); }
   for (let i = 0; i < R.count; i++) {
     const dz = P.getZ(i) - P0.getZ(i), X = Math.abs(R.getX(i)), dy = R.getY(i) - y0; sideways = Math.max(sideways, Math.abs(P.getX(i) - P0.getX(i)), Math.abs(P.getY(i) - P0.getY(i)));
-    if (N0.getZ(i) < L.volume.facing[0] && dz > 0) lining++;
+    if (facing.get(key(i)) < L.volume.facing[0] && dz > 0) lining++;
     if (lipMask(X, dy) > 0.9 && X < 0.018 && N0.getZ(i) > 0.5) lips = Math.max(lips, dz); else if (X > L.corner || dy > 0.02 || dy < -0.025) other = Math.max(other, Math.abs(dz));
   }
   assert.ok(lips > 0.0008, `the vermilion comes forward ${(lips * 1000).toFixed(2)} mm`); assert.equal(other, 0, 'nothing past the lips moves');
