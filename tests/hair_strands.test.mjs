@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { faceSpec } from '../src/faces.js';
 import { loadFigureAssets, makeFigure } from '../src/figures.js';
 import { bakeFace, hairEdgeY, hairMeshes } from '../src/face_render.js';
-import { HAIR_STRANDS, strandEdgeY, buildGroom, groomHash, scalpDensity, strandLod, prefixCoverage, strandVertices, strandKind } from '../src/hair_strands.js';
+import { HAIR_STRANDS, strandEdgeY, buildGroom, groomHash, scalpDensity, strandLod, prefixCoverage, strandVertices, strandKind, babyDensity } from '../src/hair_strands.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -70,7 +70,7 @@ test('density is zero below the hairline and never rises as the hairline recedes
     const g = buildGroom(body, f), { aG, aB } = g.strands;
     for (let i = 0; i < Math.min(2000, g.strands.count); i++) {
       const w = [aB[i * 4], aB[i * 4 + 1], 1 - aB[i * 4] - aB[i * 4 + 1]], q = [0, 1, 2].map((c) => w.reduce((s, wk, k) => s + wk * g.roots[aG[i * 3 + k]].q[c], 0));
-      assert.ok(scalpDensity(q[0], q[1], q[2], f) > 0, 'a strand rooted where the density is zero');
+      assert.ok(scalpDensity(q[0], q[1], q[2], f) + babyDensity(q[0], q[1], q[2], f) > 0, 'a strand rooted where the density is zero (hair or baby hairs)');
     }
   });
 });

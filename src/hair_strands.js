@@ -35,7 +35,7 @@ export const HAIR_STRANDS = {
   /** Styles without strands: painted on the scalp, sculpted, or tubes. */
   skip: ['paint', 'locs', 'twists', 'flat'],
   /** Guides: Poisson-disk spacing (m), at most / at least, how far below the hairline they reach (m, so the triangles cover it), points per guide [min, max] and metres per point. */
-  guides: { spacing: 0.0048, max: 2000, min: 300, below: 0.004, points: [6, 16], perPoint: 0.006 },
+  guides: { spacing: 0.0048, max: 2000, min: 300, below: 0.008, points: [6, 16], perPoint: 0.006 },
   /** Strands and vertices per head, by device: strands [at the far end of close-up, full], vertices at most. */
   budget: { desktop: { strands: [40000, 120000], vertices: 3200000 }, phone: { strands: [8000, 20000], vertices: 520000 } },
   /** LOD by the head's diameter on screen (device px): full budget from `fullPx`, the least from `minPx`, shells under `farPx`. */
@@ -46,6 +46,14 @@ export const HAIR_STRANDS = {
    * `coiledCut`: layers under a short cut grown as coils (curl.coilFrom; none: the shell's flat sheet showed between them at a fade, the painted roots do instead). */
   undercoat: { layers: 2, thinLayers: 0, thinFrom: 0.45, maxH: 0.009, coiledCut: 0 },
   /** Density (as the shell's), from the strands' hairline (strandEdgeY: `ear` lowers it round the ear): a floor (× 1 - thin) from `edge` m over the hairline, full over the band (m, × thin wider: FACE_RENDER.thin.band × bandK, × 1 + temple at the temples, not round the sides past angle `sides` rad: thin hair recedes at the front), thinning (× thin), crown loss and patches. */
+  /**
+   * Baby hairs: fine, short, sparse strands in front of the hairline, so it thins over a few millimetres instead of
+   * stopping at a line. `reach` (m below the strands' hairline), density at the edge (× 1 - thin), falling to 0 at the
+   * reach, patchy by `patch` [cells per m, share lost]; their length (m, [min, max], never over the strand there), width
+   * (× the strand's), and the main mass's own strands over the first `shortOver` m above the edge are cut to `short` ×
+   * length. A guess from photos, not measured: frontal baby (intermediate) hairs are finer and a few mm to ~2 cm long.
+   */
+  baby: { reach: 0.006, density: 0.55, patch: [600, 0.6], length: [0.003, 0.014], width: 0.5, shortOver: 0.003, short: 0.55 },
   density: { ear: [0.016, 1.05, 1.2, 1.85, 2.15], sides: [1.0, 1.3], floor: 0.15, edge: 0.004, band: 0.012, bandK: 0.6, temple: 0.3, thin: 0.35, crown: { at: [0, 1.872, -0.035], radius: 0.045, thin: 0.55, recede: [0.45, 1], k: 0.7 }, patch: [70, 0.35] },
   /** Length (× the style's top length) and the hair layer's height over the scalp (× the shell's own thickness), per kind. */
   kinds: {
@@ -84,7 +92,7 @@ export const HAIR_STRANDS = {
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const lerpKeys = (keys, vals, x) => { if (x <= keys[0]) return vals[0]; for (let i = 1; i < keys.length; i++) if (x <= keys[i]) { const t = (x - keys[i - 1]) / (keys[i] - keys[i - 1]); return vals[i - 1] + (vals[i] - vals[i - 1]) * t; } return vals[vals.length - 1]; };
-function rng(seed) { let a = (seed >>> 0) ^ 0x9e3779b9; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function rng(seed) { let a = (seed >>> 0) ^ 0x9e3779b9; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 const vnoise3 = (x, y, z) => {
   const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
@@ -95,7 +103,7 @@ const vnoise3 = (x, y, z) => {
 const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const tangentOf = (d, n) => { const k = dot(d, n); return [d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]; };
+export const tangentOf = (d, n) => { const k = dot(d, n); return [d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]; };
 
 /** The strand kind of a face's hair style, or null where strands don't apply (HAIR_STRANDS.skip). */
 export function strandKind(face) {
@@ -133,6 +141,17 @@ export function scalpDensity(x, y, z, face, D = HAIR_STRANDS.density) {
   d *= 1 - crown;
   d *= 1 - thin * D.patch[1] * vnoise3(x * D.patch[0], y * D.patch[0], z * D.patch[0]);
   return clamp(d, 0, 1);
+}
+
+/**
+ * Baby-hair density at a rest point (HAIR_STRANDS.baby): 0 on the hair (scalpDensity takes over at the hairline) and
+ * past `reach` in front of it, rising toward the edge, patchy, less on thin hair. Never on the neck under the nape.
+ */
+export function babyDensity(x, y, z, face, B = HAIR_STRANDS.baby) {
+  const v = face?.values || {}, e = strandEdgeY(x, z, v.hairline || 0);
+  if (y > e || y <= e - B.reach || !(B.density > 0)) return 0;
+  const k = smooth(e - B.reach, e, y), p = 1 - B.patch[1] * vnoise3(x * B.patch[0] + 7.1, y * B.patch[0], z * B.patch[0]);
+  return clamp(B.density * (1 - hairThin(face)) * k * k * p, 0, 1);
 }
 
 /** Style values for the groom: kind, its parameters, top length (m), shell thickness (m), curl, wave, part, fringe, thin. */
@@ -180,7 +199,7 @@ function fieldAt(p, n, S) {
 
 // the head proxy: body vertices (shaped rest space) in a grid; the signed distance off the skin is read from the
 // nearest one's normal (good within a cell or so of the skin, which is all a strand needs)
-function headProxy(geo, cell = 0.015) {
+export function headProxy(geo, cell = 0.015) {
   const P = geo.attributes.position, N = geo.attributes.normal, grid = new Map(), key = (i, j, k) => `${i},${j},${k}`;
   for (let i = 0; i < P.count; i++) {
     const y = P.getY(i); if (y < 1.25) continue;
@@ -200,7 +219,7 @@ function headProxy(geo, cell = 0.015) {
 }
 
 // Bowyer-Watson Delaunay over 2D points -> [i, j, k] triangles (CCW). O(n^2): fine for a few thousand guides.
-function delaunay(pts) {
+export function delaunay(pts) {
   const n = pts.length; let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const [x, y] of pts) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
   const dm = Math.max(maxX - minX, maxY - minY) * 20, mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
@@ -298,8 +317,12 @@ export function buildGroom(geo, face, o = {}) {
     const x = rnd() * tTot; let lo = 0, hi = tArea.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (tArea[m] < x) lo = m + 1; else hi = m; }
     const [a, b, c] = tris[lo]; let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = 1 - u - v;
     const q = [0, 1, 2].map((i) => roots[a].q[i] * w + roots[b].q[i] * u + roots[c].q[i] * v);
-    const keep = rnd(), rr = [rnd(), rnd(), rnd(), rnd()], ws = 1 + CH.width * (rnd() * 2 - 1), ls = 1 - CH.length * rnd() ** 2;
-    if (keep >= scalpDensity(q[0], q[1], q[2], face)) continue;
+    const keep = rnd(), rr = [rnd(), rnd(), rnd(), rnd()]; let ws = 1 + CH.width * (rnd() * 2 - 1), ls = 1 - CH.length * rnd() ** 2;
+    const dm = scalpDensity(q[0], q[1], q[2], face), db = dm > 0 ? 0 : babyDensity(q[0], q[1], q[2], face), bl = rnd();
+    if (keep >= dm + db) continue;
+    const Lq = w * lens[a] + u * lens[b] + v * lens[c], BB = H.baby, e = strandEdgeY(q[0], q[2], S.recede);
+    if (db > 0) { ws *= BB.width; ls = Math.min(ls, (BB.length[0] + (BB.length[1] - BB.length[0]) * bl * bl) / Math.max(1e-6, Lq)); } // a baby hair
+    else if (q[1] < e + BB.shortOver) ls *= BB.short + (1 - BB.short) * smooth(e, e + BB.shortOver, q[1]); // the edge's own strands, shorter
     aG.set([a, b, c], n * 3); aB.set([w, u, ws, ls], n * 4); aR.set(rr, n * 4); n++;
   }
   for (let i = n - 1; i > 0; i--) { // Fisher-Yates over the kept strands
@@ -452,12 +475,16 @@ void strandExpand( inout vec4 mvPosition ) {
 /** The strand material: MeshStandardMaterial with the strand vertex code, alpha to coverage, HAIR_STRAND_SHADING. */
 export function strandMaterial(groom, face, o = {}) {
   const H = HAIR_STRANDS, S = groom.style, C = H.curl, v = face.values || {}, HSh = FACE_RENDER.hairShade;
+  // groom.look: another groom's own values (beard_strands.js): curl { radius, period, frizz }, wave [amp, period],
+  // clump (uClump), layer (m), width (m, before represent), tip, pigment colour; each defaults to the scalp's
+  const LK = groom.look || {};
   const shading = o.shading || (HSh.lite.includes(o.device || 'desktop') ? HAIR_STRAND_SHADING_LITE : HAIR_STRAND_SHADING);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.35 });
   m.alphaToCoverage = true;
   const tex = new THREE.DataTexture(groom.tex, groom.P + 1, groom.guides, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
-  const pigHex = S.grey > 0.5 && face.colors?.brow_color ? face.colors.brow_color : face.colors?.hair_color || '#2a1e16';
-  const curly = S.kind === 'curly', cu = curlOf(S), ringlets = cu.radius > H.curl.ringlets;
+  const pigHex = LK.pigHex || (S.grey > 0.5 && face.colors?.brow_color ? face.colors.brow_color : face.colors?.hair_color || '#2a1e16');
+  const curly = S.kind === 'curly', cu = LK.curl || curlOf(S), ringlets = cu.radius > H.curl.ringlets, layer = LK.layer ?? layerAt(0, 1.84, 0.02, S);
+  const waveK = groom.maxLen > H.wave.longFrom ? 1 : 0, wave = LK.wave || [S.wave * H.wave.amp[waveK], H.wave.period[waveK]];
   // melanin from the colour (FACE_RENDER.hairShade, pbrt's mapping); each strand kind's dense-mass colour from it
   // grey: the strands' colours in company (face_shared.js hairMixColors): pigmented, greying and white, by share
   const pig = melaninFromColor(new THREE.Color(pigHex), HSh.bn), massOf = (ce, cp) => hairMassColor(melaninSigma(ce, cp), HSh.bn);
@@ -465,15 +492,15 @@ export function strandMaterial(groom, face, o = {}) {
   const rgb = (c) => new THREE.Color().setRGB(...c, THREE.LinearSRGBColorSpace);
   const U = {
     tGuide: { value: tex }, uP: { value: groom.P }, uViewH: { value: 1080 }, uWiden: { value: 1 }, uMinPx: { value: H.fibre.minPx },
-    uCurl: { value: new THREE.Vector4(cu.radius, cu.period, S.wave * H.wave.amp[groom.maxLen > H.wave.longFrom ? 1 : 0], H.wave.period[groom.maxLen > H.wave.longFrom ? 1 : 0]) },
-    uClump: { value: new THREE.Vector4(curly || ringlets ? H.child.curlyClump : H.child.clump[0], H.child.clump[1], layerAt(0, 1.84, 0.02, S) * H.child.height, curly || ringlets ? 0.15 : 1) },
-    uFibre: { value: new THREE.Vector4(H.fibre.width * groom.represent * (1 - H.fibre.thinFiner * S.thin), H.fibre.tip, 0, cu.frizz * (1 + S.thin)) },
+    uCurl: { value: new THREE.Vector4(cu.radius, cu.period, wave[0], wave[1]) },
+    uClump: { value: LK.clump ? new THREE.Vector4(...LK.clump) : new THREE.Vector4(curly || ringlets ? H.child.curlyClump : H.child.clump[0], H.child.clump[1], layer * H.child.height, curly || ringlets ? 0.15 : 1) },
+    uFibre: { value: new THREE.Vector4((LK.width ?? H.fibre.width * (1 - H.fibre.thinFiner * S.thin)) * groom.represent, LK.tip ?? H.fibre.tip, 0, cu.frizz * (1 + S.thin)) },
     uPig: { value: rgb(mixed[0]).multiplyScalar(H.color.albedo) }, uGreyC: { value: rgb(mixed[1]) }, uWhiteC: { value: rgb(mixed[2]) },
     uColK: { value: new THREE.Vector4(S.grey, H.color.vary, 0, 0) },
     // the fibre light's depth into the hair at the root (m), how far along it fades, fibres per metre (thin hair: fewer)
     uDepth: { value: new THREE.Vector3(H.color.depth, H.color.depthAlong, HSh.hits * (1 - HSh.thinHits * S.thin)) },
     // the hair layer's thickness (m: what light from behind crosses), from the style's layer height
-    uThick: { value: Math.max(H.color.depth, layerAt(0, 1.84, 0.02, S)) }, uAO: { value: new THREE.Vector2(...H.color.ao) }, uTipFade: { value: new THREE.Vector2(...H.fibre.tipFade) },
+    uThick: { value: Math.max(H.color.depth, layer) }, uAO: { value: new THREE.Vector2(...H.color.ao) }, uTipFade: { value: new THREE.Vector2(...H.fibre.tipFade) },
     ...shading.uniforms(),
   };
   m.onBeforeCompile = (sh) => {
@@ -494,7 +521,7 @@ varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; va
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   reflectedLight.indirectDiffuse *= mix( uAO.x, uAO.y, smoothstep( 0.0, 0.8, vAlong ) ); reflectedLight.indirectSpecular *= uAO.x * mix( uAO.x, uAO.y, vAlong ); // the environment's sheen on many fibres, mostly shaded by the others`);
   };
-  m.customProgramCacheKey = () => `hair-strands-2-${shading.key}`;
+  m.customProgramCacheKey = () => `hair-strands-3-${shading.key}`;
   m.userData.strandUniforms = U;
   // the shadow pass: the same strands, widened to a shadow texel, their coverage as alpha hash
   const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); dm.alphaHash = true;
@@ -507,7 +534,7 @@ varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; va
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCov; varying float vAlong;')
       .replace('#include <alphatest_fragment>', 'diffuseColor.a = clamp( vCov, 0.0, 1.0 );\n#include <alphatest_fragment>');
   };
-  dm.customProgramCacheKey = () => 'hair-strands-depth';
+  dm.customProgramCacheKey = () => 'hair-strands-depth-2';
   m.userData.depthMaterial = dm; m.userData.depthUniforms = DU;
   m.addEventListener('dispose', () => { tex.dispose(); dm.dispose(); });
   return m;
@@ -551,40 +578,50 @@ export function hairStrandMeshes(geo, face, siblings = [], o = {}) {
   const UC = HAIR_STRANDS.undercoat, layersOf = (m) => Math.max(1, Math.round(1 / m.geometry.attributes.fl.array[0]));
   const shellH = shell ? shell.geometry.attributes.fh.array.reduce((a, b) => Math.max(a, b), 0) : 0;
   const underK = (thin) => { if (!shell) return 0; const n = layersOf(shell), coiledCut = strandKind(face) === 'curly' && !FACES.hairStyles[face.choices?.hair]?.curl, want = thin >= UC.thinFrom ? UC.thinLayers : coiledCut ? UC.coiledCut : UC.layers; return want ? Math.max(1, Math.min(n, want, Math.floor((UC.maxH * n) / Math.max(1e-6, shellH)))) / n : 0; };
-  let waiting = false; // counted in strandsPending() until built (by the lazy timer or a call to build)
   const build = () => {
-    if (waiting) { waiting = false; pending--; }
     if (done || gone) return groom; done = true;
     const uk = underK(hairThin(face));
     groom = buildGroom(geo, face, { ...o, under: o.reach && uk ? (x, y, z) => o.reach(x, y, z) * uk : null }); if (!groom || !groom.strands.count) { groom = null; return null; }
     mesh.geometry.dispose(); gone = false; mesh.geometry = strandGeometry(groom); mesh.material.dispose(); mesh.material = strandMaterial(groom, face, o);
     mesh.geometry.addEventListener('dispose', () => { gone = true; });
     mesh.customDepthMaterial = mesh.material.userData.depthMaterial; mesh.userData.groom = groom;
-    const U = mesh.material.userData.strandUniforms, DU = mesh.material.userData.depthUniforms;
     let full = 0, under = Infinity;
     if (shell) { full = shell.geometry.index.count; under = Math.round(full * underK(groom.style.thin) / 3) * 3; }
-    const setFar = (far) => {
+    strandLodHook(mesh, groom, (far) => {
       if (shell) shell.geometry.setDrawRange(0, far ? full : under);
       for (const m of retire) m.geometry.setDrawRange(0, far ? Infinity : 0);
-    };
-    setFar(false);
-    const c = new THREE.Vector3(), e = new THREE.Vector3(), sz = new THREE.Vector2(); let wasFar = false;
-    mesh.onBeforeRender = (r, scene, cam) => {
-      const rt = r.getRenderTarget(), Hh = rt ? rt.height : r.getDrawingBufferSize(sz).y || 640; U.uViewH.value = Hh;
-      c.fromArray(groom.centre).applyMatrix4(mesh.matrixWorld); cam.getWorldPosition(e);
-      const px = (HAIR_STRANDS.lod.radius * cam.projectionMatrix.elements[5] * Hh) / Math.max(1e-3, c.distanceTo(e));
-      const lod = strandLod(groom, px);
-      mesh.geometry.instanceCount = lod.count; U.uWiden.value = lod.widen; DU.uWiden.value = lod.widen;
-      if (lod.far !== wasFar) { setFar(lod.far); wasFar = lod.far; }
-    };
+    });
     return groom;
   };
-  mesh.userData.build = build;
   mesh.userData.lodInfo = () => (groom ? { strands: mesh.geometry.instanceCount, total: groom.strands.count, vertices: strandVertices(groom, mesh.geometry.instanceCount), guides: groom.guides, segments: groom.segments } : null);
-  const lazy = o.lazy ?? (HAIR_STRANDS.lazy && typeof requestAnimationFrame === 'function');
-  if (!lazy) build();
-  else { pending++; waiting = true; requestAnimationFrame(() => setTimeout(() => { if (waiting) { waiting = false; pending--; build(); } }, 0)); }
+  strandsLazy(mesh, build, o);
   return mesh;
+}
+
+/**
+ * The strand draw's LOD for a built groom on `mesh` (hairStrandMeshes' own, for other grooms: beard_strands.js):
+ * each frame the head's size on screen picks the strands drawn and their widening; setFar(true) when they stop.
+ */
+export function strandLodHook(mesh, groom, setFar) {
+  const U = mesh.material.userData.strandUniforms, DU = mesh.material.userData.depthUniforms;
+  const c = new THREE.Vector3(), e = new THREE.Vector3(), sz = new THREE.Vector2(); let wasFar = false; setFar(false);
+  mesh.onBeforeRender = (r, scene, cam) => {
+    const rt = r.getRenderTarget(), Hh = rt ? rt.height : r.getDrawingBufferSize(sz).y || 640; U.uViewH.value = Hh;
+    c.fromArray(groom.centre).applyMatrix4(mesh.matrixWorld); cam.getWorldPosition(e);
+    const lod = strandLod(groom, (HAIR_STRANDS.lod.radius * cam.projectionMatrix.elements[5] * Hh) / Math.max(1e-3, c.distanceTo(e)));
+    mesh.geometry.instanceCount = lod.count; U.uWiden.value = lod.widen; DU.uWiden.value = lod.widen;
+    if (lod.far !== wasFar) { setFar(lod.far); wasFar = lod.far; }
+  };
+}
+
+/** Build `build` now (o.lazy false, or outside a browser) or after the next frame, counted in strandsPending() until then; mesh.userData.build builds it at once. */
+export function strandsLazy(mesh, build, o = {}) {
+  let waiting = false;
+  const run = () => { if (waiting) { waiting = false; pending--; } return build(); };
+  mesh.userData.build = run;
+  const lazy = o.lazy ?? (HAIR_STRANDS.lazy && typeof requestAnimationFrame === 'function');
+  if (!lazy) run();
+  else { pending++; waiting = true; requestAnimationFrame(() => setTimeout(() => { if (waiting) run(); }, 0)); }
 }
 
 /**
@@ -592,7 +629,7 @@ export function hairStrandMeshes(geo, face, siblings = [], o = {}) {
  * For a caller that has just submitted a frame: the CPU build then runs while the GPU draws it. -> grooms built.
  */
 export function buildPendingStrands(root) {
-  const todo = []; root?.traverse((m) => { if (m.name === 'hair_strands' && m.userData.build && !m.userData.groom) todo.push(m); });
+  const todo = []; root?.traverse((m) => { if ((m.name === 'hair_strands' || m.name === 'beard_strands') && m.userData.build && !m.userData.groom) todo.push(m); });
   let n = 0; for (const m of todo) if (m.userData.build()) n++;
   return n;
 }
