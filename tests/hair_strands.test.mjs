@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { faceSpec } from '../src/faces.js';
 import { loadFigureAssets, makeFigure } from '../src/figures.js';
 import { bakeFace, hairEdgeY, hairMeshes } from '../src/face_render.js';
-import { HAIR_STRANDS, buildGroom, groomHash, scalpDensity, strandLod, prefixCoverage, strandVertices, strandKind } from '../src/hair_strands.js';
+import { HAIR_STRANDS, strandEdgeY, buildGroom, groomHash, scalpDensity, strandLod, prefixCoverage, strandVertices, strandKind } from '../src/hair_strands.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -42,7 +42,7 @@ test('guides sit on the scalp, above the hairline (less the margin that lets the
   for (const f of STYLES) {
     const g = buildGroom(await bodyOf(f), f), recede = f.values.hairline || 0;
     for (const r of g.roots) {
-      assert.ok(r.q[1] > hairEdgeY(r.q[0], r.q[2], recede) - HAIR_STRANDS.guides.below - 1e-9, `${f.choices.hair}: a guide below the hairline`);
+      assert.ok(r.q[1] > strandEdgeY(r.q[0], r.q[2], recede) - HAIR_STRANDS.guides.below - 1e-9, `${f.choices.hair}: a guide below the hairline`);
       const p0 = [0, 1, 2].map((c) => g.tex[g.roots.indexOf(r) * (g.P + 1) * 4 + 4 + c]); // its first point: on the skin
       assert.ok(Math.hypot(p0[0] - r.p[0], p0[1] - r.p[1], p0[2] - r.p[2]) < 0.001);
     }
@@ -57,10 +57,12 @@ test('density is zero below the hairline and never rises as the hairline recedes
     let last = Infinity;
     for (const recede of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
       const f = { ...base, values: { ...base.values, hairline: recede } }, d = scalpDensity(x, y, z, f);
-      if (y <= hairEdgeY(x, z, recede)) assert.equal(d, 0, `below the hairline at ${[x, y, z]}`);
+      if (y <= strandEdgeY(x, z, recede)) assert.equal(d, 0, `below the hairline at ${[x, y, z]}`);
       assert.ok(d >= 0 && d <= 1 && d <= last + 1e-12, `density rose with the hairline at ${[x, y, z]}: ${d} > ${last}`);
       last = d;
     }
+    // the strands' hairline is the skin's (hairEdgeY), only lower round the ear
+    const e0 = hairEdgeY(x, z, 0), e1 = strandEdgeY(x, z, 0); assert.ok(e1 <= e0 && e0 - e1 <= HAIR_STRANDS.density.ear[0] + 1e-12);
   }
   // and the kept strands' roots are all on hair
   const f = STYLES[0];
