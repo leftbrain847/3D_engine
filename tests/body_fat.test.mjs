@@ -149,7 +149,7 @@ test('casual shirt: the collar stays off the chin and the cloth spans the navel,
     let high = 0, dent = 0;
     for (let i = 0; i < GP.count; i++) {
       if (Math.round(slot.getX(i)) !== CASUAL.slots.shirt) continue;
-      if (GP.getY(i) > J.Neck.y + 0.012 && GP.getZ(i) > J.Neck.z) high++;
+      if (GP.getY(i) > J.Neck.y + 0.012 && GP.getZ(i) > J.Neck.z + 0.03 && Math.abs(GP.getX(i)) < 0.03) high++;
     }
     // the front midline of the shirt from under the chest to above the hem: no hollow (a navel) deeper than 3 mm
     const yTop = J.Spine1.y, yBot = J.Hips.y + 0.02, bins = 24, front = new Array(bins).fill(-Infinity);

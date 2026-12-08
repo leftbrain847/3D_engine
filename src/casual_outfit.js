@@ -14,6 +14,7 @@ export const CASUAL = {
   shirt: {
     hemBelowHip: -0.07,        // the hem, from the hip joint (untucked, over the jeans' waist)
     neck: { side: 0.068, front: 0.082, back: 0.062, below: 0.1 }, // the crew neck's opening (radius by direction, m)
+    neckTop: { front: -0.004, side: 0.022, back: 0.03 }, // the neckline's height over the Neck joint by direction (m): low in front, under the chin
     ease: { chest: 0.016, hem: 0.03, shoulder: 0.004 },              // the hull's room over the body (m): chest, at the hem, on the shoulders
     around: 72,                // the hull's section: radii at this many angles round the torso
     sleeve: 0.48,              // sleeve hem, as a fraction from the shoulder joint to the elbow
@@ -59,7 +60,6 @@ export const CASUAL = {
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const ARMS = Object.fromEntries(['Left', 'Right'].map((s) => [s, [`${s}Arm`, `${s}ForeArm`, `${s}Hand`, `${s === 'Left' ? 'L' : 'R'}Thumb`, `${s}FingerBase`, `${s}HandFinger1`]]));
 const LEGS = Object.fromEntries(['Left', 'Right'].map((s) => [s, [`${s}UpLeg`, `${s}Leg`, `${s}Foot`, `${s}ToeBase`]]));
-const HEAD = ['Head', 'Neck1']; // skin mostly on these is the head and upper neck, never under the collar
 const ARM = (s) => ARMS[s], LEG = (s) => LEGS[s]; // the same arrays every call (weight lookups cache by them)
 const side = (p) => (p.x >= 0 ? 'Left' : 'Right');
 
@@ -73,6 +73,10 @@ export function casualGarments() {
     const n = ctx.j('Neck'), N = T.neck, dx = p.x - n.x, dz = p.z - n.z, th = Math.atan2(dx, dz);
     const R = N.side + (N.front - N.side) * Math.max(0, Math.cos(th)) ** 2 + (N.back - N.side) * Math.max(0, -Math.cos(th)) ** 2;
     return Math.hypot(dx, dz) - R;
+  };
+  const neckTop = (p, ctx) => { // a smooth neckline: highest at the back, at the neck's base in front
+    const n = ctx.j('Neck'), N = T.neckTop, c = Math.cos(Math.atan2(p.x - n.x, p.z - n.z));
+    return n.y + N.side + (N.front - N.side) * Math.max(0, c) ** 2 + (N.back - N.side) * Math.max(0, -c) ** 2;
   };
   const collarDist = (p, ctx) => Math.max(neckOpen(p, ctx), ctx.j('Neck').y - T.neck.below - p.y);
   const hemY = (ctx) => ctx.j('Hips').y + T.hemBelowHip;
@@ -169,7 +173,7 @@ export function casualGarments() {
   const shirt = {
     name: 'shirt', slot: S.shirt, cover: 0.02, edgeSeed: null,
     field: (p, ctx, i) => {
-      const a = armW(ctx, i), ft = Math.min(p.y - hemY(ctx), collarDist(p, ctx), ctx.j('Neck').y + 0.03 - p.y, 0.5 - ctx.w(i, HEAD)); // never the jaw's underside
+      const a = armW(ctx, i), ft = Math.min(p.y - hemY(ctx), collarDist(p, ctx), neckTop(p, ctx) - p.y); // never the jaw's underside
       // level hem: the legs' skin is left out only below the crotch (above it the body is one ring)
       const legs = p.y < (ctx.measures?.crotch ?? -Infinity) + T.crotchClear ? 0.5 - legW(ctx, i) : 1;
       return a > 0.5 ? Math.min((T.sleeve - armT(p, ctx)) * 0.3, ft + 0.2) : Math.min(ft, legs);
