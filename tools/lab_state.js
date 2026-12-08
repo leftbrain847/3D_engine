@@ -127,7 +127,7 @@ export function supersample(asked, w, h, dpr = 1, L = LAB) {
  * lab as "not drawn on this subject yet": the to-do list for the realism tracks. tests/lab.test.mjs re-derives this
  * list from the engine's source, so it can't drift.
  */
-export const DRAWN = ['hair', 'hair_length', 'hair_curl', 'hair_part', 'hairline', 'hair_fade', 'beard', 'beard_length',
+export const DRAWN = ['hair', 'hair_length', 'hair_curl', 'hair_part', 'hairline', 'hair_fade', 'hair_thin', 'beard', 'beard_length',
   'beard_density', 'stubble', 'brows', 'brow_thick', 'brow_arch', 'brow_length', 'skin', 'freckles', 'age_spots', 'blemishes',
   'scars', 'under_eye', 'skin_shine', 'hair_color', 'hair_grey', 'brow_color', 'iris', 'lips', 'lips_mix',
   'skin_hue', 'skin_sat', 'skin_light', 'blush', 'blush_color', 'makeup_eyes', 'makeup_color', 'nails', 'nails_mix', 'sclera',

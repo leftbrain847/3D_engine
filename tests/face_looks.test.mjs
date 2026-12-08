@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { FACES, faceSpec } from '../src/faces.js';
 import { loadFigureAssets, makeFigure, skinMaterial } from '../src/figures.js';
-import { bakeFace, hairMeshes, faceSkinMaterial, eyeMaterial, shiftTone, prepareNails, FACE_RENDER } from '../src/face_render.js';
+import { bakeFace, hairMeshes, hairThin, faceSkinMaterial, eyeMaterial, shiftTone, prepareNails, FACE_RENDER } from '../src/face_render.js';
 import { creatureParts, hornCurve, tailCurve, CREATURE } from '../src/creature_parts.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
 
@@ -195,4 +195,27 @@ test('a figure wears horns and a tail on its Head and Hips bones, at every detai
   for (const k of [0, 1, 2]) { fig.setLevel(k); assert.ok(fig.extras.every((m) => m.visible), `level ${k}`); }
   let freed = 0; for (const m of fig.extras) m.geometry.addEventListener('dispose', () => { freed++; });
   fig.dispose(); assert.equal(freed, 3);
+});
+
+test('thinning hair: age, grey and hair_thin thin it; thin hair goes see-through, sheds cards, grows flyaways and fades in at the hairline', async () => {
+  assert.equal(hairThin({ age: 25, values: { hair_grey: 0 } }), 0, 'a young dark head keeps full hair');
+  const old = { age: 67, values: { hair_grey: 0.95 } };
+  assert.ok(hairThin(old) > 0.4 && hairThin(old) < 1, `an old grey head thins: ${hairThin(old)}`);
+  assert.ok(hairThin({ age: 25, values: { hair_thin: 0.5 } }) === 0.5 && hairThin({ age: 90, values: { hair_grey: 1, hair_thin: 1 } }) === 1);
+  const assets = await realAssets(), young = { ...face({ hair_grey: 0, hair_thin: 0 }, { hair: 'slick', beard: 'clean' }), age: 25 }, aged = { ...young, age: 67, values: { ...young.values, hair_grey: 0.95 } };
+  const geo = bakeFace(assets, bodySpec('qb'), young).body, hy = hairMeshes(geo, young), ho = hairMeshes(geo, aged), by = (ms, n) => ms.find((m) => m.name === n);
+  // young: opaque shells, as before; old: see-through shells, fewer cards, more flyaways
+  assert.equal(by(hy, 'hair').material.alphaToCoverage, false); assert.equal(by(ho, 'hair').material.alphaToCoverage, true);
+  assert.equal(by(hy, 'hair').material.userData.hairUniforms.fThinH.value.x, 0);
+  assert.ok(by(ho, 'hair').material.userData.hairUniforms.fThinH.value.y < 1, 'thin strands are see-through');
+  const quads = (m) => m.geometry.index.count;
+  assert.ok(quads(by(ho, 'hair_cards')) < quads(by(hy, 'hair_cards')), 'thin hair: fewer cards');
+  assert.ok(quads(by(ho, 'hair_flyaways')) > quads(by(hy, 'hair_flyaways')), 'thin hair: more flyaways');
+  // the shell's density at the hairline is lower for thin hair (it fades in over a band, not on a line)
+  const edgeDens = (m) => { const d = m.geometry.attributes.fd.array; let t = 0, n = 0; for (const x of d) if (x > 0) { t += x; n++; } return t / n; }; // the mean over the hair
+  assert.ok(edgeDens(by(ho, 'hair')) < edgeDens(by(hy, 'hair')));
+  // the skin under thin hair knows it (the painted cover thins, the scalp shows)
+  assert.equal(skinU({ ...young, values: { hair_grey: 0 }, choices: { hair: 'slick' } }).fThin.value.x, 0);
+  assert.ok(skinU({ ...aged, choices: { hair: 'slick' } }).fThin.value.x > 0.4);
+  assert.equal(skinU({ ...aged, choices: { hair: 'buzz' } }).fThin.value.x, 0, 'painted cuts keep their own look');
 });
