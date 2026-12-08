@@ -16,13 +16,13 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { parseGltf, dataUriBytes } from './gltf.js';
 import { readUrl, textureUrl } from './asset_urls.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
-import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
+import { prepareFaceAssets, bakeFace, faceParts, FACE_RENDER } from './face_render.js';
 import { remapIndex } from './face_subdiv.js';
 import { denoiseMorphs, rideBones } from './morph_denoise.js';
 import { createClothSim } from './cloth.js';
 import { HAIR_STRANDS } from './hair_strands.js';
 import { applyBodyFat, withFatMorphs } from './body_fat.js';
-import { addExpressions, followMorphs, mouthBag, teethMesh, shadeTeeth, EXPRESSIONS } from './expressions.js';
+import { addExpressions, followMorphs, mouthBag, teethMesh, shadeTeeth, expressionWeights, EXPRESSIONS } from './expressions.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
   weldMap, comp, loftShell, bodyProfile, bodyMeasures, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
@@ -449,7 +449,7 @@ export function makeFigure(assets, o = {}) {
   for (const m of Object.values(meshes)) { m.skeleton = skeleton; m.geometry = body.geos[m.name] || m.geometry; m.frustumCulled = false; }
   // a face: the full body and eyes baked with it, its own skin and eyes; hair comes after the bones are shaped
   const faced = o.face ? bakeFace(assets, spec, o.face, { detail: !!o.faceDetail }) : null; // the close-up bake only where asked (it costs ~0.5 s a face)
-  const expr = faced && o.expressions !== false ? addExpressions(faced.body) : null; // smile, angry, surprise, open (near level)
+  const expr = faced && o.expressions !== false ? addExpressions(faced.body) : null; // FACS action units (src/face_muscles.js), near level
   if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
   if (expr && meshes.body) meshes.body.updateMorphTargets();
   const face = faced ? faceParts(assets, o.face, { skinMaterial, device, lobes: o.skinLobes, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet', strands: (o.hairStrands ?? (o.faceDetail && HAIR_STRANDS.on)) ? device : null }) : null;
@@ -541,12 +541,17 @@ export function makeFigure(assets, o = {}) {
     /** Pick the detail level for an eye position (Vector3, world). */
     update(eye) { const p = new THREE.Vector3(); root.getWorldPosition(p); fig.setLevel(pickLod(p.distanceTo(eye), device)); },
     cost: () => sceneCost(root),
-    /** Facial expression (near level): weights in EXPRESSIONS.names order (smile, angry, surprise, open), or by name. */
+    /**
+     * Facial expression (near level): weights in EXPRESSIONS.names order (FACS AUs, src/face_muscles.js), or an object
+     * of AUs and named looks mixed ({ AU12: 1 }, { smile: 1, open: 0.5 }: face_muscles.js FACE_MUSCLES.mixes).
+     */
     setExpression(w) {
-      if (!expr) return; const arr = Array.isArray(w) ? w : EXPRESSIONS.names.map((n) => w?.[n] || 0);
-      for (const m of [meshes.body, ...hairs.map((h) => h.mesh)]) if (m?.morphTargetInfluences) for (let k = 0; k < arr.length; k++) m.morphTargetInfluences[k] = arr[k];
-      const fu = meshes.body?.material?.userData?.faceUniforms; if (fu?.fOpen) fu.fOpen.value = arr[EXPRESSIONS.names.indexOf('open')] || 0; if (fu?.fSmile) fu.fSmile.value = arr[EXPRESSIONS.names.indexOf('smile')] || 0;
-      const teeth = hairs.find((h) => h.mesh.name === 'teeth')?.mesh; if (teeth) shadeTeeth(teeth, arr[EXPRESSIONS.names.indexOf('open')], arr[EXPRESSIONS.names.indexOf('smile')]); // behind closed lips, in shadow
+      if (!expr) return; const arr = Array.isArray(w) ? w : expressionWeights(w || {});
+      for (const m of [meshes.body, ...hairs.map((h) => h.mesh)]) if (m?.morphTargetInfluences) for (let k = 0; k < arr.length; k++) m.morphTargetInfluences[k] = arr[k] || 0;
+      const at = (au) => arr[EXPRESSIONS.names.indexOf(au)] || 0, open = at(EXPRESSIONS.jaw.au), bare = Math.max(...EXPRESSIONS.bare.map(at));
+      const fu = meshes.body?.material?.userData?.faceUniforms; if (fu?.fOpen) fu.fOpen.value = open; if (fu?.fSmile) fu.fSmile.value = at(EXPRESSIONS.smile);
+      if (fu?.fAU) for (const [k, au] of FACE_RENDER.auCreases.aus.entries()) fu.fAU.value[k] = at(au); // the AUs' fine wrinkles
+      const teeth = hairs.find((h) => h.mesh.name === 'teeth')?.mesh; if (teeth) shadeTeeth(teeth, open, bare); // behind closed lips, in shadow
     },
     /**
      * Move the loose cloth over dt seconds (after the pose is set and the root's matrices updated); near level only.

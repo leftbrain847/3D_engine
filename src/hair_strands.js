@@ -43,7 +43,7 @@ export const HAIR_STRANDS = {
   /** The shell kept under the strands (inner layers drawn), as hair thins (thinLayers, 0: only the painted scalp under thin hair), and no more layers than stay under `maxH` m (thick shells: one). */
   undercoat: { layers: 2, thinLayers: 0, thinFrom: 0.45, maxH: 0.009 },
   /** Density (as the shell's), from the strands' hairline (strandEdgeY: `ear` lowers it round the ear): a floor (× 1 - thin) from `edge` m over the hairline, full over the band (m, × thin wider: FACE_RENDER.thin.band × bandK, × 1 + temple at the temples, not round the sides past angle `sides` rad: thin hair recedes at the front), thinning (× thin), crown loss and patches. */
-  density: { ear: [0.016, 1.05, 1.2, 1.6, 1.85], sides: [1.0, 1.3], floor: 0.35, edge: 0.0015, band: 0.012, bandK: 0.6, temple: 0.3, thin: 0.35, crown: { at: [0, 1.872, -0.035], radius: 0.045, thin: 0.55, recede: [0.45, 1], k: 0.7 }, patch: [70, 0.35] },
+  density: { ear: [0.016, 1.05, 1.2, 1.85, 2.15], sides: [1.0, 1.3], floor: 0.35, edge: 0.0015, band: 0.012, bandK: 0.6, temple: 0.3, thin: 0.35, crown: { at: [0, 1.872, -0.035], radius: 0.045, thin: 0.55, recede: [0.45, 1], k: 0.7 }, patch: [70, 0.35] },
   /** Length (× the style's top length) and the hair layer's height over the scalp (× the shell's own thickness), per kind. */
   kinds: {
     slick: { lengthK: 2.1, layer: 0.32, rise: 0.12, bend: 0.006, gravity: 0.12, comb: 0.92 },
@@ -54,15 +54,16 @@ export const HAIR_STRANDS = {
   },
   /** Longer strands droop more: gravity + perM × (length - from) (m); the hair layer's height at most layerMax (m), reached over `rise` m of the strand. */
   layerGravity: { perM: 14, from: 0.035, layerMax: 0.016, rise: 0.015 },
-  /** The direction field: the crown whorl (rest m), its swirl (radians at the whorl) and reach (m); comb directions. */
-  field: { whorl: [0.0, 1.878, -0.012], swirl: 1.2, swirlReach: 0.05, back: [0, 0.12, -1], sides: [0.045, 0.072], sideDown: 1.1, partX: 0.03, gravity: [0, -1, -0.12] },
-  /** Curl types by hair_curl (keys): helix radius (m), helix period (m), frizz (m); waves: amplitude (× hair_wave, m) and period (m), short / long. */
-  curl: { keys: [0, 0.35, 0.7, 1], radius: [0, 0.0005, 0.0032, 0.0014], period: [0.06, 0.04, 0.016, 0.0055], frizz: [0.00015, 0.0003, 0.0006, 0.0009], minLen: 0.035 },
+  /** The direction field (longFront: long hair's comb weight at the front, longOut: its sideways sweep at the back, so it falls over the shoulders): the crown whorl (rest m), its swirl (radians at the whorl) and reach (m); comb directions. */
+  field: { whorl: [0.0, 1.878, -0.012], swirl: 1.2, swirlReach: 0.05, back: [0, 0.12, -1], longFront: 0.97, longOut: 0.7, sides: [0.045, 0.072], sideDown: 1.1, partX: 0.03, gravity: [0, -1, -0.12] },
+  /** Curl types by hair_curl (keys): helix radius (m), helix period (m), frizz (m); long hair × `long` [radius, period] (looser); curls over `ringlets` m radius coil together per clump; waves: amplitude (× hair_wave, m) and period (m), short / long. */
+  curl: { keys: [0, 0.35, 0.7, 1], radius: [0, 0.0005, 0.0032, 0.0014], period: [0.06, 0.04, 0.016, 0.0055], frizz: [0.00015, 0.0003, 0.0006, 0.0009], minLen: 0.035, long: [2.2, 3.2], ringlets: 0.0015 },
   wave: { amp: [0.0025, 0.012], period: [0.03, 0.07], longFrom: 0.07 },
   /** Children: clump toward the guide (at the tip, power along), length spread (shortest share), width spread (±), height spread over the layer (×). */
   child: { clump: [0.55, 1.6], curlyClump: 0.75, length: 0.3, width: 0.35, height: 0.6 },
-  /** Fibre: diameter (m; real hair 0.05-0.1 mm), the tip's share of it, thinning hair finer by, never under `minPx` px (alpha cut to match), the tip's fade. */
-  fibre: { width: 0.00008, tip: 0.35, thinFiner: 0.25, minPx: 1.0, tipFade: [0.8, 0.6] },
+  /** Fibre: diameter (m; real hair 0.05-0.1 mm), the tip's share of it, thinning hair finer by, never under `minPx` px (alpha cut to match), the tip's fade;
+   * `perHead`: hairs on a full real head: a budget drawing fewer widens each strand by perHead / strands drawn at full density, so a head's cover holds (phone or desktop). */
+  fibre: { width: 0.00008, tip: 0.35, thinFiner: 0.25, minPx: 1.0, tipFade: [0.8, 0.6], perHead: 110000 },
   /** Colour: a grey strand's tone, from grey to white (sRGB; a share hair_grey of them, the rest pigmented), each strand's lightness × e^±vary, roots darker (self-shade) and the ambient kept at the root. */
   color: { grey: '#9d978f', white: '#ebe7df', vary: 0.25, root: 0.7, ao: [0.35, 1.0], albedo: 1.0 },
   /** Shadow pass: the light's shadow map size (px), what a strand is widened to there. */
@@ -159,9 +160,9 @@ function fieldAt(p, n, S) {
   let comb = g;
   if (S.kind === 'slick' || S.st.back) { const sd = smooth(F.sides[0], F.sides[1], Math.abs(p[0])); comb = [F.back[0], F.back[1] - F.sideDown * sd, F.back[2]]; } // the sides combed back and down over the ears
   else if (S.kind === 'part') { const xp = S.part * F.partX, sd = p[0] >= xp ? 1 : -1; comb = [sd, -0.25, 0.12 + 0.4 * smooth(0.05, 0.1, p[2])]; }
-  else if (S.kind === 'long') { const sd = Math.sign(p[0] - S.part * F.partX) || 1, fr = smooth(-0.02, 0.06, p[2]); comb = [sd * (0.25 + 0.75 * fr), -0.5, -0.6 - 0.4 * fr]; } // parted, away from the face, down the back
+  else if (S.kind === 'long') { const sd = Math.sign(p[0] - S.part * F.partX) || 1, fr = smooth(-0.02, 0.06, p[2]); comb = [sd * (F.longOut + (1 - F.longOut) * fr), -0.5 + 0.4 * fr, -0.6 - 0.6 * fr]; } // parted, swept back from the face, out and down over the shoulders
   comb = norm(tangentOf(comb, n));
-  const k = S.K.comb; const d = [g[0] * (1 - k) + comb[0] * k, g[1] * (1 - k) + comb[1] * k, g[2] * (1 - k) + comb[2] * k];
+  const k = S.kind === 'long' ? S.K.comb + (F.longFront - S.K.comb) * smooth(0.0, 0.07, p[2]) : S.K.comb; const d = [g[0] * (1 - k) + comb[0] * k, g[1] * (1 - k) + comb[1] * k, g[2] * (1 - k) + comb[2] * k];
   return norm(tangentOf(d, n));
 }
 
@@ -277,7 +278,7 @@ export function buildGroom(geo, face, o = {}) {
   });
   // child strands: a root per draw in a guide triangle (by area), kept by the density map there; i.i.d. draws, then
   // shuffled (seeded), so every prefix of the list is an even thinning of the whole (the LOD draws a prefix)
-  const segs = strandSegments(S, maxLen), want = Math.min(B.strands[1], Math.floor(B.vertices / ((segs + 1) * 2)));
+  const segs = strandSegments(S, maxLen), want = Math.min(B.strands[1], Math.floor(B.vertices / ((segs + 1) * 2))), represent = Math.max(1, H.fibre.perHead / want);
   const tArea = []; let tTot = 0;
   for (const [a, b, c] of tris) { const e1 = roots[b].p.map((x, i) => x - roots[a].p[i]), e2 = roots[c].p.map((x, i) => x - roots[a].p[i]); tTot += Math.hypot(...cross(e1, e2)) / 2; tArea.push(tTot); }
   const CH = H.child, aG = new Float32Array(want * 3), aB = new Float32Array(want * 4), aR = new Float32Array(want * 4); let n = 0;
@@ -297,13 +298,19 @@ export function buildGroom(geo, face, o = {}) {
   const cover = new Float64Array(n); let cs = 0;
   for (let i = 0; i < n; i++) { cs += aB[i * 4 + 2] * aB[i * 4 + 3] * (aB[i * 4] * lens[aG[i * 3]] + aB[i * 4 + 1] * lens[aG[i * 3 + 1]] + (1 - aB[i * 4] - aB[i * 4 + 1]) * lens[aG[i * 3 + 2]]); cover[i] = cs; }
   const box = new THREE.Box3(); for (const r of roots) box.expandByPoint(new THREE.Vector3(...r.p));
-  return { kind, style: S, maxLen, P: NP, guides: roots.length, tex, roots, tris, segments: segs, device, budget: B, cover,
+  return { kind, style: S, maxLen, represent, P: NP, guides: roots.length, tex, roots, tris, segments: segs, device, budget: B, cover,
     strands: { count: n, aG: aG.subarray(0, n * 3), aB: aB.subarray(0, n * 4), aR: aR.subarray(0, n * 4) }, centre: box.getCenter(new THREE.Vector3()).toArray() };
+}
+
+/** A style's curl (HAIR_STRANDS.curl by hair_curl): helix radius and period, frizz (m); long hair's curls are looser (× long [radius, period]). */
+function curlOf(S) {
+  const C = HAIR_STRANDS.curl, L = S.kind === 'long' ? C.long : [1, 1];
+  return { radius: lerpKeys(C.keys, C.radius, S.curl) * L[0], period: lerpKeys(C.keys, C.period, S.curl) * L[1], frizz: lerpKeys(C.keys, C.frizz, S.curl) };
 }
 
 /** Segments per strand for a style: its longest strand in HAIR_STRANDS.segments.length steps, more for curl turns. */
 function strandSegments(S, maxLen) {
-  const SG = HAIR_STRANDS.segments, C = HAIR_STRANDS.curl, period = lerpKeys(C.keys, C.period, S.curl), radius = lerpKeys(C.keys, C.radius, S.curl);
+  const SG = HAIR_STRANDS.segments, { period, radius } = curlOf(S);
   const turns = radius > 0.0002 ? maxLen / period : 0;
   return clamp(Math.round(maxLen / SG.length + turns * SG.perTurn), SG.range[0], SG.range[1]);
 }
@@ -433,12 +440,12 @@ export function strandMaterial(groom, face, o = {}) {
   m.alphaToCoverage = true;
   const tex = new THREE.DataTexture(groom.tex, groom.P + 1, groom.guides, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
   const pigHex = S.grey > 0.5 && face.colors?.brow_color ? face.colors.brow_color : face.colors?.hair_color || '#2a1e16';
-  const curly = S.kind === 'curly';
+  const curly = S.kind === 'curly', cu = curlOf(S), ringlets = cu.radius > H.curl.ringlets;
   const U = {
     tGuide: { value: tex }, uP: { value: groom.P }, uViewH: { value: 1080 }, uWiden: { value: 1 }, uMinPx: { value: H.fibre.minPx },
-    uCurl: { value: new THREE.Vector4(lerpKeys(C.keys, C.radius, S.curl), lerpKeys(C.keys, C.period, S.curl), S.wave * H.wave.amp[groom.maxLen > H.wave.longFrom ? 1 : 0], H.wave.period[groom.maxLen > H.wave.longFrom ? 1 : 0]) },
-    uClump: { value: new THREE.Vector4(curly ? H.child.curlyClump : H.child.clump[0], H.child.clump[1], layerAt(0, 1.84, 0.02, S) * H.child.height, curly ? 0.15 : 1) },
-    uFibre: { value: new THREE.Vector4(H.fibre.width * (1 - H.fibre.thinFiner * S.thin), H.fibre.tip, 0, lerpKeys(C.keys, C.frizz, S.curl) * (1 + S.thin)) },
+    uCurl: { value: new THREE.Vector4(cu.radius, cu.period, S.wave * H.wave.amp[groom.maxLen > H.wave.longFrom ? 1 : 0], H.wave.period[groom.maxLen > H.wave.longFrom ? 1 : 0]) },
+    uClump: { value: new THREE.Vector4(curly || ringlets ? H.child.curlyClump : H.child.clump[0], H.child.clump[1], layerAt(0, 1.84, 0.02, S) * H.child.height, curly || ringlets ? 0.15 : 1) },
+    uFibre: { value: new THREE.Vector4(H.fibre.width * groom.represent * (1 - H.fibre.thinFiner * S.thin), H.fibre.tip, 0, cu.frizz * (1 + S.thin)) },
     uPig: { value: new THREE.Color(pigHex).multiplyScalar(H.color.albedo) }, uGreyC: { value: new THREE.Color(H.color.grey) }, uWhiteC: { value: new THREE.Color(H.color.white) },
     uColK: { value: new THREE.Vector4(S.grey, H.color.vary, H.color.root, 0) }, uAO: { value: new THREE.Vector2(...H.color.ao) }, uTipFade: { value: new THREE.Vector2(...H.fibre.tipFade) },
     ...shading.uniforms(),
@@ -457,7 +464,7 @@ varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; un
   diffuseColor.a = clamp( vCov, 0.0, 1.0 ) * ( 1.0 - uTipFade.y * smoothstep( uTipFade.x, 1.0, vAlong ) );`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n  normal *= faceDirection; // a camera-facing ribbon: keep the strand\'s own normal\n#endif')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-  reflectedLight.indirectDiffuse *= mix( uAO.x, uAO.y, smoothstep( 0.0, 0.8, vAlong ) ); reflectedLight.indirectSpecular *= 0.3 * mix( uAO.x, uAO.y, vAlong );`);
+  reflectedLight.indirectDiffuse *= mix( uAO.x, uAO.y, smoothstep( 0.0, 0.8, vAlong ) ); reflectedLight.indirectSpecular *= uAO.x * mix( uAO.x, uAO.y, vAlong ); // the environment's sheen on many fibres, mostly shaded by the others`);
   };
   m.customProgramCacheKey = () => `hair-strands-${shading.key}`;
   m.userData.strandUniforms = U;
