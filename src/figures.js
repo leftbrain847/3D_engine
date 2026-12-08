@@ -566,7 +566,7 @@ export function makeFigure(assets, o = {}) {
       for (const m of Object.values(meshes)) if (m.material !== skinMat && m.material !== eyeMat && m.material !== team.material) m.material.dispose?.();
       if (face) { face.dispose(); for (const g of Object.values(faced)) g?.dispose(); }
       if (clothMesh) { cloth?.dispose(); clothMesh.userData.owned?.dispose(); }
-      for (const h of hairs) if (h.mesh.name === 'mouth' || h.mesh.name === 'teeth') { h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
+      for (const h of hairs) if (h.mesh.name === 'mouth' || h.mesh.name === 'teeth') { h.mesh.geometry.dispose(); for (const mt of [].concat(h.mesh.material)) mt.dispose(); }
       root.removeFromParent();
     },
   };
