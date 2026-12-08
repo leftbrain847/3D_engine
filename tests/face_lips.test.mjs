@@ -6,7 +6,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { skinMaterial } from '../src/figures.js';
 import { faceSkinMaterial, FACE_RENDER } from '../src/face_render.js';
-import { lipBorder, lipMask, lipColour } from '../src/face_lips.js';
+import { readFile } from 'node:fs/promises';
+import { lipBorder, lipMask, lipColour, lipVolume, swellLips } from '../src/face_lips.js';
+import { faceSpec } from '../src/faces.js';
+import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
+import { footballKit, bodySpec } from '../kits/football/index.js';
 
 const L = FACE_RENDER.lips;
 const toLin = (h) => new THREE.Color(h).convertSRGBToLinear().toArray();
@@ -61,4 +65,38 @@ test('expression lines are shallow on young faces and full by old age', () => {
   assert.equal(young, E.young); assert.ok(young < mid && mid < old); assert.equal(old, 1);
   const { f } = shader({ age: 22 });
   assert.ok(f.includes('kE * fExprAge'), 'the AU lines'); assert.ok(f.includes('* fSmile * fExprAge'), 'the smile\'s fold shades');
+});
+
+test('lip volume: the upper lip fullest toward its border, the lower at mid-height; none at the line, past the borders or at the corners', () => {
+  const V = L.volume, x = V.centre[1], [u, l] = lipBorder(x);
+  const upPeak = lipVolume(x, u * V.upPeak), loPeak = lipVolume(x, l * V.loPeak);
+  assert.ok(Math.abs(upPeak - V.upper) < 1e-9 && Math.abs(loPeak - V.lower) < 1e-9, 'the peaks are the config sizes');
+  assert.ok(Math.abs(lipVolume(0, lipBorder(0)[0] * V.upPeak) - V.centre[0] * V.upper) < 1e-9, 'less at the middle, which already meets the profile norms');
+  assert.equal(lipVolume(x, 0), 0, 'the lips meet where they were: the line does not move');
+  assert.ok(lipVolume(x, u) > 0.4 * V.upper, 'the upper border comes forward with the vermilion (it projects past the skin above)');
+  assert.ok(lipVolume(x, l) < 0.5 * V.lower, "the lower lip's lower half falls back (the shadow under it)");
+  assert.equal(lipVolume(x, u * (1 + V.above) + 0.0001), 0, 'the skin above the white roll stays');
+  assert.equal(lipVolume(x, l * (1 + V.below) - 0.0001), 0, 'the chin stays');
+  assert.equal(lipVolume(L.corner * V.fade[1], -0.0005), 0, 'the corners stay');
+  assert.ok(lipVolume(0.016, lipBorder(0.016)[0] * V.upPeak) > 0.5 * V.upper, 'the outer thirds are full too');
+});
+
+const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+test('the bake swells the lips forward on the shaped face, less with age; the lining and the skin beyond stay', async () => {
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  const fig = makeFigure(assets, { spec: bodySpec('skill'), face: faceSpec(7), faceDetail: true, team: teamCache(), expressions: false });
+  const g = fig.meshes.body.geometry, R = g.attributes.frest, P0 = g.attributes.position.clone(), N0 = g.attributes.normal.clone(), y0 = FACE_RENDER.at.mouth[1];
+  const young = swellLips(g, {}, 0), P = g.attributes.position;
+  assert.ok(young > 0.8 * Math.max(L.volume.upper, L.volume.lower) && young <= Math.max(L.volume.upper, L.volume.lower) + 1e-9, `largest move ${(young * 1000).toFixed(2)} mm`);
+  let lips = 0, other = 0, lining = 0, sideways = 0;
+  for (let i = 0; i < R.count; i++) {
+    const dz = P.getZ(i) - P0.getZ(i), X = Math.abs(R.getX(i)), dy = R.getY(i) - y0; sideways = Math.max(sideways, Math.abs(P.getX(i) - P0.getX(i)), Math.abs(P.getY(i) - P0.getY(i)));
+    if (N0.getZ(i) < L.volume.facing[0] && dz > 0) lining++;
+    if (lipMask(X, dy) > 0.9 && X < 0.018 && N0.getZ(i) > 0.5) lips = Math.max(lips, dz); else if (X > L.corner || dy > 0.02 || dy < -0.025) other = Math.max(other, Math.abs(dz));
+  }
+  assert.ok(lips > 0.0008, `the vermilion comes forward ${(lips * 1000).toFixed(2)} mm`); assert.equal(other, 0, 'nothing past the lips moves');
+  assert.equal(lining, 0, 'the slit and the lining stay'); assert.equal(sideways, 0, 'forward only');
+  const g2 = fig.meshes.body.geometry.clone(); g2.setAttribute('position', P0.clone()); g2.setAttribute('normal', N0.clone());
+  assert.ok(swellLips(g2, {}, 1) < young * 0.75, 'old lips are flatter');
+  fig.dispose?.();
 });
