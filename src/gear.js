@@ -5,6 +5,8 @@
 //     field   signed: >= 0 inside the garment. The shell is clipped exactly on field = 0 (clean hems, not jagged faces).
 //     offset  metres out along the skin's normal (cloth thickness, pads, a sole): offset(p, n, ctx, w), w(bones)
 //             this vertex's skin weight on those bones (cut vertices too).
+//     dir     optional dir(p, n, ctx, w) -> unit vector: the way `offset` goes instead of the normal (a shirt hangs
+//             straight down off a bust or belly: under them it goes out level, not down along the skin).
 //     coords  [around, along, facing?] per vertex for the garment shader, stored as `gaux`: round a limb (an arc,
 //             0 on its outside), along it, and facing > 0 on the half where `around` holds (an angle's wrap sits
 //             on the other half, so bands round a limb and prints there are drawn only where facing > 0).
@@ -183,8 +185,12 @@ export function gearContext(joints, extra = {}) {
 
 /** ctx plus w(i, bones): vertex i's total skin weight on the named bones (boneIndex: name -> skeleton index). */
 export function withWeights(ctx, geometry, boneIndex) {
-  const si = geometry.attributes.skinIndex, sw = geometry.attributes.skinWeight, cache = new Map();
-  const ids = (bones) => { const k = bones.join(); let s = cache.get(k); if (!s) { s = new Set(bones.map((b) => boneIndex[b]).filter((x) => x !== undefined)); cache.set(k, s); } return s; };
+  const si = geometry.attributes.skinIndex, sw = geometry.attributes.skinWeight, cache = new Map(), byRef = new WeakMap();
+  const ids = (bones) => {
+    let s = byRef.get(bones); if (s) return s; // the same array again: no join
+    const k = bones.join(); s = cache.get(k); if (!s) { s = new Set(bones.map((b) => boneIndex[b]).filter((x) => x !== undefined)); cache.set(k, s); }
+    byRef.set(bones, s); return s;
+  };
   return { ...ctx, w(i, bones) { const s = ids(bones); let t = 0; for (let k = 0; k < 4; k++) if (s.has(comp(si, i, k))) t += comp(sw, i, k); return t; } };
 }
 
@@ -266,7 +272,8 @@ export function garmentShell(geometry, garment, ctx, o = {}) {
   V.forEach((v, k) => {
     const vw = (bones) => { let t = 0; for (const b of bones) { const k = boneIndex[b]; if (k !== undefined) t += v.s.get(k) || 0; } return t; };
     const off = garment.offset ? garment.offset(v.p, v.n, ctx, vw, edge[k]) : 0;
-    pos[k * 3] = v.p.x + v.n.x * off; pos[k * 3 + 1] = v.p.y + v.n.y * off; pos[k * 3 + 2] = v.p.z + v.n.z * off;
+    const d = garment.dir ? garment.dir(v.p, v.n, ctx, vw) : v.n; // the way out (default the skin's normal)
+    pos[k * 3] = v.p.x + d.x * off; pos[k * 3 + 1] = v.p.y + d.y * off; pos[k * 3 + 2] = v.p.z + d.z * off;
     if (garment.settle) { const q = new THREE.Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); garment.settle(q, ctx); pos[k * 3] = q.x; pos[k * 3 + 1] = q.y; pos[k * 3 + 2] = q.z; }
     { const c = garment.coords ? garment.coords(v.p, ctx, edge[k]) : [0, 0]; gaux[k * 3] = c[0]; gaux[k * 3 + 1] = c[1]; gaux[k * 3 + 2] = c[2] ?? 1; }
     let s = v.s;
@@ -411,7 +418,8 @@ function emptyShell() {
 
 /**
  * The body's extent by height (m, rest): for each 2 cm band, the min/max x and z of the skin, leaving out vertices on
- * `exclude` bones (arms). -> { at(y) -> { x0, x1, z0, z1 }, envelope(key, y0, y1) -> f(y) }: envelope is the upper
+ * `exclude` bones (arms). -> { at(y) -> { x0, x1, z0, z1 }, envelope(key, y0, y1) -> f(y), section(y) -> [x, z, ...]
+ * (the skin's points in that band) }: envelope is the upper
  * concave hull of that extent over [y0, y1] (key 'x1' widest left, 'x0', 'z1' front, 'z0' back; the lows negated), so a
  * cloth hung on it drapes flat over a belly instead of printing it.
  */
@@ -419,8 +427,9 @@ export function bodyProfile(geometry, boneIndex, exclude = [], step = 0.02) {
   const P = geometry.attributes.position, wctx = withWeights({}, geometry, boneIndex), bins = new Map();
   for (let i = 0; i < P.count; i++) {
     if (exclude.length && wctx.w(i, exclude) > 0.3) continue;
-    const y = P.getY(i), k = Math.round(y / step); let b = bins.get(k); if (!b) bins.set(k, b = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
+    const y = P.getY(i), k = Math.round(y / step); let b = bins.get(k); if (!b) bins.set(k, b = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, pts: [] });
     b.x0 = Math.min(b.x0, P.getX(i)); b.x1 = Math.max(b.x1, P.getX(i)); b.z0 = Math.min(b.z0, P.getZ(i)); b.z1 = Math.max(b.z1, P.getZ(i));
+    b.pts.push(P.getX(i), P.getZ(i));
   }
   const ks = [...bins.keys()].sort((a, b) => a - b);
   const at = (y) => { const k = Math.round(y / step); return bins.get(k) || bins.get(ks.reduce((a, b) => (Math.abs(b - k) < Math.abs(a - k) ? b : a))); };
@@ -435,7 +444,41 @@ export function bodyProfile(geometry, boneIndex, exclude = [], step = 0.02) {
       return 0;
     };
   };
-  return { at, envelope };
+  // the skin's points (x, z pairs) in the bin at y (empty past the body)
+  const section = (y) => bins.get(Math.round(y / step))?.pts || [];
+  return { at, envelope, section, step };
+}
+
+/**
+ * Body measures a garment grades by (rest metres). o: { boneIndex, arms: bone names } for armIn(y). crotch: the lowest skin on the middle (|x| < mid) between the knees
+ * and the hips; limbR(a, b, t): the median distance of the skin round the a->b bone axis near t (0 at a; the left
+ * side), e.g. the knee's radius for a straight leg that grades with the body. Cached per call site.
+ */
+export function bodyMeasures(geometry, joints, o = {}) {
+  const P = geometry.attributes.position, J = joints, cache = new Map(), mid = o.mid ?? 0.012, step = o.step ?? 0.02;
+  // armIn(y): the arms' inner side by height (|x| of the arm skin nearest the body's middle; Infinity where no arm)
+  const arms = new Map();
+  if (o.boneIndex && o.arms) {
+    const wctx = withWeights({}, geometry, o.boneIndex);
+    for (let i = 0; i < P.count; i++) {
+      if (wctx.w(i, o.arms) < 0.5) continue; const k = Math.round(P.getY(i) / step), ax = Math.abs(P.getX(i));
+      if (!(arms.get(k) <= ax)) arms.set(k, ax);
+    }
+  }
+  const armIn = (y) => { const f = y / step, k = Math.floor(f), t = f - k, a = arms.get(k) ?? Infinity, b = arms.get(k + 1) ?? Infinity; return Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * t : Math.min(a, b); };
+  let crotch = Infinity; const lo = (J.LeftLeg?.y ?? 0) + 0.05, hi = J.Hips?.y ?? Infinity;
+  for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (Math.abs(P.getX(i)) < mid && y > lo && y < hi && y < crotch) crotch = y; }
+  const limbR = (a, b, t, band = 0.02) => {
+    const key = `${a}|${b}|${t}`; if (cache.has(key)) return cache.get(key);
+    const A = J[a], B = J[b], ax = B.x - A.x, ay = B.y - A.y, az = B.z - A.z, L2 = ax * ax + ay * ay + az * az || 1, L = Math.sqrt(L2), ds = [];
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (x * Math.sign(A.x || 1) <= 0) continue;
+      const u = ((x - A.x) * ax + (y - A.y) * ay + (z - A.z) * az) / L2; if (Math.abs(u - t) * L > band) continue;
+      ds.push(Math.hypot(x - A.x - ax * u, y - A.y - ay * u, z - A.z - az * u));
+    }
+    ds.sort((p, q) => p - q); const r = ds.length ? ds[ds.length >> 1] : 0; cache.set(key, r); return r;
+  };
+  return { crotch: Number.isFinite(crotch) ? crotch : (J.Hips?.y ?? 0) - 0.1, limbR, armIn };
 }
 
 /**
