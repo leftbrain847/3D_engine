@@ -1,5 +1,5 @@
-// Expressions: the four morphs on the real face (smile, angry, surprise, open), the jaw only below the lip line,
-// the lip slit marked for the shader, the named looks, and a figure that takes weights.
+// Expressions: the FACS action-unit morphs on the real face (src/face_muscles.js), the jaw only below the lip line,
+// the lip slit marked for the shader, the named looks as AU mixes, and a figure that takes weights.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -19,12 +19,12 @@ test('the jaw moves the chin, not the upper lip or the cheeks above it', () => {
 });
 
 test('named looks: weights in EXPRESSIONS.names order, in range; talking moves over time', () => {
-  for (const look of ['none', 'smile', 'grin', 'angry', 'surprised', 'talking']) {
+  for (const look of ['none', 'smile', 'grin', 'angry', 'surprised', 'talking', 'sad', 'disgust']) {
     const w = expressionWeights(look, 0.3); assert.equal(w.length, EXPRESSIONS.names.length);
     for (const v of w) assert.ok(v >= 0 && v <= 1, `${look} ${v}`);
   }
-  assert.deepEqual(expressionWeights('none'), [0, 0, 0, 0]);
-  const open = EXPRESSIONS.names.indexOf('open'), seen = new Set();
+  assert.deepEqual(expressionWeights('none'), EXPRESSIONS.names.map(() => 0));
+  const open = EXPRESSIONS.names.indexOf(EXPRESSIONS.jaw.au), seen = new Set();
   for (let t = 0; t < 2; t += 0.05) seen.add(expressionWeights('talking', t)[open].toFixed(2));
   assert.ok(seen.size > 5, 'the jaw opens and closes while talking');
 });
@@ -36,27 +36,30 @@ test('a figure with a face carries the morphs, the slit and the mouth bag, and t
   assert.equal(g.morphAttributes.position.length, EXPRESSIONS.names.length);
   assert.equal(g.morphAttributes.normal.length, EXPRESSIONS.names.length);
   assert.ok(g.morphTargetsRelative);
-  // each morph moves something, a few mm to a cm, and nothing far
+  // each morph moves something, a mm to a few cm (the jaw), and nothing far
   for (const [k, a] of g.morphAttributes.position.entries()) {
     let max = 0; for (let i = 0; i < a.array.length; i++) max = Math.max(max, Math.abs(a.array[i]));
-    assert.ok(max > 0.002 && max < 0.03, `${EXPRESSIONS.names[k]}: ${max}`);
+    assert.ok(max > 0.001 && max < (EXPRESSIONS.names[k] === EXPRESSIONS.jaw.au ? 0.04 : 0.015), `${EXPRESSIONS.names[k]}: ${max}`);
   }
   const seam = g.attributes.fseam; assert.ok(seam); let n = 0; for (const v of seam.array) n += v > 0; assert.ok(n > 4 && n < 400, `${n} slit vertices`);
   assert.ok(fig.root.getObjectByName('mouth'), 'a dark mouth bag behind the lips');
   // teeth: two arches inside the mouth; only the lower set opens with the jaw
   const teeth = fig.root.getObjectByName('teeth'); assert.ok(teeth, 'teeth inside the mouth');
-  const tg = teeth.geometry, TP = tg.attributes.position, open = tg.morphAttributes.position[EXPRESSIONS.names.indexOf('open')];
+  const tg = teeth.geometry, TP = tg.attributes.position, open = tg.morphAttributes.position[EXPRESSIONS.names.indexOf(EXPRESSIONS.jaw.au)];
   let lowMoved = 0, highMoved = 0, ys = [];
   for (let i = 0; i < TP.count; i++) ys.push(TP.getY(i));
   const midY = (Math.min(...ys) + Math.max(...ys)) / 2;
   for (let i = 0; i < TP.count; i++) { const m = Math.hypot(open.getY(i), open.getZ(i)); if (TP.getY(i) < midY - 0.003) lowMoved = Math.max(lowMoved, m); else if (TP.getY(i) > midY + 0.003) highMoved = Math.max(highMoved, m); }
   assert.ok(lowMoved > 0.002, `the lower teeth drop with the jaw (${lowMoved})`); assert.equal(highMoved, 0, 'the upper teeth stay');
-  fig.setExpression({ smile: 1, open: 0.5 });
-  assert.equal(fig.meshes.body.morphTargetInfluences[0], 1); assert.equal(fig.meshes.body.morphTargetInfluences[3], 0.5);
-  assert.equal(teeth.morphTargetInfluences[3], 0.5, 'the teeth take the weights');
+  const ix = (au) => EXPRESSIONS.names.indexOf(au), J = ix(EXPRESSIONS.jaw.au);
+  fig.setExpression({ smile: 1, open: 0.5 }); // a named look and the old name for the jaw, mixed into AUs
+  assert.equal(fig.meshes.body.morphTargetInfluences[ix('AU12')], 1); assert.ok(fig.meshes.body.morphTargetInfluences[ix('AU6')] > 0.3, 'a smile raises the cheeks too');
+  assert.equal(fig.meshes.body.morphTargetInfluences[J], 0.5);
+  assert.equal(teeth.morphTargetInfluences[J], 0.5, 'the teeth take the weights');
   assert.equal(fig.meshes.body.material.userData.faceUniforms.fOpen.value, 0.5, 'the shader knows how far the jaw is open');
-  const lashes = fig.hair.find((m) => m.name === 'lashes'); if (lashes) assert.equal(lashes.morphTargetInfluences[0], 1);
-  fig.setExpression([0, 0, 0, 0]); assert.equal(fig.meshes.body.morphTargetInfluences[0], 0);
+  const lashes = fig.hair.find((m) => m.name === 'lashes'); if (lashes) assert.equal(lashes.morphTargetInfluences[ix('AU12')], 1);
+  fig.setExpression({ AU4: 1 }); assert.equal(fig.meshes.body.morphTargetInfluences[ix('AU4')], 1, 'any AU by name'); assert.equal(fig.meshes.body.morphTargetInfluences[ix('AU12')], 0);
+  fig.setExpression(EXPRESSIONS.names.map(() => 0)); assert.equal(fig.meshes.body.morphTargetInfluences[ix('AU4')], 0);
   fig.dispose();
 });
 
@@ -72,7 +75,7 @@ test('closed lips meet: the bake seals the slit, and opening still parts the lip
   const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
   for (const age of [25, 70]) {
     const fig = makeFigure(assets, { spec: bodySpec('qb'), face: { ...faceSpec(5), age }, team: teamCache() });
-    const g = fig.meshes.body.geometry, R = g.attributes.frest, P = g.attributes.position, seam = seamAttribute(g).array, open = g.morphAttributes.position[EXPRESSIONS.names.indexOf('open')].array;
+    const g = fig.meshes.body.geometry, R = g.attributes.frest, P = g.attributes.position, seam = seamAttribute(g).array, open = g.morphAttributes.position[EXPRESSIONS.names.indexOf(EXPRESSIONS.jaw.au)].array;
     // per mm strip across the mouth: the upper rim's lowest point less the lower rim's highest, closed and open
     const up = {}, lo = {}, upO = {}, loO = {};
     for (let i = 0; i < R.count; i++) if (seam[i]) {
