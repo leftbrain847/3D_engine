@@ -180,3 +180,83 @@ test('lazy grooms: buildPendingStrands builds them at once (after a frame is sen
     assert.equal(strandsPending(), p0); assert.ok(b.userData.groom);
   } finally { if (had) globalThis.requestAnimationFrame = had; else delete globalThis.requestAnimationFrame; }
 });
+
+// ---- long hair over the body (HAIR_STRANDS.drape) ----------------------------------------------------------------------
+const LONG = styled(13, 'long', { hair_grey: 0, hairline: 0, hair_length: 1.4, hair_curl: 0, hair_wave: 0.08 }, 28), WAVY = styled(15, 'long', { hair_grey: 0, hairline: 0, hair_length: 1.2, hair_wave: 0.7, hair_curl: 0.35 }, 38);
+const guidePt = (g, gi, k) => { const o = (gi * (g.P + 1) + k + 1) * 4; return [g.tex[o], g.tex[o + 1], g.tex[o + 2]]; };
+
+test('bodyHull: the shoulders, chest and back are inside (with clearance), the head and the air around it outside; a push leads out', async () => {
+  const { bodyHull } = await import('../src/hair_strands.js');
+  const geo = await bodyOf(LONG), hull = bodyHull(geo), P = geo.attributes.position, R = geo.attributes.frest, cut = HAIR_STRANDS.drape.hull.cut;
+  let inside = 0, n = 0;
+  for (let i = 0; i < P.count; i += 7) {
+    const y = P.getY(i); if (y < 1.2 || R.getY(i) >= cut - 0.02) continue; n++;
+    const h = hull.at([P.getX(i), y, P.getZ(i)]); if (!h) continue; inside++;
+    const q = [P.getX(i) + h.push[0], y + h.push[1], P.getZ(i) + h.push[2]], again = hull.at(q);
+    assert.ok(!again || Math.hypot(...again.push) < 0.011, 'pushed out to the clearance');
+  }
+  assert.ok(inside / n > 0.97, `${inside} / ${n} skin points under the jaw inside`);
+  assert.ok(hull.top > 1.5 && hull.top < 1.65, `the hull's top at the jaw (${hull.top.toFixed(3)})`);
+  assert.equal(hull.at([0, 1.8, 0.03]), null, 'the head is not the body'); assert.equal(hull.at([0.32, 1.62, 0]), null, 'air over the shoulder');
+});
+
+test('long hair drapes: no guide inside the body, some locks in front of the shoulders and most behind, guides gather into locks', async () => {
+  for (const f of [LONG, WAVY]) {
+    const geo = await bodyOf(f), g = buildGroom(geo, f), D = g.drape;
+    assert.equal(g.kind, 'long'); assert.ok(D, 'long hair drapes');
+    let pts = 0, inside = 0, lowest = Infinity;
+    for (let gi = 0; gi < g.guides; gi++) for (let k = 1; k < g.P; k++) { const p = guidePt(g, gi, k); pts++; if (D.hull.at(p)) inside++; lowest = Math.min(lowest, p[1]); }
+    assert.ok(inside / pts < 0.002, `${f.seed}: ${inside} / ${pts} guide points inside the body`);
+    assert.ok(lowest < D.hull.top - 0.15, `long hair reaches past the shoulders (${lowest.toFixed(3)} under ${D.hull.top.toFixed(3)})`);
+    const share = D.front / g.guides; assert.ok(share > 0.12 && share < 0.55, `${(share * 100).toFixed(0)}% of guides in front`);
+    // tips below the shoulders end on their own side of the body's middle
+    let ok = 0; for (let gi = 0; gi < g.guides; gi++) { const t = guidePt(g, gi, g.P - 1); if (t[1] > D.hull.top - 0.1 || (D.side[gi] > 0) === (t[2] > 0.03)) ok++; }
+    assert.ok(ok / g.guides > 0.95, `${ok} / ${g.guides} tips on their own side`);
+    assert.ok(D.locks > 40 && D.locks < g.guides / 4, `${D.locks} locks over ${g.guides} guides`);
+    // at the tip, a guide lies nearer its own lock's guide than the nearest other lock's (by root) does
+    const parents = [...new Set(D.lockOf)]; let own = 0, other = 0, m = 0;
+    for (let gi = 0; gi < g.guides; gi += 3) {
+      const pi = D.lockOf[gi]; if (pi === gi) continue; const t = guidePt(g, gi, g.P - 1), r = g.roots[gi].p; let best = -1, bd = Infinity;
+      for (const j of parents) { if (j === pi) continue; const d = Math.hypot(...g.roots[j].p.map((x, i) => x - r[i])); if (d < bd) { bd = d; best = j; } }
+      m++; own += Math.hypot(...t.map((x, i) => x - guidePt(g, pi, g.P - 1)[i])); other += Math.hypot(...t.map((x, i) => x - guidePt(g, best, g.P - 1)[i]));
+    }
+    assert.ok(own < 0.7 * other, `locks gather at the tip (${(own / m * 1000).toFixed(1)} mm to its own lock, ${(other / m * 1000).toFixed(1)} to the next)`);
+    // every child strand follows guides on one side only (none drawn through the shoulder between them)
+    const { aG, aB, count } = g.strands;
+    for (let i = 0; i < count; i++) {
+      const w = [aB[i * 4], aB[i * 4 + 1], 1 - aB[i * 4] - aB[i * 4 + 1]], s = [0, 1, 2].filter((j) => w[j] > 1e-6).map((j) => D.side[aG[i * 3 + j]]);
+      if (!s.every((x) => x === s[0])) assert.fail('a strand between a front guide and a back one');
+    }
+  }
+});
+
+test('long hair: deterministic, short cuts untouched (no drape, flyaways or chest follow), waved long hair gets more segments', async () => {
+  const { strandMaterial } = await import('../src/hair_strands.js');
+  const geo = await bodyOf(LONG), a = buildGroom(geo, LONG), b = buildGroom(geo, LONG);
+  assert.equal(groomHash(a), groomHash(b)); assert.deepEqual(a.drape.side, b.drape.side);
+  const short = buildGroom(await bodyOf(STYLES[1]), STYLES[1]); assert.equal(short.drape, null);
+  const Us = strandMaterial(short, STYLES[1]).userData.strandUniforms, Ul = strandMaterial(a, LONG).userData.strandUniforms;
+  assert.ok(Us.uFly.value.x === 0 && Us.uFly.value.w === 0 && Us.uBodyY.value.x < -10, 'short hair: none of it');
+  assert.ok(Ul.uFly.value.x > 0 && Ul.uFly.value.x < 0.1 && Ul.uFly.value.w > 0, 'long hair: a few flyaways, waves in phase by lock');
+  assert.ok(Ul.uBodyY.value.x > Ul.uBodyY.value.y && Ul.uBodyY.value.x < a.drape.hull.top, 'the chest takes over below the jaw');
+  assert.ok(Ul.uClump.value.x > Us.uClump.value.x, 'long hair clumps tighter');
+  const w = buildGroom(await bodyOf(WAVY), WAVY);
+  assert.ok(a.segments <= HAIR_STRANDS.segments.range[1] && w.segments > HAIR_STRANDS.segments.range[1] && w.segments <= HAIR_STRANDS.segments.waved[1], `${a.segments} / ${w.segments} segments`);
+  for (const device of ['desktop', 'phone']) { const g = buildGroom(await bodyOf(WAVY), WAVY, { device }); assert.ok(strandVertices(g) <= HAIR_STRANDS.budget[device].vertices); }
+});
+
+test('followBody: hanging hair rides the chest bone (identity at rest; a turned head leaves it on the shoulders)', async () => {
+  const THREE = await import('three');
+  await bodyOf(LONG);
+  const F = makeFigure(assets, { spec: bodySpec('skill'), face: LONG, device: 'phone', level: 0, faceDetail: true });
+  try {
+    const mesh = F.hair.find((m) => m.name === 'hair_strands'); assert.ok(mesh?.userData.groom?.drape && mesh.userData.followBody);
+    F.root.updateMatrixWorld(true);
+    const I = new THREE.Matrix4().elements, M0 = mesh.userData.followBody(); assert.ok(M0 && M0.elements.every((x, i) => Math.abs(x - I[i]) < 1e-4), 'identity at rest');
+    const p = new THREE.Vector3(0.1, 1.35, 0.08), before = p.clone().applyMatrix4(mesh.matrixWorld);
+    F.root.getObjectByName('Neck').rotation.y += 0.4; F.root.updateMatrixWorld(true);
+    const M = mesh.userData.followBody().clone(), ridden = p.clone().applyMatrix4(M).applyMatrix4(mesh.matrixWorld), headOnly = p.clone().applyMatrix4(mesh.matrixWorld);
+    assert.ok(ridden.distanceTo(before) < 1e-3, `a chest-level point stays put (${ridden.distanceTo(before).toFixed(4)} m)`);
+    assert.ok(headOnly.distanceTo(before) > 0.02, 'it would swing with the head');
+  } finally { F.dispose(); }
+});
