@@ -17,7 +17,8 @@ import { loadFigureAssets, makeFigure, teamCache, FIGURES, SKIN_REGIONS, setSkin
 import { casualOutfit } from '../src/casual_outfit.js';
 import { expressionWeights } from '../src/expressions.js';
 import { FACE_RENDER } from '../src/face_render.js';
-import { strandsPending } from '../src/hair_strands.js';
+import { strandsPending, buildPendingStrands } from '../src/hair_strands.js';
+import { warmPrograms } from '../src/scene_pass.js';
 import { measureHead, posedPositions, HEAD_NORMS, MEASURES, normScore } from './head_measure.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { makeComposer, setPhoto, LOOK } from '../src/look.js';
@@ -747,6 +748,7 @@ function frame(now) {
   if (composer?.photo) composer.photo.uniforms.seed.value = I.playing ? now * 0.06 : 0; // live grain moves; a still keeps one
   if (!draw) { /* the still frame is done and on screen */ } else if (composer) composer.render(); else renderer.render(scene, camera);
   gpuEnd(began); ms = ms * 0.9 + (performance.now() - t0) * 0.1;
+  if (LAB.load.strandsAfterDraw && strandsPending() && fig) { glc.flush(); for (const F of [fig, twin]) if (F) buildPendingStrands(F.root); } // the groom's CPU build while the GPU draws this frame
   const info = renderer.info.render;
   hud.textContent = `${(info.triangles / 1000).toFixed(0)}k tris · ${info.calls} draws · cpu ${ms.toFixed(1)} ms${gpuMs != null ? ` · gpu ${gpuMs.toFixed(1)} ms` : ''} · ${ssUsed.toFixed(2)}× pixels · build ${buildMs.toFixed(0)} ms · ${LAB.cameras[S.cam].label}, ${S.mm || LAB.cameras[S.cam].mm} mm`;
   if (now - facetAt > 1000 && fig) { facetAt = now; facetRead = facets(); }
@@ -770,4 +772,6 @@ window.__lab = {
   undrawn: () => CONTROLS.filter((c) => !drawn(c, targets)).map((c) => c.id), counts: () => ({ controls: CONTROLS.length, drawn: CONTROLS.filter((c) => drawn(c, targets)).length }),
 };
 wait.textContent = 'Building the figure…';
-applyRenderer(true); rebuild(); syncAll(); requestAnimationFrame(frame);
+applyRenderer(true); rebuild(); syncAll();
+if (LAB.load.warm) await warmPrograms(renderer, scene, camera, { target: composer?.scenePass?.target ?? null });
+requestAnimationFrame(frame);

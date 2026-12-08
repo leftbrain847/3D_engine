@@ -161,3 +161,22 @@ test('grey in company (hairMixColors): the shares average to the mixed mass, a w
   const g = [0.1, 0.38, 0.6, 0.9].map((s) => hairMixColors([[1 - s, dark], [s, white]]).mean[1]);
   assert.ok(g.every((x, i) => !i || x > g[i - 1]), 'more white strands: a lighter mass');
 });
+
+test('lazy grooms: buildPendingStrands builds them at once (after a frame is sent) and strandsPending counts each once, whoever builds it', async () => {
+  const THREE = await import('three');
+  const { hairStrandMeshes, buildPendingStrands, strandsPending } = await import('../src/hair_strands.js');
+  const queued = [], had = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (cb) => queued.push(cb);
+  try {
+    const f = STYLES[1], geo = await bodyOf(f), p0 = strandsPending();
+    const a = hairStrandMeshes(geo, f, [], { device: 'phone', lazy: true }), b = hairStrandMeshes(geo, f, [], { device: 'phone', lazy: true });
+    assert.equal(strandsPending(), p0 + 2); assert.ok(!a.userData.groom && !b.userData.groom, 'nothing built yet');
+    const g = new THREE.Group(); g.add(a);
+    assert.equal(buildPendingStrands(g), 1); assert.ok(a.userData.groom && a.geometry.instanceCount > 0);
+    assert.equal(strandsPending(), p0 + 1, 'the built one no longer counts');
+    assert.equal(buildPendingStrands(g), 0, 'built once');
+    for (const cb of queued.splice(0)) cb(0); // the lazy timers: a's finds it built, b's builds b
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal(strandsPending(), p0); assert.ok(b.userData.groom);
+  } finally { if (had) globalThis.requestAnimationFrame = had; else delete globalThis.requestAnimationFrame; }
+});

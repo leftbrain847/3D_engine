@@ -423,7 +423,8 @@ export function hairMeshes(geo, face, o = {}) {
     // thin hair fades in over a wider band (FACE_RENDER.thin), widest at the temples
     opts.dens = (x, y, z) => {
       const e = hairEdgeY(x, z, recede), a = Math.atan2(Math.abs(x), z - A.centre[2]), temple = smooth(0.25, 0.7, a) * (1 - smooth(0.95, 1.2, a));
-      return 0.35 * (1 - thin) + (1 - 0.35 * (1 - thin)) * smooth(e - 0.002, e + 0.012 + thin * TH.band * (1 + TH.temple * temple), y);
+      const fl = FACE_RENDER.hairline.floor * (1 - thin);
+      return fl + (1 - fl) * smooth(e - 0.002, e + 0.012 + thin * TH.band * (1 + TH.temple * temple), y);
     };
     // thicker hair keeps the style's layer spacing (more layers, up to HS.maxLayers)
     const layers = Math.min(HS.maxLayers, Math.max(L.hair, Math.round((L.hair * most) / len)));

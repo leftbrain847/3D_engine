@@ -78,6 +78,10 @@ export const LAB = {
   facets: { maxPx: 3 }, // an outline segment longer than this many screen pixels shows as a polygon edge
   maxSs: 3, // the supersampling factor is capped by the device pixel ratio budget below
   maxPixels: 3840 * 2160 * 2, // render target pixels at most (supersampling backs off past this)
+  // first frame sooner: warm the programs before it (src/scene_pass.js warmPrograms: the lights set up first, so the
+  // shadow programs aren't built twice; parallel compile where the GPU has it), and build a new figure's hair strands
+  // right after its first frame is sent to the GPU, while the GPU draws it (not after the next frame)
+  load: { warm: true, strandsAfterDraw: true },
 };
 
 // key -> { def, parse(str) -> value or undefined }: what a state holds and how a query string becomes one

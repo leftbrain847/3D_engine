@@ -116,3 +116,53 @@ export class ScenePass extends Pass {
 
   dispose() { this.target.dispose(); this.acc?.dispose(); this.copy.dispose(); this.blend.dispose(); this.quad.dispose(); }
 }
+
+/** Warm-up settings (warmPrograms): how often to ask whether the driver has finished (ms), and how long to wait at most (ms). */
+export const WARM = { poll: 10, timeout: 8000 };
+
+/**
+ * The objects a frame from `camera` would draw: visible down the tree, with a visible material, and (frustumCulled ones)
+ * inside the camera's frustum. What warmPrograms compiles: hidden helpers and parts out of shot get theirs when drawn.
+ */
+export function drawnObjects(scene, camera) {
+  camera.updateMatrixWorld(); scene.updateMatrixWorld();
+  const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const out = [];
+  scene.traverseVisible((o) => {
+    if (!o.material || o.isLight) return;
+    if (![].concat(o.material).some((m) => m && m.visible !== false)) return;
+    if (o.frustumCulled && !o.isSkinnedMesh && (o.isMesh || o.isLine || o.isPoints) && !fr.intersectsObject(o)) return; // skinned: bounds move with the pose
+    out.push(o);
+  });
+  return out;
+}
+
+/**
+ * Get a scene's programs ready before its first frame (three.js r160):
+ * - the scene's light state is set up first (renderer.compile with the scene as its target). three draws the shadow
+ *   maps before it sets up a frame's lights, so without this the first frame builds every shadow (depth) program for
+ *   no lights and the next frame builds them all again for the real ones;
+ * - the programs of the objects that frame draws (drawnObjects) are compiled with `target` bound (the composer's scene
+ *   target, or null: the canvas), since a render target changes a program (tone mapping, colour space). Where the GPU
+ *   offers KHR_parallel_shader_compile the driver builds them off the main thread and the promise waits for them (at
+ *   most WARM.timeout); without it the promise resolves at once and they finish on first draw, as before.
+ * -> Promise<{ programs: programs compiled here (a new figure's are mostly cached), parallel }>
+ */
+export function warmPrograms(renderer, scene, camera, o = {}) {
+  const W = { ...WARM, ...o }, before = renderer.info.programs?.length ?? 0;
+  const list = drawnObjects(scene, camera), view = new THREE.Object3D();
+  view.traverse = (fn) => { for (const x of list) fn(x); }; // compile walks `view` for materials...
+  view.traverseVisible = () => {}; // ...and the target scene for lights (once)
+  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(o.target ?? null);
+  try { renderer.compile(view, camera, scene); } finally { renderer.setRenderTarget(prev); }
+  const programs = (renderer.info.programs?.length ?? 0) - before, parallel = !!renderer.extensions?.has?.('KHR_parallel_shader_compile');
+  if (!parallel || !programs) return Promise.resolve({ programs, parallel });
+  const t0 = performance.now();
+  return new Promise((resolve) => {
+    const check = () => {
+      if (renderer.info.programs.every((p) => p.isReady()) || performance.now() - t0 > W.timeout) resolve({ programs, parallel });
+      else setTimeout(check, W.poll);
+    };
+    check();
+  });
+}
