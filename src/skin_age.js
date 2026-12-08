@@ -104,7 +104,7 @@ export const ANATOMY = {
    */
   ligaments: [ // A1 §2.2 (firmness: force / 9.16 N, true ligaments raised, septa and adhesions lowered)
     { c: [0.0, 1.716], r: [0.016, 0.030], w: 0.004, firm: 1, still: 0.7, note: 'the nose: cartilage and bone (its wings and nostrils keep their shape)' },
-    { c: [0.0, 1.6715], r: [0.026, 0.0085], w: 0.004, firm: 0.6, note: 'the lips: orbicularis oris held to the skin (a soft edge: the skin above lengthens, no ridge)' },
+    { c: [0.0, 1.6715], r: [0.024, 0.0075], w: 0.008, firm: 0.3, note: 'the lips: orbicularis oris held to the skin (a soft edge: the skin above lengthens, no ridge; TUNED softer and wider: a firm, narrow hold pleated the corners)' },
     { c: [0.0, 1.6707], r: [0.030, 0.0018], w: 0.0015, firm: 0, still: 1, note: 'where the lips meet: their inner faces stay closed' },
     { c: [0.0309, 1.7463], r: [0.0180, 0.0072], w: 0.0025, firm: 1.3, still: 1, note: 'the lids: tarsal plates, canthal tendons' },
     { a: [0.013, 1.737], b: [0.027, 1.731], w: 0.0018, firm: 0.9, note: 'tear trough ligament (TTL)' },
@@ -117,9 +117,9 @@ export const ANATOMY = {
     { a: [0.052, 1.705], b: [0.047, 1.650], w: 0.0025, firm: 0.3, lax: 0.6, note: 'masseteric cutaneous row (a pseudoligament)' },
     { a: [0.010, 1.641], b: [0.040, 1.644], w: 0.0025, firm: 0.8, note: 'mandibular ligament: the jowl hangs past its posterior end' },
     { a: [0.066, 1.640], b: [0.072, 1.700], w: 0.003, firm: 0.5, note: 'platysma-auricular ligament' },
-    { a: [0.017, 1.703], b: [0.033, 1.664], w: 0.0010, firm: 0.5, note: 'nasolabial crease (perioral adhesion)' },
-    { a: [0.029, 1.665], b: [0.031, 1.640], w: 0.0015, firm: 0.45, note: 'labiomandibular crease (perioral adhesion: the marionette line)' },
-    { c: [0.0285, 1.6705], r: [0.0035, 0.0035], w: 0.004, firm: 0.4, lax: 0.5, note: 'the modiolus' },
+    { a: [0.017, 1.703], b: [0.034, 1.672], w: 0.0015, firm: 0.4, note: 'nasolabial crease (perioral adhesion): it ends above and out from the corner, not at it (TUNED)' },
+    { a: [0.027, 1.666], b: [0.031, 1.640], w: 0.0025, firm: 0.35, note: 'labiomandibular crease (perioral adhesion: the marionette line, from the corner down; a soft line, TUNED)' },
+    { c: [0.0285, 1.6705], r: [0.0035, 0.0035], w: 0.005, firm: 0.4, lax: 0.5, still: 0.8, note: 'the modiolus: its pile is kept off (TUNED: the slid cheek piled into a lump beside the corner, a crumpled mouth at 61)' },
     { c: [0.0, 1.640], r: [0.014, 0.010], firm: 0.3, note: 'the chin (mentalis)' },
     { c: [0.020, 1.787], r: [0.045, 0.020], w: 0.006, firm: 0.25, note: 'the forehead and brow (frontalis): the brow does not drop (A1 §5.4)' },
   ],
@@ -134,9 +134,10 @@ export const ANATOMY = {
   /**
    * Passes of smoothing over the mesh (each: half its own, half its neighbours' area-weighted mean) for the normals and
    * for the swelling (pile, fat, hang) and roll: skin a couple of millimetres thick bridges finer detail, and the finest
-   * triangles (lids, ~0.3 mm) are uneven enough that a vertex's own normal and divergence are noise.
+   * triangles (lids, ~0.3 mm) are uneven enough that a vertex's own normal and divergence are noise. TUNED: 18 passes (was
+   * 10) keep the pile round the mouth's corner from breaking into pleats.
    */
-  smooth: { normal: 3, swell: 10 },
+  smooth: { normal: 3, swell: 18 },
   /**
    * The guard that keeps every triangle from turning over: up to `passes`, where one would keep under `least` of its area
    * (or turn), its corners' moves are blended with their neighbours' and eased by `ease`.

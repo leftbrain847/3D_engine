@@ -110,7 +110,7 @@ export const FACES = {
     head_width: 0.35, head_height: 0.3, head_depth: 0.3, head_back: 0.35, head_fat: 0.3, head_round: [0.2, 0.15], head_square: [0.25, 0.25], head_oval: [0.2, 0.15],
     head_triangle: [0.12, 0.05], head_inv_triangle: [0.12, 0.05], head_diamond: [0.15, 0.08], head_rect: [0.2, 0.1],
     forehead_height: 0.35, forehead_slope: 0.35, forehead_bulge: 0.3, temples: 0.3,
-    brow_ridge: [0.35, 0.25], brow_height: 0.3, brow_angle: 0.35, cheekbones: 0.4, cheek_fullness: 0.35, cheek_hollow: 0.3, cheek_height: 0.3,
+    brow_ridge: [0.35, 0.25], brow_height: 0.3, brow_angle: [0.25, -0.15], cheekbones: 0.4, cheek_fullness: 0.35, cheek_hollow: 0.3, cheek_height: 0.3,
     jaw_width: [0.4, 0.2], jaw_drop: 0.3, chin_width: 0.35, chin_length: 0.35, chin_prominence: [0.35, 0.15], underbite: 0.2, chin_cleft: [0.25, 0.1], chin_pointed: [0.12, 0.03],
     asym_jaw: 0.25, asym_cheek: 0.25,
     eye_size: 0.3, eye_spacing: 0.35, eye_height: 0.3, eye_tilt: 0.35, eye_depth: 0.3, eye_open: [0.25, -0.3], eye_open_lower: 0.25, eyelid_fold: 0.35, eyelid_curve: 0.3,
@@ -131,8 +131,13 @@ export const FACES = {
   },
   /** Build: how a body type fills the face out (full factor shift) and thickens the neck. */
   builds: { lineman: { full: 0.3, robust: 0.85 }, big: { full: 0.15, robust: 0.6 }, back: { full: 0.1, robust: 0.3 }, skill: { full: -0.45, robust: -0.1 }, qb: { full: -0.15, robust: 0.1 }, kicker: { full: -0.25, robust: -0.3 }, official: { full: 0.6, robust: 0 } },
-  /** Ranges [min, max] (slider units) after build and noise: heavy players look strong, not swollen or boxy, no brow ridge forms a shelf, no cheek caves in. */
-  shapeCap: { head_fat: [-0.5, 0.45], cheek_fullness: [-0.45, 0.5], double_chin: [-0.4, 0.22], brow_ridge: [-1, 0.55], head_square: [-1, 0.5], chin_length: [-0.4, 1], cheek_hollow: [-1, 0.5] },
+  /**
+   * Ranges [min, max] (slider units) after build and noise: heavy players look strong, not swollen or boxy, no brow ridge forms a shelf, no cheek caves in.
+   * brow_angle: MakeHuman's eyebrows-angle-up raises the brow's inner end and lowers its tail; a relaxed brow's head sits at
+   * or under its apex (Freund & Nolan 1996, Plast Reconstr Surg 97:1343), so the draw leans the other way (its shift in
+   * `spread`) and stops just past level (above it the inner end lifts: a worried brow at rest, measured on the stock looks).
+   */
+  shapeCap: { brow_angle: [-0.7, 0.1], head_fat: [-0.5, 0.45], cheek_fullness: [-0.45, 0.5], double_chin: [-0.4, 0.22], brow_ridge: [-1, 0.55], head_square: [-1, 0.5], chin_length: [-0.4, 1], cheek_hollow: [-1, 0.5] },
   /** Age (per year past 25, then clamped): sliders it moves. */
   aging: { per: { head_age: 0.04, eye_bags: 0.035, laugh_lines: 0.03, cheek_hollow: 0.015, under_eye: 0.02 }, max: 13 },
   /** No shape slider goes past this (MakeHuman's human range is about ±1). */
@@ -148,7 +153,8 @@ export const FACES = {
    * drawn recession] (below 0 a fuller, rounder hairline, women's hairlines recede little and late); `hairLen`: × the
    * drawn length; brows thinner and more arched (`brow`: thick ×, arch +), and groomed; no facial hair. `aging` per year
    * past 45 (clamped at `aging.max` years): after menopause the body's fat moves from the hips to the waist (gynoid to
-   * android: Toth et al. 2000, Int J Obes; Lovejoy et al. 2008, Int J Obes) and the bust softens. Shape
+   * android: Toth et al. 2000, Int J Obes; Lovejoy et al. 2008, Int J Obes) and the bust softens; the mouth's corners turn
+   * down a little (`mouth_corners`: the rate is a guess). Shape
    * shifts follow the female columns of the face norms in tools/head_measure.js (narrower jaw, shorter lower face).
    */
   sexes: {
@@ -163,7 +169,7 @@ export const FACES = {
         straight: { long: 0.55, bun: 0.18, side_part: 0.12, textured: 0.1, slick: 0.05 },
       },
       hairline: [-0.22, 0.25], hairLen: 1.25, brow: { thick: 0.75, arch: 0.45 }, brows: 'groomed',
-      aging: { from: 45, max: 25, per: { waist: 0.015, belly: 0.01, hips: -0.006, bust_firm: -0.035, upperarm_fat: 0.012 } },
+      aging: { from: 45, max: 25, per: { waist: 0.015, belly: 0.01, hips: -0.006, bust_firm: -0.035, upperarm_fat: 0.012, mouth_corners: -0.01 } },
     },
   },
   /** Uniqueness: faceDistance weights per part (each part is scaled to about 1 for a typical pair). */
