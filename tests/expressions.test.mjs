@@ -71,6 +71,9 @@ test('teeth sit in shadow behind closed lips and light up as the mouth opens or 
   shadeTeeth(m, 0, T.shade[1]); assert.equal(m.material.color.v, 1, 'a smile shows them');
   shadeTeeth(m, 1, 0); assert.equal(m.material.color.v, 1, 'open: lit');
   shadeTeeth(m, T.shade[1] / 2, 0); assert.ok(m.material.color.v > T.shade[0] && m.material.color.v < 1, 'in between');
+  shadeTeeth(m, 0, 0); assert.equal(m.material.visible, false, 'shut at rest: not drawn (no glint through the closed lips)');
+  shadeTeeth(m, T.hide, 0); assert.equal(m.material.visible, true, 'drawn as soon as the jaw opens');
+  shadeTeeth(m, 0, 0.3); assert.equal(m.material.visible, true, 'and with a smile');
 });
 
 test('closed lips meet: the bake seals the slit, and opening still parts the lips', async () => {
@@ -88,6 +91,15 @@ test('closed lips meet: the bake seals the slit, and opening still parts the lip
     assert.ok(both.length >= 4, 'rims across the mouth');
     for (const b of both) assert.ok(up[b] - lo[b] < EXPRESSIONS.seal.gap + 0.00025, `age ${age}, strip ${b} mm: gap ${((up[b] - lo[b]) * 1000).toFixed(2)} mm`);
     const mid = both.filter((b) => +b < 8); assert.ok(mid.every((b) => upO[b] - loO[b] > 0.004), `age ${age}: open parts the lips`);
+    // the lips' fronts meet too: per mm strip (as the seal bins them), each lip's most forward point by the line at about one depth (no lit ledge under a dark slit)
+    const F = EXPRESSIONS.seal.front, zu = {}, zl = {};
+    for (let i = 0; i < R.count; i++) {
+      const x = R.getX(i), y = R.getY(i), z = R.getZ(i), X = Math.abs(x); if (z < EXPRESSIONS.jaw.slit[0] || X > 0.018) continue;
+      if (Math.abs(y - (EXPRESSIONS.jaw.lip[0] + EXPRESSIONS.jaw.lip[1] * X * X)) > F.edge) continue;
+      const b = Math.floor(X * 1000), o = jawWeight(x, y, z) > 0.5 ? zl : zu; o[b] = Math.max(o[b] ?? -9, P.getZ(i));
+    }
+    const fronts = Object.keys(zu).filter((b) => b in zl); assert.ok(fronts.length >= 4, 'front edges across the mouth');
+    for (const b of fronts) assert.ok(Math.abs(zu[b] - zl[b]) < 0.0008, `age ${age}, strip ${b} mm: the lips' fronts ${((zu[b] - zl[b]) * 1000).toFixed(2)} mm apart in depth`);
     const more = sealLips(g); assert.ok(more < 0.00025, `sealed once: next to nothing left to close (${more})`); fig.dispose?.();
   }
 });

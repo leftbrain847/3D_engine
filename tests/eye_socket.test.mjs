@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { loadFigureAssets } from '../src/figures.js';
 import { faceSpec } from '../src/faces.js';
 import { bakeFace, eyeMaterial, FACE_RENDER } from '../src/face_render.js';
-import { eyeFits, eyeBalls, irisLift, EYE_SOCKET } from '../src/eye_socket.js';
+import { eyeFits, eyeBalls, irisLift, openLids, EYE_SOCKET } from '../src/eye_socket.js';
 import { SAG, hoodAt, sagAmount } from '../src/skin_sag.js';
 import { footballKit } from '../kits/football/index.js';
 
@@ -52,4 +52,17 @@ test('aged eyes: their own texture and a heavier socket shade; young eyes keep t
   assert.ok(O.eSock2.value.x < Y.eSock2.value.x - 0.3, 'the aged socket is darker overall');
   assert.ok(O.eSock.value.x > Y.eSock.value.x && O.eSock.value.y > Y.eSock.value.y, 'a deeper, wider shade under the lid');
   assert.ok(FACE_RENDER.eye.iris > 0.3 && FACE_RENDER.eye.iris < 0.5, 'a real iris: about 5.8 mm on the ~14.5 mm ball');
+});
+
+test('the lids rest open to a normal fissure (8-11 mm): a man\'s narrow head opening is raised by the levator\'s tone, an open one left alone', async () => {
+  const assets = await realAssets();
+  for (const sex of [undefined, 'female']) {
+    const f = { ...faceSpec(101, sex ? { sex } : {}), age: 34 }, { body, eyes } = bakeFace(assets, f, f);
+    for (const F of eyeFits(body, eyes)) {
+      const h = F.up[0] - F.lo[0], mrd1 = F.up[0] - irisLift(F);
+      assert.ok(h > EYE_SOCKET.open.fissure - 0.0006 && h < 0.011, `${sex || 'male'}: fissure ${(h * 1000).toFixed(1)} mm`);
+      assert.ok(mrd1 > 0.003 && mrd1 < 0.0055, `${sex || 'male'}: the upper lid ${(mrd1 * 1000).toFixed(1)} mm over the iris's centre`);
+    }
+    assert.ok(openLids(body, eyes) < 0.15, 'opened once: little left to open');
+  }
 });
