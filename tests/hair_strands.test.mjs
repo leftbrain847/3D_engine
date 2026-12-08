@@ -117,3 +117,21 @@ test('makeFigure: strands only close up (faceDetail) and only while hairStrands 
   assert.equal(has({ faceDetail: true, hairStrands: false }), false, 'strands off');
   assert.equal(has({ faceDetail: true }), HAIR_STRANDS.on, 'close up: strands by default');
 });
+
+test('strand light: the fibre light shared with the shells (melanin colour, white-strand grey share), lite on phones', async () => {
+  const THREE = await import('three');
+  const { hairStrandMeshes, HAIR_STRAND_SHADING } = await import('../src/hair_strands.js');
+  const compile = (m) => { const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; m.onBeforeCompile(sh); return sh.fragmentShader; };
+  const dark = { ...STYLES[1], colors: { ...STYLES[1].colors, hair_color: '#0f0d0c' } }, geo = await bodyOf(STYLES[1]);
+  const desk = hairStrandMeshes(geo, dark, [], { device: 'desktop', lazy: false }), phone = hairStrandMeshes(geo, dark, [], { device: 'phone', lazy: false });
+  const fd = compile(desk.material), fp = compile(phone.material);
+  assert.ok(fd.includes('#define RE_Direct RE_Direct_Hair') && fd.includes('exp(17.0 * cPhi - 16.78)') && fd.includes('fHT = normalize( vT )'), 'Karis lobes along the strand');
+  assert.ok(!fp.includes('exp(17.0 * cPhi - 16.78)'), 'phones: no TRT');
+  assert.notEqual(desk.material.customProgramCacheKey(), phone.material.customProgramCacheKey());
+  assert.equal(HAIR_STRAND_SHADING.key, 'fibre-1');
+  const U = desk.material.userData.strandUniforms;
+  assert.ok(U.uPig.value.r < 0.05 && U.uWhiteC.value.r > 0.7 && U.uGreyC.value.r > U.uPig.value.r, 'dark pigment from melanin; white and greying strands lighter');
+  assert.equal(U.uColK.value.x, 0, 'no grey set: no white strands');
+  const grey = hairStrandMeshes(await bodyOf(STYLES[0]), STYLES[0], [], { device: 'desktop', lazy: false });
+  assert.ok(grey.material.userData.strandUniforms.uColK.value.x > 0.9, 'grey is the share of white strands');
+});
