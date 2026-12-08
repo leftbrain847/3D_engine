@@ -1,0 +1,382 @@
+{
+ "source": "MCD-rPPG: Egorov et al., ACM MM 2025, doi:10.1145/3746027.3758255, licensed CC BY 4.0. Front Full HD webcam video frames at rest; colour analysis of 596 people (group statistics only: no ids, no per-person rows).",
+ "license": "CC BY 4.0 (the source dataset); these are derived group statistics, credited to it.",
+ "population": "596 people; Mostly young (median age 20), recorded mostly in Russia; not representative of all skin.",
+ "method": "Uncalibrated webcam (sRGB assumed, auto exposure and white balance) to CIELAB D65. Faces aligned by the eyes (inter-pupil distance 63 px, assumed 63 mm, so 1 px = 1 mm), regions fixed rectangles in inter-pupil units (guessed fractions, checked on a mean face). Region values: per person, the region minus the same frame's cheek (same side for side regions), averaged over frames; percentiles over people. Blotchiness: per person, the mean aligned map with a 2D order-2 polynomial taken off (shading), difference-of-Gaussian bands (A-B mm = G(sigma A/2) - G(sigma B/2)), robust SD (1.4826 x MAD) in the cheek rectangle (about 28 x 26 mm), in CIELAB a* units; noise: the temporal noise floor of the mean map in that band.",
+ "made": "node tools/face_colour_regions.mjs <face_colour.json>",
+ "percentiles": [
+  "p5",
+  "p10",
+  "p25",
+  "p50",
+  "p75",
+  "p90",
+  "p95"
+ ],
+ "regions": {
+  "under_eye_l": {
+   "da": {
+    "n": 592,
+    "p5": -4.438,
+    "p10": -3.819,
+    "p25": -2.447,
+    "p50": -1.064,
+    "p75": 0.303,
+    "p90": 1.505,
+    "p95": 2.114
+   },
+   "db": {
+    "n": 592,
+    "p5": -4.144,
+    "p10": -3.352,
+    "p25": -2.144,
+    "p50": -1.015,
+    "p75": 0.176,
+    "p90": 1.119,
+    "p95": 2.006
+   }
+  },
+  "under_eye_r": {
+   "da": {
+    "n": 593,
+    "p5": -5.109,
+    "p10": -4.426,
+    "p25": -3.225,
+    "p50": -1.726,
+    "p75": -0.455,
+    "p90": 0.738,
+    "p95": 1.272
+   },
+   "db": {
+    "n": 593,
+    "p5": -4.996,
+    "p10": -4.263,
+    "p25": -3.085,
+    "p50": -2.043,
+    "p75": -1.031,
+    "p90": -0.044,
+    "p95": 0.546
+   }
+  },
+  "upper_lip": {
+   "da": {
+    "n": 553,
+    "p5": -4.123,
+    "p10": -2.874,
+    "p25": -0.652,
+    "p50": 1.421,
+    "p75": 3.405,
+    "p90": 5.181,
+    "p95": 6.064
+   },
+   "db": {
+    "n": 553,
+    "p5": -6.113,
+    "p10": -5.208,
+    "p25": -3.384,
+    "p50": -1.636,
+    "p75": -0.194,
+    "p90": 1.076,
+    "p95": 2.099
+   }
+  },
+  "nasolabial_l": {
+   "da": {
+    "n": 577,
+    "p5": -4.137,
+    "p10": -3.203,
+    "p25": -1.899,
+    "p50": -0.49,
+    "p75": 0.683,
+    "p90": 1.963,
+    "p95": 2.466
+   },
+   "db": {
+    "n": 577,
+    "p5": -3.779,
+    "p10": -2.804,
+    "p25": -1.458,
+    "p50": -0.391,
+    "p75": 0.594,
+    "p90": 1.741,
+    "p95": 2.33
+   }
+  },
+  "nasolabial_r": {
+   "da": {
+    "n": 580,
+    "p5": -4.487,
+    "p10": -3.776,
+    "p25": -2.467,
+    "p50": -1.042,
+    "p75": 0.053,
+    "p90": 1.049,
+    "p95": 1.49
+   },
+   "db": {
+    "n": 580,
+    "p5": -3.428,
+    "p10": -2.428,
+    "p25": -1.278,
+    "p50": -0.342,
+    "p75": 0.549,
+    "p90": 1.408,
+    "p95": 1.906
+   }
+  },
+  "jaw_l": {
+   "da": {
+    "n": 439,
+    "p5": -7.653,
+    "p10": -6.973,
+    "p25": -5.268,
+    "p50": -3.663,
+    "p75": -1.849,
+    "p90": -0.294,
+    "p95": 0.705
+   },
+   "db": {
+    "n": 439,
+    "p5": -7.576,
+    "p10": -5.682,
+    "p25": -3.063,
+    "p50": -1.645,
+    "p75": -0.216,
+    "p90": 0.945,
+    "p95": 1.63
+   }
+  },
+  "jaw_r": {
+   "da": {
+    "n": 534,
+    "p5": -7.202,
+    "p10": -5.761,
+    "p25": -4.078,
+    "p50": -2.477,
+    "p75": -0.927,
+    "p90": 0.436,
+    "p95": 1.004
+   },
+   "db": {
+    "n": 534,
+    "p5": -6.478,
+    "p10": -4.976,
+    "p25": -3.427,
+    "p50": -1.565,
+    "p75": 0.265,
+    "p90": 2.014,
+    "p95": 2.976
+   }
+  }
+ },
+ "blotch": {
+  "cheek_l": {
+   "6-12mm": {
+    "a": {
+     "n": 595,
+     "p5": 0.111,
+     "p10": 0.129,
+     "p25": 0.165,
+     "p50": 0.213,
+     "p75": 0.269,
+     "p90": 0.333,
+     "p95": 0.384
+    },
+    "noise": {
+     "n": 595,
+     "p5": 0.06,
+     "p10": 0.065,
+     "p25": 0.074,
+     "p50": 0.085,
+     "p75": 0.1,
+     "p90": 0.115,
+     "p95": 0.131
+    }
+   },
+   "12-24mm": {
+    "a": {
+     "n": 595,
+     "p5": 0.043,
+     "p10": 0.052,
+     "p25": 0.07,
+     "p50": 0.094,
+     "p75": 0.131,
+     "p90": 0.177,
+     "p95": 0.208
+    },
+    "noise": {
+     "n": 595,
+     "p5": 0.021,
+     "p10": 0.023,
+     "p25": 0.027,
+     "p50": 0.033,
+     "p75": 0.039,
+     "p90": 0.045,
+     "p95": 0.053
+    }
+   }
+  },
+  "cheek_r": {
+   "6-12mm": {
+    "a": {
+     "n": 595,
+     "p5": 0.1,
+     "p10": 0.119,
+     "p25": 0.155,
+     "p50": 0.199,
+     "p75": 0.269,
+     "p90": 0.337,
+     "p95": 0.395
+    },
+    "noise": {
+     "n": 595,
+     "p5": 0.058,
+     "p10": 0.061,
+     "p25": 0.068,
+     "p50": 0.08,
+     "p75": 0.093,
+     "p90": 0.111,
+     "p95": 0.121
+    }
+   },
+   "12-24mm": {
+    "a": {
+     "n": 595,
+     "p5": 0.04,
+     "p10": 0.048,
+     "p25": 0.068,
+     "p50": 0.098,
+     "p75": 0.139,
+     "p90": 0.189,
+     "p95": 0.229
+    },
+    "noise": {
+     "n": 595,
+     "p5": 0.022,
+     "p10": 0.024,
+     "p25": 0.027,
+     "p50": 0.032,
+     "p75": 0.037,
+     "p90": 0.044,
+     "p95": 0.05
+    }
+   }
+  }
+ },
+ "used": {
+  "note": "What FACES.skin.regions holds. Regions: da*, db* against the cheek, the two image sides pooled by averaging their percentiles (the side difference is mostly lighting). Blotch: cheek a* SD per band, each percentile less the band's median noise floor in quadrature, the two cheeks pooled the same way.",
+  "regions": {
+   "under_eye": {
+    "da": [
+     -4.773,
+     -4.123,
+     -2.836,
+     -1.395,
+     -0.076,
+     1.122,
+     1.693
+    ],
+    "db": [
+     -4.57,
+     -3.807,
+     -2.614,
+     -1.529,
+     -0.427,
+     0.538,
+     1.276
+    ]
+   },
+   "upper_lip": {
+    "da": [
+     -4.123,
+     -2.874,
+     -0.652,
+     1.421,
+     3.405,
+     5.181,
+     6.064
+    ],
+    "db": [
+     -6.113,
+     -5.208,
+     -3.384,
+     -1.636,
+     -0.194,
+     1.076,
+     2.099
+    ]
+   },
+   "nasolabial": {
+    "da": [
+     -4.312,
+     -3.489,
+     -2.183,
+     -0.766,
+     0.368,
+     1.506,
+     1.978
+    ],
+    "db": [
+     -3.603,
+     -2.616,
+     -1.368,
+     -0.367,
+     0.572,
+     1.575,
+     2.118
+    ]
+   },
+   "jaw": {
+    "da": [
+     -7.427,
+     -6.367,
+     -4.673,
+     -3.07,
+     -1.388,
+     0.071,
+     0.855
+    ],
+    "db": [
+     -7.027,
+     -5.329,
+     -3.245,
+     -1.605,
+     0.025,
+     1.479,
+     2.303
+    ]
+   }
+  },
+  "blotch": {
+   "6-12mm": [
+    0.066,
+    0.093,
+    0.137,
+    0.189,
+    0.256,
+    0.325,
+    0.381
+   ],
+   "12-24mm": [
+    0.026,
+    0.038,
+    0.061,
+    0.09,
+    0.131,
+    0.18,
+    0.216
+   ]
+  }
+ },
+ "rejected": {
+  "every dL*": "dominated by 3D shading (the lower face and jaw face away from overhead light), not skin colour",
+  "left/right and symmetry metrics": "side lighting, not skin",
+  "flush (after exercise, absolute and relative)": "absolute values carry the camera's auto exposure and white balance drift",
+  "blotchiness at 3-6 mm": "near the camera's resolution (0.7-1.1 px/mm before upsampling) and video compression",
+  "blotchiness in L*": "shading",
+  "forehead, nose, chin against the cheek": "kept from ISSA (data/skin_measured.json), which is calibrated; the webcam reads the forehead less red than ISSA does (the camera)",
+  "perioral": "not used: lies between the nasolabial and jaw regions, its median within 0.2 a* of the cheek",
+  "age 25-34 cell": "n = 12",
+  "other cells (sex, age, BMI)": "not used: the pooled cell only"
+ }
+}

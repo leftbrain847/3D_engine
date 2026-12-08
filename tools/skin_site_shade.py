@@ -1,4 +1,4 @@
-# The face skin texture's own light and shade at each measured skin site (FACE_RENDER.siteShade): the mean of the face
+# The face skin texture's own light and shade at each measured skin site and region (FACE_RENDER.siteShade): the mean of the face
 # shader's shadeK (src/face_skin.js: mix(1, clamp(L / fMeanL, shade), detailMix), L the texel's linear luma) over each
 # site's mask, weighted by the mask, sampled at the body's vertices. The shader multiplies the tone by this, so the
 # site's rendered albedo is tone x this x the site's tint.
@@ -28,8 +28,8 @@ X = np.abs(P[:, 0]); Y = P[:, 1]; Z = P[:, 2]
 S = J['sites']
 head = ss(1.56, 1.6, Y)
 masks = {}
-for name in ('cheek', 'nose', 'chin'):
-    m = S[name]
+patches = {k: S[k] for k in ('cheek', 'nose', 'chin')}; patches.update(J.get('regions', {}))  # the webcam regions (FACE_RENDER.regions) too
+for name, m in patches.items():
     d = np.hypot((X - m['at'][0]) * m['scale'][0], (Y - m['at'][1]) * m['scale'][1])
     masks[name] = (1 - ss(m['r'][0], m['r'][1], d)) * (Z > m['z']) * head
 m = S['forehead']
@@ -44,3 +44,33 @@ for name, m in masks.items():
     out[name] = round(float((k[core] * m[core]).sum() / m[core].sum()), 3)
     print(name, int(core.sum()), out[name], file=sys.stderr)
 print(json.dumps(out))
+
+# With a third argument: the texture's shade (k - 1, the shader's relative change) as a frontal map of the face for
+# tools/skin_blotch.mjs (its MAP: 180 x 240 at 1 mm, the eyes' middle at column 90, row 88), front-most surface only.
+if len(sys.argv) > 3 and J.get('index'):
+    W, H, eyeY, mm = 180, 240, J['eyeY'], 0.001
+    zb = np.full((H, W), -1e9); out_k = np.full((H, W), np.nan)
+    T = np.array(J['index']).reshape(-1, 3)
+    px = P[:, 0] / mm + W / 2; py = (eyeY - P[:, 1]) / mm + 88
+    for a, b, c in T:
+        xs, ys = px[[a, b, c]], py[[a, b, c]]
+        if xs.max() < 0 or xs.min() >= W or ys.max() < 0 or ys.min() >= H or min(P[a, 2], P[b, 2], P[c, 2]) < 0.04: continue
+        x0, x1 = max(0, int(np.floor(xs.min()))), min(W - 1, int(np.ceil(xs.max()))); y0, y1 = max(0, int(np.floor(ys.min()))), min(H - 1, int(np.ceil(ys.max())))
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        d = (ys[1] - ys[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (ys[0] - ys[2])
+        if abs(d) < 1e-9: continue
+        l0 = ((ys[1] - ys[2]) * (gx - xs[2]) + (xs[2] - xs[1]) * (gy - ys[2])) / d
+        l1 = ((ys[2] - ys[0]) * (gx - xs[2]) + (xs[0] - xs[2]) * (gy - ys[2])) / d
+        l2 = 1 - l0 - l1
+        inside = (l0 >= 0) & (l1 >= 0) & (l2 >= 0)
+        if not inside.any(): continue
+        z = l0 * P[a, 2] + l1 * P[b, 2] + l2 * P[c, 2]
+        u = l0 * U[a, 0] + l1 * U[b, 0] + l2 * U[c, 0]; v = l0 * U[a, 1] + l1 * U[b, 1] + l2 * U[c, 1]
+        tx = np.clip((u * w).astype(int), 0, w - 1); ty = np.clip((v * h).astype(int), 0, h - 1)
+        kk = 1 + (np.clip(Lm[ty, tx] / meanL, lo, hi) - 1) * mix
+        for (iy, ix) in zip(*np.nonzero(inside)):
+            Y, X = y0 + iy, x0 + ix
+            if z[iy, ix] > zb[Y, X]: zb[Y, X] = z[iy, ix]; out_k[Y, X] = kk[iy, ix] - 1
+    out_k = np.where(np.isnan(out_k), np.nanmean(out_k), out_k)
+    json.dump({'W': W, 'H': H, 'k': [round(float(x), 5) for x in out_k.ravel()]}, open(sys.argv[3], 'w'))
+    print('map', sys.argv[3], file=sys.stderr)

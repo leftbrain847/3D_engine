@@ -2,28 +2,74 @@
 import * as THREE from 'three';
 import { sagAmount, SAG } from './skin_sag.js';
 import { ANATOMY } from './skin_age.js';
-import { FACES, linToLab, labToLin, skinSiteOffset, skinSiteDraws } from './faces.js';
+import { FACES, linToLab, labToLin, skinSiteOffset, skinSiteDraws, REGION_NAMES, skinRegionOffset, skinRegionDraws, skinBlotchSD } from './faces.js';
 import { FACE_RENDER } from './face_config.js';
 import { microFor, microGLSL } from './skin_micro.js';
-import { femininity, hairThin, lin, hairTone, hairMixColors, shiftTone, seedOf, NOISE, REGIONS, wrapLight, DIR_INDEX, smooth } from './face_shared.js';
+import { femininity, hairThin, lin, hairTone, hairMixColors, shiftTone, seedOf, NOISE, NOISE_EVEN, REGIONS, wrapLight, DIR_INDEX, smooth } from './face_shared.js';
 
 // ---- the measured skin sites --------------------------------------------------------------------------------------------
 /** The tinted sites, in the order of the shader's fSiteT (the cheek is the reference: its tint is 1). */
 export const SITE_ORDER = ['forehead', 'nose', 'chin', 'neck', 'hand'];
+/** The webcam-measured regions (FACES.skin.regions, FACE_RENDER.regions), in the order of the shader's fRegT. */
+export const REGION_ORDER = REGION_NAMES;
 /** GLSL for a round site patch (FACE_RENDER.sites: at, scale, r, z) in rest space: 1 in its middle, 0 outside. */
 const sitePatch = (P) => `(1.0 - smoothstep(${P.r[0].toFixed(4)}, ${P.r[1].toFixed(4)}, length(vec2((${P.at[0] ? 'X' : 'q.x'} - ${P.at[0].toFixed(4)}) * ${P.scale[0].toFixed(2)}, (q.y - ${P.at[1].toFixed(4)}) * ${P.scale[1].toFixed(2)})))) * step(${P.z.toFixed(3)}, q.z)`;
+/** The same patch in JavaScript at rest point q [x, y, z] (m). */
+export const patchAt = (P, q) => (1 - smooth(P.r[0], P.r[1], Math.hypot(((P.at[0] ? Math.abs(q[0]) : q[0]) - P.at[0]) * P.scale[0], (q[1] - P.at[1]) * P.scale[1]))) * (q[2] >= P.z ? 1 : 0);
+/** A region's middle in rest space: its patch's centre on the front of the face (z past every mask's cut; the mesh's surface there is at z 0.13-0.16). */
+export const regionMiddle = (k, R = FACE_RENDER) => [R.regions[k].at[0], R.regions[k].at[1], 0.2];
+/**
+ * The face shader's masks at rest point q (front of the face; the lips taken as absent): the blood zones, the
+ * measured sites and regions, the eye sockets and round the mouth, under the eyes. Mirrors the GLSL in
+ * faceSkinMaterial (the same settings), for skinSites and the tests.
+ */
+export function skinMasksAt(q, R = FACE_RENDER) {
+  const ST = R.sites, A = R.at, X = Math.abs(q[0]), y = q[1], head = smooth(1.56, 1.6, y);
+  const ge = (z) => (q[2] >= z ? 1 : 0);
+  return {
+    head, cheek: patchAt(ST.cheek, q) * head, nose: patchAt(ST.nose, q), chin: patchAt(ST.chin, q) * head,
+    forehead: smooth(ST.forehead.y[0], ST.forehead.y[1], y) * (1 - smooth(ST.forehead.x[0], ST.forehead.x[1], X)) * ge(ST.forehead.z) * head,
+    neck: smooth(ST.neck.y[0], ST.neck.y[1], y) * (1 - smooth(ST.neck.y[2], ST.neck.y[3], y)) * (1 - smooth(ST.neck.x[0], ST.neck.x[1], X)),
+    orb: (1 - smooth(0.008, 0.02, Math.hypot((X - A.eye[0]) * 0.7, (y - A.eye[1]) * 1.1))) * ge(0.11),
+    peri: (1 - smooth(0.018, 0.032, Math.hypot(X * 0.75, (y - A.mouth[1]) * 0.9))) * ge(0.12),
+    underEye: (1 - smooth(0.004, 0.013, Math.hypot((X - A.eye[0]) * 0.55, y - (A.eye[1] - 0.0115)))) * ge(0.13),
+    regions: Object.fromEntries(REGION_ORDER.map((k) => [k, patchAt(R.regions[k], q) * head])),
+  };
+}
 
 /**
- * A face's skin at the measured sites (FACES.skin.sites, from ISSA: data/skin_measured.json): each site's rendered
- * diffuse albedo (linear sRGB) at the middle of its patch; `measured`, what a spectrophotometer would read off it
- * (diffuse + the specular the archive's readings include, FACE_RENDER.measuredSpecular), and its CIELAB `lab`, both
- * to compare with the archive; and the tint the shader lays over each patch (fSiteT) so that the site differs from
- * the cheek by this face's own draw of the measured within-person spread (skinSiteDraws: per seed; a face with no
- * seed gets the median). It follows the shader's steps that set a site's mean colour: tone (shiftTone) × the detail
- * texture's shade there (FACE_RENDER.siteShade) × the blood zones (cheeks, nose) × the site's tint, then aged colour
- * (× sag: greyer, a little yellower) on the head's sites. The pores, sharpening and mottle average out (zero mean, or
- * under 1%); lentigines, vessels and make-up are left out.
- * -> { tone, albedo: { cheek, forehead, nose, chin, neck, hand }, measured, lab, tint, offset (dLab drawn) } ([r, g, b] / [L*, a*, b*]).
+ * The face shader's mean diffuse albedo (linear sRGB) at rest point q on the front of the face, before aged colour:
+ * tone (shiftTone) × the detail texture's mean shade there (`shade`: FACE_RENDER.siteShade of the site or region
+ * whose middle q is) × the blood zones × the sites' tints (tint: { site: [r, g, b] }) × the eye sockets' and the
+ * mouth's shade × under the eyes (face.values.under_eye) × the regions' tints (regionTint: { region: [r, g, b] }; none:
+ * untinted). The pores, sharpening and mottle average out (zero mean, or under 1%); lentigines, vessels, make-up and
+ * facial hair are left out. Mirrors the shader's colour steps in faceSkinMaterial.
+ */
+export function skinAlbedoAt(face, q, shade, tint = {}, regionTint = {}, R = FACE_RENDER) {
+  const v = face.values || {}, Z = R.zones, M = skinMasksAt(q, R);
+  const tone = shiftTone(face.colors?.skin || '#c68e65', v.skin_hue || 0, v.skin_sat ?? 1, v.skin_light ?? 1).toArray();
+  const dark = 1 - smooth(0.02, 0.3, tone[0] * 0.3 + tone[1] * 0.55 + tone[2] * 0.15), vis = M.head * (1 - dark * Z.dark);
+  const blood = Math.min(1, Math.max(0, M.cheek * 0.85 + M.nose * 0.8)) * vis;
+  const mixT = (t, m) => (t ? t.map((x) => 1 + (x - 1) * m) : [1, 1, 1]);
+  const steps = [Z.blood.map((x) => 1 + (x - 1) * blood),
+    mixT(tint.forehead, M.forehead), mixT(tint.nose, M.nose), mixT(tint.chin, M.chin), mixT(tint.neck, M.neck),
+    Z.orb.map((o, i) => 1 - M.head * (M.orb * o + M.peri * (Z.peri[0] + (Z.peri[1] - Z.peri[0]) * dark) * (i === 1 ? 1.05 : 1))),
+    [0.2, 0.25, 0.19].map((k) => 1 - M.underEye * (v.under_eye || 0) * k),
+    ...REGION_ORDER.map((k) => mixT(regionTint[k], M.regions[k]))];
+  return tone.map((t, i) => steps.reduce((c, s) => c * s[i], t * shade));
+}
+
+/**
+ * A face's skin at the measured sites (FACES.skin.sites, from ISSA: data/skin_measured.json) and regions
+ * (FACES.skin.regions, from webcam video: data/face_colour_regions.json): each one's rendered diffuse albedo (linear
+ * sRGB) at its patch's middle (skinAlbedoAt); `measured`, what a spectrophotometer would read off it (diffuse + the
+ * specular the archive's readings include, FACE_RENDER.measuredSpecular), and its CIELAB `lab`; and the tint the
+ * shader lays over each patch (fSiteT, fRegT) so that it differs from the cheek by this face's own draw of the
+ * measured within-person spread (skinSiteDraws, skinRegionDraws: per seed; a face with no seed gets the median).
+ * Sites take the drawn dL*, da*, db*; regions only da*, db* (the webcam's L* is shading): a region keeps the L* the
+ * shader's other steps give it. Then aged colour (× sag: greyer, a little yellower) on the head's sites and regions.
+ * -> { tone, albedo: { cheek, forehead, nose, chin, neck, hand, under_eye, upper_lip, nasolabial, jaw }, measured, lab,
+ * tint, offset (drawn dLab; regions [da*, db*]) } ([r, g, b] / [L*, a*, b*]).
  */
 export function skinSites(face, R = FACE_RENDER) {
   const v = face.values || {}, Z = R.zones, SH = R.siteShade, k = R.measuredSpecular;
@@ -38,14 +84,52 @@ export function skinSites(face, R = FACE_RENDER) {
     tint[s] = want.map((w, i) => Math.max(0, w) / Math.max(1e-4, b[i]));
     albedo[s] = b.map((x, i) => x * tint[s][i]);
   }
+  const ur = skinRegionDraws(face.seed);
+  for (const s of REGION_ORDER) { // each region's own colour as the shader gives it, then the drawn a*, b* against the cheek at its own L*
+    const b = skinAlbedoAt(face, regionMiddle(s, R), SH[s], tint, {}, R), L = linToLab(b.map((x) => x + k))[0];
+    const d = offset[s] = skinRegionOffset(s, ur[s], cheekLab[0]), want = labToLin([L, cheekLab[1] + d[0], cheekLab[2] + d[1]]).map((x) => x - k);
+    tint[s] = want.map((w, i) => Math.max(0, w) / Math.max(1e-4, b[i]));
+    albedo[s] = b.map((x, i) => x * tint[s][i]);
+  }
   const ag = sagAmount(face), A = R.aged.colour;
-  for (const s of ['cheek', 'forehead', 'nose', 'chin']) { // aged colour, on the head only (as the shader)
+  for (const s of ['cheek', 'forehead', 'nose', 'chin', ...REGION_ORDER]) { // aged colour, on the head only (as the shader)
     const c = albedo[s], l = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114;
     albedo[s] = c.map((x, i) => (x + (l - x) * A.desat * ag) * (i === 2 ? 1 - A.yellow * ag : 1));
   }
   const measured = Object.fromEntries(Object.entries(albedo).map(([s, c]) => [s, c.map((x) => x + k)]));
   const lab = Object.fromEntries(Object.entries(measured).map(([s, c]) => [s, linToLab(c)]));
   return { tone, albedo, measured, lab, tint, offset };
+}
+
+/**
+ * The blood's blotchiness for a face (FACE_RENDER.blotch, FACES.skin.regions.blotch): the face's drawn cheek a* SD at
+ * 6-12 and 12-24 mm (skinRegionDraws' `blotch` quantile; × the blood zones' visibility on deep skin, zones.dark, as
+ * the blood zones), the shader's noise weight in a* units (`gain`) that best gives them (log error balanced over the
+ * two bands) with the detail texture's shade, which moves a* too, and `red`: the linear rgb
+ * factor per a* unit along FACE_RENDER.blotch.dir at the cheek. `expect`: the SDs this gives (3-6, 6-12, 12-24 mm),
+ * `fixed`: the texture's share (variances); `mel`: the melanin mottle's rgb factor per unit noise (FACE_RENDER.zones.mottle
+ * as a plain scale's L* and b*, without its a*). -> { sd, gain, red, mel, expect, fixed, offset }
+ */
+export function skinBlotch(face, R = FACE_RENDER, s = skinSites(face, R)) {
+  const B = R.blotch, Z = R.zones, k = R.measuredSpecular, c = s.albedo.cheek, L0 = linToLab(c.map((x) => x + k));
+  const dLab = (dir, e = 1e-3) => linToLab(c.map((x, i) => x * (1 + e * dir[i]) + k)).map((x, i) => (x - L0[i]) / e); // the diffuse scaled, the specular not
+  const Ja = dLab(B.dir)[1], tone = s.tone;
+  // the melanin mottle moves L* and b* as a plain scale does, but not a* (that is the blood's, measured): solve the Jacobian
+  const J = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => dLab(e)), u = dLab([1, 1, 1]), mel = solve3(J, [u[0], 0, u[2]]);
+  const vis = 1 - (1 - smooth(0.02, 0.3, tone[0] * 0.3 + tone[1] * 0.55 + tone[2] * 0.15)) * Z.dark;
+  const sd = skinBlotchSD(skinRegionDraws(face.seed).blotch).map((x) => x * vis);
+  const fixed = [0, 1, 2].map((b) => u[1] * u[1] * B.texture[b] ** 2); // the detail texture's shade scales the colour: its a* too
+  const err = (g) => [1, 2].reduce((e, b, j) => e + (0.5 * Math.log(g * g * B.var[b] + fixed[b]) - Math.log(sd[j])) ** 2, 0);
+  let lo = 0, hi = 20 * Math.max(...sd) / Math.sqrt(B.var[1]);
+  for (let i = 0; i < 80; i++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (err(a) < err(b)) hi = b; else lo = a; }
+  const gain = (lo + hi) / 2, expect = [0, 1, 2].map((b) => Math.sqrt(gain * gain * B.var[b] + fixed[b]));
+  const sf = seedOf(face);
+  return { sd, gain, red: B.dir.map((x) => x / Ja), mel: mel.map((x) => x * Z.mottle), expect, fixed, offset: [sf * 331.7, sf * 217.3, sf * 119.9] };
+}
+/** x with sum_j cols[j][i] x[j] = t[i] (cols: the Jacobian's columns, d Lab / d channel). */
+function solve3(cols, t) {
+  const m = [0, 1, 2].map((i) => [cols[0][i], cols[1][i], cols[2][i]]), det = (a) => a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+  const D = det(m); return [0, 1, 2].map((j) => det(m.map((row, i) => row.map((x, k) => (k === j ? t[i] : x)))) / D);
 }
 
 // ---- the skin ---------------------------------------------------------------------------------------------------------
@@ -73,12 +157,14 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
   const stubble = Math.max(v.stubble || 0, bd.stubble ? FB.styleStubble : 0);
   // brows: hair-coloured, lighter and fainter on fair skin (a dark band reads heavy there), stronger on deep skin
   const skinC = shiftTone(face.colors?.skin || '#c68e65', v.skin_hue || 0, v.skin_sat ?? 1, v.skin_light ?? 1), skinL = skinC.r * 0.3 + skinC.g * 0.55 + skinC.b * 0.15, fair = Math.min(1, Math.max(0, (skinL - 0.05) / 0.45));
-  const sites = skinSites(face);
+  const sites = skinSites(face), BL = skinBlotch(face, FACE_RENDER, sites);
   const browC = hairTone(lin(face.colors?.brow_color || face.colors?.hair_color || '#2a1e16')).lerp(skinC, FACE_RENDER.brow.lighten * fair);
   const browOpacity = FACE_RENDER.brow.opacity[1] + (FACE_RENDER.brow.opacity[0] - FACE_RENDER.brow.opacity[1]) * fair;
   const U = {
     fTone: { value: skinC.clone() },
     fSiteT: { value: SITE_ORDER.map((k) => new THREE.Vector3(...sites.tint[k])) }, // the measured sites' tints (skinSites)
+    fRegT: { value: REGION_ORDER.map((k) => new THREE.Vector3(...sites.tint[k])) }, // the webcam-measured regions' tints (skinSites)
+    fBlotch: { value: new THREE.Vector4(BL.gain, ...BL.offset) }, fRed: { value: new THREE.Vector3(...BL.red) }, fMel: { value: new THREE.Vector3(...BL.mel) }, // the blood's blotchiness: weight (a*), the face's own noise offset; rgb per a* (skinBlotch)
     fMeanL: { value: FACE_RENDER.meanL }, // the detail texture's luma that leaves the tone as is
     fHair: { value: hair },
     fHairP: { value: new THREE.Vector4(v.hairline || 0, v.hair_fade || 0, face.choices?.hair === 'none' ? 0 : scalpCover, st.waves ? 1 : st.rows ? 2 : 0) },
@@ -124,7 +210,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
       .replace('#include <morphnormal_vertex>', '#include <morphnormal_vertex>\nvRestN = objectNormal;') // the rest shape's normal, before skinning (the pores' lattice)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine; vThin = fthin; vFold = ffold; vCurv = fcurv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRest; varying vec3 vRestN; uniform vec4 fMicA; uniform vec4 fMicKV; uniform vec4 fMicKO; uniform vec4 fMicAV; uniform vec4 fMicN; uniform float fCrowK; varying float vThin; varying float vCurv; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform vec3 fSiteT[5]; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
+varying vec3 vRest; varying vec3 vRestN; uniform vec4 fMicA; uniform vec4 fMicKV; uniform vec4 fMicKO; uniform vec4 fMicAV; uniform vec4 fMicN; uniform float fCrowK; varying float vThin; varying float vCurv; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform vec3 fSiteT[5]; uniform vec3 fRegT[4]; uniform vec4 fBlotch; uniform vec3 fRed; uniform vec3 fMel; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
 uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; varying float vFold; uniform float fCrease; uniform vec4 fSex; uniform float fOpen; uniform float fSag; uniform float fSmile; uniform float fAU[8]; uniform float fLipBk; uniform float fExprAge;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
 vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
@@ -139,7 +225,7 @@ vec3 fSssW() { return vec3(${SSS.dist.map((x) => x.toExponential(3)).join(', ')}
 // a cast shadow's penumbra, red light bleeding into the shade
 vec3 fShadowBleed(float s) { return clamp(vec3(s) + vec3(${SSS.shadow.map((x) => x.toFixed(3)).join(', ')}) * s * (1.0 - s) * 4.0, 0.0, 1.0); }
 vec3 fCurvW() { return vec3(1.0, 0.55, 0.35) * ${AG.curv[2].toFixed(3)} * smoothstep(${AG.curv[0].toFixed(1)}, ${AG.curv[1].toFixed(1)}, fCurv) * fSag; }
-${NOISE}${REGIONS(FACE_RENDER.at)}
+${NOISE}${NOISE_EVEN}${REGIONS(FACE_RENDER.at)}
 // aged lips (FACE_RENDER.lipsAged): the coloured lips as the upper lip thins and its border blurs; the lips' mask and the closed seam for the light
 float fLipK = 0.0; float fSeamK = 0.0;
 float fLipsA(vec3 q) { // the outline's heights shrink (the upper most) and its edge blurs
@@ -189,16 +275,16 @@ ${microGLSL()}`)
       float neckZ = smoothstep(${ST.neck.y[0].toFixed(4)}, ${ST.neck.y[1].toFixed(4)}, q.y) * (1.0 - smoothstep(${ST.neck.y[2].toFixed(4)}, ${ST.neck.y[3].toFixed(4)}, q.y)) * (1.0 - smoothstep(${ST.neck.x[0].toFixed(4)}, ${ST.neck.x[1].toFixed(4)}, X));
       float handZ = ${hasSkin ? `smoothstep(${ST.hand.share[0].toFixed(3)}, ${ST.hand.share[1].toFixed(3)}, vSkB.x / max(dot(vSkA, vec4(1.0)) + vSkB.x + vSkB.y + vSkB.z, 0.01))` : '0.0'};
       c *= mix(vec3(1.0), fSiteT[0], foreZ * head) * mix(vec3(1.0), fSiteT[1], noseZ) * mix(vec3(1.0), fSiteT[2], chinZ) * mix(vec3(1.0), fSiteT[3], neckZ) * mix(vec3(1.0), fSiteT[4], handZ);
+      // the webcam-measured regions (FACES.skin.regions): under the eyes, the upper lip, the nasolabial area, the jaw, off the cheek in a* and b* (skinSites)
+      ${REGION_ORDER.map((k, i) => `c *= mix(vec3(1.0), fRegT[${i}], ${sitePatch(FACE_RENDER.regions[k])} * head);`).join('\n      ')}
     }
     // round the eyes and the mouth: darker, a little cooler (thin skin, the beard's shadow)
     float orb = (1.0 - smoothstep(0.008, 0.02, length(vec2((X - fEye.x) * 0.7, (q.y - fEye.y) * 1.1)))) * step(0.11, q.z);
     float peri = (1.0 - smoothstep(0.018, 0.032, length(vec2(X * 0.75, (q.y - ${FACE_RENDER.at.mouth[1].toFixed(4)}) * 0.9)))) * step(0.12, q.z) * (1.0 - fLips(q));
     c *= 1.0 - head * (orb * vec3(${Z.orb.map((x) => x.toFixed(3)).join(', ')}) + peri * mix(${Z.peri[0].toFixed(3)}, ${Z.peri[1].toFixed(3)}, dark) * vec3(1.0, 1.05, 1.0));
-    // blotches: blood and melanin at two scales (skin is never one flat colour)
-    // the blood blotches pool where the blood shows (cheeks, nose), with a finer capillary mottle a few mm across
-    float mb = (fN(q * 45.0) * 0.6 + fN(q * 140.0 + 7.0) * 0.4 - 0.5) * (1.0 + ${Z.bloodBlotch.toFixed(3)} * blood)
-      + (fN(q * ${Z.capillary[0].toFixed(1)} + 11.0) - 0.5) * ${(Z.capillary[1] / Math.max(1e-6, Z.mottle[0])).toFixed(3)}, mm = fN(q * 90.0 + 3.0) - 0.5;
-    c *= 1.0 + (vec3(${Z.mottle[0].toFixed(3)}, ${(-Z.mottle[0] * 0.5).toFixed(3)}, ${(-Z.mottle[0] * 0.5).toFixed(3)}) * mb + vec3(${Z.mottle[1].toFixed(3)}) * mm) * head * (1.0 - dark * ${Z.dark.toFixed(2)});
+    // blotches (skin is never one flat colour): the blood's, measured (FACE_RENDER.blotch: fBlotch.x a* × the face's own noise, fRed per a*), and a melanin mottle (a guess; fMel: in L* and b*, not a*)
+    float mm = fN(q * ${FACE_RENDER.blotch.mottleCell.toFixed(1)} + 3.0) - 0.5;
+    c *= 1.0 + (fRed * (fBlotch.x * (fNe(q * ${FACE_RENDER.blotch.cell.toFixed(1)} + fBlotch.yzw) - 0.5)) + fMel * (mm * (1.0 - dark * ${Z.dark.toFixed(2)}))) * head;
     if (fSag > 0.0) { // aged colour: greyer and a little yellower, blotchy blood, brown lentigines, fine red vessels on the cheeks and nose
       float ag = fSag * head, lum = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(c, vec3(lum), ${AG.colour.desat.toFixed(3)} * ag); c.b *= 1.0 - ${AG.colour.yellow.toFixed(3)} * ag;
@@ -563,7 +649,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-38${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-39${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }

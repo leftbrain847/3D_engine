@@ -87,10 +87,8 @@ export const FACE_RENDER = {
   /**
    * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
    * share of it (`ear`) and their own extra pink (`earTint`), the eye sockets' darkening (rgb), round the mouth (fair,
-   * deep), and blotches [blood, melanin] (× noise, ±0.5); `bloodBlotch`: the blood blotches × (1 + this) in the blood
-   * zones (redness pools on the cheeks and nose, not evenly), and `capillary`: a finer blood mottle [cells per m, ±]
-   * (a few millimetres across). `earFront`: the ears' zone ends over this rest z (m; the baked head's ears lie at z
-   * 0.03-0.065, the jaw in front at 0.07 and more), so the jaw by the ear isn't pink. Mottle sizes and strengths are guesses tuned to a* spread on a render.
+   * deep), and a melanin `mottle` (× noise, ±0.5; a guess; the blood's mottle is `blotch`, measured). `earFront`: the ears' zone ends over this rest z (m; the baked head's ears lie at z
+   * 0.03-0.065, the jaw in front at 0.07 and more), so the jaw by the ear isn't pink.
    */
   /**
    * Skin's two specular lobes and its peach fuzz (MeshPhysicalMaterial; on for `devices`, or makeFigure's skinLobes).
@@ -181,7 +179,7 @@ export const FACE_RENDER = {
     chin: { at: [0, 1.632], scale: [1, 1.1], r: [0.006, 0.02], z: 0.12 },
     neck: { y: [1.5, 1.53, 1.58, 1.61], x: [0.05, 0.065] }, hand: { share: [0.4, 0.8] },
   },
-  siteShade: { cheek: 1.033, nose: 0.835, chin: 1.071, forehead: 0.988, neck: 1.162, hand: 0.989 },
+  siteShade: { cheek: 1.033, nose: 0.835, chin: 1.071, forehead: 0.988, neck: 1.162, hand: 0.989, under_eye: 0.862, upper_lip: 0.962, nasolabial: 0.894, jaw: 1.128 },
   /**
    * The specular the archive's readings include (ISSA: spectrophotometer readings, specular included), as a neutral
    * reflectance added to the diffuse albedo before comparing with it: the skin's own F0 (0.04 × FIGURES.skin.spec,
@@ -191,7 +189,35 @@ export const FACE_RENDER = {
    */
   measuredSpecular: 0.028,
   /** blood: the blood zones' tint at full strength (cheeks × 0.85, nose × 0.8): a little redder than the unmeasured temples and jaw (a guess; ISSA's cheek is within about 1 a* of the forehead). */
-  zones: { dark: 0.2, blood: [1.08, 0.97, 0.96], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.3, 0.14], bloodBlotch: 1.0, capillary: [380, 0.12], earFront: [0.064, 0.074] },
+  zones: { dark: 0.2, blood: [1.08, 0.97, 0.96], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: 0.14, earFront: [0.064, 0.074] },
+  /**
+   * The blood's blotchiness (FACES.skin.regions.blotch, measured on the cheek: MCD-rPPG, data/face_colour_regions.json):
+   * one octave of value noise (face_shared.js NOISE_EVEN) `cell` per metre (5 mm cells), redder and a little yellower
+   * (`dir`, × linear rgb; scaled per face so one unit is one a*), its weight per face (face_skin.js skinBlotch) so that
+   * the a* map, measured as the analysis did (tools/skin_blotch.mjs), has the face's drawn SD at 6-12 and 12-24 mm.
+   * `var`: the noise's band variances (3-6, 6-12, 12-24 mm) per unit weight², and `texture`: the band SDs of the detail
+   * texture's own shade (relative; it scales the colour, so moves a* too), both from tools/skin_blotch.mjs. The
+   * melanin mottle (zones.mottle, `mottleCell` per m) moves L* and b* only. `z`: the map's depth (the cheek's rest z).
+   * Value noise can't make the 12-24 band as small against the 6-12 as measured (0.48: about white noise), and the
+   * texture alone gives 12-24 mm about the measured p35: the weight balances the two bands (6-12 about 15% under and
+   * 12-24 about 20% over at the median face; the least blotchy third sit at the texture's floor at 12-24 mm).
+   */
+  blotch: {
+    cell: 200, mottleCell: 90, dir: [1, -0.5, -0.5], z: 0.146,
+    var: [0.004512, 0.004627, 0.00146], texture: [0.0043, 0.0074, 0.0135],
+  },
+  /**
+   * The regions the webcam study measured against the cheek (FACES.skin.regions: under the eyes, the upper lip, the
+   * nasolabial area, the jaw), as soft patches in rest space like `sites` (the analysis's rectangles placed on our head
+   * by anatomy, between the landmarks in `at`: a guess). Each patch is 1 at its middle and falls to 0 before the cheek's
+   * middle and the other regions' (tested), so each middle's colour against the cheek is the face's draw.
+   */
+  regions: {
+    under_eye: { at: [0.031, 1.732], scale: [0.55, 1.4], r: [0.003, 0.011], z: 0.1 },
+    upper_lip: { at: [0, 1.6862], scale: [0.9, 1.5], r: [0.002, 0.013], z: 0.12 },
+    nasolabial: { at: [0.022, 1.682], scale: [1.2, 0.9], r: [0.003, 0.011], z: 0.1 },
+    jaw: { at: [0.046, 1.652], scale: [0.9, 0.9], r: [0.005, 0.016], z: 0.06 },
+  },
   /**
    * Light through thin tissue (ears, the nose's wings, the lids): skin_thickness.js gives each head vertex its tissue's
    * thickness (attribute `fthin`, up to its maxT). What gets through: exp(-thickness / `mfp`) per channel (mean free

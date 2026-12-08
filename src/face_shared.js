@@ -243,4 +243,34 @@ export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) /
 export const hash2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 export const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
   const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1); return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
+// the shader's fH and fN (NOISE) in JavaScript, for measuring what the shader draws (double precision: the same
+// field's statistics, not its exact values, as the GPU hashes in float)
+const fract = (x) => x - Math.floor(x);
+export const fHjs = (x, y, z) => { x = fract(x * 0.3183099 + 0.1) * 17; y = fract(y * 0.3183099 + 0.1) * 17; z = fract(z * 0.3183099 + 0.1) * 17; return fract(x * y * z * (x + y + z)); };
+export const fNjs = (x, y, z) => {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), s = (t) => t * t * (3 - 2 * t), fx = s(x - ix), fy = s(y - iy), fz = s(z - iz), m = (a, b, t) => a + (b - a) * t;
+  return m(m(m(fHjs(ix, iy, iz), fHjs(ix + 1, iy, iz), fx), m(fHjs(ix, iy + 1, iz), fHjs(ix + 1, iy + 1, iz), fx), fy),
+    m(m(fHjs(ix, iy, iz + 1), fHjs(ix + 1, iy, iz + 1), fx), m(fHjs(ix, iy + 1, iz + 1), fHjs(ix + 1, iy + 1, iz + 1), fx), fy), fz);
+};
+/**
+ * A value noise with an even hash (Hoskins' hash13), for fields whose spread is measured (the blood's blotch,
+ * FACE_RENDER.blotch): fN's hash varies in strength from place to place (its spread by ±50% between patches), this one
+ * doesn't. GLSL (NOISE_EVEN) and its JavaScript mirror (fNe).
+ */
+export const NOISE_EVEN = `
+float fHe(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float fNe(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(fHe(i), fHe(i + vec3(1,0,0)), f.x), mix(fHe(i + vec3(0,1,0)), fHe(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(fHe(i + vec3(0,0,1)), fHe(i + vec3(1,0,1)), f.x), mix(fHe(i + vec3(0,1,1)), fHe(i + vec3(1,1,1)), f.x), f.y), f.z); }
+`;
+export const fHe = (x, y, z) => {
+  x = fract(x * 0.1031); y = fract(y * 0.1031); z = fract(z * 0.1031);
+  const d = x * (z + 31.32) + y * (y + 31.32) + z * (x + 31.32); x += d; y += d; z += d;
+  return fract((x + y) * z);
+};
+export const fNe = (x, y, z) => {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), s = (t) => t * t * (3 - 2 * t), fx = s(x - ix), fy = s(y - iy), fz = s(z - iz), m = (a, b, t) => a + (b - a) * t;
+  return m(m(m(fHe(ix, iy, iz), fHe(ix + 1, iy, iz), fx), m(fHe(ix, iy + 1, iz), fHe(ix + 1, iy + 1, iz), fx), fy),
+    m(m(fHe(ix, iy, iz + 1), fHe(ix + 1, iy, iz + 1), fx), m(fHe(ix, iy + 1, iz + 1), fHe(ix + 1, iy + 1, iz + 1), fx), fy), fz);
+};
 export function rng(seed) { let a = (seed >>> 0) ^ 0x5bd1e995; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

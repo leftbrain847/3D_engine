@@ -90,6 +90,29 @@ export const FACES = {
       neck: { deep: [[-9.56, -8.59, -5.04, -2.79, -0.86, 1.4, 2.78], [-2.66, -2.24, -1.36, -0.59, 0.21, 1.13, 1.73], [-4.04, -3.65, -2.17, -0.75, 1.01, 3.26, 4.37]], light: [[-8.44, -6.26, -3.54, -1.02, 2.01, 4.49, 5.58], [-7.9, -6.86, -5.01, -2.66, -0.67, 0.71, 1.72], [-2.13, -0.9, 0.67, 2.37, 4.14, 5.57, 6.69]] },
       hand: { deep: [[-8.15, -6.8, -4.5, -2.11, 0.88, 3.26, 5.27], [-2.39, -1.76, -0.92, 0.08, 0.89, 2.21, 2.53], [-4.93, -4.52, -2.47, -0.48, 1.55, 3.59, 4.85]], light: [[-9.55, -7.72, -5.19, -2.44, 0.14, 2.46, 4.46], [-6.95, -5.79, -3.36, -1.36, 0.27, 1.65, 2.44], [-2.9, -1.96, -0.33, 1.4, 2.97, 4.51, 5.38]] },
     },
+    /**
+     * Regions measured on webcam video against the same person's cheek (MCD-rPPG: Egorov et al., ACM MM 2025,
+     * doi:10.1145/3746027.3758255, CC BY 4.0; 596 people, mostly young; data/face_colour_regions.json `used`): da*, db*
+     * percentiles at `q` for under the eyes (less red and yellow), the upper lip (redder), the nasolabial area (near
+     * the cheek) and the jaw (less red), the two image sides pooled. Only a* and b*: the webcam's L* is shading. Where
+     * it overlaps ISSA (forehead, nose, chin) ISSA's calibrated `sites` stay. Each face draws its own quantile per
+     * region and channel (skinRegionDraws: after the sites' draws in their stream), independently (an assumption, as
+     * for the sites). `blotch`: the cheek's a* blotchiness, SD per difference-of-Gaussian band (6-12 and 12-24 mm),
+     * the camera's noise floor taken off; one quantile per face for both bands (a blotchier skin is blotchier at
+     * both: an assumption). The face shader tints each region's patch (face_skin.js skinSites) and mottles by it (skinBlotch).
+     * The people were light-skinned (mostly Russian): their offsets are taken as reflectance ratios, the same on any
+     * skin, so in CIELAB they scale with the cheek's L* + 16 (a* and b* of a colour × a ratio do) against `ref`: ISSA's
+     * caucasian cheek p50 L* (data/skin_measured.json; the webcam's own L* is uncalibrated). A guess on deep skin, where
+     * the light-skin offsets in full would turn a jaw ashy.
+     */
+    regions: {
+      q: [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95], ref: 61.8,
+      under_eye: { da: [-4.773, -4.123, -2.836, -1.395, -0.076, 1.122, 1.693], db: [-4.57, -3.807, -2.614, -1.529, -0.427, 0.538, 1.276] },
+      upper_lip: { da: [-4.123, -2.874, -0.652, 1.421, 3.405, 5.181, 6.064], db: [-6.113, -5.208, -3.384, -1.636, -0.194, 1.076, 2.099] },
+      nasolabial: { da: [-4.312, -3.489, -2.183, -0.766, 0.368, 1.506, 1.978], db: [-3.603, -2.616, -1.368, -0.367, 0.572, 1.575, 2.118] },
+      jaw: { da: [-7.427, -6.367, -4.673, -3.07, -1.388, 0.071, 0.855], db: [-7.027, -5.329, -3.245, -1.605, 0.025, 1.479, 2.303] },
+      blotch: { '6-12mm': [0.066, 0.093, 0.137, 0.189, 0.256, 0.325, 0.381], '12-24mm': [0.026, 0.038, 0.061, 0.09, 0.131, 0.18, 0.216] },
+    },
   },
   hairColors: {
     black: '#1b1512', dark_brown: '#2b1e16', brown: '#4a3222', light_brown: '#76553a', blond: '#b08f5e', red: '#8a3e1f',
@@ -295,6 +318,27 @@ export function skinSiteOffset(site, cheekL, u = [0.5, 0.5, 0.5], S = FACES.skin
 export function skinSiteDraws(seed, sites = ['forehead', 'nose', 'chin', 'neck', 'hand']) {
   if (seed == null) return Object.fromEntries(sites.map((s) => [s, [0.5, 0.5, 0.5]]));
   const r = faceRng(`${seed}|sites`); return Object.fromEntries(sites.map((s) => [s, [r(), r(), r()]]));
+}
+
+/** The webcam-measured regions (FACES.skin.regions), in the order their draws come. */
+export const REGION_NAMES = ['under_eye', 'upper_lip', 'nasolabial', 'jaw'];
+/**
+ * How a region's colour differs from the cheek's on one face (FACES.skin.regions): [da*, db*] at quantiles u [ua, ub]
+ * (0.5 each: the median face), for a cheek at L* cheekL (the measured offsets at the population's `ref`, scaled by L* + 16).
+ */
+export function skinRegionOffset(region, u = [0.5, 0.5], cheekL = FACES.skin.regions.ref, S = FACES.skin.regions) {
+  const k = (cheekL + 16) / (S.ref + 16); return [quantile(S.q, S[region].da, u[0]) * k, quantile(S.q, S[region].db, u[1]) * k];
+}
+/** A face's cheek a* blotchiness at quantile u: SD [6-12 mm, 12-24 mm] (FACES.skin.regions.blotch). */
+export function skinBlotchSD(u = 0.5, S = FACES.skin.regions) { return [quantile(S.q, S.blotch['6-12mm'], u), quantile(S.q, S.blotch['12-24mm'], u)]; }
+/**
+ * A face's own quantiles for the regions ({ region: [ua, ub], blotch: u }): the same stream as its sites
+ * (skinSiteDraws), drawn after the sites' 15, so every face keeps its site draws; no seed: the median.
+ */
+export function skinRegionDraws(seed, regions = REGION_NAMES) {
+  if (seed == null) return { ...Object.fromEntries(regions.map((k) => [k, [0.5, 0.5]])), blotch: 0.5 };
+  const r = faceRng(`${seed}|sites`); for (let i = 0; i < 15; i++) r();
+  const o = Object.fromEntries(regions.map((k) => [k, [r(), r()]])); o.blotch = r(); return o;
 }
 
 function jitter(hex, r, amount) {

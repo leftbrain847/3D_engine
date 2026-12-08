@@ -10,6 +10,6 @@ const a = prepareSkinRegions(await readFigureAssets({ body: footballKit.figures.
 const g = a.meshes.body.geometry;
 const arr = (at) => { const o = []; for (let i = 0; i < at.count; i++) for (let k = 0; k < at.itemSize; k++) o.push([at.getX, at.getY, at.getZ, at.getW][k].call(at, i)); return o; };
 process.stdout.write(JSON.stringify({
-  p: arr(g.attributes.frest), uv: arr(g.attributes.uv), A: arr(g.attributes.skRegA), B: arr(g.attributes.skRegB),
-  meanL: FACE_RENDER.meanL, shade: FACE_RENDER.shade, detailMix: FACE_RENDER.detailMix, sites: FACE_RENDER.sites,
+  index: g.index ? Array.from(g.index.array) : null, p: arr(g.attributes.frest), uv: arr(g.attributes.uv), A: arr(g.attributes.skRegA), B: arr(g.attributes.skRegB),
+  eyeY: FACE_RENDER.at.eye[1], meanL: FACE_RENDER.meanL, shade: FACE_RENDER.shade, detailMix: FACE_RENDER.detailMix, sites: FACE_RENDER.sites, regions: FACE_RENDER.regions,
 }));

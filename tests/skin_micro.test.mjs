@@ -135,7 +135,7 @@ test('per-face variation: the same age, sex and ancestry differ by seed; a seed 
   assert.deepEqual(microFor(face({ seed: 3 })), microFor(face({ seed: 3 })));
 });
 
-test('the face shader draws the measured microrelief, faded by screen size (face-38)', () => {
+test('the face shader draws the measured microrelief, faded by screen size (face-39)', () => {
   const f = face({ seed: 3, age: 70, choices: {}, colors: {} });
   const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, f, () => skinMaterial(new THREE.Texture(), null));
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
@@ -146,5 +146,5 @@ test('the face shader draws the measured microrelief, faded by screen size (face
   assert.deepEqual(U.fMicKV.value.toArray(), mi.pores.keepV); assert.equal(U.fMicA.value.x, mi.pores.aV);
   assert.ok(mi.pores.keepV.every((k) => k > 0 && k <= 1 + 1e-9), 'keep odds are odds');
   for (const k of ['fdV', 'fdO', 'fdN']) assert.ok(sh.fragmentShader.includes(`if (${k} > 0.0)`), `${k}: the layer is skipped once faded`);
-  assert.match(m.customProgramCacheKey(), /face-38/);
+  assert.match(m.customProgramCacheKey(), /face-39/);
 });
