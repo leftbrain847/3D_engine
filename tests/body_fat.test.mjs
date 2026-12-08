@@ -140,3 +140,27 @@ test('cloth capsules follow the body: they grow with weight', async () => {
   assert.ok(r1[0] > r0[0] + 0.002, `the hips-to-spine capsule grows (${r0[0].toFixed(3)} -> ${r1[0].toFixed(3)} m)`);
   assert.ok(r1[3] > r0[3] + 0.005, `the thigh capsule grows (${r0[3].toFixed(3)} -> ${r1[3].toFixed(3)} m)`);
 });
+
+test('casual shirt: the collar stays off the chin and the cloth spans the navel, both sexes, heavy', async () => {
+  const a = await assetsP;
+  for (const sex of Object.keys(SEXES)) for (const w of [0, 1.2]) {
+    const spec = specOf(sex, w), body = bodyFor(a, spec), G = gearFor(a, spec, casualOutfit()).body.gear, J = body.joints, tag = `${sex} weight ${w}`;
+    const GP = G.attributes.position, slot = G.attributes.gslot, P = body.geos.body.attributes.position;
+    let high = 0, dent = 0;
+    for (let i = 0; i < GP.count; i++) {
+      if (Math.round(slot.getX(i)) !== CASUAL.slots.shirt) continue;
+      if (GP.getY(i) > J.Neck.y + 0.012 && GP.getZ(i) > J.Neck.z) high++;
+    }
+    // the front midline of the shirt from under the chest to above the hem: no hollow (a navel) deeper than 3 mm
+    const yTop = J.Spine1.y, yBot = J.Hips.y + 0.02, bins = 24, front = new Array(bins).fill(-Infinity);
+    for (let i = 0; i < GP.count; i++) {
+      const y = GP.getY(i); if (Math.round(slot.getX(i)) !== CASUAL.slots.shirt || Math.abs(GP.getX(i)) > 0.012 || y > yTop || y < yBot || GP.getZ(i) < J.Hips.z) continue;
+      const b = Math.min(bins - 1, Math.floor(((y - yBot) / (yTop - yBot)) * bins)); front[b] = Math.max(front[b], GP.getZ(i));
+    }
+    const f = front.filter(Number.isFinite);
+    for (let k = 1; k < f.length - 1; k++) dent = Math.max(dent, Math.min(f[k - 1], f[k + 1]) - f[k]);
+    assert.equal(high, 0, `${tag}: ${high} shirt points above the neck's base in front (a band under the chin)`);
+    assert.ok(f.length > bins / 2 && dent < 0.003, `${tag}: a ${(dent * 1000).toFixed(1)} mm hollow in the shirt front (over ${f.length} bins)`);
+    void P;
+  }
+});
