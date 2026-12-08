@@ -14,5 +14,5 @@ test('forehead lines: unevenly spaced, each wandering and broken on its own, and
   m.onBeforeCompile(sh, null); const f = sh.fragmentShader;
   for (const gap of FL.gaps.slice(1)) assert.ok(f.includes(gap.toFixed(4)), `the gap ${gap} in the shader`);
   assert.ok(f.includes(`fN(vec3(q.x * ${FL.breaks[1].toFixed(1)}`), 'breaks by signed x (the two sides differ)');
-  assert.match(m.customProgramCacheKey(), /face-34/);
+  assert.match(m.customProgramCacheKey(), /face-35/);
 });

@@ -119,7 +119,7 @@ export const ANATOMY = {
     { a: [0.066, 1.640], b: [0.072, 1.700], w: 0.003, firm: 0.5, note: 'platysma-auricular ligament' },
     { a: [0.017, 1.703], b: [0.034, 1.672], w: 0.0015, firm: 0.4, note: 'nasolabial crease (perioral adhesion): it ends above and out from the corner, not at it (TUNED)' },
     { a: [0.027, 1.666], b: [0.031, 1.640], w: 0.0025, firm: 0.35, note: 'labiomandibular crease (perioral adhesion: the marionette line, from the corner down; a soft line, TUNED)' },
-    { c: [0.0285, 1.6705], r: [0.0035, 0.0035], w: 0.005, firm: 0.4, lax: 0.5, still: 0.8, note: 'the modiolus: its pile is kept off (TUNED: the slid cheek piled into a lump beside the corner, a crumpled mouth at 61)' },
+    { c: [0.0300, 1.6740], r: [0.0055, 0.0060], w: 0.006, firm: 0.4, lax: 0.5, still: 1, note: 'the modiolus: its pile is kept off (TUNED: the slid cheek piled into a lump beside the corner, a crumpled mouth at 61; widened over the pleats 2-6 mm out and up from the corner, all of the pile kept off)' },
     { c: [0.0, 1.640], r: [0.014, 0.010], firm: 0.3, note: 'the chin (mentalis)' },
     { c: [0.020, 1.787], r: [0.045, 0.020], w: 0.006, firm: 0.25, note: 'the forehead and brow (frontalis): the brow does not drop (A1 §5.4)' },
   ],
