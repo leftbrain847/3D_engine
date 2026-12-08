@@ -124,6 +124,11 @@ export const FACE_RENDER = {
    * chin's dimpling over the mentalis (AU17: pits `chin` [cell size m, share]), radial lip lines (AU23). Places [guesses]
    * on the engine's head (FACE_RENDER.at).
    */
+  /**
+   * The forehead's lines, irregular as real ones: gaps above the first (m, uneven), the shared wave (m), each line's own
+   * wander [m, cycles per m], breaks [share of each line missing, cycles per m] and the width's spread (share).
+   */
+  foreheadLines: { gaps: [0, 0.0083, 0.0181, 0.0262], wave: 0.0012, wobble: [0.0009, 170], breaks: [0.3, 150], width: 0.3 },
   auCreases: { aus: ['AU1', 'AU2', 'AU4', 'AU6', 'AU7', 'AU9', 'AU17', 'AU23'], forehead: 1.1, crow: 1.5, lid: 0.8, glabella: 1.4, radix: 0.8, bunny: 1.1, chin: [0.0024, 0.9], lips: 0.7 },
   /**
    * Folds of loose skin (with skin_sag.js's volume, which carries the broad roll): a line a → b (front plane, x
@@ -683,7 +688,7 @@ const DIR_INDEX = (() => {
  * (short cuts, the root of every cut, fades), and brows. make: (map, normalMap) -> material (figures.js skinMaterial).
  */
 export function faceSkinMaterial(assets, face, make, o = {}) {
-  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, AC = FACE_RENDER.auCreases, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
+  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, AC = FACE_RENDER.auCreases, FL = FACE_RENDER.foreheadLines, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
   const FF = FACE_RENDER.female.fine, fk = femininity(face) * (1 - sagAmount(face)), fine = { pores: 1 + (FF.pores - 1) * fk, cells: 1 + (FF.cells - 1) * fk, grain: 1 + (FF.grain - 1) * fk }; // a young woman's finer skin
   const m = make(tex, assets.normal, undefined, { ...(lobes ? { lobes: LB } : {}), fine }); m.roughness = FACE_RENDER.roughness.skin;
@@ -978,9 +983,13 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     { // creases (a bump into the skin, and a little shade in each)
       float w = ${C.width.toFixed(5)}, k = 0.0; vec2 p = vec2(X, q.y);
       float kF = 0.0, kL = 0.0, kC = 0.0, kU = 0.0, kE = 0.0; // forehead (inner, outer), crow's feet, under the eye; expression-only lines
-      for (int i = 0; i < 4; i++) { float fi = float(i); float y = ${(FACE_RENDER.at.brow + 0.014).toFixed(4)} + fi * 0.009 + 0.0015 * sin(X * 110.0 + fi * 2.0);
-        float ln = fSex.y * (1.0 - fi * 0.25) * exp(-pow((q.y - y) / w, 2.0)) * (1.0 - smoothstep(0.025, 0.045, X)) * (i == 3 ? 0.0 : 1.0);
-        float le = fSex.y * (1.0 - fi * 0.2) * exp(-pow((q.y - y) / w, 2.0)) * (1.0 - smoothstep(0.045, 0.058, X));
+      for (int i = 0; i < 4; i++) { float fi = float(i); // uneven gaps, a wander of their own (signed x: the sides differ), broken in places
+        float y = ${(FACE_RENDER.at.brow + 0.014).toFixed(4)} + (${FL.gaps.map((g, k) => k < FL.gaps.length - 1 ? `fi < ${k}.5 ? ${g.toFixed(4)} :` : g.toFixed(4)).join(' ')}) + ${FL.wave.toFixed(4)} * sin(X * 110.0 + fi * 2.0)
+          + ${FL.wobble[0].toFixed(4)} * (2.0 * fN(vec3(q.x * ${FL.wobble[1].toFixed(1)}, fi * 7.3, 1.0)) - 1.0);
+        float br = smoothstep(${(FL.breaks[0] - 0.12).toFixed(3)}, ${(FL.breaks[0] + 0.12).toFixed(3)}, fN(vec3(q.x * ${FL.breaks[1].toFixed(1)}, fi * 3.1 + 11.0, 2.0)));
+        float lw = w * (${(1 - FL.width).toFixed(2)} + ${(2 * FL.width).toFixed(2)} * fN(vec3(q.x * ${FL.breaks[1].toFixed(1)}, fi * 5.7, 3.0)));
+        float ln = fSex.y * (1.0 - fi * 0.25) * exp(-pow((q.y - y) / lw, 2.0)) * (1.0 - smoothstep(0.025, 0.045, X)) * (i == 3 ? 0.0 : 1.0) * (0.5 + 0.5 * br);
+        float le = fSex.y * (1.0 - fi * 0.2) * exp(-pow((q.y - y) / lw, 2.0)) * (1.0 - smoothstep(0.045, 0.058, X)) * br;
         kF += ${C.forehead.toFixed(2)} * ln; kL += le * (1.0 - smoothstep(0.012, 0.03, X)); kE += le * smoothstep(0.014, 0.032, X) * ${AC.forehead.toFixed(2)} * fAU[1]; }
       kE += kL * ${AC.forehead.toFixed(2)} * fAU[0];
       vec2 ec = vec2(fEye.x + 0.017, fEye.y);
@@ -1126,7 +1135,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-27${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-28${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }
