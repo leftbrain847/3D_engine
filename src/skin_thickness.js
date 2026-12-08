@@ -22,7 +22,10 @@ export const SKIN_THICK = {
   /**
    * The measured thickness × `scale` where the mesh isn't the tissue: the ears are modelled about twice a real ear's
    * thickness; behind the lids sits the eyeball and behind the lips the teeth and gums (not in the body mesh: light
-   * stops there). Boxes in rest space: [x (mirrored) min, max], [y min, max], [z min] (m); the first that holds a vertex wins.
+   * stops there). Boxes in rest space: [x (mirrored) min, max], [y min, max], [z min, z max (optional)] (m); the first
+   * that holds a vertex wins. The ears' box ends in front of the ear (the baked ears lie at z 0.03-0.065), so the jaw and
+   * the cheek by the ear aren't read as ear (a narrow jaw's cheek wall over the mouth glowed as a pink patch); that
+   * cheek wall has the teeth, the buccal fat and the mouth behind it, like the cheeks beside the lips.
    */
   regions: [
     { box: [[0, 0.055], [1.612, 1.692], [0.05]], scale: 50 },       // the lips and the cheeks beside them: teeth, gums and the mouth behind
@@ -30,13 +33,14 @@ export const SKIN_THICK = {
     { box: [[0.012, 0.064], [1.746, 1.772], [0.09]], scale: 3.5 },  // the upper lids: the eyeball behind, the hood's fold (two layers and fat)
     { box: [[0.012, 0.058], [1.718, 1.746], [0.09]], scale: 50 },   // the lower lids and the bags under them: the eyeball and the orbital rim stop the light (4 glowed them pink)
     { box: [[0, 0.024], [1.686, 1.708], [0.11]], scale: 2.0 },      // the nostrils: their insides are in shadow, the wings only glow faintly
-    { box: [[0.062, 0.12], [1.67, 1.82], [-0.06]], scale: 0.5 },    // the ears
+    { box: [[0.062, 0.12], [1.67, 1.82], [-0.06, 0.068]], scale: 0.5 }, // the ears
+    { box: [[0.055, 0.1], [1.612, 1.72], [0.05]], scale: 50 },      // the cheek wall and jaw in front of the ear: the mouth behind
   ],
 };
 
 /** The region scale at rest point (x mirrored inside). */
-function regionScale(S, x, y, z) {
-  const X = Math.abs(x); for (const { box: [[x0, x1], [y0, y1], [z0]], scale } of S.regions || []) if (X >= x0 && X <= x1 && y >= y0 && y <= y1 && z >= z0) return scale;
+export function regionScale(S, x, y, z) {
+  const X = Math.abs(x); for (const { box: [[x0, x1], [y0, y1], [z0, z1 = Infinity]], scale } of S.regions || []) if (X >= x0 && X <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1) return scale;
   return 1;
 }
 
