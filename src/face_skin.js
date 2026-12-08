@@ -310,7 +310,8 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     // arching out, its top and bottom broken by a noise. The hairs are ribbons over the skin (browGeometry); the skin keeps
     // their undercoat (fine follicle strands, darker) and the shade they cast. Far off (a pixel over ~1 mm) it is the whole brow.
     float bt = (X - ${BS.x0.toFixed(4)}) / (${BS.len.toFixed(4)} * fBrow.z);
-    float by = ${(FACE_RENDER.at.brow + FACE_RENDER.brow.shift).toFixed(4)} - ${BS.lowerAged.toFixed(4)} * fSag + ${BS.arch.toFixed(4)} * fBrow.y * sin(clamp(bt, 0.0, 1.0) * 2.6) - ${BS.droop.toFixed(4)} * bt * bt;
+    float by = ${(FACE_RENDER.at.brow + FACE_RENDER.brow.shift).toFixed(4)} - ${BS.lowerAged.toFixed(4)} * fSag + ${BS.arch.toFixed(4)} * fBrow.y * sin(clamp(bt, 0.0, 1.0) * 2.6)
+      + ${BS.rise.toFixed(4)} * sin(min(clamp(bt, 0.0, 1.0) / ${BS.apex.toFixed(3)}, 1.0) * 1.5708) - ${BS.droop.toFixed(4)} * pow(max(0.0, (bt - ${BS.apex.toFixed(3)}) / ${(1 - BS.apex).toFixed(3)}), 2.0); // as browLine (face_brows.js)
     float btc = clamp(bt, 0.0, 1.0), bh = ${FACE_RENDER.brow.height.toFixed(4)} * pow(max(fBrow.x, 0.05), ${BS.thickPow.toFixed(3)}) * (1.15 - 0.75 * btc);
     float bdy = abs(q.y - by) * (1.0 + ${(2 * BS.edge[0]).toFixed(3)} * (fN(vec3(X * ${BS.edge[1].toFixed(1)}, q.y * ${BS.edge[1].toFixed(1)}, sign(q.x) * 5.0)) - 0.5)) - 0.15 * bh * (1.0 - smoothstep(0.0, 0.3, btc));
     float bm = (1.0 - smoothstep(bh * ${BS.soft[0].toFixed(3)}, bh * ${BS.soft[1].toFixed(3)}, bdy)) * smoothstep(-0.1, 0.12, bt) * (1.0 - smoothstep(0.7, 1.0, bt)) * step(0.12, q.z);
@@ -422,6 +423,8 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
           float fu = fVLine(X, abs(q.y - my), 1.0 / ${LA.furrows[0].toExponential(3)}, ${LA.furrows[1].toExponential(3)}, 0.02, 11.0, fPix) * fLipK * (1.0 - fSeamK);
           float ph = q.y - border, pz = smoothstep(-0.0008, 0.0004, ph) * (1.0 - smoothstep(0.017, 0.022, X)) * step(0.13, q.z);
           float pl = fVLine(X + ${LA.perioral[3].toFixed(2)} * X / 0.02 * ph, ph, 1.0 / ${LA.perioral[0].toExponential(3)}, ${LA.perioral[1].toExponential(3)}, ${LA.perioral[2].toFixed(4)}, 13.0, fPix) * pz * fSex.x; // more marked on women
+          float pd = my - ${LP.lower.toFixed(4)} * (1.0 - ${LA.lower.toFixed(3)} * fSag) - q.y, pzl = smoothstep(-0.0008, 0.0004, pd) * (1.0 - smoothstep(0.014, 0.019, X)) * step(0.13, q.z);
+          pl += ${LA.perioralLower.toFixed(2)} * fVLine(X + ${LA.perioral[3].toFixed(2)} * X / 0.02 * pd, pd, 1.0 / ${LA.perioral[0].toExponential(3)}, ${LA.perioral[1].toExponential(3)}, ${(LA.perioral[2] * 0.7).toFixed(4)}, 17.0, fPix) * pzl * fSex.x; // and down from the lower lip's border
           fHairH -= fSag * (fu * ${LA.furrows[2].toExponential(3)} + pl * ${LA.perioral[4].toExponential(3)});
           c *= 1.0 - fSag * (fu * ${LA.furrows[3].toFixed(3)} + pl * ${LA.perioral[5].toFixed(3)});
           vec4 su = vec4(${LA.shadow.under.map((x) => x.toFixed(4)).join(', ')}), sc = vec4(${LA.shadow.corner.map((x) => x.toFixed(4)).join(', ')});
@@ -479,7 +482,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-32${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-33${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }

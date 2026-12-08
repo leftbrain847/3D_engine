@@ -36,7 +36,7 @@ export { femininity, hairThin, hairTone, melaninSigma, hairMassColor, melaninFro
 export { faceSkinMaterial } from './face_skin.js';
 export { eyeMaterial } from './face_eyes.js';
 export { hairEdgeY, beardReach, shellGeometry, hairFibreGlsl, hairFibreUniforms, hairSigmaGlsl, hairMaterial, cardsGeometry, onShapedHead, tubesGeometry, hairMeshes } from './face_hair.js';
-export { browBand, browGeometry, browMaterial } from './face_brows.js';
+export { browBand, browLine, browGeometry, browMaterial } from './face_brows.js';
 
 
 /** The rest positions every face layer reads (attribute `frest`), set once per mesh; idempotent. */

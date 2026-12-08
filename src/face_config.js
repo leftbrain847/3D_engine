@@ -231,8 +231,10 @@ export const FACE_RENDER = {
    * vermilion's border blurs (share of the lips' ellipse), `flatten`: how much of the detail texture's painted (full,
    * young) lips is dropped (× fSag, so the geometry's thinner lips read). `seam`: the line where closed lips meet darkens by [0] on a
    * young face, [1] on an old one, its sheen cut by [2]. `furrows`: vertical lines across the lips (spacing m,
-   * half width m, depth m, shade). `perioral`: vertical lines rising from the upper lip's border (spacing m, half width m,
-   * longest reach m, fan: how far they lean out from the middle, depth m, shade); each line its own place, length and strength. `shadow`: under the lower lip [y below
+   * half width m, depth m, shade). `perioral`: fine radial lines rising from the upper lip's border (spacing m, half width m,
+   * longest reach m, fan: how far they lean out from the middle, depth m, shade); each line its own place, length and strength;
+   * `perioralLower`: the same running down from the lower lip's border, × this share (fainter than above; a guess).
+   * Fine lines, not furrows: a half width of 0.3 mm. `shadow`: under the lower lip [y below
    * the mouth m, spread m, half width m, strength] and at the corners [x m, y m, radius m, strength]. `rough`: the lips'
    * roughness swing between moist and dry patches [mean, swing, noise per m].
    */
@@ -241,7 +243,7 @@ export const FACE_RENDER = {
     upper: 0.35, lower: 0.2, edge: 0.5, flatten: 1.2,
     seam: [0.35, 0.5, 0.85],
     furrows: [0.0011, 0.00016, 0.00006, 0.3],
-    perioral: [0.0036, 0.0005, 0.005, 0.5, 0.0001, 0.12],
+    perioral: [0.003, 0.0003, 0.005, 0.9, 0.0001, 0.12], perioralLower: 0.5,
     shadow: { under: [0.0125, 0.0045, 0.017, 0.05], corner: [0.0255, -0.0012, 0.0028, 0.22] },
     rough: [0.5, 0.18, 900],
   },
@@ -304,12 +306,16 @@ export const FACE_RENDER = {
   /** Brows: opacity on the fairest and the deepest skin (the contrast a brow makes), how much fair skin lightens it, half height at full thickness (m), strands [cells/m, length, radius (m), share of the dense-hair gap fill]. */
   brow: { opacity: [0.85, 0.92], lighten: 0.05, shift: -0.0035, height: 0.0048, strands: [1600, 0.007, 0.00004, 1],
     /**
-     * The band's shape (rest m): the head starts `x0` from the middle and the brow runs `len` × brow_length out; the arch
-     * rises `arch` × brow_arch and the tail droops `droop` at its end; half height = `height` × brow_thick^`thickPow`, the cover
+     * The band's shape (rest m): the head starts `x0` from the middle and the brow runs `len` × brow_length out; at rest it
+     * rises `rise` from the head to its apex (`apex`: share of the length, over the lateral limbus) and only past the apex
+     * does the tail droop (`droop` at its end), so the head never sits above the apex and the two ends sit near one level,
+     * as a relaxed brow does (Westmore 1974; Freund & Nolan 1996, Plast Reconstr Surg 97:1343: apex over the lateral
+     * limbus to canthus, medial and lateral ends about level). A droop from the head on reads as a worried brow. `rise`
+     * 1.5 mm is a guess by eye. The arch adds `arch` × brow_arch; half height = `height` × brow_thick^`thickPow`, the cover
      * fading from the line out to `soft` [from, to] × the half height (a gradient, not a cut). `edge`: how much a noise breaks the band's top and
      * bottom (× its half height) and the noise's cells per metre; `lowerAged`: the band sits lower with age (m at sag 1).
      */
-    shape: { x0: 0.011, len: 0.042, arch: 0.0045, droop: 0.004, edge: [0.5, 500], lowerAged: 0.003, thickPow: 0.8, soft: [0.0, 1.15] },
+    shape: { x0: 0.011, len: 0.042, arch: 0.0045, rise: 0.0015, apex: 0.6, droop: 0.004, edge: [0.5, 500], lowerAged: 0.003, thickPow: 0.8, soft: [0.0, 1.15] },
     /**
      * Drawn in the skin under the hair cards (the hairs' undercoat and the shade they cast): opacity × the band's, how
      * dark (× brow colour), and the contact shadow on the skin round the hairs (share of the skin's light taken).

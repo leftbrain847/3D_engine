@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { ANATOMY, agingField, applyAging, ageFace, fatAt, holdAt, areaKept } from '../src/skin_age.js';
 import { applySag, sagAmount } from '../src/skin_sag.js';
-import { bakeFace } from '../src/face_render.js';
+import { bakeFace, FACE_RENDER } from '../src/face_render.js';
 import { faceSpec } from '../src/faces.js';
 import { loadFigureAssets } from '../src/figures.js';
 import { footballKit } from '../kits/football/index.js';
@@ -74,6 +74,19 @@ test('volume: the deep fat deflates, the bag swells, and the slid tissue piles a
   // incompressible: what piles up comes from where it thinned (the pile's net volume is small next to its size)
   let net = 0, abs = 0; for (let w = 0; w < D.pile.length; w++) { net += D.pile[w]; abs += Math.abs(D.pile[w]); }
   assert.ok(Math.abs(net) < 0.5 * abs, `the pile mostly moves tissue (${(net / abs).toFixed(2)})`);
+});
+
+test('the mouth\'s corner ages smooth: the slid cheek does not pile into a lump beside it (at 61)', async () => {
+  // the modiolus keeps the pile off (`still`), the nose-to-mouth adhesion ends above and out from the corner and the
+  // marionette line starts at it; before, ~4.2 mm piled within 8 mm of the corner at 61 and read as a crumpled mouth
+  const g = await youngBody(), { move } = agingField(g, sagAmount(face(61))), R = g.attributes.frest, N = g.attributes.normal, L = FACE_RENDER.lips;
+  let most = 0;
+  for (let i = 0; i < R.count; i++) {
+    if (R.getZ(i) < 0.1 || Math.hypot(Math.abs(R.getX(i)) - L.corner, R.getY(i) - FACE_RENDER.at.mouth[1]) > 0.008) continue;
+    most = Math.max(most, move[3 * i] * N.getX(i) + move[3 * i + 1] * N.getY(i) + move[3 * i + 2] * N.getZ(i));
+  }
+  assert.ok(most < 0.003, `swelling by the corner ${(most * 1000).toFixed(1)} mm`);
+  const mod = ANATOMY.ligaments.find((l) => /modiolus/.test(l.note)); assert.ok(mod.still >= 0.5, 'the modiolus keeps its pile off');
 });
 
 test('no triangle turns over or collapses, at 67 and at full age', async () => {
