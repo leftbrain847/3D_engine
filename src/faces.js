@@ -158,7 +158,7 @@ export const FACES = {
         straight: { long: 0.55, bun: 0.18, side_part: 0.12, textured: 0.1, slick: 0.05 },
       },
       hairline: [-0.22, 0.25], hairLen: 1.25, brow: { thick: 0.75, arch: 0.45 }, brows: 'groomed',
-      aging: { from: 45, max: 25, per: { waist: 0.025, belly: 0.02, hips: -0.008, bust_firm: -0.035, upperarm_fat: 0.015 } },
+      aging: { from: 45, max: 25, per: { waist: 0.015, belly: 0.01, hips: -0.006, bust_firm: -0.035, upperarm_fat: 0.012 } },
     },
   },
   /** Uniqueness: faceDistance weights per part (each part is scaled to about 1 for a typical pair). */

@@ -386,7 +386,7 @@ const design = (() => {
   async function loadHead(h) {
     try {
       const r = await fetch(new URL(`${LAB.heads.dir}${h.id}.json`, import.meta.url)); if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = await r.json(); setState({ body: h.body, ...LAB.heads.view }); measureNorm = d.normId || measureNorm; setSpec(d.spec);
+      const d = await r.json(); setState({ body: h.body, ...LAB.heads.view, ...(h.outfit ? { outfit: h.outfit } : {}) }); measureNorm = d.normId || measureNorm; setSpec(d.spec);
     } catch (err) { note.textContent = `Couldn't load ${h.label} (${String(err.message || err).slice(0, 60)}).`; }
   }
   bMeasure.addEventListener('click', () => openSheet((s) => {
@@ -408,7 +408,7 @@ const design = (() => {
     const ageIn = el('input'); ageIn.type = 'number'; ageIn.value = String(S.age); ageIn.min = '0'; ageIn.max = String(LAB.ages.max);
     field(s, 'Seed', seedIn); field(s, 'Age (0: seed\'s)', ageIn);
     const bodies = segOf(LAB.bodies.map((b) => [b, b]), S.body, (b) => { S.body = b; bodies.sync(b); }); field(s, 'Body type', bodies);
-    const sexes = segOf(Object.keys(LAB.sexes).map((k) => [k, k === 'f' ? 'Woman' : 'Man']), S.sex, (k) => { S.sex = k; sexes.sync(k); fillSeeds(+g1.dataset.from || S.seed); }); field(s, 'Sex', sexes);
+    const sexes = segOf(Object.keys(LAB.sexes).map((k) => [k, k === 'f' ? 'Woman' : 'Man']), S.sex, (k) => { S.sex = k; if (k === 'f' && LAB.dressed[S.outfit]) S.outfit = LAB.dressed[S.outfit]; sexes.sync(k); fillSeeds(+g1.dataset.from || S.seed); }); field(s, 'Sex', sexes);
     const go = btn('New face from seed', 'btn pri'); go.addEventListener('click', () => { S.seed = Math.max(0, +seedIn.value | 0); S.age = Math.max(0, Math.min(LAB.ages.max, +ageIn.value | 0)); setSpec(seedSpec()); closeSheet(); syncUrl(); });
     const next = btn('Next 12 seeds', 'btn'); const g1 = el('div', 'cards');
     const fillSeeds = (from) => { g1.replaceChildren(); for (let i = 0; i < 12; i++) { const sd = from + i, f = faceSpec(sd, { build: S.body, sex: LAB.sexes[S.sex] }); g1.append(card(`Seed ${sd}`, `${f.age} · ${Object.keys(f.ancestry).join(' / ').replace(/_/g, ' ')}`, () => { S.seed = sd; setSpec(seedSpec()); syncUrl(); })); } };
@@ -546,7 +546,7 @@ const look = (() => {
   const exprSeg = segOf(LAB.expressions.map((c) => [c, c]), S.expr, (v) => setState({ expr: v })); field(P, 'Expression', exprSeg);
   const techs = {}; for (const [k, t] of Object.entries(LAB.techniques)) { techs[k] = segOf(t.choices.map((c) => [c, c]), S[k], (v) => setState({ [k]: v })); field(P, t.label, techs[k]); }
   const bodies = segOf(LAB.bodies.map((b) => [b, b]), S.body, (b) => { setState({ body: b }); design.setSpec(seedSpec()); }); field(P, 'Body type', bodies);
-  const sexes = segOf(Object.keys(LAB.sexes).map((k) => [k, k === 'f' ? 'Woman' : 'Man']), S.sex, (k) => { setState({ sex: k }); design.setSpec(seedSpec()); }); field(P, 'Sex (seeded faces)', sexes);
+  const sexes = segOf(Object.keys(LAB.sexes).map((k) => [k, k === 'f' ? 'Woman' : 'Man']), S.sex, (k) => { setState({ sex: k, ...(k === 'f' && LAB.dressed[S.outfit] ? { outfit: LAB.dressed[S.outfit] } : {}) }); design.setSpec(seedSpec()); }); field(P, 'Sex (seeded faces)', sexes);
   const outfits = segOf(LAB.outfits.map((o) => [o, o]), S.outfit, (o) => setState({ outfit: o })); field(P, 'Outfit', outfits);
   P.append(el('div', 'sec', 'Compare'));
   const refIn = el('input'); refIn.type = 'file'; refIn.accept = 'image/*'; field(P, 'Reference photo', refIn);

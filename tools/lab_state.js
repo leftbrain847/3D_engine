@@ -56,6 +56,8 @@ export const LAB = {
   bodies: ['skill', 'back', 'qb', 'big', 'lineman', 'kicker', 'official'],
   /** Seeded faces as a man or a woman (src/faces.js faceSpec's sex; FACES.sexes). */
   sexes: { m: 'male', f: 'female' },
+  /** Choosing a woman swaps these outfits for everyday clothes (the lab is public: a woman is never shown undressed or in pads by default). */
+  dressed: { none: 'casual', jersey: 'casual', helmet: 'casual' },
   /** Heads fitted to published face norms by tools/head_fit.mjs (designs/heads/<id>.json), offered under Looks. */
   // loading a head always lands on the face framing (from a drag or another framing alike)
   heads: { dir: '../designs/heads/', view: { cam: 'face', mm: 0, orbit: 20, tilt: 0, zoom: 1 }, list: [
