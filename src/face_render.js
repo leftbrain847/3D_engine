@@ -1452,13 +1452,15 @@ export function shellGeometry(geo, reach, layers, o = {}) {
 }
 
 /**
- * The hair fibre's light (FACE_RENDER.hairShade), as GLSL: replaces the standard material's direct light with
- * Marschner's three paths along the strand tangent fHT (view space; Karis 2016's real-time form: R the white
- * highlight, TT light through the fibre, TRT the coloured second highlight), absorption fHSig per fibre radius (from
- * melanin), and dual scattering (Zinke et al. 2008) for light that has passed many fibres: fibres crossed toward the
- * light from the depth into the hair (fHDepth m) and the fibres per metre (fHDens). lite: no TRT, no global scattering.
+ * The hair fibre's light (FACE_RENDER.hairShade), as GLSL shared by every hair surface (shells, cards and flyaways
+ * here, the GPU strands in hair_strands.js): it replaces the standard material's direct light with Marschner's three
+ * paths along the strand tangent fHT (view space; Karis 2016's real-time form: R the white highlight, TT light through
+ * the fibre, TRT the coloured second highlight), absorption fHSig per fibre radius (from melanin: hairSigmaGlsl), and
+ * dual scattering (Zinke et al. 2008) for light that has passed many fibres: fibres crossed toward the light from the
+ * depth into the hair (fHDepth m) and the fibres per metre (fHDens). The caller sets those four globals before the
+ * light loop and supplies the uniform fRough (hairFibreUniforms). lite: no TRT, no global scattering (phones).
  */
-function hairBsdfGlsl(lite) {
+export function hairFibreGlsl(lite = false) {
   const HS = FACE_RENDER.hairShade, MS = HS.ms, f0 = ((1 - HS.eta) / (1 + HS.eta)) ** 2, a = HS.shift, F = (x) => x.toFixed(5);
   return `
 vec3 fHT = vec3(0.0, 1.0, 0.0); float fHTilt = 0.0; vec3 fHSig = vec3(0.0); float fHDepth = 0.0; float fHDens = 0.0; uniform vec3 fRough;
@@ -1500,6 +1502,15 @@ ${lite ? '' : `  // light scattered forward through the fibres on the way: it ke
 #define RE_Direct RE_Direct_Hair
 `;
 }
+/** The fibre light's uniforms (hairFibreGlsl): longitudinal widths of R, TT, TRT (radians) for a roughness kind or value. */
+export function hairFibreUniforms(rough = 'hair', HS = FACE_RENDER.hairShade) {
+  const r = typeof rough === 'number' ? rough : HS.rough[rough] ?? HS.rough.hair;
+  return { fRough: { value: new THREE.Vector3(r * r, (r * r) / 2, 2 * r * r) } };
+}
+/** GLSL: the fibre absorption (per radius) behind a dense mass of colour c (linear), pbrt's inverse; sets fHSig. */
+export function hairSigmaGlsl(c, HS = FACE_RENDER.hairShade) {
+  return `{ vec3 lc = log(clamp(${c}, 1e-4, 1.0)) / ${massK(HS.bn).toFixed(4)}; fHSig = lc * lc; }`;
+}
 
 /**
  * Hair material for shells, strand cards and tubes: a strand or curl noise cut per layer, lit as fibres
@@ -1528,11 +1539,10 @@ export function hairMaterial(color, o = {}) {
     fThinH: { value: new THREE.Vector4(thin, (o.opacity ?? 1) * (TH.alpha[0] + (TH.alpha[1] - TH.alpha[0]) * thin), o.cardStrands || 5, (o.strandWidth ?? 1) * (1 - TH.narrow * thin)) },
     // fibre light (FACE_RENDER.hairShade): the white strands' mass colour; longitudinal widths R, TT, TRT (radians);
     // fibres per metre (0: free strands)
-    fWhite: { value: new THREE.Vector3(...white) }, fRough: { value: new THREE.Vector3(r * r, (r * r) / 2, 2 * r * r) },
+    fWhite: { value: new THREE.Vector3(...white) }, ...hairFibreUniforms(r),
     fHits: { value: o.free ? 0 : HS.hits * (1 - HS.thinHits * thin) },
     fMel: { value: new THREE.Vector2(mel.ce, mel.cp) },
   };
-  const K = 5.969 - 0.215 * HS.bn + 2.532 * HS.bn ** 2 - 10.73 * HS.bn ** 3 + 5.574 * HS.bn ** 4 + 0.245 * HS.bn ** 5;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -1560,7 +1570,7 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
 // a strand white or pigmented (grey hair: a share of white strands); under a pixel, the share itself
 float fWhiteOf(float id, float pix) { return mix(step(id, fGrey), fGrey, smoothstep(0.4, 1.2, pix)); }`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
-${hairBsdfGlsl(lite)}`)
+${hairFibreGlsl(lite)}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
   {
     vec3 q = vRest + fSeed; float n = 0.5;
@@ -1624,7 +1634,7 @@ ${hairBsdfGlsl(lite)}`)
     float along = fMode < 0.5 ? vL : fMode < 1.5 ? 0.0 : fMode < 2.5 ? vFuv.y : vH;
     diffuseColor.rgb = mix(diffuseColor.rgb, fTip.rgb, fTip.w * smoothstep(${FACE_RENDER.tips[0].toFixed(2)}, ${FACE_RENDER.tips[1].toFixed(2)}, along));
     // the colour of a dense mass back to a fibre's absorption (pbrt's inverse): what the fibre light absorbs with
-    vec3 lc = log(clamp(diffuseColor.rgb, 1e-4, 1.0)) / ${K.toFixed(4)}; fHSig = lc * lc;
+    ${hairSigmaGlsl('diffuseColor.rgb')}
     // light from all round reaches only so far into the hair (by the fibres above)
     fHairAO = mix(${HL.ao[0].toFixed(3)}, ${FACE_RENDER.hairShade.aoTop.toFixed(3)}, exp(-${FACE_RENDER.hairShade.ao.toFixed(3)} * fHDens * fHDepth));
     fHT = vT;

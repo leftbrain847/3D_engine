@@ -19,11 +19,13 @@
 // 3. LOD: the strands are shuffled at build time, so any prefix is an even thinning; a head's size on screen picks
 //    the prefix (HAIR_STRANDS.lod) and widens each strand by total/count, so the summed coverage holds. Under
 //    `farPx` the strands stop and the full shell and cards come back.
-// 4. Shading: Kajiya-Kay along the strand tangent as a placeholder, in one swappable GLSL block
-//    (HAIR_STRAND_SHADING: a RE_Direct for every light, shadowed) so a physically based hair BRDF can drop in.
+// 4. Shading: the fibre light the shells and cards use too (face_render.js hairFibreGlsl: Karis's R, TT and TRT lobes
+//    on melanin absorption, dual scattering, self-shadow by the fibres toward the light), in one swappable block
+//    (HAIR_STRAND_SHADING; phones: its lite form). Colour: the hair colour turned into melanin (pbrt-v3's mapping);
+//    grey is a share of white strands (some greying ones keep a little pigment), not a blend.
 import * as THREE from 'three';
 import { FACES } from './faces.js';
-import { FACE_RENDER, hairEdgeY, hairThin } from './face_render.js';
+import { FACE_RENDER, hairEdgeY, hairThin, hairFibreGlsl, hairFibreUniforms, hairSigmaGlsl, melaninFromColor, melaninSigma, hairMassColor } from './face_render.js';
 
 export const HAIR_STRANDS = {
   /** Strands where a figure is built close up (makeFigure faceDetail); off: shells and cards only. */
@@ -63,8 +65,13 @@ export const HAIR_STRANDS = {
   child: { clump: [0.55, 1.6], curlyClump: 0.75, length: 0.3, width: 0.35, height: 0.6 },
   /** Fibre: diameter (m; real hair 0.05-0.1 mm), the tip's share of it, thinning hair finer by, never under `minPx` px (alpha cut to match), the tip's fade. */
   fibre: { width: 0.00008, tip: 0.35, thinFiner: 0.25, minPx: 1.0, tipFade: [0.8, 0.6] },
-  /** Colour: a grey strand's tone, from grey to white (sRGB; a share hair_grey of them, the rest pigmented), each strand's lightness × e^±vary, roots darker (self-shade) and the ambient kept at the root. */
-  color: { grey: '#9d978f', white: '#ebe7df', vary: 0.25, root: 0.7, ao: [0.35, 1.0], albedo: 1.0 },
+  /**
+   * Colour: a share hair_grey of the strands lose their pigment: from greying (`greyPigment` of the melanin left) to
+   * white (FACE_RENDER.hairShade.white's trace), the rest pigmented (melanin from the hair colour); each strand's
+   * pigment × e^±vary; the ambient kept at the root and the tip; the fibre light's depth into the hair at the root (m:
+   * the strands above shade it, fading out along the strand by `depthAlong`).
+   */
+  color: { greyPigment: 0.15, vary: 0.25, ao: [0.35, 1.0], albedo: 1.0, depth: 0.004, depthAlong: 0.7 },
   /** Shadow pass: the light's shadow map size (px), what a strand is widened to there. */
   shadow: { size: 2048, minPx: 1.0 },
 };
@@ -343,12 +350,15 @@ export const strandVertices = (groom, n = groom.strands.count) => n * (groom.seg
 
 // ---- shading (swappable) ------------------------------------------------------------------------------------------------
 /**
- * The strands' light: GLSL that defines RE_Direct_Hair (three's RE_Direct signature: every light, its shadow applied)
- * and may read vT (view-space strand tangent, unnormalised), vAlong (0 root .. 1 tip) and the uniforms below.
- * Placeholder: Kajiya-Kay, a wrapped diffuse over the sin(T, L) term, two shifted lobes (a white one, a tinted one).
- * A physically based hair BRDF (Karis lobes, melanin, multiple scattering) replaces `glsl` and `uniforms`, same names.
+ * The strands' light: GLSL that defines RE_Direct_Hair (three's RE_Direct signature: every light, its shadow applied),
+ * and its uniforms. The fibre light shared with the shells and cards (face_render.js hairFibreGlsl); the strand
+ * material sets its globals (fHT, fHSig, fHDepth, fHDens) from vT, the strand's colour and vAlong (`fibre`). Read
+ * lazily (the two modules import each other). HAIR_STRAND_SHADING_LITE: phones (no TRT, no global scattering).
+ * HAIR_STRAND_KK: the earlier Kajiya-Kay placeholder, kept for comparison (o.shading).
  */
-export const HAIR_STRAND_SHADING = {
+export const HAIR_STRAND_SHADING = { key: 'fibre-1', fibre: true, uniforms: () => hairFibreUniforms('hair'), get glsl() { return hairFibreGlsl(false); } };
+export const HAIR_STRAND_SHADING_LITE = { key: 'fibre-1-lite', fibre: true, uniforms: () => hairFibreUniforms('hair'), get glsl() { return hairFibreGlsl(true); } };
+export const HAIR_STRAND_KK = {
   key: 'kk-1',
   uniforms: () => ({ uKK: { value: new THREE.Vector4(0.07, 140, 0.1, 36) }, uKKShift: { value: new THREE.Vector3(0.12, -0.08, 0.35) } }),
   glsl: `
@@ -408,11 +418,12 @@ void strandEval() {
   P += fz * uFibre.w * t * t;
   sT = normalize( Td ); sP = P; sN = normalize( Nr - sT * dot( Nr, sT ) );
   sHW = 0.5 * uFibre.x * aB.z * uWiden * mix( 1.0, uFibre.y, t );
-  // colour: pigmented, grey or white strands (share uColK.x), each a little lighter or darker; roots in the shade
+  // colour (a dense mass's, from melanin): pigmented, greying or white strands (the grey share uColK.x), each with a
+  // little more or less pigment; the roots' shade comes from the fibre light's depth, not the colour
   float pick = sHash( aR.y * 17.0 + 3.0 ), wg = sHash( aR.y * 29.0 + 5.0 );
   vec3 col = pick < uColK.x ? mix( uGreyC, uWhiteC, wg ) : uPig;
   col *= exp( uColK.y * ( sHash( aR.y * 41.0 + 7.0 ) * 2.0 - 1.0 ) );
-  vCol = col * mix( uColK.z, 1.0, smoothstep( 0.0, 0.45, t ) ); vAlong = t;
+  vCol = min( col, vec3( 1.0 ) ); vAlong = t;
 }
 void strandExpand( inout vec4 mvPosition ) {
   vec3 tV = normalize( mat3( modelViewMatrix ) * sT ), toV = projectionMatrix[ 3 ][ 3 ] > 0.5 ? vec3( 0.0, 0.0, -1.0 ) : normalize( mvPosition.xyz );
@@ -428,19 +439,24 @@ void strandExpand( inout vec4 mvPosition ) {
 
 /** The strand material: MeshStandardMaterial with the strand vertex code, alpha to coverage, HAIR_STRAND_SHADING. */
 export function strandMaterial(groom, face, o = {}) {
-  const H = HAIR_STRANDS, S = groom.style, shading = o.shading || HAIR_STRAND_SHADING, C = H.curl, v = face.values || {};
+  const H = HAIR_STRANDS, S = groom.style, C = H.curl, v = face.values || {}, HSh = FACE_RENDER.hairShade;
+  const shading = o.shading || (HSh.lite.includes(o.device || 'desktop') ? HAIR_STRAND_SHADING_LITE : HAIR_STRAND_SHADING);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.35 });
   m.alphaToCoverage = true;
   const tex = new THREE.DataTexture(groom.tex, groom.P + 1, groom.guides, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
   const pigHex = S.grey > 0.5 && face.colors?.brow_color ? face.colors.brow_color : face.colors?.hair_color || '#2a1e16';
   const curly = S.kind === 'curly';
+  // melanin from the colour (FACE_RENDER.hairShade, pbrt's mapping); each strand kind's dense-mass colour from it
+  const pig = melaninFromColor(new THREE.Color(pigHex), HSh.bn), mass = (ce, cp) => new THREE.Color().setRGB(...hairMassColor(melaninSigma(ce, cp), HSh.bn), THREE.LinearSRGBColorSpace);
   const U = {
     tGuide: { value: tex }, uP: { value: groom.P }, uViewH: { value: 1080 }, uWiden: { value: 1 }, uMinPx: { value: H.fibre.minPx },
     uCurl: { value: new THREE.Vector4(lerpKeys(C.keys, C.radius, S.curl), lerpKeys(C.keys, C.period, S.curl), S.wave * H.wave.amp[groom.maxLen > H.wave.longFrom ? 1 : 0], H.wave.period[groom.maxLen > H.wave.longFrom ? 1 : 0]) },
     uClump: { value: new THREE.Vector4(curly ? H.child.curlyClump : H.child.clump[0], H.child.clump[1], layerAt(0, 1.84, 0.02, S) * H.child.height, curly ? 0.15 : 1) },
     uFibre: { value: new THREE.Vector4(H.fibre.width * (1 - H.fibre.thinFiner * S.thin), H.fibre.tip, 0, lerpKeys(C.keys, C.frizz, S.curl) * (1 + S.thin)) },
-    uPig: { value: new THREE.Color(pigHex).multiplyScalar(H.color.albedo) }, uGreyC: { value: new THREE.Color(H.color.grey) }, uWhiteC: { value: new THREE.Color(H.color.white) },
-    uColK: { value: new THREE.Vector4(S.grey, H.color.vary, H.color.root, 0) }, uAO: { value: new THREE.Vector2(...H.color.ao) }, uTipFade: { value: new THREE.Vector2(...H.fibre.tipFade) },
+    uPig: { value: mass(pig.ce, pig.cp).multiplyScalar(H.color.albedo) }, uGreyC: { value: mass(pig.ce * H.color.greyPigment, pig.cp * H.color.greyPigment) }, uWhiteC: { value: mass(...HSh.white) },
+    uColK: { value: new THREE.Vector4(S.grey, H.color.vary, 0, 0) },
+    // the fibre light's depth into the hair at the root (m), how far along it fades, fibres per metre (thin hair: fewer)
+    uDepth: { value: new THREE.Vector3(H.color.depth, H.color.depthAlong, HSh.hits * (1 - HSh.thinHits * S.thin)) }, uAO: { value: new THREE.Vector2(...H.color.ao) }, uTipFade: { value: new THREE.Vector2(...H.fibre.tipFade) },
     ...shading.uniforms(),
   };
   m.onBeforeCompile = (sh) => {
@@ -450,10 +466,12 @@ export function strandMaterial(groom, face, o = {}) {
       .replace('#include <begin_vertex>', 'vec3 transformed = sP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nstrandExpand( mvPosition ); gl_Position = projectionMatrix * mvPosition;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; uniform vec2 uAO; uniform vec2 uTipFade;`)
+varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; uniform vec2 uAO; uniform vec2 uTipFade; uniform vec3 uDepth;`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${shading.glsl}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-  diffuseColor.rgb *= vCol;
+  diffuseColor.rgb *= vCol;${shading.fibre ? `
+  fHT = normalize( vT ); fHDepth = uDepth.x * ( 1.0 - smoothstep( 0.0, uDepth.y, vAlong ) ); fHDens = uDepth.z;
+  ${hairSigmaGlsl('vCol')}` : ''}
   diffuseColor.a = clamp( vCov, 0.0, 1.0 ) * ( 1.0 - uTipFade.y * smoothstep( uTipFade.x, 1.0, vAlong ) );`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n  normal *= faceDirection; // a camera-facing ribbon: keep the strand\'s own normal\n#endif')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
