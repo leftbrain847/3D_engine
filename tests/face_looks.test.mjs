@@ -48,6 +48,22 @@ test('blush, eye make-up and nail polish reach the skin layer with their colours
   for (const s of ['fBlush.w', 'fMakeup.w', 'fNailK', 'attribute vec2 fnail', 'skPore *= 1.0 - fNailK']) assert.ok((sh.vertexShader + sh.fragmentShader).includes(s), s);
 });
 
+test('aged skin: crepe lines, coarser pores, uneven colour and soft light ride on the sag, so a young face keeps its look', () => {
+  assert.equal(skinU({ age: 25 }).fSag.value, 0, 'a young face: no aged skin');
+  assert.ok(skinU({ age: 70 }).fSag.value > 0.5, 'an old face: most of it');
+  assert.equal(skinU({ age: 25, values: { skin_sag: 0.8 } }).fSag.value, 0.8, 'the skin_sag control sets it');
+  const AG = FACE_RENDER.aged;
+  assert.ok(AG.lines.fine < AG.lines.coarse && AG.lines.coarse < 0.003, 'fine lines at sub-mm to mm spacing');
+  assert.ok(AG.soft[0] >= AG.soft[1] && AG.soft[1] >= AG.soft[2], 'red light blurs the relief most');
+  const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 70, choices: {}, values: {}, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  m.onBeforeCompile(sh, null); const f = sh.fragmentShader;
+  // every aged layer is gated or scaled by fSag (0 on a young face: the shader's old result)
+  assert.equal((f.match(/if \(fSag > 0\.0\)/g) || []).length, 2, 'colour and lines are gated');
+  for (const s of ['* fSag; }', '* fSag * head; // aged: the even orange-peel', 'fSoftN = nonPerturbedNormal', 'fCrepeFar *', 'fCav * ']) assert.ok(f.includes(s), s);
+  if (THREE.ShaderChunk.lights_physical_pars_fragment.includes('vec3 irradiance = dotNL * directLight.color;')) assert.ok(f.includes('fSoftK()') && f.includes('fCurvW()'), 'the diffuse light uses the per-channel soft normals');
+});
+
 test('eyes: iris size and a tint on the whites make their own texture; the defaults keep the old one', () => {
   const assets = { materials: new Map() };
   const a = eyeMaterial(assets, '#4a3324'), b = eyeMaterial(assets, '#4a3324', { irisSize: 1 }), c = eyeMaterial(assets, '#4a3324', { sclera: '#ffffff' });
