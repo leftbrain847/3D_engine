@@ -80,7 +80,7 @@ export const FACE_RENDER = {
    * soft shade in its groove (× `shade`, × the sag, + `smile` × a smile), centred `at` × its `over` under the rim and
    * `width` × its `groove` wide.
    */
-  fineFolds: { crease: 0.2, shade: 0.5, at: 0.5, width: 1.2, smile: 0.5 },
+  fineFolds: { crease: 0.2, shade: 0.7, at: 0.5, width: 1.3, smile: 0.5 },
   zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.22, 0.14] },
   /**
    * Aged skin, all × the skin's looseness (fSag, skin_sag.js: 0 on a young face, so it keeps its look). `lines`: crepey

@@ -87,7 +87,7 @@ test('a fold stands out of the surface: the rim rolls out over the line, the gro
     let nx = -dy / L, ny = dx / L; if (nx < 0) { nx = -nx; ny = -ny; }
     return foldAt(F, m[0] + nx * s, m[1] + ny * s, 1, [0, 0, 0, 0]);
   };
-  assert.ok(o(-F.over * 0.5)[3] < -F.sink * 0.8, 'the groove sinks');
+  assert.ok(o(-F.over * 0.5)[3] < -F.sink * 0.5 && o(-F.over * 0.5)[3] < o(0)[3], 'the groove sinks, deepest under the rim');
   assert.ok(o(F.roll)[3] > F.lift * 0.8, 'the roll stands out');
   assert.ok(o(F.edge * 2)[0] < -F.over * 0.5, 'the rim slides over the line (toward the middle)');
   assert.deepEqual(o(F.fall * 1.5), [0, 0, 0, 0], 'nothing past the fold');

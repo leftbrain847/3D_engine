@@ -53,16 +53,18 @@ export const SAG = {
   ],
   /**
    * Folds: loose skin rolling over a line (front plane, x mirrored) a → b. The hanging side (+: away from the face's
-   * middle, or up with `up`) slides `over` (m) across the line within `edge` (m) of it, so its rim overhangs the low
-   * side; the rim rounds forward to `lift` (m) by `roll` (m) in and the roll's volume runs out by `fall` (m); the low
-   * side sinks `sink` (m) in a groove `groove` (m) wide under the rim; `drop` (m) moves the hanging side down. Ends
-   * fade over `taper` (share of the line). Needs a fine mesh to show (face_subdiv.js); on a coarse one it's a soft slope.
+   * middle, or up with `up`) slides `over` (m) along the surface across the line within `edge` (m) of it, and rolls
+   * out from the surface (its normal) to `lift` (m) by `roll` (m) in, the roll's volume running out by `fall` (m); the
+   * low side sinks `sink` (m) in a groove `groove` (m) wide under the rim; `drop` (m) moves the hanging side down. Ends
+   * fade over `taper` (share of the line). Keep over under ~1.3 × edge: past that the skin folds back on itself (a true
+   * overhang), and at ~1 mm triangles that shows as a dark, jagged crack, not a rolled rim. Needs a fine mesh to show
+   * (face_subdiv.js); on a coarse one it's a soft slope.
    */
   folds: [
-    { a: [0.0170, 1.705], b: [0.0365, 1.657], edge: 0.0007, over: 0.0026, lift: 0.0042, roll: 0.0060, fall: 0.022, sink: 0.0014, groove: 0.0030, drop: 0.0015, taper: [0.15, 0.2] },  // the cheek over the nose-to-mouth line
-    { a: [0.027, 1.666], b: [0.034, 1.618], edge: 0.0008, over: 0.0022, lift: 0.0036, roll: 0.0060, fall: 0.020, sink: 0.0012, groove: 0.0030, drop: 0.0025, taper: [0.2, 0.25] }, // the jowl over the line down from the mouth's corner
-    { a: [0.019, 1.7545], b: [0.053, 1.7500], up: true, edge: 0.0005, over: 0.0026, lift: 0.0018, roll: 0.0030, fall: 0.010, sink: 0.0006, groove: 0.0015, drop: 0.0014, taper: [0.4, 0.12] }, // the hood over the lid's crease
-    { a: [0.020, 1.7315], b: [0.046, 1.7300], up: true, edge: 0.0006, over: 0.0008, lift: 0.0012, roll: 0.0030, fall: 0.008, sink: 0.0004, groove: 0.0020, drop: 0.0, taper: [0.25, 0.25] },   // the bag's lower edge over the lid-cheek groove
+    { a: [0.0170, 1.705], b: [0.0365, 1.657], edge: 0.0015, over: 0.0019, lift: 0.0056, roll: 0.0080, fall: 0.028, sink: 0.0018, groove: 0.0032, drop: 0.0020, taper: [0.15, 0.2] },  // the cheek over the nose-to-mouth line
+    { a: [0.027, 1.666], b: [0.034, 1.618], edge: 0.0016, over: 0.0020, lift: 0.0038, roll: 0.0070, fall: 0.022, sink: 0.0014, groove: 0.0032, drop: 0.0040, taper: [0.2, 0.25] }, // the jowl over the line down from the mouth's corner
+    { a: [0.019, 1.7545], b: [0.053, 1.7500], up: true, edge: 0.0012, over: 0.0015, lift: 0.0018, roll: 0.0030, fall: 0.010, sink: 0.0006, groove: 0.0015, drop: 0.0014, taper: [0.4, 0.12] }, // the hood over the lid's crease
+    { a: [0.020, 1.7315], b: [0.046, 1.7300], up: true, edge: 0.0010, over: 0.0008, lift: 0.0012, roll: 0.0030, fall: 0.008, sink: 0.0004, groove: 0.0020, drop: 0.0, taper: [0.25, 0.25] },   // the bag's lower edge over the lid-cheek groove
   ],
 };
 
