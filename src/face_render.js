@@ -91,8 +91,8 @@ export function prepareNails(mesh, N = FACE_RENDER.nails) {
       let u = -1, du = -1; for (const x of left) { const dx = fromHand.get(x); if (dx > du) { du = dx; u = x; } }
       if (tips.length && du < 0.35 * tips[0].d) break;
       const tip = { i: u, d: du, thumb: tw[u] > 0.5, p: [P.getX(u), P.getY(u), P.getZ(u)] }; tips.push(tip);
-      const gd = geodesic([u], 0.03);
-      for (const [x, dx] of gd) { left.delete(x); const cur = near.get(x); if (!cur || dx < cur.g) near.set(x, { g: dx, tip }); }
+      const gd = geodesic([u], Math.max(0.03, N.apart)); // a curled finger's pad can lie 3 cm from its tip: clear the whole end of the finger
+      for (const [x, dx] of gd) { left.delete(x); if (dx > 0.03) continue; const cur = near.get(x); if (!cur || dx < cur.g) near.set(x, { g: dx, tip }); }
     }
     // the back of each hand: the palm's plane (its least-spread axis), away from the ball of the thumb
     const handRe = new RegExp(N.hand), thumbRe = new RegExp(N.thumb), backOf = {};
