@@ -50,8 +50,13 @@ export const FACES = {
   hairColors: {
     black: '#1b1512', dark_brown: '#2b1e16', brown: '#4a3222', light_brown: '#76553a', blond: '#b08f5e', red: '#8a3e1f',
   },
-  /** Grey: the share of grey hairs rises from `start` years by `perYear`, with a personal spread. */
-  grey: { start: 30, perYear: 0.025, spread: 0.12, color: '#b9b4ad' },
+  /**
+   * Grey: the share of grey hairs rises from the profile's onset age (`start` by profile, else `start`) by `perYear`,
+   * with a personal spread. Onset: mid-30s for white, late 30s for Asian, mid-40s for African origin, and only about
+   * 6-23% of 50-year-olds half grey (Panhard, Lozano & Loussouarn, Br J Dermatol 2012, as summarised in secondary
+   * sources; the per-profile years between those are guesses). perYear 0.02: a white 50-year-old about a third grey.
+   */
+  grey: { start: 34, perYear: 0.02, spread: 0.12, color: '#b9b4ad', starts: { european: 34, mediterranean: 35, latino: 37, east_asian: 38, south_asian: 37, pacific: 40, west_african: 44, east_african: 44 } },
   irises: {
     dark_brown: '#2c1a0e', brown: '#4d2f17', hazel: '#6b5a2c', green: '#4f6a3b', blue: '#4f6f8f', grey: '#6f7a80',
   },
@@ -221,7 +226,7 @@ function drawAncestry(r, F) {
   const t = 0.3 + 0.4 * r(); return { [a]: 1 - t, [b]: t };
 }
 /** Weighted mean of a profile field over an ancestry ({ profile: share }). */
-const mean = (anc, F, get) => Object.entries(anc).reduce((s, [p, w]) => s + w * get(F.profiles[p]), 0);
+const mean = (anc, F, get) => Object.entries(anc).reduce((s, [p, w]) => s + w * get(F.profiles[p], p), 0);
 /** Odds merged over an ancestry. */
 const odds = (anc, F, key) => {
   const o = {}; for (const [p, w] of Object.entries(anc)) for (const [k, v] of Object.entries(F.profiles[p][key] || {})) o[k] = (o[k] || 0) + w * v;
@@ -267,7 +272,7 @@ export function faceSpec(seed, o = {}) {
   const texture = pick(r, odds(anc, F, 'hair'));
   const hairName = pick(r, odds(anc, F, 'hairColor'));
   const hair = jitter(F.hairColors[hairName], r, 0.18);
-  const grey = clamp((age - F.grey.start) * F.grey.perYear + (r() - 0.5) * F.grey.spread, 0, 1);
+  const grey = clamp((age - mean(anc, F, (p, k) => F.grey.starts?.[k] ?? F.grey.start)) * F.grey.perYear + (r() - 0.5) * F.grey.spread, 0, 1);
   const recede = clamp((age - 24) * 0.03 * r() + (r() < 0.12 ? 0.25 * r() : 0), 0, 0.8);
   const hodds = { ...F.hairOdds[texture] };
   if (recede > 0.3) { hodds.shaved = (hodds.shaved || 0) + recede; hodds.buzz = (hodds.buzz || 0) + recede * 0.5; }

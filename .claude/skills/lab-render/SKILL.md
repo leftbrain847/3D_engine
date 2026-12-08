@@ -28,4 +28,4 @@ node .claude/skills/lab-render/render.mjs --out shot.png \
 - Look at the PNG yourself (Read the file) before describing it. Send J the image with SendUserFile when it matters.
 
 ## Publishing the lab artifact
-`node .claude/skills/lab-render/changed.mjs <scratchpad>/lab_manifest.json` lists the lab files that changed since the last publish: everything tools/closeup_lab.js imports, plus designs/heads. Publish exactly those with publish_files, then rerun with `--save`. On a first run with no manifest, every file is listed. Seed the manifest from the artifact's list_files sha256 values instead of republishing everything.
+`node .claude/skills/lab-render/changed.mjs <scratchpad>/lab_manifest.json` lists the lab files that changed since the last publish: everything tools/closeup_lab.js imports, plus designs/heads and designs/looks. Publish exactly those with publish_files, then rerun with `--save`. On a first run with no manifest, every file is listed. Seed the manifest from the artifact's list_files sha256 values instead of republishing everything.
