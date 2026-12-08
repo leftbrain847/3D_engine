@@ -14,6 +14,7 @@ export const CASUAL = {
   shirt: {
     hemBelowHip: -0.07,        // the hem, from the hip joint (untucked, over the jeans' waist)
     neck: { side: 0.068, front: 0.082, back: 0.062, below: 0.1 }, // the crew neck's opening (radius by direction, m)
+    neckTop: { front: -0.004, side: 0.022, back: 0.03 }, // the neckline's height over the Neck joint by direction (m): low in front, under the chin
     ease: { chest: 0.016, hem: 0.03, shoulder: 0.004 },              // the hull's room over the body (m): chest, at the hem, on the shoulders
     around: 72,                // the hull's section: radii at this many angles round the torso
     sleeve: 0.48,              // sleeve hem, as a fraction from the shoulder joint to the elbow
@@ -30,7 +31,7 @@ export const CASUAL = {
     radialBlend: 0.05,         // the way out turns radial over this height above the curtain's top (m)
     crotchClear: 0.015,        // the hem is cut level above the crotch (+ this); below it the legs' skin is left out
     armGap: 0.004,             // the sides stay this far inside an arm hanging by them (m)
-    standSmooth: [0.006, 0.03, 0.85], // smoothing eases off where the cloth stands off the skin from [0] to [1] m, by up to [2]
+    standSmooth: [0.006, 0.03, 0.3], // smoothing eases off where the cloth stands off the skin from [0] to [1] m, by up to [2]
   },
   jeans: {
     waistAboveHip: 0.035,      // the waistband's top, from the hip joint
@@ -73,6 +74,10 @@ export function casualGarments() {
     const R = N.side + (N.front - N.side) * Math.max(0, Math.cos(th)) ** 2 + (N.back - N.side) * Math.max(0, -Math.cos(th)) ** 2;
     return Math.hypot(dx, dz) - R;
   };
+  const neckTop = (p, ctx) => { // a smooth neckline: highest at the back, at the neck's base in front
+    const n = ctx.j('Neck'), N = T.neckTop, c = Math.cos(Math.atan2(p.x - n.x, p.z - n.z));
+    return n.y + N.side + (N.front - N.side) * Math.max(0, c) ** 2 + (N.back - N.side) * Math.max(0, -c) ** 2;
+  };
   const collarDist = (p, ctx) => Math.max(neckOpen(p, ctx), ctx.j('Neck').y - T.neck.below - p.y);
   const hemY = (ctx) => ctx.j('Hips').y + T.hemBelowHip;
   // the shirt's hull, by height: a closed curtain round the torso (arms left out). From `hangFrom` under the hull's top
@@ -107,25 +112,38 @@ export function casualGarments() {
     // the sides never reach into an arm hanging by them (the arm presses the cloth to the body): at most `armGap` inside
     // the arm's inner skin, never closer than the cloth's thickness to the body
     const armIn = ctx.measures?.armIn;
-    const R = []; let union = [];
+    const R = [], clamp = []; let union = [];
     for (let i = n - 1; i >= 0; i--) {
       const y = y0 + i * step, sec = pr.section(y), own = convex(sec);
       if (y <= from) union = convex(union.flat().concat(sec)); // the curtain: everything from hangFrom down to here
       const body = polar(own, cx, cz, K), cloth = polar(y <= from && union.length > 2 ? union : own, cx, cz, K), e = ease(y);
       const lim = armIn && y < from ? armIn(y) - T.armGap : Infinity;
-      for (let k = 0; k < K; k++) {
-        const sn = Math.sin((k / K) * Math.PI * 2), sx = Math.abs(sn); let r = cloth[k] + e;
-        if (sx > 1e-3 && Number.isFinite(lim)) { const rl = (lim - Math.sign(sn) * cx) / sx; if (r > rl) r = Math.max(body[k] + T.thick, rl); }
-        cloth[k] = r;
+      const fit = (r, k) => { // the arm's clamp on a radius at this height
+        const sn = Math.sin((k / K) * Math.PI * 2), sx = Math.abs(sn);
+        if (sx > 1e-3 && Number.isFinite(lim)) { const rl = (lim - Math.sign(sn) * cx) / sx; if (r > rl) return Math.max(body[k] + T.thick, rl); }
+        return r;
+      };
+      for (let k = 0; k < K; k++) cloth[k] = fit(cloth[k] + e, k);
+      R[i] = cloth; clamp[i] = fit;
+    }
+    // and up and down: per angle, the upper hull of the radii over the curtain's height, so the cloth spans from a bust's
+    // apex to a belly's (a straight run of fabric between them, not a crease under the bust)
+    const iFrom = Math.min(n - 1, Math.floor((from - y0) / step));
+    for (let k = 0; k < K; k++) {
+      const h = []; // [i, r] upper hull, i rising
+      for (let i = 0; i <= iFrom; i++) {
+        const q = [i, R[i][k]];
+        while (h.length >= 2) { const [a, b] = [h[h.length - 2], h[h.length - 1]]; if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0) h.pop(); else break; }
+        h.push(q);
       }
-      R[i] = cloth;
+      for (let m = 1; m < h.length; m++) for (let i = h[m - 1][0]; i <= h[m][0]; i++) { const t = (i - h[m - 1][0]) / (h[m][0] - h[m - 1][0] || 1); R[i][k] = Math.max(R[i][k], clamp[i](h[m - 1][1] + (h[m][1] - h[m - 1][1]) * t, k)); }
     }
     const radius = (y, th) => {
       const f = Math.min(n - 1, Math.max(0, (y - y0) / step)), i = Math.floor(f), j = Math.min(n - 1, i + 1), t = f - i;
       const g = ((((th / (Math.PI * 2)) % 1) + 1) % 1) * K, a = Math.floor(g) % K, b = (a + 1) % K, u = g - Math.floor(g);
       const ra = R[i][a] + (R[i][b] - R[i][a]) * u, rb = R[j][a] + (R[j][b] - R[j][a]) * u; return ra + (rb - ra) * t;
     };
-    return (ctx._tee = { radius, cx, cz, hem, top, chest });
+    return (ctx._tee = { radius, cx, cz, hem, top, chest, from });
   };
   const inside = (x, y, z, ctx) => {
     const H = hull(ctx); if (y < H.hem - 0.03 || y > H.top) return false;
@@ -156,7 +174,7 @@ export function casualGarments() {
   const shirt = {
     name: 'shirt', slot: S.shirt, cover: 0.02, edgeSeed: null,
     field: (p, ctx, i) => {
-      const a = armW(ctx, i), ft = Math.min(p.y - hemY(ctx), collarDist(p, ctx), ctx.j('Neck').y + 0.03 - p.y);
+      const a = armW(ctx, i), ft = Math.min(p.y - hemY(ctx), collarDist(p, ctx), neckTop(p, ctx) - p.y); // never the jaw's underside
       // level hem: the legs' skin is left out only below the crotch (above it the body is one ring)
       const legs = p.y < (ctx.measures?.crotch ?? -Infinity) + T.crotchClear ? 0.5 - legW(ctx, i) : 1;
       return a > 0.5 ? Math.min((T.sleeve - armT(p, ctx)) * 0.3, ft + 0.2) : Math.min(ft, legs);
@@ -178,6 +196,13 @@ export function casualGarments() {
     // smoothing hides the skin's detail where the cloth lies on it; where it stands off on the hull it is smooth already
     // (and smoothing would pull it back in under a bust or belly)
     smooth: { passes: T.smooth, mask: (p, ctx) => sm(ctx.j('Neck').y - 0.06, ctx.j('Neck').y - 0.16, p.y) * (1 - T.standSmooth[2] * sm(T.standSmooth[0], T.standSmooth[1], stood.get(p) ?? 0)) },
+    // after smoothing: cloth on the curtain that smoothing pulled inside the hull (a crowded navel, under a bust) goes
+    // back out onto it, level and away from the torso's middle
+    after: (q, p, ctx) => {
+      const H = hull(ctx), st = stood.get(p) ?? 0; if (st <= 0 || q.y > H.from || q.y < H.hem - 0.03) return;
+      const dx = q.x - H.cx, dz = q.z - H.cz, r = Math.hypot(dx, dz), R = H.radius(q.y, Math.atan2(dx, dz)) + T.thick * 0.5; if (r >= R || r < 1e-4) return;
+      q.x = H.cx + (dx / r) * R; q.z = H.cz + (dz / r) * R;
+    },
     pin: (p, ctx) => {
       const H = hull(ctx), hem = 1 - (1 - sm(H.hem, H.hem + T.pin.hemFree, p.y)) * 0.9;
       const arm = Math.abs(p.x) > ctx.j('LeftArm').x - 0.01 ? 1 - 0.8 * sm(T.pin.sleeveFree[0], T.pin.sleeveFree[1], armT(p, ctx) / T.sleeve) : 1;
