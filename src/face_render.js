@@ -11,7 +11,8 @@
 // each layer a little further out, cut by a strand noise, so the hair has depth and a soft edge without sorting);
 // locs and long hair are tubes. No textures to fetch: everything is procedural and seeded by the face.
 import * as THREE from 'three';
-import { applySag, sagAmount } from './skin_sag.js';
+import { applySag, sagAmount, SAG } from './skin_sag.js';
+import { subdivideFace } from './face_subdiv.js';
 import { FACES } from './faces.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
@@ -73,6 +74,13 @@ export const FACE_RENDER = {
     { a: [0.0205, 1.7535], b: [0.034, 1.7545], bulge: 0.0006, at: 0.0015, in: 0.001, out: 0.003, groove: 0.0004, gw: 0.0008, shade: 0.22, sw: 0.0014, swOut: 0.0008, so: -0.0006, base: 0.2, up: true },
     { a: [0.034, 1.7545], b: [0.0505, 1.7495], bulge: 0.0008, at: 0.0015, in: 0.001, out: 0.0035, groove: 0.0005, gw: 0.0009, shade: 0.45, sw: 0.0024, swOut: 0.0010, so: -0.0007, base: 0.2, up: true },
   ],
+  /**
+   * On the near body's fine face (face_subdiv.js, attribute `ffine`) the folds are in the shape (skin_sag.js SAG.folds):
+   * the drawn folds above are left out, the nose-to-mouth crease line is scaled by `crease`, and each SAG fold gets a
+   * soft shade in its groove (× `shade`, × the sag, + `smile` × a smile), centred `at` × its `over` under the rim and
+   * `width` × its `groove` wide.
+   */
+  fineFolds: { crease: 0.2, shade: 0.5, at: 0.5, width: 1.2, smile: 0.5 },
   zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.22, 0.14] },
   /**
    * Aged skin, all × the skin's looseness (fSag, skin_sag.js: 0 on a young face, so it keeps its look). `lines`: crepey
@@ -387,7 +395,7 @@ const WRAP_LIGHT = (() => {
  * (short cuts, the root of every cut, fades), and brows. make: (map, normalMap) -> material (figures.js skinMaterial).
  */
 export function faceSkinMaterial(assets, face, make) {
-  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged;
+  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, FG = FACE_RENDER.fineFolds;
   const m = make(tex, assets.normal); m.roughness = FACE_RENDER.roughness.skin;
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
   const hair = lin(face.colors?.hair_color || '#1a1410').lerp(lin(FACES.grey.color), (v.hair_grey || 0) * 0.85);
@@ -428,11 +436,11 @@ export function faceSkinMaterial(assets, face, make) {
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; varying vec3 vRest; varying vec2 vNail; varying float vSeam;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; attribute float ffine; varying vec3 vRest; varying vec2 vNail; varying float vSeam; varying float vFine;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fBeard; uniform vec4 fBeardP;
-uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; varying float vSeam; uniform float fCrease; uniform float fOpen; uniform float fSag; uniform float fSmile;
+uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; varying float vSeam; varying float vFine; uniform float fCrease; uniform float fOpen; uniform float fSag; uniform float fSmile;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
 vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
 float fSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
@@ -613,16 +621,20 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
       for (int i = -1; i <= 1; i++) { float a = float(i) * 0.4; k += ${C.crow.toFixed(2)} * exp(-pow(fSeg(p, ec, ec + 0.011 * vec2(cos(a), sin(a))) / w, 2.0)); }
       k += ${C.under.toFixed(2)} * exp(-pow((length(vec2((X - fEye.x) * 0.8, q.y - fEye.y - 0.004)) - 0.0165) / w, 2.0)) * (1.0 - smoothstep(fEye.y - 0.008, fEye.y - 0.004, q.y)) * (1.0 - smoothstep(0.012, 0.02, abs(X - fEye.x)));
       vec2 n0 = vec2(0.019, ${(FACE_RENDER.at.noseBase[1] + 0.008).toFixed(4)}), n1 = vec2(0.028, 1.688), n2 = vec2(0.035, ${(FACE_RENDER.at.mouth[1] - 0.004).toFixed(4)});
-      k += ${C.fold.toFixed(2)} * exp(-pow(min(fSeg(p, n0, n1), fSeg(p, n1, n2)) / (w * ${C.foldWidth.toFixed(2)}), 2.0));
+      k += ${C.fold.toFixed(2)} * (1.0 - vFine * ${(1 - FG.crease).toFixed(2)}) * exp(-pow(min(fSeg(p, n0, n1), fSeg(p, n1, n2)) / (w * ${C.foldWidth.toFixed(2)}), 2.0));
       k *= (fCrease + ${C.smile.toFixed(2)} * fSmile * smoothstep(fEye.y - 0.012, fEye.y - 0.004, q.y)) * head * step(0.1, q.z) * (1.0 - fLips(q)); // a smile bunches the crow's feet and lower lids
       // loose skin's folds: the cheek hangs over the nose-to-mouth line, the jowl over the line down from the mouth's corner
       float foldH = 0.0, foldK = 0.0;
       ${(FACE_RENDER.folds).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'});
         float env = smoothstep(-0.15, 0.1, f.y) * (1.0 - smoothstep(0.9, 1.15, f.y)) * (${F.base.toFixed(2)} + fSag + ${(F.smile || 0).toFixed(2)} * fSmile);
         float u = (f.x - ${F.at.toFixed(4)}) / (f.x < ${F.at.toFixed(4)} ? ${F.in.toFixed(4)} : ${F.out.toFixed(4)});
-        foldH += env * (${F.bulge.toExponential(2)} * exp(-0.5 * u * u) - ${F.groove.toExponential(2)} * exp(-0.5 * pow(f.x / ${F.gw.toFixed(4)}, 2.0)));
+        foldH += env * (1.0 - vFine) * (${F.bulge.toExponential(2)} * exp(-0.5 * u * u) - ${F.groove.toExponential(2)} * exp(-0.5 * pow(f.x / ${F.gw.toFixed(4)}, 2.0)));
         float sv = (f.x - (${F.so.toFixed(4)})) / (f.x < ${F.so.toFixed(4)} ? ${F.sw.toFixed(4)} : ${F.swOut.toFixed(4)});
-        foldK += env * (${F.shade.toFixed(2)} * (1.0 - ${(F.taper || 0).toFixed(2)} * clamp(f.y, 0.0, 1.0)) * exp(-0.5 * sv * sv) - ${(F.light || 0).toFixed(3)} * exp(-0.5 * u * u)); }`).join('\n      ')}
+        foldK += env * (1.0 - vFine) * (${F.shade.toFixed(2)} * (1.0 - ${(F.taper || 0).toFixed(2)} * clamp(f.y, 0.0, 1.0)) * exp(-0.5 * sv * sv) - ${(F.light || 0).toFixed(3)} * exp(-0.5 * u * u)); }`).join('\n      ')}
+      // on the fine face the folds are in the shape (skin_sag.js SAG.folds): only a soft shade in the groove under each rim
+      ${(SAG.folds || []).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'});
+        float env = smoothstep(${(-F.taper[0]).toFixed(3)}, ${F.taper[0].toFixed(3)}, f.y) * (1.0 - smoothstep(${(1 - F.taper[1]).toFixed(3)}, ${(1 + F.taper[1]).toFixed(3)}, f.y));
+        foldK += vFine * env * (fSag + ${(FG.smile).toFixed(2)} * fSmile) * ${FG.shade.toFixed(2)} * exp(-pow((f.x + ${(F.over * FG.at).toFixed(5)}) / ${(F.groove * FG.width).toFixed(5)}, 2.0)); }`).join('\n      ')}
       foldH *= head * step(0.1, q.z); foldK *= head * step(0.1, q.z) * (1.0 - fLips(q));
       fHairH += foldH; c *= 1.0 - clamp(foldK, -0.15, 0.6);
       fHairH -= k * ${C.depth.toFixed(5)}; c *= 1.0 - min(k, 1.0) * ${C.shade.toFixed(2)};
@@ -768,7 +780,7 @@ export function beardReach(x, y, z, style, A = FACE_RENDER.at) {
  * (position, normal, frest, fl: layer 0..1, fh: the height there, fd: density) in the model's rest space.
  */
 export function shellGeometry(geo, reach, layers, o = {}) {
-  const P = geo.attributes.position, N = geo.attributes.normal, R = geo.attributes.frest || P, I = geo.index.array;
+  const P = geo.attributes.position, N = geo.attributes.normal, R = geo.attributes.frest || P, I = geo.userData.subdiv?.coarse || geo.index.array; // shells over the coarse face (face_subdiv.js): a fine one costs 16x
   const h = new Float32Array(P.count), dn = new Float32Array(P.count); const v = [0, 0, 0];
   for (let i = 0; i < P.count; i++) {
     v[0] = R.getX(i); v[1] = R.getY(i); v[2] = R.getZ(i); h[i] = v[1] > 1.5 ? reach(v[0], v[1], v[2]) : 0;
@@ -1165,6 +1177,7 @@ export function bakeFace(assets, bodySpec, face) {
     if (g.userData.sparseMorphs) bakeGeometry(g, w, { blend });
     delete g.userData.sparseMorphs; out[n] = g;
   }
-  if (out.body && face) applySag(out.body, sagAmount(face)); // loose skin with age (skin_sag.js)
+  // the near body's face split finer (face_subdiv.js) so the sag's folds live in the shape, then the sag (skin_sag.js)
+  if (out.body && face) { subdivideFace(out.body); applySag(out.body, sagAmount(face)); }
   return out;
 }

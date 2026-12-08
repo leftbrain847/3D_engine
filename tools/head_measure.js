@@ -27,11 +27,15 @@ export const MEASURES = {
   nla: 'Nose-to-lip angle (nasolabial, °)', ulp: 'Upper lip ahead of the nose-chin line', llp: 'Lower lip ahead of the nose-chin line', lma: 'Lip-to-chin angle (labiomental, °)', ear: 'Ear length', earW: 'Ear width',
 };
 
-/** The vertex positions of a skinned mesh at its current pose, metres, in the space of `root` (the figure; default world). */
+/**
+ * The vertex positions of a skinned mesh at its current pose, metres, in the space of `root` (the figure; default world).
+ * Only the head mesh's own vertices: a face split finer (src/face_subdiv.js) adds its new ones after them, and the
+ * norms are measured on the head mesh's own.
+ */
 export function posedPositions(mesh, root = null) {
   mesh.updateWorldMatrix(true, false); mesh.skeleton?.update();
   const M = mesh.matrixWorld.clone(); if (root) M.premultiply(root.matrixWorld.clone().invert());
-  const n = mesh.geometry.attributes.position.count, out = new Float32Array(n * 3), v = new THREE.Vector3();
+  const n = mesh.geometry.userData.subdiv?.verts[0] ?? mesh.geometry.attributes.position.count, out = new Float32Array(n * 3), v = new THREE.Vector3();
   for (let i = 0; i < n; i++) { mesh.getVertexPosition(i, v); v.applyMatrix4(M); out[3 * i] = v.x; out[3 * i + 1] = v.y; out[3 * i + 2] = v.z; }
   return out;
 }

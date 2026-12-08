@@ -17,6 +17,7 @@ import { parseGltf, dataUriBytes } from './gltf.js';
 import { readUrl, textureUrl } from './asset_urls.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
+import { remapIndex } from './face_subdiv.js';
 import { createClothSim } from './cloth.js';
 import { addExpressions, followMorphs, mouthBag, teethMesh, EXPRESSIONS } from './expressions.js';
 import {
@@ -458,7 +459,7 @@ export function makeFigure(assets, o = {}) {
       const gm = new THREE.SkinnedMesh(own ? gear[n].gear.clone() : gear[n].gear, mat); gm.name = `${n}_gear`; gm.frustumCulled = false; if (own) gm.userData.owned = gm.geometry;
       gm.bind(skeleton, src.bindMatrix); src.parent.add(gm);
       // the body without the skin under the gear: its own geometry view over the shared attributes
-      const bg = new THREE.BufferGeometry(); for (const [a, attr] of Object.entries(src.geometry.attributes)) bg.setAttribute(a, attr); bg.setIndex(gear[n].bodyIndex);
+      const bg = new THREE.BufferGeometry(); for (const [a, attr] of Object.entries(src.geometry.attributes)) bg.setAttribute(a, attr); bg.setIndex(src.geometry.userData.subdiv ? remapIndex(src.geometry, gear[n].bodyIndex) : gear[n].bodyIndex); // a finer face (face_subdiv.js)
       bg.morphAttributes = src.geometry.morphAttributes; bg.morphTargetsRelative = src.geometry.morphTargetsRelative;
       bg.boundingSphere = src.geometry.boundingSphere; src.geometry = bg;
       meshes[gm.name] = gm;

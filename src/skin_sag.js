@@ -42,14 +42,27 @@ export const SAG = {
     { c: [0.042, 1.7565, 0.146], s: [0.011, 0.0032, 0.014], lift: 0.0026 }, // the hood's fullness over the lid's crease
   ],
   /**
-   * Folds as a profile across a line a → b (front plane, x mirrored; + is away from the face's middle): a rolling bulge
+   * Rolls: folds as a broad profile across a line a → b (front plane, x mirrored; + is away from the face's middle): a rolling bulge
    * of `bulge` (m) peaking `at` (m) out on the hanging side, falling slowly outward (`out` spread) and steeply toward
    * the line (`in` spread), and a shallow `recess` (m, spread `rs`) on the other side; along the skin's normal.
-   * Ends fade over `ends` (share of the line's length). The crisp groove itself is the shader's (FACE_RENDER.folds).
+   * Ends fade over `ends` (share of the line's length). The crisp groove itself is the shader's (FACE_RENDER.folds); the fine face's overhang is `folds` below.
    */
-  folds: [
+  rolls: [
     { a: [0.017, 1.702], b: [0.035, 1.661], bulge: 0.0060, at: 0.0055, in: 0.0046, out: 0.009, recess: 0.0012, rs: 0.004, ends: 0.2 },  // nose to mouth
     { a: [0.027, 1.666], b: [0.031, 1.622], bulge: 0.0026, at: 0.0040, in: 0.0025, out: 0.008, recess: 0.0004, rs: 0.004, ends: 0.25 }, // marionette
+  ],
+  /**
+   * Folds: loose skin rolling over a line (front plane, x mirrored) a → b. The hanging side (+: away from the face's
+   * middle, or up with `up`) slides `over` (m) across the line within `edge` (m) of it, so its rim overhangs the low
+   * side; the rim rounds forward to `lift` (m) by `roll` (m) in and the roll's volume runs out by `fall` (m); the low
+   * side sinks `sink` (m) in a groove `groove` (m) wide under the rim; `drop` (m) moves the hanging side down. Ends
+   * fade over `taper` (share of the line). Needs a fine mesh to show (face_subdiv.js); on a coarse one it's a soft slope.
+   */
+  folds: [
+    { a: [0.0170, 1.705], b: [0.0365, 1.657], edge: 0.0007, over: 0.0026, lift: 0.0042, roll: 0.0060, fall: 0.022, sink: 0.0014, groove: 0.0030, drop: 0.0015, taper: [0.15, 0.2] },  // the cheek over the nose-to-mouth line
+    { a: [0.027, 1.666], b: [0.034, 1.618], edge: 0.0008, over: 0.0022, lift: 0.0036, roll: 0.0060, fall: 0.020, sink: 0.0012, groove: 0.0030, drop: 0.0025, taper: [0.2, 0.25] }, // the jowl over the line down from the mouth's corner
+    { a: [0.019, 1.7545], b: [0.053, 1.7500], up: true, edge: 0.0005, over: 0.0026, lift: 0.0018, roll: 0.0030, fall: 0.010, sink: 0.0006, groove: 0.0015, drop: 0.0014, taper: [0.4, 0.12] }, // the hood over the lid's crease
+    { a: [0.020, 1.7315], b: [0.046, 1.7300], up: true, edge: 0.0006, over: 0.0008, lift: 0.0012, roll: 0.0030, fall: 0.008, sink: 0.0004, groove: 0.0020, drop: 0.0, taper: [0.25, 0.25] },   // the bag's lower edge over the lid-cheek groove
   ],
 };
 
@@ -83,18 +96,46 @@ export function liftAt(x, y, z, S = SAG) {
     const u = (X - p.c[0]) / p.s[0], v = (y - p.c[1]) / p.s[1], w = (z - p.c[2]) / p.s[2], q = u * u + v * v + w * w;
     if (q < 9) h += p.lift * Math.exp(-0.5 * q) * (1 - sm(4, 9, q));
   }
-  if (z > 0.1) for (const F of S.folds) { const [d, t] = foldCoord(X, y, F); h += foldProfile(d, t, F) * sm(0.1, 0.12, z); }
+  if (z > 0.1) for (const F of S.rolls || []) { const [d, t] = foldCoord(X, y, F); h += foldProfile(d, t, F) * sm(0.1, 0.12, z); }
   return h;
 }
 
-/** The sag's move (m) at rest point (x, y, z), full amount. */
-export function sagAt(x, y, z, out = [0, 0, 0], S = SAG) {
+/**
+ * The sag's move (m) at rest point (x, y, z), full amount. nrm: the surface's normal there ([x, y, z], unit), so the
+ * folds roll out from the surface and slide along it (without one: forward is +z).
+ */
+export function sagAt(x, y, z, out = [0, 0, 0], S = SAG, nrm = null) {
   const s = Math.sign(x) || 1, X = Math.abs(x); out[0] = out[1] = out[2] = 0;
   for (const b of S.blobs) {
     const u = (X - b.c[0]) / b.r[0], v = (y - b.c[1]) / b.r[1], w = (z - b.c[2]) / b.r[2], d = Math.sqrt(u * u + v * v + w * w);
     if (d >= 1) continue; const k = 1 - sm(0, 1, d);
     out[0] += b.d[0] * k * s; out[1] += b.d[1] * k; out[2] += b.d[2] * k;
   }
+  if (z > 0.06 && S.folds?.length) {
+    const f = [0, 0, 0, 0]; for (const F of S.folds) foldAt(F, X, y, s, f);
+    if (f[0] || f[1] || f[2] || f[3]) {
+      const n = nrm || [0, 0, 1]; let [vx, vy] = f; const vz = 0, L = Math.hypot(vx, vy), dn = vx * n[0] + vy * n[1] + vz * n[2];
+      let tx = vx - dn * n[0], ty = vy - dn * n[1], tz = vz - dn * n[2]; const tl = Math.hypot(tx, ty, tz); // the slide, along the surface
+      if (tl > 1e-12) { tx *= L / tl; ty *= L / tl; tz *= L / tl; }
+      out[0] += tx + f[3] * n[0]; out[1] += ty + f[2] + f[3] * n[1]; out[2] += tz + f[3] * n[2];
+    }
+  }
+  return out;
+}
+
+/** A fold's move at a rest point (X = |x|, y; sx: x's sign), added to out: [slide x, slide y, drop (y), out from the surface]. */
+export function foldAt(F, X, y, sx, out) {
+  const dx = F.b[0] - F.a[0], dy = F.b[1] - F.a[1], L2 = dx * dx + dy * dy, L = Math.sqrt(L2);
+  const t = ((X - F.a[0]) * dx + (y - F.a[1]) * dy) / L2; if (t < -F.taper[0] || t > 1 + F.taper[1]) return out;
+  // the side: + toward the hanging side (away from the middle: larger X; or up)
+  let nx = -dy / L, ny = dx / L; if (F.up ? ny < 0 : nx < 0) { nx = -nx; ny = -ny; }
+  const s = (X - F.a[0]) * nx + (y - F.a[1]) * ny; if (s < -F.groove * 2 || s > F.fall) return out;
+  const env = sm(-F.taper[0], F.taper[0], t) * (1 - sm(1 - F.taper[1], 1 + F.taper[1], t));
+  const rim = sm(-F.edge, F.edge, s), hang = rim * (1 - sm(F.roll, F.fall, s));
+  const slide = F.over * rim * (1 - sm(0, F.fall, s));                          // across the line, the rim most
+  const front = F.lift * Math.sqrt(sm(-F.edge, F.roll, s)) * (1 - sm(F.roll, F.fall, s)); // rounded forward
+  const g = (s + F.over * 0.5) / F.groove, sink = F.sink * Math.exp(-g * g);    // the groove under the rim
+  out[0] += -nx * slide * env * sx; out[1] += -ny * slide * env; out[2] += -F.drop * hang * env; out[3] += (front - sink) * env;
   return out;
 }
 
@@ -103,12 +144,18 @@ export function applySag(geo, amount, S = SAG) {
   if (!(amount > 0)) return geo;
   const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position, N = geo.attributes.normal, t = [0, 0, 0];
   const before = new THREE.BufferGeometry(); before.setAttribute('position', P.clone()); if (geo.index) before.setIndex(geo.index); before.computeVertexNormals();
-  const BN = before.attributes.normal;
+  // the shape's normals, welded across uv seams (copies of a vertex must move alike, or the skin cracks there)
+  const BN = before.attributes.normal, wn = new Map(), key = (i) => `${Math.round(R.getX(i) * 1e6)},${Math.round(R.getY(i) * 1e6)},${Math.round(R.getZ(i) * 1e6)}`;
+  if (S.folds?.length) for (let i = 0; i < P.count; i++) {
+    if (R.getY(i) < 1.54 || R.getZ(i) < 0.06) continue; const k = key(i), v = wn.get(k) || [0, 0, 0]; v[0] += BN.getX(i); v[1] += BN.getY(i); v[2] += BN.getZ(i); wn.set(k, v);
+  }
+  for (const v of wn.values()) { const l = Math.hypot(...v) || 1; v[0] /= l; v[1] /= l; v[2] /= l; }
   let moved = false;
   for (let i = 0; i < P.count; i++) {
-    const x = R.getX(i), y = R.getY(i), z = R.getZ(i); if (y < 1.54 || z < 0.0) continue;
-    sagAt(x, y, z, t, S); const h = liftAt(x, y, z, S); if (!t[0] && !t[1] && !t[2] && !h) continue;
-    const nx = (N || BN).getX(i), ny = (N || BN).getY(i), nz = (N || BN).getZ(i);
+    const y = R.getY(i); if (y < 1.54 || R.getZ(i) < 0.0) continue;
+    const x = R.getX(i), z = R.getZ(i), wv = wn.get(key(i)) || null;
+    sagAt(x, y, z, t, S, wv); const h = liftAt(x, y, z, S); if (!t[0] && !t[1] && !t[2] && !h) continue;
+    const nx = wv ? wv[0] : (N || BN).getX(i), ny = wv ? wv[1] : (N || BN).getY(i), nz = wv ? wv[2] : (N || BN).getZ(i);
     P.setXYZ(i, P.getX(i) + (t[0] + h * nx) * amount, P.getY(i) + (t[1] + h * ny) * amount, P.getZ(i) + (t[2] + h * nz) * amount); moved = true;
   }
   if (!moved) { before.dispose(); return geo; }

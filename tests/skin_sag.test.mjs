@@ -32,7 +32,7 @@ test('fat adds volume where pads hold and hollows where they deflate, mirrored, 
 });
 
 test('the nose-to-mouth fold is a broad soft roll: a bulge out on the cheek side, no hard step', () => {
-  const F = SAG.folds[0], mid = [(F.a[0] + F.b[0]) / 2, (F.a[1] + F.b[1]) / 2];
+  const F = SAG.rolls[0], mid = [(F.a[0] + F.b[0]) / 2, (F.a[1] + F.b[1]) / 2];
   const [d0, t0] = foldCoord(mid[0], mid[1], F); assert.ok(Math.abs(d0) < 1e-9 && Math.abs(t0 - 0.5) < 1e-9);
   assert.ok(foldProfile(F.at, 0.5, F) > 0.8 * F.bulge, 'the roll peaks out on the cheek side');
   assert.ok(foldProfile(-0.003, 0.5, F) < 0, 'the lip side sits back');
