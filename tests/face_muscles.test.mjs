@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { FACE_MUSCLES, auWeights, talkWeights, anchorKeep, muscleFrame, auDisplacement } from '../src/face_muscles.js';
 import { expressionMorphs, EXPRESSIONS } from '../src/expressions.js';
+import { lipBorder } from '../src/face_lips.js';
 import { faceSpec } from '../src/faces.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
@@ -57,6 +58,14 @@ test('AU12 (zygomaticus major) pulls the mouth corner up and out; the cheek roll
   const lineX = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]);
   const rim = along(d, g, at(g, lineX + G.roll.at, y)), line = along(d, g, at(g, lineX, y));
   assert.ok(rim > 0.001 && rim - line > 0.0008, `fold: rim ${(rim * 1000).toFixed(2)} mm, line ${(line * 1000).toFixed(2)} mm`);
+});
+
+test("a smile's corner: the upper lip's outer end tapers into it (no square end above it), and it goes back with the lips", async () => {
+  const { g, F } = await faced, d = auDisplacement(F, 'AU12'), c = at(g, 0.0255, 1.6713), u = at(g, 0.022, 1.6715 + lipBorder(0.022)[0]);
+  const rise = d[c * 3 + 1] - d[u * 3 + 1], proud = d[c * 3 + 2] - d[u * 3 + 2];
+  assert.ok(rise > 0.0028, `the corner rises ${(rise * 1000).toFixed(2)} mm more than the upper lip 3.5 mm in from it (the lip thins as it is drawn up)`);
+  assert.ok(proud < 0.0015, `the corner stands ${(proud * 1000).toFixed(2)} mm proud of the upper lip beside it (the modiolus goes back toward the cheekbone)`);
+  assert.ok(d[c * 3 + 2] < -0.001, 'the corner goes back');
 });
 
 test('brows: AU1 lifts the inner brow, AU2 the outer more than the inner, AU4 pulls the inner brow down and in', async () => {
