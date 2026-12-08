@@ -9,6 +9,7 @@
 // against the skin round the eye (a ray toward +z); the lids' edges are where the visible run of each column ends.
 // Each lid's edge is then a parabola over x (rest space, metres, relative to the eyeball's centre).
 import * as THREE from 'three';
+import { muscleFrame, auDisplacement } from './face_muscles.js';
 
 export const EYE_SOCKET = {
   /** The grid over the eyeball's front: columns across (share of its half width each side), steps down a column. */
@@ -21,7 +22,40 @@ export const EYE_SOCKET = {
    * radius (m; a real one is ~5.9 mm). `maxTurn`: the most the eye turns (radians).
    */
   iris: 0.0058, overLower: 0.92, maxAboveMid: 0.0012, maxTurn: 0.3,
+  /**
+   * The lids' resting opening (openLids): a face whose opening at the iris is under `fissure` (m) has the levator's
+   * tone (FACS AU5, face_muscles.js: the upper lid up, the lower a little down) baked in until it reaches it, up to
+   * `most` of the full AU. Adults' palpebral fissure height is about 8-11 mm and the upper lid's margin sits about 4-5
+   * mm over the pupil's light reflex (MRD1): ophthalmology textbook norms, recalled, not opened here (e.g. the AAO's
+   * Basic and Clinical Science Course, oculofacial volume). The head's own opening is about 7.4 mm on men (the
+   * eye_open slider moves it under 1 mm), so men read sleepy without this; 9 mm puts the iris's top ~2 mm under
+   * the lid (MRD1 ~3.7 mm with overLower; 9.5 mm read wide-eyed in the lab). A guess within the norm, by eye.
+   */
+  open: { fissure: 0.009, most: 2.6 },
 };
+
+/**
+ * Open the lids to their resting height (EYE_SOCKET.open): bake that much of AU5 into the shaped body (positions and
+ * normals), measured with eyeFits on the eyes as placed. Before aimEyes. -> the AU5 weight baked (0: already open enough).
+ */
+export function openLids(body, eyes, S = EYE_SOCKET) {
+  const O = S.open; if (!O) return 0;
+  const height = (fits) => { const h = fits.filter((F) => F.up && F.lo).map((F) => F.up[0] - F.lo[0]); return h.length ? h.reduce((a, b) => a + b, 0) / h.length : null; };
+  const h0 = height(eyeFits(body, eyes, S)); if (h0 == null || h0 >= O.fissure) return 0;
+  const P = body.attributes.position, N = body.attributes.normal, P0 = Float32Array.from(P.array);
+  const d = auDisplacement(muscleFrame(body), 'AU5');
+  const put = (k) => { for (let i = 0; i < P0.length; i++) P.array[i] = P0[i] + k * d[i]; P.needsUpdate = true; };
+  put(1); const h1 = height(eyeFits(body, eyes, S)); // the AU's gain in opening, measured (the lids' edges are found by rays)
+  const k = h1 != null && h1 > h0 ? Math.min(O.most, (O.fissure - h0) / (h1 - h0)) : 0;
+  put(k); if (!k) return 0;
+  if (N && body.index) { // normals: the moved shape's, less the old shape's
+    const geoAt = (arr) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); g.setIndex(body.index); g.computeVertexNormals(); return g; };
+    const before = geoAt(P0), after = geoAt(Float32Array.from(P.array)), A = after.attributes.normal.array, B = before.attributes.normal.array, a = N.array;
+    for (let i = 0; i < a.length; i += 3) { const dx = A[i] - B[i], dy = A[i + 1] - B[i + 1], dz = A[i + 2] - B[i + 2]; if (dx || dy || dz) { a[i] += dx; a[i + 1] += dy; a[i + 2] += dz; const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
+    N.needsUpdate = true; before.dispose(); after.dispose();
+  }
+  return k;
+}
 
 const solveParabola = (pts) => { // least squares y = a + b x + c x^2 (falls back to a line, then a constant)
   const n = pts.length; if (!n) return null; if (n < 3) return [pts.reduce((s, p) => s + p[1], 0) / n, 0, 0];

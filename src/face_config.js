@@ -303,6 +303,17 @@ export const FACE_RENDER = {
   },
   /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
   mouth: [0.1608, 0.1595, 0.035, 0.007, 0.006, 1.6707],
+  /**
+   * Closed lips (the jaw shut): where they meet reads as one thin dark line, not a dark band with a lit shelf in it
+   * (which reads as parted lips and teeth). By rest distance from the lip line (m; the line curves up to the corners
+   * by `curve` × X², as EXPRESSIONS.jaw.lip): the slit's darkening and the dark of the lips' inner faces stay within
+   * `line` [full, gone]; the lips' skin facing up, down or back from `shelf`[0] to [1] out from the line is lip, not the
+   * mouth's lining (a fitted head's lower lip can stand a little ahead of the upper, its top in view). Opening the jaw
+   * brings the lining back. That skin is in the other lip's shadow: up to `contact` (m) from the line, its up- or
+   * down-facing part takes `shade` of the seam's darkening and gloss cut (a lit, glossy ledge there reads as teeth).
+   * Widths are guesses, by eye in the lab.
+   */
+  mouthClosed: { curve: 0.9, line: [0.0004, 0.0009], shelf: [0.0005, 0.001, 0.0045, 0.006], contact: 0.003, shade: 0.6 },
   /** Brows: opacity on the fairest and the deepest skin (the contrast a brow makes), how much fair skin lightens it, half height at full thickness (m), strands [cells/m, length, radius (m), share of the dense-hair gap fill]. */
   brow: { opacity: [0.85, 0.92], lighten: 0.05, shift: -0.0035, height: 0.0048, strands: [1600, 0.007, 0.00004, 1],
     /**

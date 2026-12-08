@@ -11,6 +11,9 @@
 //      the scalp; length map: the style's top length, its sides and fade, the fringe;
 //    - guides: Poisson-disk roots (HAIR_STRANDS.guides.spacing), each integrated along the field from a rise off the
 //      scalp, bending toward the comb and gravity by its stiffness, kept off the head (nearest body vertex);
+//    - long hair (HAIR_STRANDS.drape): guides gather into locks, each lock falls in front of the shoulder or behind it,
+//      and rests on a cheap collider for the neck, shoulders, chest and back (bodyHull) instead of passing through;
+//      below the jaw the strands ride the chest bone, not the head (followBody);
 //    - packed in a float texture: one row per guide, texel 0 (root normal, length), then its points.
 // 2. Child strands (vertex shader): a root in a Delaunay triangle of guide roots (barycentrics); its curve is the
 //    three guides' blend, clumped toward the nearest guide toward the tip, waved, coiled (a helix: straight to
@@ -35,13 +38,13 @@ export const HAIR_STRANDS = {
   /** Styles without strands: painted on the scalp, sculpted, or tubes. */
   skip: ['paint', 'locs', 'twists', 'flat'],
   /** Guides: Poisson-disk spacing (m), at most / at least, how far below the hairline they reach (m, so the triangles cover it), points per guide [min, max] and metres per point. */
-  guides: { spacing: 0.0048, max: 2000, min: 300, below: 0.008, points: [6, 16], perPoint: 0.006 },
+  guides: { spacing: 0.0048, max: 2000, min: 300, below: 0.008, points: [6, 24], perPoint: 0.006 },
   /** Strands and vertices per head, by device: strands [at the far end of close-up, full], vertices at most. */
   budget: { desktop: { strands: [40000, 120000], vertices: 3200000 }, phone: { strands: [8000, 20000], vertices: 520000 } },
   /** LOD by the head's diameter on screen (device px): full budget from `fullPx`, the least from `minPx`, shells under `farPx`. */
   lod: { fullPx: 700, minPx: 260, farPx: 120, radius: 0.1 },
-  /** Segments per strand: metres per segment, [min, max], extra per curl turn. */
-  segments: { length: 0.0045, range: [5, 24], perTurn: 5 },
+  /** Segments per strand: metres per segment, [min, max], extra per curl turn; `waved` [amplitude m, max]: long hair waved over that amplitude allows up to max segments (24 drew a 7 cm wave in 3.5 straight pieces: a zigzag). */
+  segments: { length: 0.0045, range: [5, 24], perTurn: 5, waved: [0.003, 34] },
   /** The shell kept under the strands (inner layers drawn), as hair thins (thinLayers, 0: only the painted scalp under thin hair), and no more layers than stay under `maxH` m (thick shells: one);
    * `coiledCut`: layers under a short cut grown as coils (curl.coilFrom; none: the shell's flat sheet showed between them at a fade, the painted roots do instead). */
   undercoat: { layers: 2, thinLayers: 0, thinFrom: 0.45, maxH: 0.009, coiledCut: 0 },
@@ -61,7 +64,46 @@ export const HAIR_STRANDS = {
     part: { lengthK: 1.9, layer: 0.45, rise: 0.3, bend: 0.009, gravity: 0.2, comb: 0.75 },
     short: { lengthK: 1.7, layer: 0.55, rise: 0.45, bend: 0.012, gravity: 0.25, comb: 0.35 },
     curly: { lengthK: 1.25, layer: 0.85, layerMax: 0.08, rise: 0.8, bend: 0.04, gravity: 0.08, comb: 0.1 },
-    long: { lengthK: 1, layer: 0.35, rise: 0.3, bend: 0.025, gravity: 1.6, comb: 0.55, length: [0.12, 0.42] },
+    // long: `clump` (uClump [at the tip, power along]: children held closer to their guide than short hair's) and
+    // `lengthSpread` (the shortest child's share: the ends thin out over the last third or so) override `child`;
+    // `lift` (m): crown volume (as hair_lift, added to it), so long hair stands off the crown instead of lying flat on it
+    long: { lengthK: 1, layer: 0.5, layerMax: 0.026, lift: 0.01, rise: 0.4, bend: 0.025, gravity: 1.6, comb: 0.55, length: [0.15, 0.66], clump: [0.8, 1.3], lengthSpread: 0.45 },
+  },
+  /**
+   * Long hair over the body. All numbers are guesses from photos unless cited.
+   * hull (bodyHull): the body below the jaw (frest y under `cut`, P over `from`) seen from above, the front, the back and
+   *   each side in `cell` m bins (the views hang down from whatever stands out furthest above, as hair and a loose shirt
+   *   do), kept `clear` m off, [0] at the top to [1] from `clearOver` [0] to [1] m under it (casual_outfit.js CASUAL.shirt's
+   *   ease: 0.004 m on the shoulders to 0.03 m at the hem, + 0.004 m cloth; and the hair's own layer).
+   * locks: the guides are drawn toward a coarser set of lock guides `spacing` m apart, by `clump` at the tip (× t^power),
+   *   so strands gather into locks two levels deep (children to guides in the shader, guides to locks here: the usual
+   *   production groom, Ward et al. 2007, "A Survey on Hair Modeling", IEEE TVCG 13(2), §4 wisps and clusters).
+   * split: each lock falls in front of the shoulder when its root lies less than `front` rad round the head from the
+   *   face (about the ear: frest atan2(|x|, z - centre z)), ± `jitter` rad by a smooth noise of `scale` per m (so
+   *   neighbouring locks go together), each side ± `asym` rad by the seed (one side more forward); `minX`: roots this
+   *   close to the middle (m) never go forward (the crown's hair falls behind).
+   * pull: below the jaw (ramped in over `below` m under the hull's top, out over `until`: past the shoulders it hangs),
+   *   each lock leans forward or back by k × its gravity (past them, toward the body by `settle` × it: hair lies on the back and chest), out by `out` × that (over the shoulder); front locks are combed down from the part (`frontComb` [out, down,
+   *   forward]) instead of swept back. smooth: passes over each guide that take out the kinks where it met the head or
+   *   body (each moves a point k of the way to its neighbours' mean, then off them again). flyaways: a share of the children that leave their lock, `amp` m off it along the
+   *   hair's surface normal and across, waving every `period` m; wave: long hair's wave period (m: a loose S-wave down
+   *   the length) and how far a strand's phase strays from its lock's (rad); `phase`: waves and coils take their phase from a smooth
+   *   field over the scalp (cycles per unit of root normal), so each lock waves as one.
+   * follow: see followBody.
+   */
+  drape: {
+    hull: { cut: 1.61, from: 1.05, cell: 0.01, clear: [0.013, 0.032], clearOver: [0.08, 0.32], x: [-0.42, 0.42], z: [-0.3, 0.32] },
+    locks: { spacing: 0.016, clump: 0.7, power: 1.4 },
+    split: { front: 1.8, jitter: 0.45, scale: 18, asym: 0.25, minX: 0.025 },
+    pull: { k: 0.35, out: 0.25, below: [0.02, 0.07], until: [0.14, 0.24], settle: 0.12 },
+    frontComb: [0.5, -1, 0.12],
+    flyaways: { share: 0.025, amp: 0.006, period: 0.05 },
+    smooth: { passes: 4, k: 0.5 },
+    wave: { period: 0.09, spread: 0.1 },
+    phase: 0.3,
+    // the hanging hair rides `bone` (the chest), not the head, from `band` [0] m under the hull's top (the jaw) fully by [1]:
+    // the head turns and nods over hair that stays on the shoulders (two-bone linear blend in the vertex shader)
+    follow: { bone: 'Spine1', band: [0.03, 0.13] },
   },
   /** Longer strands droop more: gravity + perM × (length - from) (m); the hair layer's height at most layerMax (m), reached over `rise` m of the strand. */
   layerGravity: { perM: 14, from: 0.035, layerMax: 0.016, rise: 0.015 },
@@ -160,7 +202,7 @@ function groomStyle(face, kind) {
   const len = (st.len || 0) * (v.hair_length ?? 1), thick = Math.max(len * FACE_RENDER.hairShape.minShare, len + (v.hair_volume || 0));
   const curlOn = kind === 'curly' || kind === 'long' || len * K.lengthK > HAIR_STRANDS.curl.minLen;
   return { kind, K, st, len, thick, side: st.side ?? 0.5, fade: v.hair_fade || 0, recede: v.hairline || 0, curl: curlOn ? (kind === 'curly' ? Math.max(0.7, v.hair_curl || 0) : v.hair_curl || 0) : 0,
-    wave: (v.hair_wave || 0) * (kind === 'slick' ? 0.4 : 1), part: st.part ? (v.hair_part || 0) : 0, fringe: v.hair_fringe ?? 1, lift: v.hair_lift || 0, thin: hairThin(face), grey: v.hair_grey || 0 };
+    wave: (v.hair_wave || 0) * (kind === 'slick' ? 0.4 : 1), part: st.part ? (v.hair_part || 0) : 0, fringe: v.hair_fringe ?? 1, lift: (v.hair_lift || 0) + (K.lift || 0), thin: hairThin(face), grey: v.hair_grey || 0 };
 }
 
 /** Strand length (m) at a rest point for a style: the shell's own reach (top, sides, fade, ramp at the hairline) × the kind's length. */
@@ -183,39 +225,152 @@ function layerAt(x, y, z, S) {
   return Math.max(0.0008, S.thick * S.K.layer * inside * (top + (1 - top) * sides) + Math.max(0, S.lift) * inside * smooth(HS.crown[0], HS.crown[1], y));
 }
 
-/** The comb direction at a point p (unit, before projection): growth from the crown whorl turned by its swirl, blended with the cut's combing. */
-function fieldAt(p, n, S) {
+/** The comb direction at a point p (unit, before projection): growth from the crown whorl turned by its swirl, blended with the cut's combing; side (long hair): 1 a lock falling in front of the shoulder (combed down from the part), else behind. */
+function fieldAt(p, n, S, side = 0) {
   const F = HAIR_STRANDS.field, w = F.whorl, r = [p[0] - w[0], p[1] - w[1], p[2] - w[2]], dist = Math.hypot(...r);
   let g = norm(tangentOf(r, n)); const a = F.swirl * Math.exp(-dist / F.swirlReach), c = Math.cos(a), s = Math.sin(a), b = cross(n, g);
   g = [g[0] * c + b[0] * s, g[1] * c + b[1] * s, g[2] * c + b[2] * s];
   let comb = g;
   if (S.kind === 'slick' || S.st.back) { const sd = smooth(F.sides[0], F.sides[1], Math.abs(p[0])); comb = [F.back[0], F.back[1] - F.sideDown * sd, F.back[2]]; } // the sides combed back and down over the ears
   else if (S.kind === 'part') { const xp = S.part * F.partX, sd = p[0] >= xp ? 1 : -1; comb = [sd, -0.25, 0.12 + 0.4 * smooth(0.05, 0.1, p[2])]; }
-  else if (S.kind === 'long') { const sd = Math.sign(p[0] - S.part * F.partX) || 1, fr = smooth(-0.02, 0.06, p[2]); comb = [sd * (F.longOut + (1 - F.longOut) * fr), -0.5 + 0.4 * fr, -0.6 - 0.6 * fr]; } // parted, swept back from the face, out and down over the shoulders
+  else if (S.kind === 'long') {
+    const sd = Math.sign(p[0] - S.part * F.partX) || 1, fr = smooth(-0.02, 0.06, p[2]), FC = HAIR_STRANDS.drape.frontComb;
+    comb = side > 0 ? [sd * FC[0], FC[1], FC[2]] // down from the part past the face, toward the front of the shoulder
+      : [sd * (F.longOut + (1 - F.longOut) * fr), -0.5 + 0.4 * fr, -0.6 - 0.6 * fr]; // parted, swept back from the face, out and down over the shoulders
+  }
   comb = norm(tangentOf(comb, n));
-  const k = S.kind === 'long' ? S.K.comb + (F.longFront - S.K.comb) * smooth(0.0, 0.07, p[2]) : S.K.comb; const d = [g[0] * (1 - k) + comb[0] * k, g[1] * (1 - k) + comb[1] * k, g[2] * (1 - k) + comb[2] * k];
+  const k = S.kind === 'long' ? (side > 0 ? F.longFront : S.K.comb + (F.longFront - S.K.comb) * smooth(0.0, 0.07, p[2])) : S.K.comb; const d = [g[0] * (1 - k) + comb[0] * k, g[1] * (1 - k) + comb[1] * k, g[2] * (1 - k) + comb[2] * k];
   return norm(tangentOf(d, n));
 }
 
 // the head proxy: body vertices (shaped rest space) in a grid; the signed distance off the skin is read from the
 // nearest one's normal (good within a cell or so of the skin, which is all a strand needs)
 export function headProxy(geo, cell = 0.015) {
-  const P = geo.attributes.position, N = geo.attributes.normal, grid = new Map(), key = (i, j, k) => `${i},${j},${k}`;
+  const P = geo.attributes.position, N = geo.attributes.normal, grid = new Map(), key = (i, j, k) => ((i + 1024) * 2048 + (j + 1024)) * 2048 + (k + 1024); // numeric: a string key per lookup cost most of a groom's time
   for (let i = 0; i < P.count; i++) {
     const y = P.getY(i); if (y < 1.25) continue;
     const k = key(Math.floor(P.getX(i) / cell), Math.floor(y / cell), Math.floor(P.getZ(i) / cell));
     let b = grid.get(k); if (!b) grid.set(k, b = []); b.push(i);
   }
+  const A = P.isInterleavedBufferAttribute || P.itemSize !== 3 ? Float32Array.from({ length: P.count * 3 }, (_, j) => P.getComponent(Math.floor(j / 3), j % 3)) : P.array; // the positions, read directly
   return (p) => {
     const ci = Math.floor(p[0] / cell), cj = Math.floor(p[1] / cell), ck = Math.floor(p[2] / cell); let best = -1, bd = Infinity;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
       const L = grid.get(key(ci + a, cj + b, ck + c)); if (!L) continue;
-      for (const i of L) { const dx = P.getX(i) - p[0], dy = P.getY(i) - p[1], dz = P.getZ(i) - p[2], d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = i; } }
+      for (const i of L) { const dx = A[i * 3] - p[0], dy = A[i * 3 + 1] - p[1], dz = A[i * 3 + 2] - p[2], d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = i; } }
     }
     if (best < 0) return null;
     const n = [N.getX(best), N.getY(best), N.getZ(best)];
     return { d: (p[0] - P.getX(best)) * n[0] + (p[1] - P.getY(best)) * n[1] + (p[2] - P.getZ(best)) * n[2], n };
   };
+}
+
+/**
+ * A cheap collider for the body under long hair (HAIR_STRANDS.drape.hull): the body's surface below the jaw seen from
+ * above, the front, the back and each side, in `cell` m bins over the shaped body (geo: position, frest, index). The
+ * front, back and side views hang straight down from whatever stands out furthest above (a bust, the shoulder blades,
+ * the shoulders), as hair and a loose shirt do. A point is inside when all five views hold it (a visual hull: never
+ * smaller than the body), and leaves by the shortest way out to `clear` m off it (more lower down: a shirt hangs looser); never up through a bin whose top is
+ * the cut under the jaw (the neck: out to a side instead).
+ * -> { at(p) -> null (outside) | { push: [x, y, z] (m, out to the clearance), n (unit, the way out) }, top (the hull's highest y) }.
+ */
+export function bodyHull(geo, o = {}) {
+  const C = { ...HAIR_STRANDS.drape.hull, ...o }, P = geo.attributes.position, R = geo.attributes.frest || P, I = geo.userData.subdiv?.coarse || geo.index.array;
+  const c = C.cell, [x0, x1] = C.x, [z0, z1] = C.z, y0 = C.from;
+  const tris = []; let yTop = -Infinity;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], d = I[t + 2];
+    if (!(R.getY(a) < C.cut && R.getY(b) < C.cut && R.getY(d) < C.cut) || Math.max(P.getY(a), P.getY(b), P.getY(d)) < y0) continue;
+    tris.push(a, b, d); yTop = Math.max(yTop, P.getY(a), P.getY(b), P.getY(d));
+  }
+  const nx = Math.ceil((x1 - x0) / c), nz = Math.ceil((z1 - z0) / c), ny = Math.max(1, Math.ceil((yTop - y0) / c) + 1);
+  const top = new Float32Array(nx * nz).fill(-Infinity), front = new Float32Array(nx * ny).fill(-Infinity), back = new Float32Array(nx * ny).fill(Infinity);
+  const right = new Float32Array(nz * ny).fill(-Infinity), left = new Float32Array(nz * ny).fill(Infinity);
+  const mark = (x, y, z) => {
+    const ix = Math.floor((x - x0) / c), iy = Math.floor((y - y0) / c), iz = Math.floor((z - z0) / c);
+    if (ix < 0 || ix >= nx || iz < 0 || iz >= nz || iy < 0 || iy >= ny) return;
+    const t = ix * nz + iz, f = ix * ny + iy, s = iz * ny + iy;
+    if (y > top[t]) top[t] = y; if (z > front[f]) front[f] = z; if (z < back[f]) back[f] = z; if (x > right[s]) right[s] = x; if (x < left[s]) left[s] = x;
+  };
+  // each triangle sampled finer than half a bin, so every view's silhouette is closed
+  for (let t = 0; t < tris.length; t += 3) {
+    const A = [P.getX(tris[t]), P.getY(tris[t]), P.getZ(tris[t])], B = [P.getX(tris[t + 1]), P.getY(tris[t + 1]), P.getZ(tris[t + 1])], D = [P.getX(tris[t + 2]), P.getY(tris[t + 2]), P.getZ(tris[t + 2])];
+    const e = Math.max(Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), Math.hypot(D[0] - A[0], D[1] - A[1], D[2] - A[2]), Math.hypot(D[0] - B[0], D[1] - B[1], D[2] - B[2]));
+    const n = Math.max(1, Math.ceil(e / (c * 0.5)));
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n; mark(A[0] + (B[0] - A[0]) * u + (D[0] - A[0]) * v, A[1] + (B[1] - A[1]) * u + (D[1] - A[1]) * v, A[2] + (B[2] - A[2]) * u + (D[2] - A[2]) * v); }
+  }
+  // the hang: each view's bin holds the furthest out of itself and every bin above it
+  for (let i = 0; i < nx; i++) for (let k = ny - 2; k >= 0; k--) { const f = i * ny + k; front[f] = Math.max(front[f], front[f + 1]); back[f] = Math.min(back[f], back[f + 1]); }
+  for (let i = 0; i < nz; i++) for (let k = ny - 2; k >= 0; k--) { const s = i * ny + k; right[s] = Math.max(right[s], right[s + 1]); left[s] = Math.min(left[s], left[s + 1]); }
+  const cutTop = yTop - 2 * c, CO = C.clearOver;
+  const at = (p) => {
+    const [x, y, z] = p, ix = Math.floor((x - x0) / c), iz = Math.floor((z - z0) / c), cl = C.clear[0] + (C.clear[1] - C.clear[0]) * smooth(yTop - CO[0], yTop - CO[1], y);
+    if (ix < 0 || ix >= nx || iz < 0 || iz >= nz || y < y0 || y > yTop + cl) return null;
+    const iy = Math.min(ny - 1, Math.floor((y - y0) / c)), t = top[ix * nz + iz], f = ix * ny + iy, s = iz * ny + iy;
+    if (!(y < t + cl && z < front[f] + cl && z > back[f] - cl && x < right[s] + cl && x > left[s] - cl)) return null;
+    const ways = [[t < cutTop ? t + cl - y : Infinity, [0, 1, 0]], [front[f] + cl - z, [0, 0, 1]], [z - back[f] + cl, [0, 0, -1]], [right[s] + cl - x, [1, 0, 0]], [x - left[s] + cl, [-1, 0, 0]]];
+    let best = ways[0]; for (const w of ways) if (w[0] < best[0]) best = w;
+    const d = best[0] + 1e-5, n = best[1];
+    return { push: [n[0] * d, n[1] * d, n[2] * d], n };
+  };
+  return { at, top: yTop };
+}
+
+/**
+ * Long hair's drape (HAIR_STRANDS.drape) for a groom's guide roots: the body's collider (bodyHull), lock guides (a
+ * Poisson subset `locks.spacing` apart; every guide joins its nearest), the side each lock falls on (1 in front of the
+ * shoulder, -1 behind: `split`), the order to grow them in (locks first), the pull toward that side below the jaw, and
+ * gather(): each guide drawn toward its lock's curve toward the tip, then kept off the head and body again.
+ */
+export function drapeOf(geo, face, roots, D = HAIR_STRANDS.drape) {
+  const hull = bodyHull(geo, D.hull), SP = D.split, LK = D.locks, A = FACE_RENDER.at, r2 = LK.spacing * LK.spacing;
+  const rf = rng(((face.seed >>> 0) || 1) * 40503 + 911), asym = D.split.asym * (rf() * 2 - 1); // one side more forward
+  const cells = new Map(), key = (p) => `${Math.floor(p[0] / LK.spacing)},${Math.floor(p[1] / LK.spacing)},${Math.floor(p[2] / LK.spacing)}`, near = (p, f) => {
+    const cx = Math.floor(p[0] / LK.spacing), cy = Math.floor(p[1] / LK.spacing), cz = Math.floor(p[2] / LK.spacing);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const j of cells.get(`${cx + a},${cy + b},${cz + c}`) || []) f(j);
+  };
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const lockOf = new Int32Array(roots.length).fill(-1), parents = [];
+  roots.forEach((r, i) => { let ok = true; near(r.p, (j) => { if (d2(roots[j].p, r.p) < r2) ok = false; }); if (ok) { lockOf[i] = i; parents.push(i); const k = key(r.p); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); } });
+  roots.forEach((r, i) => {
+    if (lockOf[i] >= 0) return; let best = -1, bd = Infinity; near(r.p, (j) => { const d = d2(roots[j].p, r.p); if (d < bd) { bd = d; best = j; } });
+    if (best < 0) for (const j of parents) { const d = d2(roots[j].p, r.p); if (d < bd) { bd = d; best = j; } }
+    lockOf[i] = best;
+  });
+  const side = new Int8Array(roots.length);
+  for (const i of parents) {
+    const q = roots[i].q, a = Math.atan2(Math.abs(q[0]), q[2] - A.centre[2]), j = SP.jitter * (2 * vnoise3(q[0] * SP.scale + 3.3, q[1] * SP.scale, q[2] * SP.scale) - 1);
+    side[i] = Math.abs(q[0]) > SP.minX && a < SP.front + j + asym * Math.sign(q[0]) ? 1 : -1;
+  }
+  for (let i = 0; i < roots.length; i++) side[i] = side[lockOf[i]];
+  const order = [...parents, ...roots.map((_, i) => i).filter((i) => lockOf[i] !== i)], PL = D.pull;
+  const pull = (p, x, sd, gk) => {
+    const past = 1 - smooth(hull.top - PL.until[1], hull.top - PL.until[0], p[1]), t = smooth(hull.top - PL.below[0], hull.top - PL.below[1], p[1]) * (1 - past) * PL.k * gk;
+    return [Math.sign(x) * PL.out * t, 0, sd * t - sd * past * PL.settle * gk]; // past the shoulders: back toward the body, to lie on it
+  };
+  const gather = (tex, W, NP, proxy, layers) => {
+    // off the head (the head proxy: over the jaw only) and the body (the hull)
+    const off = (gi, p) => { const h = p[1] > hull.top - 0.03 ? proxy(p) : null, hmin = 0.0004 + layers[gi]; if (h && h.d < hmin) p = p.map((x, i) => x + h.n[i] * (hmin - h.d)); const b = hull.at(p); return b ? p.map((x, i) => x + b.push[i]) : p; };
+    for (let gi = 0; gi < roots.length; gi++) {
+      const pi = lockOf[gi]; if (pi === gi) continue;
+      for (let k = 1; k < NP; k++) {
+        const o = (gi * W + k + 1) * 4, op = (pi * W + k + 1) * 4, c = LK.clump * (k / (NP - 1)) ** LK.power;
+        const p = off(gi, [0, 1, 2].map((i) => tex[o + i] + (tex[op + i] - tex[o + i]) * c));
+        tex[o] = p[0]; tex[o + 1] = p[1]; tex[o + 2] = p[2];
+      }
+    }
+    // smoothing: the steps that met the head or the body bend at a point (a kink waves and coils turn on); each pass
+    // moves a point `k` of the way to its neighbours' mean, then off the head and body again
+    const SM = D.smooth, q = new Float32Array(NP * 3);
+    for (let gi = 0; gi < roots.length; gi++) for (let it = 0; it < SM.passes; it++) {
+      const b0 = (gi * W + 1) * 4; for (let k = 0; k < NP; k++) for (let i = 0; i < 3; i++) q[k * 3 + i] = tex[b0 + k * 4 + i];
+      for (let k = 1; k < NP - 1; k++) {
+        const p = off(gi, [0, 1, 2].map((i) => q[k * 3 + i] + SM.k * ((q[(k - 1) * 3 + i] + q[(k + 1) * 3 + i]) / 2 - q[k * 3 + i])));
+        tex[b0 + k * 4] = p[0]; tex[b0 + k * 4 + 1] = p[1]; tex[b0 + k * 4 + 2] = p[2];
+      }
+    }
+  };
+  return { hull, side, lockOf, locks: parents.length, order, pull, gather };
 }
 
 // Bowyer-Watson Delaunay over 2D points -> [i, j, k] triangles (CCW). O(n^2): fine for a few thousand guides.
@@ -289,24 +444,32 @@ export function buildGroom(geo, face, o = {}) {
   const proxy = headProxy(geo), grav = norm(H.field.gravity);
   const lens = roots.map((r) => lengthAt(r.q[0], r.q[1], r.q[2], S)), maxLen = Math.max(...lens);
   const NP = clamp(Math.round(maxLen / G.perPoint) + 2, G.points[0], G.points[1]), W = NP + 1, tex = new Float32Array(W * roots.length * 4);
-  roots.forEach((r, gi) => {
-    const L = lens[gi], ds = L / (NP - 1), K = S.K, LG = H.layerGravity, layer = Math.min(K.layerMax ?? LG.layerMax, layerAt(r.q[0], r.q[1], r.q[2], S)) * (0.3 + 0.7 * rnd());
-    const under = o.under ? o.under(r.q[0], r.q[1], r.q[2]) : 0, grav0 = K.gravity + LG.perM * Math.max(0, L - LG.from);
+  const layers = roots.map((r) => Math.min(S.K.layerMax ?? H.layerGravity.layerMax, layerAt(r.q[0], r.q[1], r.q[2], S)) * (0.3 + 0.7 * rnd()));
+  // long hair: locks, each in front of the shoulder or behind it, over a collider for the body (drapeOf)
+  const DR = kind === 'long' ? drapeOf(geo, face, roots) : null, side = DR ? DR.side : null;
+  const grow = (gi) => {
+    const r = roots[gi], L = lens[gi], ds = L / (NP - 1), K = S.K, LG = H.layerGravity, layer = layers[gi];
+    const under = o.under ? o.under(r.q[0], r.q[1], r.q[2]) : 0, grav0 = K.gravity + LG.perM * Math.max(0, L - LG.from), sd = side ? side[gi] : 0;
     let p = [r.p[0] + r.n[0] * 0.0003, r.p[1] + r.n[1] * 0.0003, r.p[2] + r.n[2] * 0.0003];
-    const f0 = fieldAt(r.p, r.n, S); let dir = norm([r.n[0] * K.rise + f0[0] * (1 - K.rise), r.n[1] * K.rise + f0[1] * (1 - K.rise), r.n[2] * K.rise + f0[2] * (1 - K.rise)]);
+    const f0 = fieldAt(r.p, r.n, S, sd); let dir = norm([r.n[0] * K.rise + f0[0] * (1 - K.rise), r.n[1] * K.rise + f0[1] * (1 - K.rise), r.n[2] * K.rise + f0[2] * (1 - K.rise)]);
     const o4 = gi * W * 4; tex[o4] = r.n[0]; tex[o4 + 1] = r.n[1]; tex[o4 + 2] = r.n[2]; tex[o4 + 3] = L;
     for (let k = 0; k < NP; k++) {
       if (k > 0) {
-        const hit = proxy(p), n = hit ? hit.n : r.n, f = fieldAt(p, n, S), gk = grav0 * (k / (NP - 1));
-        const want = norm([f[0] + grav[0] * gk, f[1] + grav[1] * gk, f[2] + grav[2] * gk]), b = Math.min(1, ds / K.bend);
-        dir = norm([dir[0] + (want[0] - dir[0]) * b, dir[1] + (want[1] - dir[1]) * b, dir[2] + (want[2] - dir[2]) * b]);
+        const hit = proxy(p), n = hit ? hit.n : r.n, f = fieldAt(p, n, S, sd), gk = grav0 * (k / (NP - 1));
+        const want = [f[0] + grav[0] * gk, f[1] + grav[1] * gk, f[2] + grav[2] * gk];
+        if (DR) { const d = DR.pull(p, r.p[0], sd, gk); want[0] += d[0]; want[2] += d[2]; } // forward or back over the shoulder
+        const wn = norm(want), b = Math.min(1, ds / K.bend);
+        dir = norm([dir[0] + (wn[0] - dir[0]) * b, dir[1] + (wn[1] - dir[1]) * b, dir[2] + (wn[2] - dir[2]) * b]);
         p = [p[0] + dir[0] * ds, p[1] + dir[1] * ds, p[2] + dir[2] * ds];
-        const h = proxy(p); const sk = k * ds, hmin = Math.max(0.0004 + layer * smooth(0, Math.min(0.35 * L, LG.rise), sk), (under + 0.0008) * smooth(0, LG.rise * 0.6, sk)); // over the undercoat shell
+        const sk = k * ds, hmin = Math.max(0.0004 + layer * smooth(0, Math.min(0.35 * L, LG.rise), sk), (under + 0.0008) * smooth(0, LG.rise * 0.6, sk)); // over the undercoat shell
+        const h = proxy(p);
         if (h && h.d < hmin) { const push = hmin - h.d; p = [p[0] + h.n[0] * push, p[1] + h.n[1] * push, p[2] + h.n[2] * push]; const dn = dot(dir, h.n); if (dn < 0) dir = norm([dir[0] - h.n[0] * dn, dir[1] - h.n[1] * dn, dir[2] - h.n[2] * dn]); }
+        if (DR) { const c = DR.hull.at(p); if (c) { p = [p[0] + c.push[0], p[1] + c.push[1], p[2] + c.push[2]]; const dn = dot(dir, c.n); if (dn < 0) dir = norm([dir[0] - c.n[0] * dn, dir[1] - c.n[1] * dn, dir[2] - c.n[2] * dn]); } } // on the shoulders, chest or back, never through
       }
       const o = o4 + (k + 1) * 4; tex[o] = p[0]; tex[o + 1] = p[1]; tex[o + 2] = p[2]; tex[o + 3] = k / (NP - 1);
     }
-  });
+  };
+  if (DR) { for (const gi of DR.order) grow(gi); DR.gather(tex, W, NP, proxy, layers); } else for (let gi = 0; gi < roots.length; gi++) grow(gi);
   // child strands: a root per draw in a guide triangle (by area), kept by the density map there; i.i.d. draws, then
   // shuffled (seeded), so every prefix of the list is an even thinning of the whole (the LOD draws a prefix)
   const segs = strandSegments(S, maxLen), want = Math.min(B.strands[1], Math.floor(B.vertices / ((segs + 1) * 2))), represent = Math.max(1, H.fibre.perHead / want);
@@ -317,13 +480,18 @@ export function buildGroom(geo, face, o = {}) {
     const x = rnd() * tTot; let lo = 0, hi = tArea.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (tArea[m] < x) lo = m + 1; else hi = m; }
     const [a, b, c] = tris[lo]; let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = 1 - u - v;
     const q = [0, 1, 2].map((i) => roots[a].q[i] * w + roots[b].q[i] * u + roots[c].q[i] * v);
-    const keep = rnd(), rr = [rnd(), rnd(), rnd(), rnd()]; let ws = 1 + CH.width * (rnd() * 2 - 1), ls = 1 - CH.length * rnd() ** 2;
+    const keep = rnd(), rr = [rnd(), rnd(), rnd(), rnd()]; let ws = 1 + CH.width * (rnd() * 2 - 1), ls = 1 - (S.K.lengthSpread ?? CH.length) * rnd() ** 2;
     const dm = scalpDensity(q[0], q[1], q[2], face), db = dm > 0 ? 0 : babyDensity(q[0], q[1], q[2], face), bl = rnd();
     if (keep >= dm + db) continue;
     const Lq = w * lens[a] + u * lens[b] + v * lens[c], BB = H.baby, e = strandEdgeY(q[0], q[2], S.recede);
     if (db > 0) { ws *= BB.width; ls = Math.min(ls, (BB.length[0] + (BB.length[1] - BB.length[0]) * bl * bl) / Math.max(1e-6, Lq)); } // a baby hair
     else if (q[1] < e + BB.shortOver) ls *= BB.short + (1 - BB.short) * smooth(e, e + BB.shortOver, q[1]); // the edge's own strands, shorter
-    aG.set([a, b, c], n * 3); aB.set([w, u, ws, ls], n * 4); aR.set(rr, n * 4); n++;
+    const bw = [w, u, v];
+    if (side) { // a strand follows only guides on its nearest guide's side of the shoulder: none passes through it between the two
+      const g3 = [a, b, c], m = bw.indexOf(Math.max(...bw));
+      for (let j = 0; j < 3; j++) if (j !== m && side[g3[j]] !== side[g3[m]]) { bw[m] += bw[j]; bw[j] = 0; }
+    }
+    aG.set([a, b, c], n * 3); aB.set([bw[0], bw[1], ws, ls], n * 4); aR.set(rr, n * 4); n++;
   }
   for (let i = n - 1; i > 0; i--) { // Fisher-Yates over the kept strands
     const j = Math.floor(rnd() * (i + 1)); if (j === i) continue;
@@ -334,6 +502,7 @@ export function buildGroom(geo, face, o = {}) {
   for (let i = 0; i < n; i++) { cs += aB[i * 4 + 2] * aB[i * 4 + 3] * (aB[i * 4] * lens[aG[i * 3]] + aB[i * 4 + 1] * lens[aG[i * 3 + 1]] + (1 - aB[i * 4] - aB[i * 4 + 1]) * lens[aG[i * 3 + 2]]); cover[i] = cs; }
   const box = new THREE.Box3(); for (const r of roots) box.expandByPoint(new THREE.Vector3(...r.p));
   return { kind, style: S, maxLen, represent, P: NP, guides: roots.length, tex, roots, tris, segments: segs, device, budget: B, cover,
+    drape: DR ? { side: DR.side, lockOf: DR.lockOf, locks: DR.locks, front: DR.side.reduce((s, x) => s + (x > 0), 0), hull: DR.hull } : null,
     strands: { count: n, aG: aG.subarray(0, n * 3), aB: aB.subarray(0, n * 4), aR: aR.subarray(0, n * 4) }, centre: box.getCenter(new THREE.Vector3()).toArray() };
 }
 
@@ -345,9 +514,9 @@ function curlOf(S) {
 
 /** Segments per strand for a style: its longest strand in HAIR_STRANDS.segments.length steps, more for curl turns. */
 function strandSegments(S, maxLen) {
-  const SG = HAIR_STRANDS.segments, { period, radius } = curlOf(S);
-  const turns = radius > 0.0002 ? maxLen / period : 0;
-  return clamp(Math.round(maxLen / SG.length + turns * SG.perTurn), SG.range[0], SG.range[1]);
+  const SG = HAIR_STRANDS.segments, { period, radius } = curlOf(S), W = HAIR_STRANDS.wave;
+  const turns = radius > 0.0002 ? maxLen / period : 0, waved = S.kind === 'long' && S.wave * W.amp[1] > SG.waved[0];
+  return clamp(Math.round(maxLen / SG.length + turns * SG.perTurn), SG.range[0], waved ? SG.waved[1] : SG.range[1]);
 }
 
 /** A stable hash (FNV-1a over the bytes) of a groom's guide texture: the same face and seed give the same groom. */
@@ -419,7 +588,7 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
 const STRAND_VERT_PARS = `
 attribute vec2 fseg; attribute vec3 aG; attribute vec4 aB; attribute vec4 aR;
 uniform sampler2D tGuide; uniform float uP; uniform float uViewH; uniform float uWiden; uniform float uMinPx;
-uniform vec4 uCurl; uniform vec4 uClump; uniform vec4 uFibre; uniform vec3 uPig; uniform vec3 uGreyC; uniform vec3 uWhiteC; uniform vec4 uColK;
+uniform vec4 uCurl; uniform vec4 uClump; uniform vec4 uFly; uniform mat4 uBody; uniform vec2 uBodyY; uniform vec4 uCentre; uniform vec4 uFibre; uniform vec3 uPig; uniform vec3 uGreyC; uniform vec3 uWhiteC; uniform vec4 uColK;
 varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; varying float vHi;
 vec3 sP; vec3 sT; vec3 sN; float sHW;
 void gEval( float g, float u, out vec3 p, out vec3 d ) {
@@ -436,14 +605,22 @@ void strandEval() {
   vec3 p0, d0, p1, d1, p2, d2; gEval( aG.x, u, p0, d0 ); gEval( aG.y, u, p1, d1 ); gEval( aG.z, u, p2, d2 );
   vec3 P = p0 * bw.x + p1 * bw.y + p2 * bw.z, D = d0 * bw.x + d1 * bw.y + d2 * bw.z;
   // clump toward the nearest guide, more toward the tip
-  float cg = uClump.x * pow( t, uClump.y ) * ( 0.55 + 0.45 * aR.z ); vec3 pc = p2, dc = d2; float gi = aG.z;
+  // flyaways (a share uFly.x): leave the clump, stray off the hair's surface; they ride on top
+  float fly = step( sHash( aR.z * 13.0 + 1.0 ), uFly.x );
+  float cg = uClump.x * pow( t, uClump.y ) * ( 0.55 + 0.45 * aR.z ) * ( 1.0 - fly ); vec3 pc = p2, dc = d2; float gi = aG.z;
   if ( bw.x >= bw.y && bw.x >= bw.z ) { pc = p0; dc = d0; gi = aG.x; } else if ( bw.y >= bw.z ) { pc = p1; dc = d1; gi = aG.y; }
   P = mix( P, pc, cg ); D = mix( D, dc, cg );
-  vec3 T = normalize( D ), B1 = cross( T, Nr ); B1 = dot( B1, B1 ) > 1e-6 ? normalize( B1 ) : normalize( cross( T, vec3( 0.0, 0.0, 1.0 ) ) ); vec3 B2 = cross( B1, T );
+  // the strand's frame: across it (B1) and off the hair's surface (B2), from the root's normal; long hair (uFly.w > 0)
+  // hanging along that normal (from the crown) turns to the way out from the head's axis instead, so the frame never spins
+  vec3 T = normalize( D ), Rf = Nr;
+  if ( uFly.w > 0.0 ) { vec3 Ho = vec3( P.x - uCentre.x, 0.0, P.z - uCentre.z ); Ho = dot( Ho, Ho ) > 1e-8 ? normalize( Ho ) : vec3( 0.0, 0.0, -1.0 ); Rf = normalize( mix( Nr, Ho, smoothstep( 0.4, 0.85, abs( dot( T, Nr ) ) ) ) ); }
+  vec3 B1 = cross( T, Rf ); B1 = dot( B1, B1 ) > 1e-6 ? normalize( B1 ) : normalize( cross( T, vec3( 0.0, 0.0, 1.0 ) ) ); vec3 B2 = cross( B1, T );
   // the strand's place in the layer: some ride higher (fills the volume), growing in from the root
   P += B2 * ( aR.w - 0.4 ) * uClump.z * smoothstep( 0.0, 0.4, t );
   // waves (across the scalp, a lock's phase: its guide's) and a coil (helix about the strand: straight .. coily)
-  float lockPh = sHash( gi ) * 6.2832, ph = lockPh + aR.x * 1.2;
+  // the phase: the nearest guide's, or (uFly.w > 0, long hair) a smooth field over the scalp, so a lock waves as one
+  float lockPh = uFly.w > 0.0 ? 2.1 * ( sin( dot( Nr, vec3( 0.67, 0.38, 0.61 ) ) * uFly.w * 6.2832 ) + sin( dot( Nr, vec3( -0.52, 0.79, 0.34 ) ) * uFly.w * 6.2832 + 1.3 ) + sin( dot( Nr, vec3( 0.29, -0.54, 0.79 ) ) * uFly.w * 6.2832 + 2.6 ) ) : sHash( gi ) * 6.2832;
+  float ph = lockPh + aR.x * ( uFly.w > 0.0 ? uCentre.w : 1.2 );
   float wA = uCurl.z * min( 1.0, 2.0 * s / uCurl.w ), wa = 6.2832 * s / uCurl.w + ph;
   P += B1 * wA * sin( wa ); vec3 Td = T * L + B1 * wA * 6.2832 * L / uCurl.w * cos( wa );
   float hR = uCurl.x * min( 1.0, 2.0 * s / uCurl.y ), ha = 6.2832 * s / uCurl.y + lockPh + aR.x * 6.2832 * uClump.w;
@@ -451,6 +628,8 @@ void strandEval() {
   // frizz: a slow wander off the curve, growing toward the tip
   vec3 fz = vec3( sin( s * 400.0 + aR.x * 40.0 ), sin( s * 520.0 + aR.y * 50.0 ), sin( s * 280.0 + aR.z * 60.0 ) );
   P += fz * uFibre.w * t * t;
+  float fs = s * 6.2832 / max( uFly.z, 1e-4 ) + aR.x * 31.0;
+  P += ( B2 * ( 0.6 + 0.4 * sin( fs ) ) + B1 * sin( fs * 0.71 + aR.y * 17.0 ) ) * uFly.y * fly * smoothstep( 0.05, 0.6, t );
   sT = normalize( Td ); sP = P; sN = normalize( Nr - sT * dot( Nr, sT ) );
   sHW = 0.5 * uFibre.x * aB.z * uWiden * mix( 1.0, uFibre.y, t );
   // colour (a dense mass's, from melanin): pigmented, greying or white strands (the grey share uColK.x), each with a
@@ -458,7 +637,10 @@ void strandEval() {
   float pick = sHash( aR.y * 17.0 + 3.0 ), wg = sHash( aR.y * 29.0 + 5.0 );
   vec3 col = pick < uColK.x ? mix( uGreyC, uWhiteC, wg ) : uPig;
   col *= exp( uColK.y * ( sHash( aR.y * 41.0 + 7.0 ) * 2.0 - 1.0 ) );
-  vCol = min( col, vec3( 1.0 ) ); vAlong = t; vHi = aR.w; // its height in the layer (0 low .. 1 on top): what lies over it
+  vCol = min( col, vec3( 1.0 ) ); vAlong = t; vHi = max( aR.w, fly );
+  // hanging hair (rest y under uBodyY.x, fully under .y) rides the chest: uBody, the chest bone's pose in the head's frame
+  float wB = 1.0 - smoothstep( uBodyY.y, uBodyY.x, sP.y );
+  if ( wB > 0.0 ) { sP = mix( sP, ( uBody * vec4( sP, 1.0 ) ).xyz, wB ); sT = normalize( mix( sT, mat3( uBody ) * sT, wB ) ); sN = normalize( mix( sN, mat3( uBody ) * sN, wB ) ); } // its height in the layer (0 low .. 1 on top): what lies over it
 }
 void strandExpand( inout vec4 mvPosition ) {
   vec3 tV = normalize( mat3( modelViewMatrix ) * sT ), toV = projectionMatrix[ 3 ][ 3 ] > 0.5 ? vec3( 0.0, 0.0, -1.0 ) : normalize( mvPosition.xyz );
@@ -484,7 +666,7 @@ export function strandMaterial(groom, face, o = {}) {
   const tex = new THREE.DataTexture(groom.tex, groom.P + 1, groom.guides, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
   const pigHex = LK.pigHex || (S.grey > 0.5 && face.colors?.brow_color ? face.colors.brow_color : face.colors?.hair_color || '#2a1e16');
   const curly = S.kind === 'curly', cu = LK.curl || curlOf(S), ringlets = cu.radius > H.curl.ringlets, layer = LK.layer ?? layerAt(0, 1.84, 0.02, S);
-  const waveK = groom.maxLen > H.wave.longFrom ? 1 : 0, wave = LK.wave || [S.wave * H.wave.amp[waveK], H.wave.period[waveK]];
+  const waveK = groom.maxLen > H.wave.longFrom ? 1 : 0, wave = LK.wave || [S.wave * H.wave.amp[waveK], S.kind === 'long' ? H.drape.wave.period : H.wave.period[waveK]];
   // melanin from the colour (FACE_RENDER.hairShade, pbrt's mapping); each strand kind's dense-mass colour from it
   // grey: the strands' colours in company (face_shared.js hairMixColors): pigmented, greying and white, by share
   const pig = melaninFromColor(new THREE.Color(pigHex), HSh.bn), massOf = (ce, cp) => hairMassColor(melaninSigma(ce, cp), HSh.bn);
@@ -493,7 +675,10 @@ export function strandMaterial(groom, face, o = {}) {
   const U = {
     tGuide: { value: tex }, uP: { value: groom.P }, uViewH: { value: 1080 }, uWiden: { value: 1 }, uMinPx: { value: H.fibre.minPx },
     uCurl: { value: new THREE.Vector4(cu.radius, cu.period, wave[0], wave[1]) },
-    uClump: { value: LK.clump ? new THREE.Vector4(...LK.clump) : new THREE.Vector4(curly || ringlets ? H.child.curlyClump : H.child.clump[0], H.child.clump[1], layer * H.child.height, curly || ringlets ? 0.15 : 1) },
+    uClump: { value: LK.clump ? new THREE.Vector4(...LK.clump) : new THREE.Vector4(curly || ringlets ? H.child.curlyClump : (S.K.clump || H.child.clump)[0], (S.K.clump || H.child.clump)[1], layer * H.child.height, curly || ringlets ? 0.15 : 1) },
+    // flyaways [share, amplitude (m), period (m)] and the waves' phase field (long hair: HAIR_STRANDS.drape); none elsewhere
+    uCentre: { value: new THREE.Vector4(...groom.centre, H.drape.wave.spread) }, uBody: { value: new THREE.Matrix4() }, uBodyY: { value: groom.drape ? new THREE.Vector2(groom.drape.hull.top - H.drape.follow.band[0], groom.drape.hull.top - H.drape.follow.band[1]) : new THREE.Vector2(-100, -101) },
+    uFly: { value: S.kind === 'long' && !LK.clump ? new THREE.Vector4(H.drape.flyaways.share, H.drape.flyaways.amp, H.drape.flyaways.period, H.drape.phase) : new THREE.Vector4(0, 0, 1, 0) },
     uFibre: { value: new THREE.Vector4((LK.width ?? H.fibre.width * (1 - H.fibre.thinFiner * S.thin)) * groom.represent, LK.tip ?? H.fibre.tip, 0, cu.frizz * (1 + S.thin)) },
     uPig: { value: rgb(mixed[0]).multiplyScalar(H.color.albedo) }, uGreyC: { value: rgb(mixed[1]) }, uWhiteC: { value: rgb(mixed[2]) },
     uColK: { value: new THREE.Vector4(S.grey, H.color.vary, 0, 0) },
@@ -521,7 +706,7 @@ varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; va
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   reflectedLight.indirectDiffuse *= mix( uAO.x, uAO.y, smoothstep( 0.0, 0.8, vAlong ) ); reflectedLight.indirectSpecular *= uAO.x * mix( uAO.x, uAO.y, vAlong ); // the environment's sheen on many fibres, mostly shaded by the others`);
   };
-  m.customProgramCacheKey = () => `hair-strands-3-${shading.key}`;
+  m.customProgramCacheKey = () => `hair-strands-4-${shading.key}`;
   m.userData.strandUniforms = U;
   // the shadow pass: the same strands, widened to a shadow texel, their coverage as alpha hash
   const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); dm.alphaHash = true;
@@ -534,7 +719,7 @@ varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; va
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCov; varying float vAlong;')
       .replace('#include <alphatest_fragment>', 'diffuseColor.a = clamp( vCov, 0.0, 1.0 );\n#include <alphatest_fragment>');
   };
-  dm.customProgramCacheKey = () => 'hair-strands-depth-2';
+  dm.customProgramCacheKey = () => 'hair-strands-depth-3';
   m.userData.depthMaterial = dm; m.userData.depthUniforms = DU;
   m.addEventListener('dispose', () => { tex.dispose(); dm.dispose(); });
   return m;
@@ -591,6 +776,7 @@ export function hairStrandMeshes(geo, face, siblings = [], o = {}) {
       if (shell) shell.geometry.setDrawRange(0, far ? full : under);
       for (const m of retire) m.geometry.setDrawRange(0, far ? Infinity : 0);
     });
+    if (groom.drape) followBody(mesh);
     return groom;
   };
   mesh.userData.lodInfo = () => (groom ? { strands: mesh.geometry.instanceCount, total: groom.strands.count, vertices: strandVertices(groom, mesh.geometry.instanceCount), guides: groom.guides, segments: groom.segments } : null);
@@ -612,6 +798,25 @@ export function strandLodHook(mesh, groom, setFar) {
     mesh.geometry.instanceCount = lod.count; U.uWiden.value = lod.widen; DU.uWiden.value = lod.widen;
     if (lod.far !== wasFar) { setFar(lod.far); wasFar = lod.far; }
   };
+}
+
+/**
+ * Long hair's lower part rides the chest (HAIR_STRANDS.drape.follow.bone): each frame, uBody = the chest bone's move
+ * from its rest, in the hair mesh's own frame (the head bone's: gear.js attachToBone). Identity at rest, and while the
+ * mesh hangs on no skinned figure. Chains the mesh's onBeforeRender (strandLodHook's).
+ */
+export function followBody(mesh, F = HAIR_STRANDS.drape.follow) {
+  const U = mesh.material.userData.strandUniforms, prev = mesh.onBeforeRender, M = new THREE.Matrix4(); let bone = null, inv = null, tried = null;
+  const find = () => {
+    let top = mesh; while (top.parent) top = top.parent; if (tried === top) return; tried = top;
+    top.traverse((o) => { if (bone || !o.isSkinnedMesh) return; const i = o.skeleton.bones.findIndex((b) => b.name === F.bone); if (i >= 0) { bone = o.skeleton.bones[i]; inv = o.skeleton.boneInverses[i]; } });
+  };
+  mesh.onBeforeRender = function (...a) {
+    prev.apply(this, a);
+    if (!bone) find(); if (!bone) return;
+    U.uBody.value.copy(M.copy(mesh.matrixWorld).invert().multiply(bone.matrixWorld).multiply(inv));
+  };
+  mesh.userData.followBody = () => { if (!bone) find(); return bone ? M.copy(mesh.matrixWorld).invert().multiply(bone.matrixWorld).multiply(inv) : null; };
 }
 
 /** Build `build` now (o.lazy false, or outside a browser) or after the next frame, counted in strandsPending() until then; mesh.userData.build builds it at once. */

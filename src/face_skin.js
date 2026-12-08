@@ -13,7 +13,7 @@ import { femininity, hairThin, lin, hairTone, hairMixColors, shiftTone, seedOf, 
  * (short cuts, the root of every cut, fades), and brows. make: (map, normalMap) -> material (figures.js skinMaterial).
  */
 export function faceSkinMaterial(assets, face, make, o = {}) {
-  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, AC = FACE_RENDER.auCreases, FL = FACE_RENDER.foreheadLines, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, LP = FACE_RENDER.lips, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
+  const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, AC = FACE_RENDER.auCreases, FL = FACE_RENDER.foreheadLines, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, LP = FACE_RENDER.lips, MC = FACE_RENDER.mouthClosed, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
   const SSS = FACE_RENDER.sss;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
   const FF = FACE_RENDER.female.fine, fk = femininity(face) * (1 - sagAmount(face)), fine = { pores: 1 + (FF.pores - 1) * fk, cells: 1 + (FF.cells - 1) * fk, grain: 1 + (FF.grain - 1) * fk }; // a young woman's finer skin
@@ -180,13 +180,16 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
       float yl = fVLine(X, abs(dyl), ${(1 / LP.lines.spacing).toFixed(1)}, ${LP.lines.w.toExponential(3)}, 0.02, 7.0, fPix) * fLipK * (1.0 - fSag);
       fHairH -= yl * ${LP.lines.depth.toExponential(3)}; c *= 1.0 - yl * ${LP.lines.shade.toFixed(3)}; }
     // inside the mouth (the lips' lining, behind the lips): dark and wet, shown when the jaw opens
-    fMouth = (1.0 - smoothstep(0.024, 0.034, X)) * smoothstep(1.642, 1.648, q.y) * (1.0 - smoothstep(1.688, 1.694, q.y)) * (1.0 - smoothstep(${FACE_RENDER.mouth[1].toFixed(4)}, ${FACE_RENDER.mouth[0].toFixed(4)}, q.z)) * step(0.09, q.z) * max(1.0 - smoothstep(-0.2, 0.35, fNrm.z), smoothstep(0.45, 0.7, abs(fNrm.y))); // facing back, up or down: the lining, not the face
+    float fShut = 1.0 - smoothstep(0.02, 0.15, fOpen), fLineD = abs(q.y - ${FACE_RENDER.mouth[5].toFixed(4)} - ${MC.curve.toFixed(3)} * X * X); // closed lips (FACE_RENDER.mouthClosed): rest distance from the lip line
+    float fShutLine = 1.0 - smoothstep(${MC.line[0].toExponential(3)}, ${MC.line[1].toExponential(3)}, fLineD), fShelf = fShut * smoothstep(${MC.shelf[0].toExponential(3)}, ${MC.shelf[1].toExponential(3)}, fLineD) * (1.0 - smoothstep(${MC.shelf[2].toExponential(3)}, ${MC.shelf[3].toExponential(3)}, fLineD));
+    fMouth = (1.0 - smoothstep(0.024, 0.034, X)) * smoothstep(1.642, 1.648, q.y) * (1.0 - smoothstep(1.688, 1.694, q.y)) * (1.0 - smoothstep(${FACE_RENDER.mouth[1].toFixed(4)}, ${FACE_RENDER.mouth[0].toFixed(4)}, q.z)) * step(0.09, q.z) * max(1.0 - smoothstep(-0.2, 0.35, fNrm.z), smoothstep(0.45, 0.7, abs(fNrm.y))) * (1.0 - fShelf); // facing back, up or down: the lining, not the face (closed, the lips' own faces near the line stay lip)
     fMouth = max(fMouth, smoothstep(0.02, 0.15, fOpen) * (1.0 - smoothstep(0.022, 0.03, X)) * (1.0 - smoothstep(0.1618, 0.1632, q.z)) * smoothstep(0.6, 0.85, abs(fNrm.y)) * (1.0 - smoothstep(0.0015, 0.0035, abs(q.y - ${FACE_RENDER.mouth[5].toFixed(4)})))); // the lips' inner faces at the line
     fMouth = max(fMouth, smoothstep(0.35, 0.9, vSeam) * smoothstep(0.02, 0.15, fOpen));
     if (vSeam > 0.5 && fOpen > 0.02) discard; // open: the slit's stretched triangles would curtain the teeth // the slit between the lips (expressions.js): dark as the jaw opens, a line when closed
     c = mix(c, vec3(${FACE_RENDER.mouth.slice(2, 5).map((x) => x.toFixed(3)).join(', ')}) * (0.4 + 0.6 * smoothstep(0.13, 0.158, q.z)), fMouth);
     // closed lips meet in a dark line, not a lit ledge: the slit, and the lips' inner faces at the line (facing up or down)
-    fSeamK = max(smoothstep(0.4, 1.0, vSeam), (1.0 - smoothstep(0.022, 0.03, X)) * (1.0 - smoothstep(0.1618, 0.1632, q.z)) * smoothstep(0.5, 0.85, abs(fNrm.y)) * (1.0 - smoothstep(0.0015, 0.0035, abs(q.y - ${FACE_RENDER.mouth[5].toFixed(4)})))) * (1.0 - smoothstep(0.02, 0.15, fOpen));
+    fSeamK = max(smoothstep(0.4, 1.0, vSeam), (1.0 - smoothstep(0.022, 0.03, X)) * (1.0 - smoothstep(0.1618, 0.1632, q.z)) * smoothstep(0.5, 0.85, abs(fNrm.y))) * fShutLine * fShut; // one thin line along the lip line
+    fSeamK = max(fSeamK, ${MC.shade.toFixed(3)} * fShut * (1.0 - smoothstep(0.022, 0.03, X)) * smoothstep(0.45, 0.7, abs(fNrm.y)) * (1.0 - smoothstep(${MC.line[0].toExponential(3)}, ${MC.contact.toExponential(3)}, fLineD)) * step(0.14, q.z)); // the lips' faces by the line: in each other's shadow
     c *= 1.0 - fSeamK * mix(${LA.seam[0].toFixed(3)}, ${LA.seam[1].toFixed(3)}, fSag);
     // under the eyes
     float ue = (1.0 - smoothstep(0.004, 0.013, length(vec2((X - fEye.x) * 0.55, q.y - (fEye.y - 0.0115))))) * step(0.13, q.z);
@@ -482,7 +485,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-33${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-34${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }
