@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { FACES, faceSpec } from '../src/faces.js';
 import { loadFigureAssets, makeFigure, skinMaterial } from '../src/figures.js';
-import { bakeFace, hairMeshes, hairThin, faceSkinMaterial, eyeMaterial, shiftTone, prepareNails, FACE_RENDER } from '../src/face_render.js';
+import { bakeFace, hairMeshes, hairThin, hairMaterial, faceSkinMaterial, eyeMaterial, shiftTone, prepareNails, FACE_RENDER } from '../src/face_render.js';
 import { creatureParts, hornCurve, tailCurve, CREATURE } from '../src/creature_parts.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
 
@@ -218,4 +218,14 @@ test('thinning hair: age, grey and hair_thin thin it; thin hair goes see-through
   assert.equal(skinU({ ...young, values: { hair_grey: 0 }, choices: { hair: 'slick' } }).fThin.value.x, 0);
   assert.ok(skinU({ ...aged, choices: { hair: 'slick' } }).fThin.value.x > 0.4);
   assert.equal(skinU({ ...aged, choices: { hair: 'buzz' } }).fThin.value.x, 0, 'painted cuts keep their own look');
+});
+
+test('hair light: its own shadow only partly kept, edge-on shells fill in, card tips soft, white hair capped below clipping', () => {
+  const m = hairMaterial('#ddd8cf', { grey: 0.95, thin: 0.6 }), sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  m.onBeforeCompile(sh);
+  const f = sh.fragmentShader, HL = FACE_RENDER.hairLight;
+  assert.ok(HL.shadow > 0 && HL.shadow < 1 && f.includes('float fHairShadow(') && !/[^r]getShadow\( directionalShadowMap/.test(f.split('float fHairShadow(')[1]), 'directional shadows on hair go through the softened lookup');
+  assert.ok(f.includes('fHairShadow( directionalShadowMap'), 'the light loop uses it');
+  assert.ok(f.includes('float graze =') && f.includes('a *= 1.0 - '), 'edge-on fill and soft card tips');
+  assert.ok(HL.cap < 1 && f.includes(`mix(1.0, ${HL.cap.toFixed(2)}, fGrey)`), 'grey albedo cap');
 });

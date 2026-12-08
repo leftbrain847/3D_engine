@@ -200,9 +200,13 @@ export const FACE_RENDER = {
   /**
    * Scalp hair's light: `ao` the ambient a shell's innermost layer and a card's root keep (light from all round barely
    * reaches into hair), `locks` [cells across per m, along, darkening]: broad bands a few mm across, light and dark,
-   * `grey`: the colour grey strands turn to (linear; × hair_grey).
+   * `grey`: the colour grey strands turn to (linear; × hair_grey); `low`: darkening where the shell thins at its edge;
+   * `shadow`: the share of a shadow map's shade kept on hair (the shadow pass sees every layer and card as solid);
+   * `graze` [from, full, cut eased]: seen edge on (1 - |N·V|), the shells' inner layers fill in so the outline's gaps
+   * read as hair, not backdrop; `cardEdge`: where a card strand's soft edge starts (share of its width); `tipFade`:
+   * card tips' opacity lost (a halo, not strips); `cap`: the albedo very grey hair keeps at most (shades, never clips).
    */
-  hairLight: { ao: [0.45, 0.6], locks: [140, 14, 0.45], grey: [0.5, 0.49, 0.47] },
+  hairLight: { ao: [0.3, 0.45], locks: [140, 14, 0.25], low: 0.25, grey: [0.5, 0.49, 0.47], shadow: 0.35, graze: [0.55, 0.92, 0.6], cardEdge: 0.15, tipFade: 0.6, cap: 0.75 },
   /** Hair highlight (Kajiya-Kay): primary and secondary lobe strength and sharpness. */
   spec: { primary: [0.08, 120], secondary: [0.12, 40], beard: 0.25, tt: [0.9, 3], grey: 1.5 },
   /** Skin tone shifts (skin_hue, skin_sat, skin_light) turn the tone in OKLCh (perceptual): lightness never passes `maxL`. */
@@ -1147,8 +1151,13 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
       // inner layers nearly solid, the outer ones broken up; thinning where the density falls (the hairline) and with
       // thin hair, whose strands also go see-through (alpha to coverage)
       float cut = smoothstep(0.35, 1.0, vL) * 0.75 + (1.0 - vD) * (0.5 + 0.5 * fThinH.x) + fThinH.x * ${TH.shell.toFixed(3)};
+      // seen edge on, hair is dense (many strands along the line of sight): the shell fills in there, so its gaps at
+      // the outline read as hair, not as the backdrop between strips
+      float graze = smoothstep(${HL.graze[0].toFixed(2)}, ${HL.graze[1].toFixed(2)}, 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))));
+      cut -= graze * ${HL.graze[2].toFixed(2)} * (1.0 - smoothstep(0.6, 1.0, vL));
       if (n < cut) discard;
       fLock = fN(vec3(across * ${HL.locks[0].toFixed(1)}, dot(q, fromCrown) * ${HL.locks[1].toFixed(1)}, 9.0)); fHairAO = mix(${HL.ao[0].toFixed(3)}, 1.0, vL);
+      diffuseColor.rgb *= 1.0 - ${HL.low.toFixed(3)} * (1.0 - vD); // thinner hair near its edge lets the shade under it through
       if (fThinH.x > 0.0) diffuseColor.a = fThinH.y * smoothstep(cut, cut + 0.12, n);
       if (vH < fLen * (0.12 + 0.5 * vL) * (1.2 - n)) discard;
     } else if (fMode < 1.5) {
@@ -1164,18 +1173,27 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
       // cards: a few strands across the width, tapering to ragged tips, faded in at the root
       float k = fThinH.z, sx = vFuv.x * k, id = floor(sx), f = fract(sx), cid = vH;
       float wv = 0.36 * fThinH.w * (1.0 - 0.65 * vFuv.y), off = (fH(vec3(id, cid * 97.0, 2.0)) - 0.5) * 0.35 * step(1.5, k);
-      float a = (1.0 - smoothstep(wv * 0.45, wv, abs(f - 0.5 - off))) * step(vFuv.y, 0.55 + 0.45 * fH(vec3(id, cid * 97.0, 3.0))) * smoothstep(0.0, 0.18, vFuv.y);
+      float a = (1.0 - smoothstep(wv * ${HL.cardEdge.toFixed(2)}, wv, abs(f - 0.5 - off))) * step(vFuv.y, 0.55 + 0.45 * fH(vec3(id, cid * 97.0, 3.0))) * smoothstep(0.0, 0.18, vFuv.y);
+      a *= 1.0 - ${HL.tipFade.toFixed(2)} * vFuv.y * vFuv.y; // soft tips: a halo, not strips
       a *= fThinH.y; if (a < 0.12) discard; diffuseColor.a = a; n = fH(vec3(id, cid * 97.0, 5.0));
       fLock = fH(vec3(cid * 131.0, 4.0, 1.0)); fHairAO = mix(${HL.ao[1].toFixed(3)}, 1.0, vFuv.y);
     }
     // locks: broad light and dark bands a few millimetres across (scalp hair only)
     if (fMode < 0.5 || (fMode > 1.5 && fMode < 2.5)) diffuseColor.rgb *= 1.0 - ${HL.locks[2].toFixed(3)} * (1.0 - smoothstep(0.2, 0.75, fLock));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${HL.grey.join(', ')}), fGrey * 0.6);
+    diffuseColor.rgb = min(diffuseColor.rgb, vec3(mix(1.0, ${HL.cap.toFixed(2)}, fGrey))); // white hair's albedo capped: light shades it, it doesn't clip
     // tips: toward the strand's end (shells: the outer layers; cards: along the card; tubes: along the tube)
     float along = fMode < 0.5 ? vL : fMode < 1.5 ? 0.0 : fMode < 2.5 ? vFuv.y : vH;
     diffuseColor.rgb = mix(diffuseColor.rgb, fTip.rgb, fTip.w * smoothstep(${FACE_RENDER.tips[0].toFixed(2)}, ${FACE_RENDER.tips[1].toFixed(2)}, along));
     diffuseColor.rgb *= mix(0.7, 1.05, vL) * (fMode > 0.5 && fMode < 1.5 ? 0.85 + 0.25 * n : 0.8 + 0.4 * n);
   }`)
+      .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
+#ifdef USE_SHADOWMAP
+// hair's own shadow: the shadow pass sees every shell layer and card as solid, so a strand's shadow on the hair is
+// only partly kept (FACE_RENDER.hairLight.shadow); the head and the body still shadow it in full where they block
+float fHairShadow(sampler2D m, vec2 sz, float b, float r, vec4 c) { return mix(1.0, getShadow(m, sz, b, r, c), ${HL.shadow.toFixed(3)}); }
+#endif`)
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('getShadow(', 'fHairShadow('))
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
   if (fMode > 1.5 && fMode < 2.5) normal = normalize(vNormal); // cards: lit from the scalp's side, front or back`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -1195,7 +1213,7 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
   }
 #endif`);
   };
-  m.customProgramCacheKey = () => `face-hair-4-${mode}`;
+  m.customProgramCacheKey = () => `face-hair-5-${mode}`;
   m.userData.hairUniforms = U;
   return m;
 }
