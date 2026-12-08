@@ -134,6 +134,33 @@ export const FACES = {
   shapeLimit: 1.5,
   /** Marks: odds and sizes. */
   marks: { blemishOdds: 0.55, blemishMax: 0.45, scarOdds: 0.18, scarMax: 0.9, freckleMax: 0.8 },
+  /**
+   * Sex: faceSpec(seed, { sex: 'female' }) draws the same seed's face (the same draws, so the male faces are unchanged)
+   * and then moves it by this profile. `values`: set outright (the masculine-to-feminine macro, and the body's female
+   * proportions on top of any build: narrower shoulders and a softer, less muscular frame, a bust, a fuller hip);
+   * `face`: added to the drawn face sliders (a softer brow ridge, a smaller jaw and chin, fuller lips, a narrower nose,
+   * a rounder forehead, a slimmer neck); `hairOdds`: styles by texture, as FACES.hairOdds; `hairline`: [base, × the
+   * drawn recession] (below 0 a fuller, rounder hairline, women's hairlines recede little and late); `hairLen`: × the
+   * drawn length; brows thinner and more arched (`brow`: thick ×, arch +), and groomed; no facial hair. `aging` per year
+   * past 45 (clamped at `aging.max` years): after menopause the body's fat moves from the hips to the waist (gynoid to
+   * android: Toth et al. 2000, Int J Obes; Lovejoy et al. 2008, Int J Obes) and the bust softens. Shape
+   * shifts follow the female columns of the face norms in tools/head_measure.js (narrower jaw, shorter lower face).
+   */
+  sexes: {
+    female: {
+      values: { gender: 1, muscle: -0.35, bust: 0.15, bust_firm: 0.1, hips: 0.15, waist: -0.15, neck_girth: -0.45, upperarm_girth: -0.3, shoulders: -0.15 },
+      face: { brow_ridge: -0.45, jaw_width: -0.35, chin_width: -0.2, chin_prominence: -0.1, chin_length: -0.1, upper_lip: 0.25, lower_lip: 0.2, nose_width: -0.2,
+        nose_volume: -0.2, nose_bridge: -0.1, forehead_bulge: 0.2, forehead_slope: -0.1, head_square: -0.2, eye_size: 0.1, cheek_fullness: 0.1, double_chin: -0.05, temples: 0.1 },
+      hairOdds: {
+        coily: { afro: 0.14, afro_short: 0.12, twists: 0.14, locs: 0.14, cornrows: 0.1, bun: 0.2, long: 0.16 },
+        curly: { long: 0.42, bun: 0.24, curly_top: 0.06, afro_short: 0.06, locs: 0.06, textured: 0.08, side_part: 0.08 },
+        wavy: { long: 0.52, bun: 0.2, side_part: 0.12, textured: 0.1, slick: 0.06 },
+        straight: { long: 0.55, bun: 0.18, side_part: 0.12, textured: 0.1, slick: 0.05 },
+      },
+      hairline: [-0.22, 0.25], hairLen: 1.25, brow: { thick: 0.75, arch: 0.45 }, brows: 'groomed',
+      aging: { from: 45, max: 25, per: { waist: 0.015, belly: 0.01, hips: -0.006, bust_firm: -0.035, upperarm_fat: 0.012 } },
+    },
+  },
   /** Uniqueness: faceDistance weights per part (each part is scaled to about 1 for a typical pair). */
   distance: { shape: 1, skin: 1.2, hair: 1, beard: 0.6, eyes: 0.3, marks: 0.2 },
 };
@@ -203,7 +230,8 @@ const odds = (anc, F, key) => {
 
 /**
  * A face for a seed, as a character spec. o: { age (years; default drawn), build (a body type: lineman, big, back,
- * skill, qb, kicker, official), profile (force one ancestry profile), config (FACES by default) }.
+ * skill, qb, kicker, official), profile (force one ancestry profile), sex ('male' default, or 'female':
+ * FACES.sexes), config (FACES by default) }.
  */
 export function faceSpec(seed, o = {}) {
   const F = o.config || FACES, r = faceRng(seed), values = {}, colors = {}, choices = {};
@@ -280,8 +308,29 @@ export function faceSpec(seed, o = {}) {
   set('under_eye', clamp(0.15 + 0.25 * r() + yrs * F.aging.per.under_eye + melanin * 0.15, 0, 1));
   set('age_spots', clamp((age - 30) * 0.03 * r(), 0, 0.4));
   set('skin_shine', 0.35 + 0.35 * r());
-  const id = `face-${faceSeed(seed).toString(36)}`;
-  return { kind: 'character', id, version: F.version, seed: faceSeed(seed), age, ancestry: anc, values, colors, choices };
+  const X = F.sexes?.[o.sex];
+  if (X) feminise(X, { values, choices, set, shape, texture, style, recede, age, F, r });
+  const id = `face-${faceSeed(seed).toString(36)}${X ? `-${o.sex[0]}` : ''}`;
+  return { kind: 'character', id, version: F.version, seed: faceSeed(seed), age, ...(X ? { sex: o.sex } : {}), ancestry: anc, values, colors, choices };
+}
+
+/** A seed's face moved by a sex profile (FACES.sexes); draws only after every male draw, so male faces don't change. */
+function feminise(X, { values, choices, set, shape, texture, style, recede, age, F, r }) {
+  for (const [id, k] of Object.entries(X.face || {})) if (shape[id] != null || CONTROL.get(id)) {
+    const v = clamp((shape[id] || 0) + k, -F.shapeLimit, F.shapeLimit), cap = F.shapeCap?.[id]; set(id, cap ? clamp(v, cap[0] - Math.max(0, -k), cap[1]) : v);
+  }
+  for (const [id, v] of Object.entries(X.values || {})) set(id, v);
+  const yrs = clamp(age - (X.aging?.from ?? 45), 0, X.aging?.max ?? 0);
+  for (const [id, k] of Object.entries(X.aging?.per || {})) set(id, (values[id] || 0) + yrs * k);
+  // hair: a style from the female odds (the same texture); the drawn one stays if it is in them
+  const odds = X.hairOdds?.[texture]; if (odds && !(style in odds)) choices.hair = pick(r, odds);
+  set('hairline', X.hairline[0] + X.hairline[1] * recede);
+  set('hair_length', (values.hair_length || 1) * X.hairLen);
+  set('hair_fade', 0);
+  // no facial hair; brows thinner, more arched, groomed
+  choices.beard = 'clean'; set('stubble', 0); set('beard_density', 0);
+  choices.brows = X.brows || 'natural';
+  set('brow_thick', (values.brow_thick || 1) * X.brow.thick); set('brow_arch', (values.brow_arch || 0) + X.brow.arch);
 }
 
 /** A short stable hash of a face (its values, colours and choices) for cache keys. */

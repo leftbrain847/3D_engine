@@ -18,11 +18,14 @@ import { readUrl, textureUrl } from './asset_urls.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import { prepareFaceAssets, bakeFace, faceParts, FACE_RENDER } from './face_render.js';
 import { remapIndex } from './face_subdiv.js';
+import { denoiseMorphs, rideBones } from './morph_denoise.js';
 import { createClothSim } from './cloth.js';
+import { HAIR_STRANDS } from './hair_strands.js';
+import { applyBodyFat, withFatMorphs } from './body_fat.js';
 import { addExpressions, followMorphs, mouthBag, teethMesh, shadeTeeth, expressionWeights, EXPRESSIONS } from './expressions.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
-  weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
+  weldMap, comp, loftShell, bodyProfile, bodyMeasures, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
 } from './gear.js';
 
 export const FIGURES = {
@@ -94,7 +97,8 @@ export function loadFigureAssets(o) {
  *   skins: { tone: image }, normal: image, where an image is a THREE.Texture, an ImageBitmap / image / canvas, bytes
  *     (ArrayBuffer, typed array, Blob), a data: URL, or a path read through `read`,
  *   texture: async (url) => THREE.Texture for images given as paths (loadFigureAssets sets TextureLoader's),
- *   decode: async (bytes, mime) => ImageBitmap (default createImageBitmap), textures: false to skip images }.
+ *   decode: async (bytes, mime) => ImageBitmap (default createImageBitmap), textures: false to skip images,
+ *   denoise: false to keep coarse morph targets as packed (src/morph_denoise.js) }.
  */
 export async function readFigureAssets(o) {
   const read = o.read || (() => { throw new Error('readFigureAssets needs read (or gltf and morphs.set)'); });
@@ -109,10 +113,9 @@ export async function readFigureAssets(o) {
   const meshes = {}; let skeleton = null;
   gltf.scene.traverse((m) => { if (m.isSkinnedMesh) { meshes[m.name] = m; skeleton ||= m.skeleton; } });
   const unitOf = (n) => set.meshes[n] || set.meshes.body || { unit: [1, 1, 1], offset: [0, 0, 0] };
-  for (const [n, m] of Object.entries(meshes)) {
-    dequantizeSkinned(m, unitOf(n).unit, unitOf(n).offset);
-    if (set.meshes[n]) attachMorphs(m.geometry, set, n);
-  }
+  for (const [n, m] of Object.entries(meshes)) dequantizeSkinned(m, unitOf(n).unit, unitOf(n).offset);
+  if (o.denoise !== false) { rideBones(set, meshes); denoiseMorphs(set, meshes); } // coarse int8 targets (the macros) back to smooth shapes
+  for (const [n, m] of Object.entries(meshes)) if (set.meshes[n]) attachMorphs(m.geometry, set, n);
   const image = (src) => textureFrom(src, { read, texture: o.texture, decode: o.decode });
   const skins = {};
   if (o.textures !== false && o.skins) {
@@ -201,14 +204,16 @@ const specKey = (spec) => JSON.stringify(Object.entries(spec?.values || {}).sort
  */
 export function bodyFor(assets, spec) {
   const key = `body|${specKey(spec)}`; let b = assets.cache.get(key); if (b) return b;
-  const w = morphWeights(spec), moves = morphJoints(assets.morphs, w), geos = {};
+  const w = withFatMorphs(morphWeights(spec), spec), moves = morphJoints(assets.morphs, w), geos = {};
   for (const [n, m] of Object.entries(assets.meshes)) {
     const src = m.geometry;
     if (!src.userData.sparseMorphs || !w.size) { geos[n] = src; continue; }
     const g = new THREE.BufferGeometry();
     for (const [a, attr] of Object.entries(src.attributes)) g.setAttribute(a, a === 'position' || a === 'normal' ? attr.clone() : attr);
     g.setIndex(src.index); g.userData.sparseMorphs = src.userData.sparseMorphs;
-    bakeGeometry(g, w); delete g.userData.sparseMorphs; geos[n] = g;
+    bakeGeometry(g, w);
+    if (/^body/.test(n)) applyBodyFat(g, spec.values || {}, assets.joints, { age: spec.age }); // where the weight goes (src/body_fat.js)
+    delete g.userData.sparseMorphs; geos[n] = g;
   }
   // eyes ride the head: move them with the Head joint's move (unless the morph set moves them itself)
   if (geos.eyes && moves.get('Head') && !assets.meshes.eyes?.geometry.userData.sparseMorphs) {
@@ -239,6 +244,11 @@ function profileFor(assets, body, boneIndex) {
   return body.profile;
 }
 
+function measuresFor(body, boneIndex) {
+  body.measures ||= bodyMeasures(body.geos.body || Object.values(body.geos)[0], body.joints, { boneIndex, arms: FIGURES.limbs });
+  return body.measures;
+}
+
 /** Gear for a body spec and an outfit shape, per detail level: { [mesh]: { gear, bodyIndex } }. Cached on the assets. */
 export function gearFor(assets, spec, outfit) {
   const key = `gear|${specKey(spec)}|${outfit.key}`; let g = assets.cache.get(key); if (g) return g;
@@ -248,7 +258,7 @@ export function gearFor(assets, spec, outfit) {
     const geo = body.geos[n]; if (!geo) continue;
     const weld = weldMap(geo);
     // the garments see the body's own extent by height (arms left out), measured on the full mesh
-    const ctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex) };
+    const ctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex), measures: measuresFor(body, boneIndex) };
     const shells = outfit.garments.map((gm) => (gm.loft ? loftShell(geo, gm, ctx, { boneIndex }) : garmentShell(geo, gm, ctx, { boneIndex, weld }))).filter((s) => s.index.count);
     g[n] = { gear: mergeShells(shells, { seams: outfit.seams }), bodyIndex: coverBody(geo, outfit.garments, ctx, { boneIndex }) };
     // loose cloth (src/cloth.js): each vertex's pin from its garment (1 rides the skin), by slot, at its rest place
@@ -301,11 +311,11 @@ export function prepareSkinRegions(assets, B = FIGURES) {
 }
 
 /** The skin's uniforms for settings S (FIGURES.skin's shape). */
-function skinUniforms(S) {
-  const R = SKIN_REGIONS.map((k) => ({ pores: 1, size: 1, rough: 0, ...(S.regions?.[k] || {}) }));
+function skinUniforms(S, fine = null) {
+  const R = SKIN_REGIONS.map((k) => ({ pores: 1, size: 1, rough: 0, ...(S.regions?.[k] || {}) })), f = { pores: 1, cells: 1, grain: 1, ...(fine || {}) };
   return {
-    skDetail: { value: new THREE.Vector4(S.sharpen, 1 / S.texel, S.pores, S.poreCells) },
-    skPore2: { value: new THREE.Vector4(S.poreRough, S.pits, S.grain, S.depth) },
+    skDetail: { value: new THREE.Vector4(S.sharpen, 1 / S.texel, S.pores * f.pores, S.poreCells * f.cells) },
+    skPore2: { value: new THREE.Vector4(S.poreRough, S.pits, S.grain * f.grain, S.depth) },
     skSpec: { value: S.spec ?? 1 }, skSpecK: { value: new THREE.Vector2(S.farRough ?? 0, 0) },
     skShow: { value: S.show ? 1 : 0 }, skPick: { value: S.pick != null ? SKIN_REGIONS.indexOf(S.pick) : -1 },
     skRAmt: { value: R.map((x) => x.pores) }, skRSize: { value: R.map((x) => x.size) }, skRRough: { value: R.map((x) => x.rough) },
@@ -316,7 +326,7 @@ function skinUniforms(S) {
 export function setSkin(m, S) {
   const U = m?.userData?.skin; if (!U) return;
   const cur = { ...m.userData.skinSettings, ...S, regions: { ...m.userData.skinSettings.regions, ...(S.regions || {}) } };
-  const N = skinUniforms(cur);
+  const N = skinUniforms(cur, m.userData.skinFine);
   for (const k of Object.keys(U)) { if (U[k].value?.copy) U[k].value.copy(N[k].value); else U[k].value = N[k].value; }
   m.roughness = cur.roughness; m.normalScale?.set(cur.normalScale, cur.normalScale); m.userData.skinSettings = cur;
 }
@@ -327,13 +337,14 @@ export function setSkin(m, S) {
  * moves), set per region. m.userData.skin holds the uniforms; setSkin(m, S) changes them live.
  */
 export function skinMaterial(map, normalMap, S = FIGURES.skin, o = {}) {
+  // o.fine: { pores, cells, grain } × this material's own (a finer-skinned face: face_render.js FACE_RENDER.female; kept through setSkin)
   // o.lobes: { coat, coatRough, fuzz, fuzzRough, fuzzColor } makes it a MeshPhysicalMaterial with a second specular
   // lobe (clearcoat) and a velvet sheen (peach fuzz); the face (face_render.js FACE_RENDER.lobes) masks both per region
   const L = o.lobes, base = { map, normalMap, normalScale: new THREE.Vector2(S.normalScale, S.normalScale), roughness: S.roughness };
   const m = L ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: L.coat, clearcoatRoughness: L.coatRough, sheen: L.fuzz, sheenRoughness: L.fuzzRough, sheenColor: new THREE.Color(L.fuzzColor) })
     : new THREE.MeshStandardMaterial(base);
   if (!map) return m;
-  const U = skinUniforms(S); m.userData.skin = U; m.userData.skinSettings = { ...S, regions: { ...S.regions } };
+  const U = skinUniforms(S, o.fine); m.userData.skin = U; m.userData.skinSettings = { ...S, regions: { ...S.regions } }; m.userData.skinFine = o.fine || null;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 skRegA; attribute vec4 skRegB; varying vec4 vSkA; varying vec4 vSkB; varying vec3 vSkRest;')
@@ -421,7 +432,8 @@ export const FIGURE_TOOLKIT = { THREE: KIT_THREE, blockGlyph, paintedShellMateri
  * A dressed, shaped figure. o: { spec (character spec), skin (tone key), outfit (a kit recipe), team (teamCache()),
  * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level), face (a face
  * spec, src/faces.js: its shape on the full body and eyes, its skin, eye colour, hair and beard; `skin` is then unused),
- * faceDetail (the close-up face bake: finer face mesh for folds, light through thin tissue; default off), skinLobes (the face skin's clearcoat and peach-fuzz lobes on or off; default: FACE_RENDER.lobes.devices has the device) }.
+ * faceDetail (the close-up face bake: finer face mesh for folds, light through thin tissue; default off), hairStrands (GPU
+ * hair strands, src/hair_strands.js; default: with faceDetail while HAIR_STRANDS.on), skinLobes (the face skin's clearcoat and peach-fuzz lobes on or off; default: FACE_RENDER.lobes.devices has the device) }.
  * The body spec alone keys the shared geometry and gear, so a face costs one baked full body, not new gear.
  * -> { root, skeleton, meshes: { level: [meshes] }, pieces, level, setLevel(k), update(eye), cost(), lift, ground, dispose() }.
  * ground: how high to set root.position.y so the soles stand on y = 0 (the gear's lowest point at rest).
@@ -440,7 +452,7 @@ export function makeFigure(assets, o = {}) {
   const expr = faced && o.expressions !== false ? addExpressions(faced.body) : null; // FACS action units (src/face_muscles.js), near level
   if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
   if (expr && meshes.body) meshes.body.updateMorphTargets();
-  const face = faced ? faceParts(assets, o.face, { skinMaterial, device, lobes: o.skinLobes, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet' }) : null;
+  const face = faced ? faceParts(assets, o.face, { skinMaterial, device, lobes: o.skinLobes, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet', strands: (o.hairStrands ?? (o.faceDetail && HAIR_STRANDS.on)) ? device : null }) : null;
   // skin and eyes
   const skinMat = face ? face.skin : shared(assets, `skin|${o.skin}`, () => skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal));
   const eyeMat = face ? face.eyes : shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));

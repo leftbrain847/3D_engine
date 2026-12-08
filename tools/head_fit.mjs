@@ -1,11 +1,12 @@
 // Fit a face's proportion sliders to a published norm (tools/head_measure.js HEAD_NORMS): start from a seeded face and
 // move only the sliders that set each measurement, one at a time, keeping what brings the head nearer the norm.
 // A small pull back toward the seed's own values keeps the face's character. Writes a character spec.
-//   node tools/head_fit.mjs <norm> <seed> [--profile=...] [--age=..] [--body=skill] [--hair=buzz] [--beard=clean] [--out=designs/heads/x.json]
+//   node tools/head_fit.mjs <norm> <seed> [--profile=...] [--age=..] [--body=skill] [--sex=female] [--hair=buzz] [--beard=clean] [--out=designs/heads/x.json]
+// A female norm (HEAD_NORMS ids ending _f) draws the face as a woman (faces.js FACES.sexes.female) unless --sex says otherwise.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { loadFigureAssets, makeFigure } from '../src/figures.js';
-import { faceSpec } from '../src/faces.js';
+import { faceSpec, FACES } from '../src/faces.js';
 import { clampCharacter } from '../src/characters.js';
 import { CHARACTER_CONTROLS } from '../src/character_controls.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
@@ -30,13 +31,17 @@ export const FIT = {
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 
-export async function fitHead({ norm, seed, profile, age, body = 'skill', choices = {} }, log = () => {}) {
-  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+export async function fitHead({ norm, seed, profile, age, body = 'skill', sex, choices = {} }, log = () => {}) {
+  // the full morph set too: the masculine-to-feminine macro lives there
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false, morphs: { extra: [footballKit.morphSets.full] } });
   const N = HEAD_NORMS[norm]; if (!N) throw new Error(`no norm ${norm}`);
-  const f = faceSpec(seed, { build: body, ...(profile ? { profile } : {}), ...(age ? { age } : {}) }), b = bodySpec(body);
+  sex ||= /_f$/.test(norm) ? 'female' : undefined;
+  const f = faceSpec(seed, { build: body, sex, ...(profile ? { profile } : {}), ...(age ? { age } : {}) }), b = bodySpec(body);
   const values = { ...(b.values || {}), ...f.values };
-  for (const k of FIT.unmeasured) if (k in values) values[k] = +(values[k] * FIT.keep).toFixed(3);
-  for (const [k, lim] of Object.entries(FIT.limits)) if (k in values) values[k] = Math.max(-lim, Math.min(lim, values[k]));
+  // the unmeasured sliders keep FIT.keep of the seed's own value; a sex profile's shift (FACES.sexes) is kept whole
+  const shift = FACES.sexes?.[sex]?.face || {};
+  for (const k of FIT.unmeasured) if (k in values) values[k] = +((shift[k] || 0) + (values[k] - (shift[k] || 0)) * FIT.keep).toFixed(3);
+  for (const k of FIT.controls) if (k in values) { const lim = FIT.limits[k] ?? FIT.limit; values[k] = Math.max(-lim, Math.min(lim, values[k])); }
   let spec = clampCharacter({ ...f, values, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices, ...choices } }, CHARACTER_CONTROLS);
   const v0 = { ...spec.values };
   const measure = (s) => {
@@ -58,7 +63,7 @@ export async function fitHead({ norm, seed, profile, age, body = 'skill', choice
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [norm, seed] = process.argv.slice(2), opt = Object.fromEntries(process.argv.slice(4).map((a) => a.replace(/^--/, '').split('=')));
   const choices = Object.fromEntries(['hair', 'beard', 'brows'].filter((k) => opt[k]).map((k) => [k, opt[k]]));
-  const r = await fitHead({ norm, seed: +seed, profile: opt.profile, age: opt.age ? +opt.age : undefined, body: opt.body, choices }, (x) => console.error(x));
+  const r = await fitHead({ norm, seed: +seed, profile: opt.profile, age: opt.age ? +opt.age : undefined, body: opt.body, sex: opt.sex, choices }, (x) => console.error(x));
   r.made = `node tools/head_fit.mjs ${process.argv.slice(2).filter((a) => !a.startsWith('--out=')).join(' ')}`;
   if (opt.out) { await mkdir(dirname(opt.out), { recursive: true }); await writeFile(opt.out, JSON.stringify(r, null, 2) + '\n'); }
   console.log(JSON.stringify({ measures: r.measures, score: r.score }));

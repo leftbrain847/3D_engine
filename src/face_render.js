@@ -11,7 +11,8 @@
 // each layer a little further out, cut by a strand noise, so the hair has depth and a soft edge without sorting);
 // locs and long hair are tubes. No textures to fetch: everything is procedural and seeded by the face.
 import * as THREE from 'three';
-import { applySag, sagAmount, SAG } from './skin_sag.js';
+import { sagAmount, SAG } from './skin_sag.js';
+import { ageFace, ANATOMY } from './skin_age.js';
 import { subdivideFace } from './face_subdiv.js';
 import { thinAttribute, SKIN_THICK } from './skin_thickness.js';
 import { sealLips } from './expressions.js';
@@ -19,7 +20,9 @@ import { eyeFits, aimEyes, socketAttributes } from './eye_socket.js';
 import { FACES } from './faces.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
+import { applyBodyFat, withFatMorphs } from './body_fat.js';
 import { creatureParts } from './creature_parts.js';
+import { hairStrandMeshes } from './hair_strands.js';
 
 export const FACE_RENDER = {
   /** Landmarks of the base body at rest (metres, model space, x left of the figure, y up, z forward). */
@@ -57,8 +60,22 @@ export const FACE_RENDER = {
     socketSkin: { y: 0.005, rx: 0.018, ry: 0.0085, k: 0.45, med: [0.011, 0.005, 0.008, 0.35] },
     socket: { up: 0.65, band: 0.0028, lo: 0.25, corner: 0.35, base: 0.95, agedUp: 0.25, agedBand: 1.6, agedCorner: 0.3, agedBase: 0.85, caruncle: ['#c06a5e', 0.85], temporal: 0.3, tear: 0.05 },
   },
+  /**
+   * Female skin and aging (× the face's femininity: the masculine-to-feminine control, 0..1). Sources: men's skin is
+   * thicker (Shuster et al. 1975, Br J Dermatol); women lose about 30% of skin collagen in the first 5 years after
+   * menopause (Brincat 2000, Maturitas); women's perioral wrinkles are more and deeper (Paes et al. 2009, Aesthet Surg J,
+   * PMID 19944990); men's wrinkles, the forehead's most, are more severe and start earlier (Tsukahara et al. 2013, PMID
+   * 24267416; Hamer et al. 2017, the Rotterdam Study, PMID 28392345). `fine`: a young woman's finer skin (pore strength ×, pore cells × (smaller pores), grain ×),
+   * fading to the shared skin as the skin loosens (sag). `lines` (aged lines, × on the male tuning): women's thinner skin
+   * after menopause crinkles finer (`fine`, `coarse`), lines round the mouth are more marked (`perioral`, also the
+   * lips' vertical furrows) and forehead lines lighter (`forehead`). `browGroomed`: groomed brows (FACES.sexes) keep
+   * hairs only to this share of the band's half height (plucked strays) and their edge noise × `edgeNoise`.
+   */
+  female: { fine: { pores: 0.7, cells: 1.25, grain: 0.8 }, lines: { fine: 1.2, coarse: 0.75, perioral: 1.6, forehead: 0.7 }, browGroomed: { edge: [0.05, 0.85], edgeNoise: 0.4 } },
   /** Body macros capped above the neck (blended in from `from` to `to`, rest y in metres): a heavy build keeps a strong, not swollen, face. */
   headMacro: { cap: { weight: 0.1, muscle: 0.5 }, from: 1.56, to: 1.63 },
+  /** A bun: radius (m), its rest place on the scalp (the back of the crown, followed onto the shaped head), how much of it sinks into the hair. */
+  bun: { r: 0.034, at: [0, 1.835, -0.075], sink: 0.35 },
   /** Hairline: the shell starts `shellIn` above the painted edge and rises over `ramp`; painted single hairs reach `fringe` below it; the painted cover softens over `soft` (m). */
   hairline: { shellIn: 0.003, ramp: 0.03, fringe: 0.006, soft: 0.01 },
   /** Hair layers' roughness by style kind. */
@@ -119,9 +136,10 @@ export const FACE_RENDER = {
    * On the near body's fine face (face_subdiv.js, attribute `ffine`) the folds are in the shape (skin_sag.js SAG.folds):
    * the drawn folds above are left out, the nose-to-mouth crease line is scaled by `crease`, and each SAG fold gets a
    * soft shade in its groove (× `shade`, × the sag, + `smile` × a smile), centred `at` × its `over` under the rim and
-   * `width` × its `groove` wide.
+   * `width` × its `groove` wide. With the anatomy model (skin_age.js) the shade is `anatomy` × the creases the aged shape
+   * gained (attribute `ffold`) instead.
    */
-  fineFolds: { crease: 0.2, shade: 0.7, at: 0.5, width: 1.3, smile: 0.5 },
+  fineFolds: { crease: 0.2, shade: 0.7, at: 0.5, width: 1.3, smile: 0.5, anatomy: 0.35 },
   zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.22, 0.14] },
   /**
    * Light through thin tissue (ears, the nose's wings, the lids): skin_thickness.js gives each head vertex its tissue's
@@ -261,17 +279,40 @@ export const FACE_RENDER = {
     far: [0.45, 0.9],
   },
   /**
-   * Scalp hair's light: `ao` the ambient a shell's innermost layer and a card's root keep (light from all round barely
-   * reaches into hair), `locks` [cells across per m, along, darkening]: broad bands a few mm across, light and dark,
-   * `grey`: the colour grey strands turn to (linear; × hair_grey); `low`: darkening where the shell thins at its edge;
+   * Scalp hair's light: `ao` the least ambient a fibre deep in the hair keeps (hairShade.ao sets how fast it falls),
+   * `locks` [cells across per m, along, darkening]: broad bands a few mm across, light and dark (as pigment);
+   * `low`: darkening where the shell thins at its edge;
    * `shadow`: the share of a shadow map's shade kept on hair (the shadow pass sees every layer and card as solid);
    * `graze` [from, full, cut eased]: seen edge on (1 - |N·V|), the shells' inner layers fill in so the outline's gaps
    * read as hair, not backdrop; `cardEdge`: where a card strand's soft edge starts (share of its width); `tipFade`:
-   * card tips' opacity lost (a halo, not strips); `cap`: the albedo very grey hair keeps at most (shades, never clips).
+   * card tips' opacity lost (a halo, not strips). Grey hair is a share of white strands (hairShade), not a colour.
    */
-  hairLight: { ao: [0.3, 0.45], locks: [140, 14, 0.25], low: 0.25, grey: [0.5, 0.49, 0.47], shadow: 0.35, graze: [0.55, 0.92, 0.6], cardEdge: 0.15, tipFade: 0.6, cap: 0.75 },
-  /** Hair highlight (Kajiya-Kay): primary and secondary lobe strength and sharpness. */
-  spec: { primary: [0.08, 120], secondary: [0.12, 40], beard: 0.25, tt: [0.9, 3], grey: 1.5 },
+  hairLight: { ao: [0.3, 0.45], locks: [140, 14, 0.1], low: 0.25, shadow: 0.35, graze: [0.55, 0.92, 0.6], cardEdge: 0.15, tipFade: 0.6 },
+  /**
+   * Scalp hair, beard and locs shading: a fibre model (Marschner's three paths, in Karis's real-time form, "Physically
+   * Based Hair Shading in Unreal", SIGGRAPH 2016 course) lit along each strand's tangent, plus dual scattering
+   * (Zinke et al. 2008) cut to a closed form for the light that goes through many fibres, and self-shadow from the
+   * number of fibres between a point and the light.
+   * - `eta`: the fibre's refractive index; `shift`: the cuticle scales' tilt (radians; R shifts -2×, TT +1×, TRT +4×);
+   * - `rough`: longitudinal roughness by kind (the R lobe's width in radians is rough², TT rough²/2, TRT 2·rough²);
+   *   `bn`: azimuthal roughness (pbrt's melanin-to-colour fit is taken at it); `fitW`: channel weights fitting melanin to a colour;
+   * - `white`: a white strand's trace pigment [eumelanin, pheomelanin] (its keratin's faint ivory);
+   * - `lobes`: [R, TT, TRT] strength (1: as the model has it); `backlit`: the R lobe kept lit from behind (Karis's
+   *   Backlit: its grazing Fresnel flashes on single strands);
+   * - `hits`: fibres a ray crosses per metre of full hair (× the shell's density, × (1 - `thinHits` × thin));
+   *   `minCos`: the slant past which a path into the hair stops growing; `ao`: how fast ambient falls with the same
+   *   fibre count, `aoTop` the share a fibre at the surface keeps (its neighbours hide half its sky); `gap`: the extra
+   *   depth (m) in the gaps between locks (hairLight.locks), so locks shade each other rather than change colour;
+   * - `ms`: dual scattering: `fresnel` a fibre's mean reflectance, `df`, `db` (Zinke's forward and back density
+   *   factors), `back` the back-scatter lobe's shift (radians);
+   * - `tilt`: how far each lock's tangent tips toward the scalp normal and back (breaks the highlight into locks);
+   * - `lite`: devices that drop the TRT lobe and the many-fibre (global) scattering.
+   */
+  hairShade: {
+    eta: 1.55, shift: 0.035, rough: { hair: 0.4, slick: 0.34, beard: 0.5, solid: 0.45 }, bn: 0.3, white: [0.002, 0.002],
+    lobes: [1, 1, 0.6], hits: 600, thinHits: 0.6, minCos: 0.2, ao: 0.2, aoTop: 0.85, gap: 0.003,
+    ms: { fresnel: 0.07, df: 0.7, db: 0.7, back: -0.07 }, tilt: 0.22, lite: ['phone'], fitW: [0.3, 0.6, 0.1], backlit: 0.25,
+  },
   /** Skin tone shifts (skin_hue, skin_sat, skin_light) turn the tone in OKLCh (perceptual): lightness never passes `maxL`. */
   tone: { maxL: 0.95 },
   /** Blush: the cheek apple's centre [x, y] (m, rest), its radii [across, up], a lift toward the temple, strength at 1, and a powder's matte (+roughness). */
@@ -314,6 +355,9 @@ export const FACE_RENDER = {
     flyaway: { count: [12, 110], length: [0.008, 0.028], width: 0.0008, out: [0.2, 0.7], arc: [90, 40], opacity: 0.7, above: 0.02 },
   },
 };
+
+/** How feminine a face is (0..1): its masculine-to-feminine control (values.gender), for FACE_RENDER.female. */
+export function femininity(face) { return Math.min(1, Math.max(0, face?.values?.gender || 0)); }
 
 /** How thin a face's scalp hair is (FACE_RENDER.thin): 0 full .. 1 sparse, from age, grey and hair_thin. */
 export function hairThin(face, T = FACE_RENDER.thin) {
@@ -430,6 +474,49 @@ export function hairTone(c, k = FACE_RENDER.brow.cards.saturate, dark = FACE_REN
   const l = Math.max(1e-4, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722), f = (x) => Math.min(1, x * Math.pow(Math.max(x, 1e-5) / l, k) * dark);
   return new THREE.Color().setRGB(f(c.r), f(c.g), f(c.b), THREE.LinearSRGBColorSpace);
 }
+
+// ---- Hair pigment (FACE_RENDER.hairShade) ----------------------------------------------------------------------------
+// Melanin to absorption and absorption to the colour of a dense mass of hair: the mapping published with pbrt-v3
+// (Pharr, Jakob, Humphreys; src/materials/hair.cpp, BSD-2-Clause licence; after Chiang et al. 2016, "A Practical and
+// Controllable Hair and Fur Model for Production Path Tracing"). Absorption is per unit of fibre radius.
+const EUMELANIN = [0.419, 0.697, 1.37], PHEOMELANIN = [0.187, 0.4, 1.05];
+/** Chiang's fit: how a dense mass's colour falls with sqrt(absorption), for azimuthal roughness bn. */
+const massK = (bn) => 5.969 - 0.215 * bn + 2.532 * bn ** 2 - 10.73 * bn ** 3 + 5.574 * bn ** 4 + 0.245 * bn ** 5;
+/** Absorption [r, g, b] (per fibre radius) of a fibre with eumelanin ce and pheomelanin cp. */
+export function melaninSigma(ce, cp) { return EUMELANIN.map((e, i) => ce * e + cp * PHEOMELANIN[i]); }
+/** The colour (linear [r, g, b]) a dense mass of fibres with absorption sigma shows, for azimuthal roughness bn. */
+export function hairMassColor(sigma, bn = FACE_RENDER.hairShade.bn) { const k = massK(bn); return sigma.map((s) => Math.exp(-Math.sqrt(Math.max(0, s)) * k)); }
+/**
+ * Melanin from a hair colour (linear THREE.Color or [r, g, b]): the eumelanin and pheomelanin (both >= 0) whose dense
+ * mass (hairMassColor) comes closest to it, matched in cube-root colour (near how the eye compares them; FACE_RENDER.hairShade.fitW
+ * weighs the channels), by a coarse grid then a finer one round the best. -> { ce, cp }.
+ */
+export function melaninFromColor(c, bn = FACE_RENDER.hairShade.bn, W = FACE_RENDER.hairShade.fitW) {
+  const rgb = Array.isArray(c) ? c : [c.r, c.g, c.b], k = massK(bn), t = rgb.map((x) => Math.cbrt(Math.min(1, Math.max(0, x))));
+  const err = (ce, cp) => { let e = 0; for (let i = 0; i < 3; i++) { const d = Math.exp(-Math.sqrt(ce * EUMELANIN[i] + cp * PHEOMELANIN[i]) * k / 3) - t[i]; e += W[i] * d * d; } return e; };
+  let best = { ce: 0, cp: 0, e: err(0, 0) }, lo = [0, 0], hi = [12, 12];
+  for (let pass = 0; pass < 4; pass++) {
+    const N = 40, b0 = best;
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+      // the first pass spaced on a square root (most hair colours sit at low melanin)
+      const u = i / N, v = j / N, ce = pass ? lo[0] + (hi[0] - lo[0]) * u : hi[0] * u * u, cp = pass ? lo[1] + (hi[1] - lo[1]) * v : hi[1] * v * v, e = err(ce, cp);
+      if (e < best.e) best = { ce, cp, e };
+    }
+    const span = pass ? (hi[0] - lo[0]) / 8 : Math.max(0.05, best.ce * 0.3), spanP = pass ? (hi[1] - lo[1]) / 8 : Math.max(0.05, best.cp * 0.3);
+    lo = [Math.max(0, best.ce - span), Math.max(0, best.cp - spanP)]; hi = [best.ce + span, best.cp + spanP]; if (b0 === best && pass) break;
+  }
+  return { ce: best.ce, cp: best.cp };
+}
+/**
+ * A face's hair pigment: eumelanin and pheomelanin from its hair colour (pbrt's inverse), the grey share (hair_grey:
+ * the share of strands that are white, not a colour blend) and the white strands' own trace pigment
+ * (FACE_RENDER.hairShade.white). -> { ce, cp, grey, sigma (pigmented strands), sigmaWhite, color (linear mass colour) }.
+ */
+export function hairPigment(face, HS = FACE_RENDER.hairShade) {
+  const c = lin(face?.colors?.hair_color || '#1a1410'), { ce, cp } = melaninFromColor(c, HS.bn), sigma = melaninSigma(ce, cp), sigmaWhite = melaninSigma(...HS.white);
+  return { ce, cp, grey: Math.min(1, Math.max(0, face?.values?.hair_grey || 0)), sigma, sigmaWhite, color: hairMassColor(sigma, HS.bn) };
+}
+
 /** The unit axis a symmetric 3×3 matrix stretches least along (Jacobi rotations): a point cloud's plane normal from its covariance. */
 function leastAxis(M) {
   const A = M.map((r) => r.slice()), V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
@@ -588,7 +675,8 @@ const DIR_INDEX = (() => {
 export function faceSkinMaterial(assets, face, make, o = {}) {
   const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
-  const m = make(tex, assets.normal, undefined, lobes ? { lobes: LB } : {}); m.roughness = FACE_RENDER.roughness.skin;
+  const FF = FACE_RENDER.female.fine, fk = femininity(face) * (1 - sagAmount(face)), fine = { pores: 1 + (FF.pores - 1) * fk, cells: 1 + (FF.cells - 1) * fk, grain: 1 + (FF.grain - 1) * fk }; // a young woman's finer skin
+  const m = make(tex, assets.normal, undefined, { ...(lobes ? { lobes: LB } : {}), fine }); m.roughness = FACE_RENDER.roughness.skin;
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
   const hair = lin(face.colors?.hair_color || '#1a1410').lerp(lin(FACES.grey.color), (v.hair_grey || 0) * 0.85);
   const scalpCover = face.choices?.hair === 'shaved' ? 0.32 : st.paint ? (st.rows ? 0.95 : 0.8) : 1;
@@ -615,6 +703,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
     fWrap: { value: new THREE.Vector3(...FACE_RENDER.wrap) },
     fKeySoft: { value: FACE_RENDER.keySoft }, // the key light as an area light (the lab's rig sets it)
     fMarks: { value: new THREE.Vector4(v.freckles || 0, v.blemishes || 0, v.scars || 0, seedOf(face)) },
+    fSex: { value: (() => { const k = femininity(face), L = FACE_RENDER.female.lines, f = (x) => 1 + (x - 1) * k; return new THREE.Vector4(f(L.perioral), f(L.forehead), f(L.fine), f(L.coarse)); })() }, // female aging (FACE_RENDER.female.lines): perioral, forehead, fine, coarse ×
     fSag: { value: sagAmount(face) }, // loose skin (skin_sag.js): the folds' edges, drawn as a bump
     fOpen: { value: 0 }, fSmile: { value: 0 }, // expression weights the folds deepen with // the jaw's opening (figures.js setExpression): the lips' lining and slit darken only as it opens
     fCrease: { value: (() => { const C = FACE_RENDER.creases, a = Math.min(1, Math.max(0, ((face.age ?? 30) - C.age[0]) / (C.age[1] - C.age[0]))); return C.young + (1 - C.young) * a; })() },
@@ -632,11 +721,11 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; attribute float ffine; attribute float fthin; varying vec3 vRest; varying vec2 vNail; varying float vSeam; varying float vFine; varying float vThin;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine; vThin = fthin;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; attribute float ffine; attribute float fthin; attribute float ffold; varying vec3 vRest; varying vec2 vNail; varying float vSeam; varying float vFine; varying float vThin; varying float vFold;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine; vThin = fthin; vFold = ffold;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; varying float vThin; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
-uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; uniform float fCrease; uniform float fOpen; uniform float fSag; uniform float fSmile;
+uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; varying float vFold; uniform float fCrease; uniform vec4 fSex; uniform float fOpen; uniform float fSag; uniform float fSmile;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
 vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
 float fSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
@@ -878,7 +967,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     { // creases (a bump into the skin, and a little shade in each)
       float w = ${C.width.toFixed(5)}, k = 0.0; vec2 p = vec2(X, q.y);
       for (int i = 0; i < 3; i++) { float fi = float(i); float y = ${(FACE_RENDER.at.brow + 0.014).toFixed(4)} + fi * 0.009 + 0.0015 * sin(X * 110.0 + fi * 2.0);
-        k += ${C.forehead.toFixed(2)} * (1.0 - fi * 0.25) * exp(-pow((q.y - y) / w, 2.0)) * (1.0 - smoothstep(0.025, 0.045, X)); }
+        k += ${C.forehead.toFixed(2)} * fSex.y * (1.0 - fi * 0.25) * exp(-pow((q.y - y) / w, 2.0)) * (1.0 - smoothstep(0.025, 0.045, X)); }
       vec2 ec = vec2(fEye.x + 0.017, fEye.y);
       for (int i = -1; i <= 1; i++) { float a = float(i) * 0.4; k += ${C.crow.toFixed(2)} * exp(-pow(fSeg(p, ec, ec + 0.011 * vec2(cos(a), sin(a))) / w, 2.0)); }
       k += ${C.under.toFixed(2)} * exp(-pow((length(vec2((X - fEye.x) * 0.8, q.y - fEye.y - 0.004)) - 0.0165) / w, 2.0)) * (1.0 - smoothstep(fEye.y - 0.008, fEye.y - 0.004, q.y)) * (1.0 - smoothstep(0.012, 0.02, abs(X - fEye.x)));
@@ -895,8 +984,10 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
         foldH += env * (1.0 - vFine) * (${F.bulge.toExponential(2)} * exp(-0.5 * u * u) - ${F.groove.toExponential(2)} * exp(-0.5 * pow(f.x / ${F.gw.toFixed(4)}, 2.0)));
         float sv = (f.x - (${F.so.toFixed(4)})) / (f.x < ${F.so.toFixed(4)} ? ${F.sw.toFixed(4)} : ${F.swOut.toFixed(4)});
         foldK += env * (1.0 - vFine) * (${F.shade.toFixed(2)} * (1.0 - ${(F.taper || 0).toFixed(2)} * clamp(f.y, 0.0, 1.0)) * exp(-0.5 * sv * sv) - ${(F.light || 0).toFixed(3)} * exp(-0.5 * u * u)); }`).join('\n      ')}
-      // on the fine face the folds are in the shape (skin_sag.js SAG.folds): only a soft shade in the groove under each rim
-      ${(SAG.folds || []).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'});
+      // on the fine face the folds are in the shape: with the anatomy (skin_age.js) a shade where the aged shape gained a
+      // crease (attribute ffold); with the hand-placed sag (skin_sag.js SAG.folds), a soft shade in the groove under each rim
+      ${ANATOMY.model !== 'sag' ? `foldK += vFine * vFold * ${FG.anatomy.toFixed(2)} * (1.0 + ${FG.smile.toFixed(2)} * fSmile);` : ''}
+      ${(ANATOMY.model === 'sag' ? SAG.folds || [] : []).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'});
         float env = smoothstep(${(-F.taper[0]).toFixed(3)}, ${F.taper[0].toFixed(3)}, f.y) * (1.0 - smoothstep(${(1 - F.taper[1]).toFixed(3)}, ${(1 + F.taper[1]).toFixed(3)}, f.y));
         foldK += vFine * env * (fSag + ${(FG.smile).toFixed(2)} * fSmile) * ${FG.shade.toFixed(2)} * exp(-pow((f.x + ${(F.over * FG.at).toFixed(5)}) / ${(F.groove * FG.width).toFixed(5)}, 2.0)); }`).join('\n      ')}
       foldH *= head * step(0.1, q.z) * (1.0 + ${MK.asym.folds.toFixed(3)} * fSide); foldK *= head * step(0.1, q.z) * (1.0 - fLips(q)) * (1.0 + ${MK.asym.folds.toFixed(3)} * fSide);
@@ -930,6 +1021,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
         #undef F_OCT
         float ak = fSag * step(0.0, q.z + 0.02) * (1.0 - fLips(q) * 0.7) * (1.0 - fHairCov) * (0.75 + 0.5 * fN(q * 150.0 + 1.0)); // patchy, as real crepe is
         lf *= ak;
+        lf *= fSex.zw; // female: finer crinkling, shallower coarse lines
         fHairH -= lf.x * fdF * ${AG.lines.depth[0].toExponential(3)} + lf.y * fdC * ${AG.lines.depth[1].toExponential(3)};
         fCav = clamp(lf.x * fdF * 0.5 + lf.y * fdC * 0.4, 0.0, 1.0);
         fCrepeFar = ((1.0 - fdF) * 0.6 + (1.0 - fdC) * 0.4) * ak;
@@ -947,7 +1039,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
           float my = ${FACE_RENDER.at.mouth[1].toFixed(4)}, border = my + 0.0095 * (1.0 - ${LA.upper.toFixed(3)} * fSag);
           float fu = fVLine(X, abs(q.y - my), 1.0 / ${LA.furrows[0].toExponential(3)}, ${LA.furrows[1].toExponential(3)}, 0.02, 11.0, fPix) * fLipK * (1.0 - fSeamK);
           float ph = q.y - border, pz = smoothstep(-0.0008, 0.0004, ph) * (1.0 - smoothstep(0.017, 0.022, X)) * step(0.13, q.z);
-          float pl = fVLine(X + ${LA.perioral[3].toFixed(2)} * X / 0.02 * ph, ph, 1.0 / ${LA.perioral[0].toExponential(3)}, ${LA.perioral[1].toExponential(3)}, ${LA.perioral[2].toFixed(4)}, 13.0, fPix) * pz;
+          float pl = fVLine(X + ${LA.perioral[3].toFixed(2)} * X / 0.02 * ph, ph, 1.0 / ${LA.perioral[0].toExponential(3)}, ${LA.perioral[1].toExponential(3)}, ${LA.perioral[2].toFixed(4)}, 13.0, fPix) * pz * fSex.x; // more marked on women
           fHairH -= fSag * (fu * ${LA.furrows[2].toExponential(3)} + pl * ${LA.perioral[4].toExponential(3)});
           c *= 1.0 - fSag * (fu * ${LA.furrows[3].toFixed(3)} + pl * ${LA.perioral[5].toFixed(3)});
           vec4 su = vec4(${LA.shadow.under.map((x) => x.toFixed(4)).join(', ')}), sc = vec4(${LA.shadow.corner.map((x) => x.toFixed(4)).join(', ')});
@@ -1003,7 +1095,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-25${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-26${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }
@@ -1196,6 +1288,7 @@ const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x 
  */
 export function browGeometry(geo, face) {
   const C = FACE_RENDER.brow.cards, CA = C.aged, v = face.values || {}, ag = sagAmount(face), rnd = rng(((face.seed || 1) * 7 + 3) >>> 0);
+  const GR = FACE_RENDER.female.browGroomed, groomed = face.choices?.brows === 'groomed', edge = groomed ? GR.edge : C.edge; // groomed: plucked strays, a cleaner edge
   const P = geo.attributes.position, N = geo.attributes.normal, R = geo.attributes.frest || P, I = geo.index.array, A = FACE_RENDER.at;
   // the skin near the brows, hashed by position (2 mm cells): the local plane under a point
   const cell = 0.002, grid = new Map(), key = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
@@ -1231,8 +1324,8 @@ export function browGeometry(geo, face) {
       const lerp3 = (X) => [0, 1, 2].map((k) => X.getComponent(a, k) * r0 + X.getComponent(b, k) * r1 + X.getComponent(c, k) * r2);
       const rp = lerp3(R), bb = browBand(rp[0], rp[1], rp[2], v, ag);
       // a broken edge: the band's top and bottom wander (a noise), the head is densest
-      const en = vnoise(rp[0] * 900 + (rp[0] > 0 ? 0 : 50), rp[1] * 900), u = Math.abs(bb.u) * (1 + 0.7 * (en - 0.5)) - 0.15 * (1 - smooth(0, 0.3, bb.t));
-      const keep = Math.max(0, 1 - smooth(C.edge[0], C.edge[1], u)) * (1 - C.tail * smooth(0.3, 1, bb.t)) * smooth(-0.1, 0.12, (Math.abs(rp[0]) - FACE_RENDER.brow.shape.x0) / (FACE_RENDER.brow.shape.len * (v.brow_length ?? 1))) * (1 - smooth(0.72, 1, bb.t));
+      const en = vnoise(rp[0] * 900 + (rp[0] > 0 ? 0 : 50), rp[1] * 900), u = Math.abs(bb.u) * (1 + 0.7 * (groomed ? GR.edgeNoise : 1) * (en - 0.5)) - 0.15 * (1 - smooth(0, 0.3, bb.t));
+      const keep = Math.max(0, 1 - smooth(edge[0], edge[1], u)) * (1 - C.tail * smooth(0.3, 1, bb.t)) * smooth(-0.1, 0.12, (Math.abs(rp[0]) - FACE_RENDER.brow.shape.x0) / (FACE_RENDER.brow.shape.len * (v.brow_length ?? 1))) * (1 - smooth(0.72, 1, bb.t));
       if (rp[2] < 0.12 || rnd() > keep) continue;
       const sx = rp[0] > 0 ? 1 : -1, wiry = rnd() < wiryShare;
       const ang = C.angle[0] + (C.angle[1] - C.angle[0]) * smooth(0, 0.45, bb.t) - C.herring * Math.max(-1, Math.min(1, bb.u)) * (0.4 + 0.6 * smooth(0, 0.35, bb.t))
@@ -1359,29 +1452,87 @@ export function shellGeometry(geo, reach, layers, o = {}) {
 }
 
 /**
- * Hair material for shells, strand cards and tubes: a strand or curl noise cut per layer, darker at the roots, and a
- * Kajiya-Kay highlight along the strand (two lobes: a white one and a hair-tinted one, shifted). o.mode: 'shell'
+ * The hair fibre's light (FACE_RENDER.hairShade), as GLSL: replaces the standard material's direct light with
+ * Marschner's three paths along the strand tangent fHT (view space; Karis 2016's real-time form: R the white
+ * highlight, TT light through the fibre, TRT the coloured second highlight), absorption fHSig per fibre radius (from
+ * melanin), and dual scattering (Zinke et al. 2008) for light that has passed many fibres: fibres crossed toward the
+ * light from the depth into the hair (fHDepth m) and the fibres per metre (fHDens). lite: no TRT, no global scattering.
+ */
+function hairBsdfGlsl(lite) {
+  const HS = FACE_RENDER.hairShade, MS = HS.ms, f0 = ((1 - HS.eta) / (1 + HS.eta)) ** 2, a = HS.shift, F = (x) => x.toFixed(5);
+  return `
+vec3 fHT = vec3(0.0, 1.0, 0.0); float fHTilt = 0.0; vec3 fHSig = vec3(0.0); float fHDepth = 0.0; float fHDens = 0.0; uniform vec3 fRough;
+float fHg(float B, float x) { return exp(-0.5 * x * x / (B * B)) / (2.5066283 * B); }
+float fHF(float c) { float m = 1.0 - clamp(c, 0.0, 1.0), m2 = m * m; return ${F(f0)} + ${F(1 - f0)} * m2 * m2 * m; }
+void RE_Direct_Hair(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+  vec3 L = directLight.direction, V = geometryViewDir, T = fHT;
+  float sL = clamp(dot(T, L), -0.999, 0.999), sV = clamp(dot(T, V), -0.999, 0.999), sH = sL + sV;
+  float cosD = max(cos(0.5 * abs(asin(sL) - asin(sV))), ${F(HS.minCos)}), cosI = sqrt(1.0 - sL * sL);
+  vec3 Lp = L - sL * T, Vp = V - sV * T;
+  float cPhi = dot(Lp, Vp) * inversesqrt(dot(Lp, Lp) * dot(Vp, Vp) + 1e-4), cHalf = sqrt(clamp(0.5 + 0.5 * cPhi, 0.0, 1.0));
+  float BR = fRough.x, BT = fRough.y, BTRT = fRough.z;
+  // R: reflection off the cuticle (Karis: the shift follows the half angle; the lobe narrows toward the back)
+  float shift = ${F(2 * Math.sin(-2 * a))} * (${F(Math.cos(-2 * a))} * cHalf * sqrt(1.0 - sV * sV) + ${F(Math.sin(-2 * a))} * sV);
+  vec3 S = vec3(${F(HS.lobes[0])} * mix(1.0, ${F(HS.backlit)}, clamp(-dot(L, V), 0.0, 1.0)) * fHg(BR * 1.4142 * max(cHalf, 0.05), sH - shift) * 0.25 * cHalf * fHF(sqrt(clamp(0.5 + 0.5 * dot(L, V), 0.0, 1.0))));
+  // TT: through the fibre (forward scattering, the back-lit glow); absorbed along the chord
+  float na = 1.0 / (1.19 / cosD + 0.36 * cosD), h = cHalf * (1.0 + na * (0.6 - 0.8 * cPhi)), ft = fHF(cosD * sqrt(clamp(1.0 - h * h, 0.0, 1.0)));
+  S += ${F(HS.lobes[1])} * fHg(BT, sH - ${F(a)}) * exp(-3.65 * cPhi - 3.98) * (1.0 - ft) * (1.0 - ft) * exp(-fHSig * 2.0 * sqrt(clamp(1.0 - h * h * na * na, 0.0, 1.0)) / cosD);
+${lite ? '' : `  // TRT: in, off the far wall, out: the coloured second highlight
+  float fr = fHF(cosD * 0.5);
+  S += ${F(HS.lobes[2])} * fHg(BTRT, sH - ${F(4 * a)}) * exp(17.0 * cPhi - 16.78) * (1.0 - fr) * (1.0 - fr) * fr * exp(-fHSig * 3.2 / cosD);`}
+  // a fibre's mean forward (af) and backward (ab) attenuation, and the back scatter of the hair round it (Zinke's Ab)
+  vec3 T1 = exp(-fHSig * 1.5708), FT = ${F(MS.fresnel)} * ${F(MS.fresnel)} * T1 * T1;
+  vec3 af = ${F((1 - MS.fresnel) ** 2)} * T1 / (1.0 - FT), ab = ${F(MS.fresnel)} + ${F((1 - MS.fresnel) ** 2 * MS.fresnel)} * T1 * T1 / (1.0 - FT);
+  vec3 q = max(1.0 - af * af, 0.05), Ab = ab * af * af / q + ab * ab * ab * af * af / (q * q * q);
+  float BB = BR * BR + BTRT * BTRT; // (Karis drops Marschner's 1 / cos²θd: it blows up seen along a strand)
+  // fibres between here and the light: straight in from the hair's surface, or round through the mass when lit from behind
+  float NL = dot(geometryNormal, L), n = fHDens * (fHDepth + 2.0 * fHDepth * max(-NL, 0.0)) / max(NL, ${F(HS.minCos)});
+  float Td = exp(-n); // light that reached this fibre without touching another
+  vec3 fb = ${F(2 * MS.db / Math.PI)} * Ab;
+  vec3 F = Td * (S + fb * fHg(sqrt(BB), sH - ${F(MS.back)}));
+${lite ? '' : `  // light scattered forward through the fibres on the way: it keeps going, spread and tinted (white hair's glowing body)
+  float sf = n * BT * BT;
+  vec3 Tf = pow(max(af, 1e-4), vec3(n)) * mix(1.0, ${F(MS.df)}, 1.0 - Td);
+  F += max(Tf - Td, 0.0) * ${F(MS.df)} * (fHg(sqrt(BT * BT + sf), sH) * (af + ab) * ${F(1 / Math.PI)} + ${F(Math.PI)} * fb * fHg(sqrt(BB + sf), sH - ${F(MS.back)}));`}
+  reflectedLight.directDiffuse += directLight.color * F * cosI;
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Hair
+`;
+}
+
+/**
+ * Hair material for shells, strand cards and tubes: a strand or curl noise cut per layer, lit as fibres
+ * (FACE_RENDER.hairShade; hairBsdfGlsl). color: the hair's colour, taken as the colour of a dense mass of it and
+ * turned into melanin (melaninFromColor, pbrt's mapping); o.grey: the share of strands that are white. o.mode: 'shell'
  * (scalp hair), 'beard' (one strand per cell, thinning where the density attribute falls), 'cards' (strands painted
- * across each card's width, alpha edge), 'solid' (tubes, bun).
+ * across each card's width, alpha edge), 'solid' (tubes, bun). o.free: strands standing clear of the hair (flyaways:
+ * nothing shades them); o.lite: the cheaper fibre light (phones; FACE_RENDER.hairShade.lite).
  */
 export function hairMaterial(color, o = {}) {
   const mode = o.mode || (o.solid ? 'solid' : 'shell'), M = { shell: 0, beard: 1, cards: 2, solid: 3 }[mode];
-  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: o.roughness ?? FACE_RENDER.roughness.hair, side: THREE.DoubleSide, envMapIntensity: 0.4 });
-  const thin = o.thin || 0, TH = FACE_RENDER.thin;
+  const HS = FACE_RENDER.hairShade, col = new THREE.Color(color), mel = melaninFromColor(col, HS.bn), sig = melaninSigma(mel.ce, mel.cp);
+  const mass = hairMassColor(sig, HS.bn), white = hairMassColor(melaninSigma(...HS.white), HS.bn);
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...mass, THREE.LinearSRGBColorSpace), roughness: o.roughness ?? FACE_RENDER.roughness.hair, side: THREE.DoubleSide, envMapIntensity: 0.4 });
+  const thin = o.thin || 0, TH = FACE_RENDER.thin, lite = !!o.lite;
   if (mode === 'cards' || mode === 'beard' || (mode === 'shell' && thin > 0)) m.alphaToCoverage = true; // thin shells go see-through too
-  const B = FACE_RENDER.beard, SP = FACE_RENDER.spec, HL = FACE_RENDER.hairLight;
+  const B = FACE_RENDER.beard, HL = FACE_RENDER.hairLight;
+  const r = o.rough ?? HS.rough[mode === 'beard' ? 'beard' : mode === 'solid' ? 'solid' : (o.roughness ?? 1) < FACE_RENDER.roughness.hair ? 'slick' : 'hair'];
   const U = {
     fKind: { value: new THREE.Vector4(o.curl || 0, o.flow || 0, o.part || 0, o.coarse ?? 1) }, fSeed: { value: o.seed || 0 }, fGrey: { value: o.grey || 0 },
     fLen: { value: o.len || 0.01 }, fMode: { value: M }, fDens: { value: o.density ?? 1 },
-    fSpec: { value: new THREE.Vector4(SP.primary[0] * (1 - 0.7 * (o.curl || 0)) * (mode === 'beard' ? SP.beard : 1) * (1 + SP.grey * (o.grey || 0)), SP.primary[1] * (1 - 0.5 * (o.grey || 0)), SP.secondary[0] * (1 - 0.6 * (o.curl || 0)) * (mode === 'beard' ? SP.beard : 1), SP.secondary[1]) },
     // tips: colour (linear) and how much of it; wave: the strands' ripple (amplitude m, wavelength m) in the shell's streaks
     fTip: { value: new THREE.Vector4(...new THREE.Color(o.tip || '#ffffff').toArray(), o.tipMix || 0) },
     fWave: { value: new THREE.Vector2(o.waveAmp || 0, o.waveLength || FACE_RENDER.hairShape.wave.length) },
     // thinning (FACE_RENDER.thin): thin, strand opacity, strands per card, card strand width (× its own)
     fThinH: { value: new THREE.Vector4(thin, (o.opacity ?? 1) * (TH.alpha[0] + (TH.alpha[1] - TH.alpha[0]) * thin), o.cardStrands || 5, (o.strandWidth ?? 1) * (1 - TH.narrow * thin)) },
-    // light through the strands (forward scatter, tinted by the hair: white hair glows against a back light): strength, sharpness
-    fTT: { value: new THREE.Vector2(SP.tt[0] * (mode === 'beard' ? SP.beard : 1), SP.tt[1]) },
+    // fibre light (FACE_RENDER.hairShade): the white strands' mass colour; longitudinal widths R, TT, TRT (radians);
+    // fibres per metre (0: free strands)
+    fWhite: { value: new THREE.Vector3(...white) }, fRough: { value: new THREE.Vector3(r * r, (r * r) / 2, 2 * r * r) },
+    fHits: { value: o.free ? 0 : HS.hits * (1 - HS.thinHits * thin) },
+    fMel: { value: new THREE.Vector2(mel.ce, mel.cp) },
   };
+  const K = 5.969 - 0.215 * HS.bn + 2.532 * HS.bn ** 2 - 10.73 * HS.bn ** 3 + 5.574 * HS.bn ** 4 + 0.245 * HS.bn ** 5;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -1393,8 +1544,9 @@ vec3 fT = ftan; if (dot(fT, fT) < 1e-6) fT = vec3(frest.x - fKind.z * 0.03, (fre
 vT = normalize(normalMatrix * fT);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; varying float vL; varying float vH; varying float vD; varying vec3 vT; varying vec2 vFuv;
-uniform vec4 fKind; uniform float fSeed; uniform float fGrey; uniform float fLen; uniform float fMode; uniform float fDens; uniform vec4 fSpec; uniform vec4 fTip; uniform vec2 fWave; uniform vec4 fThinH; uniform vec2 fTT;
-float fHairAO = 1.0; float fLock = 0.5;
+uniform vec4 fKind; uniform float fSeed; uniform float fGrey; uniform float fLen; uniform float fMode; uniform float fDens; uniform vec4 fTip; uniform vec2 fWave; uniform vec4 fThinH;
+uniform vec3 fWhite; uniform float fHits;
+float fHairAO = 1.0; float fLock = 0.5; float fWhiteW = 0.0;
 ${NOISE}
 // one strand per cell of a grid in rest space (leaning down as the shells go out): 0..1 coverage, and its id
 vec2 fStrand(vec3 p, float layer, float dens, float off) {
@@ -1404,7 +1556,11 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
   float r = ${B.radius.toFixed(2)} * (1.0 - 0.55 * clamp(layer / lenK, 0.0, 1.0));
   float on = step(id, dens) * step(layer, lenK);
   return vec2(on * (1.0 - smoothstep(r * 0.55, r, length(cf - c0))), id);
-}`)
+}
+// a strand white or pigmented (grey hair: a share of white strands); under a pixel, the share itself
+float fWhiteOf(float id, float pix) { return mix(step(id, fGrey), fGrey, smoothstep(0.4, 1.2, pix)); }`)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+${hairBsdfGlsl(lite)}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
   {
     vec3 q = vRest + fSeed; float n = 0.5;
@@ -1414,7 +1570,9 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
       vec3 side = normalize(cross(fromCrown, vec3(0.0, 1.0, 0.0)) + 1e-4);
       float across = dot(q, side) + fWave.x * sin(dot(vRest, fromCrown) * 6.2832 / fWave.y + vRest.x * 40.0); // waves bend the streaks
       float fk = 1.0 + ${TH.fine.toFixed(3)} * fThinH.x; // thin hair: finer strands
-      float streak = fN(vec3(across * 900.0 * fk, dot(q, fromCrown) * 60.0, 0.0)) * 0.65 + fN(vec3(across * 2200.0 * fk, dot(q, fromCrown) * 120.0, 3.0)) * 0.35;
+      float sx = across * 900.0 * fk, sy = dot(q, fromCrown) * 60.0;
+      float streak = fN(vec3(sx, sy, 0.0)) * 0.65 + fN(vec3(across * 2200.0 * fk, dot(q, fromCrown) * 120.0, 3.0)) * 0.35;
+      fWhiteW = fWhiteOf(fH(vec3(floor(sx * 2.0), floor(sy * 0.5), 5.0 + fSeed)), fwidth(sx) * 2.0);
       n = mix(streak, fFbm(q * mix(420.0, 260.0, fKind.w)), fKind.x);
       // inner layers nearly solid, the outer ones broken up; thinning where the density falls (the hairline) and with
       // thin hair, whose strands also go see-through (alpha to coverage)
@@ -1424,10 +1582,14 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
       float graze = smoothstep(${HL.graze[0].toFixed(2)}, ${HL.graze[1].toFixed(2)}, 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))));
       cut -= graze * ${HL.graze[2].toFixed(2)} * (1.0 - smoothstep(0.6, 1.0, vL));
       if (n < cut) discard;
-      fLock = fN(vec3(across * ${HL.locks[0].toFixed(1)}, dot(q, fromCrown) * ${HL.locks[1].toFixed(1)}, 9.0)); fHairAO = mix(${HL.ao[0].toFixed(3)}, 1.0, vL);
+      fLock = fN(vec3(across * ${HL.locks[0].toFixed(1)}, dot(q, fromCrown) * ${HL.locks[1].toFixed(1)}, 9.0));
       diffuseColor.rgb *= 1.0 - ${HL.low.toFixed(3)} * (1.0 - vD); // thinner hair near its edge lets the shade under it through
       if (fThinH.x > 0.0) diffuseColor.a = fThinH.y * smoothstep(cut, cut + 0.12, n);
       if (vH < fLen * (0.12 + 0.5 * vL) * (1.2 - n)) discard;
+      // depth into the hair: the cover of the layers above (the outer ones are mostly cut away), × the shell's height
+      float cov = 0.0, base = (1.0 - vD) * (0.5 + 0.5 * fThinH.x) + fThinH.x * ${TH.shell.toFixed(3)};
+      for (int k = 0; k < 4; k++) { float l = mix(vL, 1.0, (float(k) + 0.5) / 4.0); cov += clamp(1.0 - smoothstep(0.35, 1.0, l) * 0.75 - base, 0.0, 1.0); }
+      fHDepth = (1.0 - vL) * vH * cov * 0.25; fHDens = fHits;
     } else if (fMode < 1.5) {
       // beard: two offset strand grids; the density attribute thins the edges, skin shows between strands
       vec3 p = vRest * ${B.cells.toFixed(1)}; float dens = vD * fDens;
@@ -1435,53 +1597,53 @@ vec2 fStrand(vec3 p, float layer, float dens, float off) {
       vec2 s3 = fStrand(p * 0.91 + 41.0, vL, dens, 0.25);
       float a = max(max(s1.x, s2.x), s3.x);
       a = max(a, (1.0 - smoothstep(0.1, 0.3, vL)) * smoothstep(0.75, 0.98, dens) * (0.6 + 0.4 * fN(p * 0.5)));   // the dense middle: an undercoat
+      fWhiteW = fWhiteOf(fract((s1.x > s2.x ? s1.y : s2.y) * 7.13), fwidth(p.x) * 2.0);
       if (a < 0.3) discard; diffuseColor.a = a;
       n = s1.x > s2.x ? s1.y : s2.y;
+      fHDepth = (1.0 - vL) * vH; fHDens = fHits * vD * fDens;
     } else if (fMode < 2.5) {
       // cards: a few strands across the width, tapering to ragged tips, faded in at the root
       float k = fThinH.z, sx = vFuv.x * k, id = floor(sx), f = fract(sx), cid = vH;
       float wv = 0.36 * fThinH.w * (1.0 - 0.65 * vFuv.y), off = (fH(vec3(id, cid * 97.0, 2.0)) - 0.5) * 0.35 * step(1.5, k);
       float a = (1.0 - smoothstep(wv * ${HL.cardEdge.toFixed(2)}, wv, abs(f - 0.5 - off))) * step(vFuv.y, 0.55 + 0.45 * fH(vec3(id, cid * 97.0, 3.0))) * smoothstep(0.0, 0.18, vFuv.y);
       a *= 1.0 - ${HL.tipFade.toFixed(2)} * vFuv.y * vFuv.y; // soft tips: a halo, not strips
+      fWhiteW = fWhiteOf(fH(vec3(id, cid * 97.0, 7.0)), fwidth(sx));
       a *= fThinH.y; if (a < 0.12) discard; diffuseColor.a = a; n = fH(vec3(id, cid * 97.0, 5.0));
-      fLock = fH(vec3(cid * 131.0, 4.0, 1.0)); fHairAO = mix(${HL.ao[1].toFixed(3)}, 1.0, vFuv.y);
+      fLock = fH(vec3(cid * 131.0, 4.0, 1.0));
+      fHDepth = fLen * (1.0 - vL) * 0.6; fHDens = fHits; // cards ride in the shell's outer part, their roots deeper
+    } else {
+      fWhiteW = fWhiteOf(fH(floor(vRest * 2000.0)), 1.0);
+      fHDepth = 0.002 * (1.0 - vH); fHDens = fHits;
     }
-    // locks: broad light and dark bands a few millimetres across (scalp hair only)
-    if (fMode < 0.5 || (fMode > 1.5 && fMode < 2.5)) diffuseColor.rgb *= 1.0 - ${HL.locks[2].toFixed(3)} * (1.0 - smoothstep(0.2, 0.75, fLock));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${HL.grey.join(', ')}), fGrey * 0.6);
-    diffuseColor.rgb = min(diffuseColor.rgb, vec3(mix(1.0, ${HL.cap.toFixed(2)}, fGrey))); // white hair's albedo capped: light shades it, it doesn't clip
+    // locks: broad light and dark bands a few millimetres across (scalp hair only), and the lock's tangent tips a little
+    if (fMode < 0.5 || (fMode > 1.5 && fMode < 2.5)) { float gap = 1.0 - smoothstep(0.2, 0.75, fLock); diffuseColor.rgb *= 1.0 - ${HL.locks[2].toFixed(3)} * gap; fHDepth += ${FACE_RENDER.hairShade.gap.toFixed(4)} * gap * (fMode < 0.5 ? vD : 1.0); fHTilt = ${FACE_RENDER.hairShade.tilt.toFixed(3)} * (fLock - 0.5) * 2.0; }
+    // the strand's pigment: white strands (the grey share) keep only their keratin's trace; the pigmented ones vary
+    vec3 fPig = diffuseColor.rgb * (fMode > 0.5 && fMode < 1.5 ? 0.85 + 0.25 * n : 0.8 + 0.4 * n);
+    diffuseColor.rgb = mix(fPig, fWhite * (0.92 + 0.16 * n), fWhiteW);
     // tips: toward the strand's end (shells: the outer layers; cards: along the card; tubes: along the tube)
     float along = fMode < 0.5 ? vL : fMode < 1.5 ? 0.0 : fMode < 2.5 ? vFuv.y : vH;
     diffuseColor.rgb = mix(diffuseColor.rgb, fTip.rgb, fTip.w * smoothstep(${FACE_RENDER.tips[0].toFixed(2)}, ${FACE_RENDER.tips[1].toFixed(2)}, along));
-    diffuseColor.rgb *= mix(0.7, 1.05, vL) * (fMode > 0.5 && fMode < 1.5 ? 0.85 + 0.25 * n : 0.8 + 0.4 * n);
+    // the colour of a dense mass back to a fibre's absorption (pbrt's inverse): what the fibre light absorbs with
+    vec3 lc = log(clamp(diffuseColor.rgb, 1e-4, 1.0)) / ${K.toFixed(4)}; fHSig = lc * lc;
+    // light from all round reaches only so far into the hair (by the fibres above)
+    fHairAO = mix(${HL.ao[0].toFixed(3)}, ${FACE_RENDER.hairShade.aoTop.toFixed(3)}, exp(-${FACE_RENDER.hairShade.ao.toFixed(3)} * fHDens * fHDepth));
+    fHT = vT;
   }`)
       .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
 #ifdef USE_SHADOWMAP
 // hair's own shadow: the shadow pass sees every shell layer and card as solid, so a strand's shadow on the hair is
-// only partly kept (FACE_RENDER.hairLight.shadow); the head and the body still shadow it in full where they block
+// only partly kept (FACE_RENDER.hairLight.shadow); the fibre count toward the light (hairShade.hits) shades the rest
 float fHairShadow(sampler2D m, vec2 sz, float b, float r, vec4 c) { return mix(1.0, getShadow(m, sz, b, r, c), ${HL.shadow.toFixed(3)}); }
 #endif`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('getShadow(', 'fHairShadow('))
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-  if (fMode > 1.5 && fMode < 2.5) normal = normalize(vNormal); // cards: lit from the scalp's side, front or back`)
+  if (fMode > 1.5 && fMode < 2.5) normal = normalize(vNormal); // cards: lit from the scalp's side, front or back
+  // the strand's tangent lies in the hair's surface (shells: the flow from the crown, projected; cards: along the card)
+  fHT = normalize(normalize(fHT - normal * dot(fHT, normal) * (fMode < 0.5 ? 1.0 : 0.0) + 1e-5) + fHTilt * normal);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-  reflectedLight.indirectDiffuse *= fHairAO; reflectedLight.indirectSpecular *= fHairAO; // light from all round barely reaches into the hair
-#if NUM_DIR_LIGHTS > 0
-  {
-    vec3 fTv = normalize(vT), fV = normalize(vViewPosition);
-    for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
-      vec3 Ld = directionalLights[i].direction, Hh = normalize(Ld + fV), H2 = normalize(Hh + normal * 0.3);
-      float t1 = dot(fTv, Hh), t2 = dot(fTv, H2), lit = smoothstep(-0.2, 0.4, dot(normal, Ld));
-      reflectedLight.directSpecular += directionalLights[i].color * lit * (pow(sqrt(max(0.0, 1.0 - t1 * t1)), fSpec.y) * fSpec.x
-        + pow(sqrt(max(0.0, 1.0 - t2 * t2)), fSpec.w) * fSpec.z * diffuseColor.rgb);
-      // forward scatter through the strands: light from behind, strongest across the strand and at the hair's thin edge
-      float back = pow(clamp(-dot(Ld, fV), 0.0, 1.0), fTT.y), across = sqrt(max(0.0, 1.0 - dot(fTv, fV) * dot(fTv, fV)));
-      reflectedLight.directSpecular += directionalLights[i].color * fTT.x * back * across * (1.0 - 0.6 * abs(dot(normal, fV))) * diffuseColor.rgb * diffuseColor.rgb;
-    }
-  }
-#endif`);
+  reflectedLight.indirectDiffuse *= fHairAO; reflectedLight.indirectSpecular *= fHairAO; // light from all round barely reaches into the hair`);
   };
-  m.customProgramCacheKey = () => `face-hair-5-${mode}`;
+  m.customProgramCacheKey = () => `face-hair-6-${mode}-${lite ? 'lite' : 'full'}`;
   m.userData.hairUniforms = U;
   return m;
 }
@@ -1521,6 +1683,17 @@ export function cardsGeometry(roots, o = {}) {
   g.setAttribute('position', F(pos, 3)); g.setAttribute('normal', F(nor, 3)); g.setAttribute('frest', F(rest, 3)); g.setAttribute('fl', F(fl, 1));
   g.setAttribute('fh', F(fh, 1)); g.setAttribute('fd', F(fd, 1)); g.setAttribute('ftan', F(tan, 3)); g.setAttribute('fuv', F(uv, 2));
   g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
+
+/**
+ * Where a rest-space point (FACE_RENDER.at's frame: the shipped base body) is on a shaped head: the vertex whose rest
+ * position is nearest, and its shaped position and normal. Anything placed by a fixed rest point (a bun) must go through
+ * this, or it stays where the base body's head was (a woman's head sits ~13 cm lower). -> { i, p: [x, y, z], n }.
+ */
+export function onShapedHead(geo, rest) {
+  const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position, N = geo.attributes.normal; let best = 0, bd = Infinity;
+  for (let i = 0; i < R.count; i++) { const d = (R.getX(i) - rest[0]) ** 2 + (R.getY(i) - rest[1]) ** 2 + (R.getZ(i) - rest[2]) ** 2; if (d < bd) { bd = d; best = i; } }
+  return { i: best, p: [P.getX(best), P.getY(best), P.getZ(best)], n: N ? [N.getX(best), N.getY(best), N.getZ(best)] : [0, 0, -1] };
 }
 
 /** A bundle of tubes (locs, long clumps) from roots on the scalp, falling with gravity. -> BufferGeometry (fh: 0 root .. 1 tip). */
@@ -1572,19 +1745,22 @@ function rng(seed) { let a = (seed >>> 0) ^ 0x5bd1e995; return () => { a = (a + 
 
 /**
  * Hair and facial hair meshes for a face over a shaped head (geo: the baked full body). o: { helmet (true: only what
- * shows under a helmet: the beard, locs and long hair below the shell), layers }. -> [THREE.Mesh] in model rest space.
+ * shows under a helmet: the beard, locs and long hair below the shell), layers, device ('phone' | 'desktop': phones get the cheaper fibre light, FACE_RENDER.hairShade.lite) }. -> [THREE.Mesh] in model rest space.
  */
 export function hairMeshes(geo, face, o = {}) {
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
   const L = o.layers || FACE_RENDER.shells, out = [], rnd = rng(face.seed || 1), A = FACE_RENDER.at;
-  const hairCol = new THREE.Color(face.colors?.hair_color || '#1a1410').lerp(new THREE.Color('#3a2e26'), 0.12);
+  // the hair's colour: the colour of the mass, turned into melanin by hairMaterial (FACE_RENDER.hairShade)
+  const hairCol = new THREE.Color(face.colors?.hair_color || '#1a1410');
   const len = (st.len || 0) * (v.hair_length ?? 1), HS = FACE_RENDER.hairShape;
   // shaping (FACE_RENDER.hairShape): volume (m), crown lift (m), wave (0..1), fringe length (×)
   const vol = v.hair_volume || 0, lift = v.hair_lift || 0, wave = v.hair_wave || 0, fringe = v.hair_fringe ?? 1;
   const frontOf = (x, y, z) => smooth(HS.front.z - 0.015, HS.front.z + 0.015, z) * (1 - smooth(HS.front.y - 0.01, HS.front.y + 0.01, y)) * (1 - smooth(HS.front.x - 0.01, HS.front.x + 0.01, Math.abs(x)));
   const phaseOf = (p) => (p[0] * 977 + p[1] * 613 + p[2] * 731) % (2 * Math.PI); // no extra draws: the layout stays the seed's
-  const common = { curl: v.hair_curl || 0, seed: seedOf(face) * 7, grey: v.hair_grey || 0, tip: face.colors?.hair_tip, tipMix: v.hair_tip_mix || 0 };
+  const lite = FACE_RENDER.hairShade.lite.includes(o.device || 'desktop');
+  const common = { curl: v.hair_curl || 0, seed: seedOf(face) * 7, grey: v.hair_grey || 0, tip: face.colors?.hair_tip, tipMix: v.hair_tip_mix || 0, lite };
   const thin = hairThin(face), TH = FACE_RENDER.thin;
+  let shellReach = null; // the shell's height function, for the strands (hair_strands.js)
   // the hair shell (not under a helmet; painted cuts have none)
   if (!o.helmet && !st.paint && len > 0) {
     const recede = v.hairline || 0, fade = v.hair_fade || 0, side = st.side ?? 0.5, thick = Math.max(len * HS.minShare, len + vol);
@@ -1600,6 +1776,7 @@ export function hairMeshes(geo, face, o = {}) {
       if (wave) r *= 1 + wave * HS.wave.shell * Math.sin((Math.hypot(x, y - HS.crown[1], z) * 2 * Math.PI) / HS.wave.length + x * 40);
       return Math.max(r, thick * HS.minShare * shape);
     };
+    shellReach = reach;
     const opts = { curve: (t) => t }, most = thick + Math.max(0, lift);
     if (st.flat) { opts.clampY = A.crown[1] + most * 0.95; opts.up = (x, y) => smooth(1.79, 1.85, y) * 1.2; }
     if (st.long || st.bun || st.locs) opts.curve = (t) => t;
@@ -1653,7 +1830,7 @@ export function hairMeshes(geo, face, o = {}) {
         const dl = Math.hypot(...d) || 1;
         return { p: r.p, n: r.n, h: reach(x, y, z) * 0.8, d: d.map((c) => c / dl), len: FW.length[0] + (FW.length[1] - FW.length[0]) * fr(), w: FW.width * (0.7 + 0.6 * fr()), rise: C.rise.straight, out: FW.out[0] + (FW.out[1] - FW.out[0]) * fr(), arc: [(fr() - 0.5) * 2 * FW.arc[0], -FW.arc[1] * fr()] };
       });
-      out.push(new THREE.Mesh(cardsGeometry(fly, { segments: 4 }), hairMaterial(hairCol, { ...look, mode: 'cards', cardStrands: 1, strandWidth: 2.4, opacity: FW.opacity }))); out[out.length - 1].name = 'hair_flyaways';
+      out.push(new THREE.Mesh(cardsGeometry(fly, { segments: 4 }), hairMaterial(hairCol, { ...look, mode: 'cards', cardStrands: 1, strandWidth: 2.4, opacity: FW.opacity, free: true }))); out[out.length - 1].name = 'hair_flyaways';
     }
   }
   // long hair: hanging strand cards from the back and sides of the scalp (they show under a helmet too)
@@ -1676,7 +1853,9 @@ export function hairMeshes(geo, face, o = {}) {
     out.push(new THREE.Mesh(g, m)); out[out.length - 1].name = 'locs';
   }
   if (st.bun && !o.helmet) {
-    const g = new THREE.SphereGeometry(0.035, 12, 10); g.translate(0, 1.84, -0.07);
+    // on the shaped head: at the scalp point nearest FACE_RENDER.bun's rest place, sitting `sink` of its radius into the hair
+    const B = FACE_RENDER.bun, at = onShapedHead(geo, B.at), g = new THREE.SphereGeometry(B.r, 12, 10);
+    g.translate(...at.p.map((x, k) => x + at.n[k] * B.r * (1 - B.sink)));
     const n = g.attributes.position.count; g.setAttribute('frest', g.attributes.position.clone()); g.setAttribute('fl', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('fh', new THREE.Float32BufferAttribute(new Float32Array(n).fill(0.7), 1));
     g.setAttribute('fd', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1));
     out.push(new THREE.Mesh(g, hairMaterial(hairCol, { ...common, curl: 0.3, solid: true }))); out[out.length - 1].name = 'bun';
@@ -1733,9 +1912,11 @@ export function hairMeshes(geo, face, o = {}) {
     // density falls toward the beard's edge, so the skin shows through and the outline is soft
     const dens = (x, y, z) => smooth(0.02, 0.7, beardReach(x, y, z, bd));
     const g = shellGeometry(geo, reach, L.beard, { lift: 0.0004, dens });
-    const m = hairMaterial(hairCol.clone().lerp(new THREE.Color('#6a4c38'), 0.25), { ...common, tipMix: 0, mode: 'beard', density: 0.55 + 0.45 * (v.beard_density ?? 1), curl: 0.6 + 0.4 * (v.hair_curl || 0), coarse: 1, len: h, roughness: FACE_RENDER.roughness.beard });
+    const m = hairMaterial(hairCol.clone().lerp(new THREE.Color('#3a2e26'), 0.12).lerp(new THREE.Color('#6a4c38'), 0.25), { ...common, tipMix: 0, mode: 'beard', density: 0.55 + 0.45 * (v.beard_density ?? 1), curl: 0.6 + 0.4 * (v.hair_curl || 0), coarse: 1, len: h, roughness: FACE_RENDER.roughness.beard });
     out.push(new THREE.Mesh(g, m)); out[out.length - 1].name = 'beard';
   }
+  // GPU strands over the shell (hair_strands.js), close up only: o.strands is the device whose budget they keep
+  if (o.strands && !o.helmet && shellReach) { const s = hairStrandMeshes(geo, face, out, { device: o.strands, reach: shellReach }); if (s) out.push(s); }
   for (const m of out) { m.castShadow = true; m.frustumCulled = false; }
   // brow hairs: ribbons lying on the skin over the brow band the skin draws (it keeps their undercoat and shade)
   if (FACE_RENDER.brow.cards && face.choices?.brows !== 'none') {
@@ -1757,7 +1938,7 @@ export function faceParts(assets, face, o) {
   prepareFaceAssets(assets);
   const skin = faceSkinMaterial(assets, face, o.skinMaterial, { device: o.device, lobes: o.lobes });
   const eyes = eyeMaterial(assets, face.colors?.iris || '#4a3324', { sclera: face.colors?.sclera, irisSize: face.values?.iris_size ?? 1, age: sagAmount(face) });
-  const hair = o.geometry ? hairMeshes(o.geometry, face, { helmet: o.helmet }) : [];
+  const hair = o.geometry ? hairMeshes(o.geometry, face, { helmet: o.helmet, strands: o.strands, device: o.device }) : [];
   const extras = o.geometry ? creatureParts(o.geometry, face, { helmet: o.helmet }) : [];
   const shared = new Set();
   return { skin, eyes, hair, extras, dispose() {
@@ -1771,24 +1952,26 @@ export function faceParts(assets, face, o) {
  */
 export function bakeFace(assets, bodySpec, face, o = {}) {
   prepareFaceAssets(assets);
-  const values = { ...(bodySpec?.values || {}), ...(face?.values || {}) }, w = morphWeights({ values }), out = {};
+  const values = { ...(bodySpec?.values || {}), ...(face?.values || {}) }, age = face?.age ?? bodySpec?.age, out = {};
   // the body's weight and muscle macros also fill the head: above the neck they are capped (FACE_RENDER.headMacro)
   const HM = FACE_RENDER.headMacro, capped = { ...values }; let blend = null;
   for (const [k, cap] of Object.entries(HM.cap)) if ((capped[k] ?? 0) > cap) capped[k] = cap;
-  if (Object.keys(HM.cap).some((k) => capped[k] !== values[k])) blend = { weights: morphWeights({ values: capped }), mask: (x, y) => smooth(HM.from, HM.to, y) };
+  // the chin and face fat (body_fat.js fatMorphs) sit on the head, so they follow the capped macros too
+  const w = withFatMorphs(morphWeights({ values }), { values: capped, age });
+  if (Object.keys(HM.cap).some((k) => capped[k] !== values[k])) blend = { weights: withFatMorphs(morphWeights({ values: capped }), { values: capped, age }), mask: (x, y) => smooth(HM.from, HM.to, y) };
   for (const n of ['body', 'eyes']) {
     const src = assets.meshes[n]?.geometry; if (!src) { out[n] = null; continue; }
     const g = new THREE.BufferGeometry();
     for (const [a, attr] of Object.entries(src.attributes)) g.setAttribute(a, a === 'position' || a === 'normal' ? attr.clone() : attr);
     g.setIndex(src.index); g.userData.sparseMorphs = src.userData.sparseMorphs;
-    if (g.userData.sparseMorphs) bakeGeometry(g, w, { blend });
+    if (g.userData.sparseMorphs) { bakeGeometry(g, w, { blend }); if (n === 'body') applyBodyFat(g, values, assets.joints, { age, blend: blend && { values: capped, mask: blend.mask } }); } // where the weight goes (body_fat.js)
     delete g.userData.sparseMorphs; out[n] = g;
   }
   // the near body's face split finer (face_subdiv.js) so the sag's folds live in the shape, then the sag (skin_sag.js)
   // o.detail (default on): the close-up bake, the face split finer (face_subdiv.js) and the tissue's thickness (light
   // through the ears, skin_thickness.js); off, the head mesh's own triangles (~0.5 s less per face)
   const detail = o.detail ?? true;
-  if (out.body && face) { if (detail) subdivideFace(out.body); applySag(out.body, sagAmount(face)); sealLips(out.body); if (detail) thinAttribute(out.body); } // closed lips meet (expressions.js)
+  if (out.body && face) { if (detail) { subdivideFace(out.body); thinAttribute(out.body); } ageFace(out.body, face, { detail }); sealLips(out.body); } // thickness is read before ageing: an aged fold's overhang is still full-thickness tissue, not a thin edge // closed lips meet (expressions.js)
   if (out.body && out.eyes) { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); } // the eyes in the lids' opening (eye_socket.js)
   return out;
 }

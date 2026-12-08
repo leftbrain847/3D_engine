@@ -38,7 +38,7 @@ test('each proportion slider moves its own measurement', async () => {
 test('the fitted heads in designs/heads stay near their norms, and the lab offers each', async () => {
   const { LAB } = await import('../tools/lab_state.js');
   const assets = await assetsP;
-  for (const h of LAB.heads.list) {
+  for (const h of LAB.heads.list.filter((x) => !/_f_/.test(x.id))) { // the women need the full morph set (tests/female.test.mjs)
     const d = JSON.parse(await readFile(new URL(`../designs/heads/${h.id}.json`, import.meta.url), 'utf8'));
     const F = makeFigure(assets, { spec: d.spec, face: d.spec }); F.root.updateMatrixWorld(true);
     const sc = normScore(measureHead(posedPositions(F.meshes.body, F.root), assets.morphs), HEAD_NORMS[d.normId]); F.dispose(); assets.cache.clear();

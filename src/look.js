@@ -4,7 +4,8 @@
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ScenePass } from './scene_pass.js';
+import { BUDGET } from './budget.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
@@ -23,6 +24,11 @@ export const LOOK = {
    * a film tone curve (`lift`: blacks raised, `contrast`: an S, `rolloff`: highlights desaturate toward white past this
    * luminance, by `hlDesat`), `sat` and a white balance (`wb`, rgb gains).
    */
+  /**
+   * Still-frame accumulation (src/scene_pass.js): sub-pixel-jittered frames averaged while nothing moves. frames: how
+   * many (0 = off). Off for games (no reprojection); the lab, portrait studio and photo mode turn it on.
+   */
+  still: { frames: 16 },
   photo: { grain: 0.04, size: 1, chroma: 0.3, vignette: 0.16, fringe: 0.0018, lift: 0.012, contrast: 0.06, rolloff: 0.72, hlDesat: 0.35, sat: 0.96, wb: [1, 1, 1] },
 };
 
@@ -67,10 +73,19 @@ export const GradeShader = {
  * A composer for scene + camera at w x h device pixels. o.ao: false to skip AO (phones, orthographic cameras);
  * o.post: false for no AO, bloom, grade or SMAA (just the output); o.photo: true to end with the camera's marks
  * (LOOK.photo; comp.photo is the pass: setPhoto it, and move its seed each frame for live grain).
+ * The scene is drawn into an MSAA target (o.msaa samples, default BUDGET.msaa) so alphaToCoverage works; o.still:
+ * frames of still-frame accumulation (0, the default, = off; see ScenePass). comp.scenePass is that pass: set its
+ * `still` each frame and reset() it when the scene changes.
  */
 export function makeComposer(renderer, scene, camera, w, h, o = {}, look = LOOK) {
   const comp = new EffectComposer(renderer);
-  comp.addPass(new RenderPass(scene, camera));
+  // the scene pass has its own (MSAA) depth: the ping-pong targets need none
+  const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
+  comp.reset(new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, depthBuffer: false }));
+  comp.scenePass = new ScenePass(scene, camera, { samples: o.msaa ?? BUDGET.msaa ?? 0, accumulate: o.still ?? 0 });
+  comp.addPass(comp.scenePass);
+  const dispose = comp.dispose.bind(comp);
+  comp.dispose = () => { for (const p of comp.passes) p.dispose?.(); dispose(); };
   if (o.post === false) { comp.addPass(new OutputPass()); return withPhoto(comp, o, look, w, h); }
   if (o.ao !== false) {
     const ao = new GTAOPass(scene, camera, w, h);
