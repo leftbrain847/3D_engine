@@ -326,8 +326,12 @@ export function setSkin(m, S) {
  * texel, and pores fixed to the body (its rest shape, so they don't stretch with the texture's layout or slide as it
  * moves), set per region. m.userData.skin holds the uniforms; setSkin(m, S) changes them live.
  */
-export function skinMaterial(map, normalMap, S = FIGURES.skin) {
-  const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(S.normalScale, S.normalScale), roughness: S.roughness });
+export function skinMaterial(map, normalMap, S = FIGURES.skin, o = {}) {
+  // o.lobes: { coat, coatRough, fuzz, fuzzRough, fuzzColor } makes it a MeshPhysicalMaterial with a second specular
+  // lobe (clearcoat) and a velvet sheen (peach fuzz); the face (face_render.js FACE_RENDER.lobes) masks both per region
+  const L = o.lobes, base = { map, normalMap, normalScale: new THREE.Vector2(S.normalScale, S.normalScale), roughness: S.roughness };
+  const m = L ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: L.coat, clearcoatRoughness: L.coatRough, sheen: L.fuzz, sheenRoughness: L.fuzzRough, sheenColor: new THREE.Color(L.fuzzColor) })
+    : new THREE.MeshStandardMaterial(base);
   if (!map) return m;
   const U = skinUniforms(S); m.userData.skin = U; m.userData.skinSettings = { ...S, regions: { ...S.regions } };
   m.onBeforeCompile = (sh) => {
@@ -416,7 +420,8 @@ export const FIGURE_TOOLKIT = { THREE: KIT_THREE, blockGlyph, paintedShellMateri
 /**
  * A dressed, shaped figure. o: { spec (character spec), skin (tone key), outfit (a kit recipe), team (teamCache()),
  * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level), face (a face
- * spec, src/faces.js: its shape on the full body and eyes, its skin, eye colour, hair and beard; `skin` is then unused) }.
+ * spec, src/faces.js: its shape on the full body and eyes, its skin, eye colour, hair and beard; `skin` is then unused),
+ * skinLobes (the face skin's clearcoat and peach-fuzz lobes on or off; default: FACE_RENDER.lobes.devices has the device) }.
  * The body spec alone keys the shared geometry and gear, so a face costs one baked full body, not new gear.
  * -> { root, skeleton, meshes: { level: [meshes] }, pieces, level, setLevel(k), update(eye), cost(), lift, ground, dispose() }.
  * ground: how high to set root.position.y so the soles stand on y = 0 (the gear's lowest point at rest).
@@ -435,7 +440,7 @@ export function makeFigure(assets, o = {}) {
   const expr = faced && o.expressions !== false ? addExpressions(faced.body) : null; // smile, angry, surprise, open (near level)
   if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
   if (expr && meshes.body) meshes.body.updateMorphTargets();
-  const face = faced ? faceParts(assets, o.face, { skinMaterial, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet' }) : null;
+  const face = faced ? faceParts(assets, o.face, { skinMaterial, device, lobes: o.skinLobes, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet' }) : null;
   // skin and eyes
   const skinMat = face ? face.skin : shared(assets, `skin|${o.skin}`, () => skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal));
   const eyeMat = face ? face.eyes : shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));

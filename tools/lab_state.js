@@ -43,6 +43,10 @@ export const LAB = {
     shadows: { label: 'Shadows', choices: ['off', 'on'], def: 'on' },
     hair: { label: 'Hair and beard', choices: ['off', 'on'], def: 'on' },
     detail: { label: 'Figure detail', choices: ['desktop', 'phone'], def: 'desktop' },
+    // the skin's oily second lobe and peach fuzz (FACE_RENDER.lobes); auto: as the detail's device has them
+    lobes: { label: 'Skin lobes (oily coat, fuzz)', choices: ['auto', 'on', 'off'], def: 'auto' },
+    // a camera's own marks (src/look.js LOOK.photo): grain, vignette, colour fringe at the corners, a film tone curve; lab only
+    photo: { label: 'Photo camera (grain, vignette, fringe)', choices: ['off', 'on'], def: 'off' },
   },
   /** Expression demos (src/expressions.js expressionWeights): the near-level face's morphs; talking moves the jaw. */
   expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking'],
@@ -138,7 +142,7 @@ export function drawn(c, targets) {
 }
 
 /** Which keys need the figure rebuilt (not just the camera, lights or renderer changed). */
-export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'detail'];
+export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'detail', 'lobes'];
 export const needsRebuild = (a, b) => REBUILD_KEYS.some((k) => a[k] !== b[k]);
 
 /**

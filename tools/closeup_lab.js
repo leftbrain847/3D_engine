@@ -19,7 +19,7 @@ import { expressionWeights } from '../src/expressions.js';
 import { FACE_RENDER } from '../src/face_render.js';
 import { measureHead, posedPositions, HEAD_NORMS, MEASURES, normScore } from './head_measure.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
-import { makeComposer } from '../src/look.js';
+import { makeComposer, setPhoto, LOOK } from '../src/look.js';
 import { faceSpec, FACES } from '../src/faces.js';
 import { CHARACTER, CHARACTER_CONTROLS, controlGroups } from '../src/character_controls.js';
 import { clampCharacter, characterDiff, controlValue, randomCharacter } from '../src/character_spec.js';
@@ -136,7 +136,7 @@ function disposeFigure(F) {
 }
 /** A figure for the current spec and settings; x0: where it stands (side by side). */
 function makeOne(x0, fullBody) {
-  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, level: 0 });
+  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, skinLobes: S.lobes === 'auto' ? undefined : S.lobes === 'on', level: 0 });
   F.root.position.set(x0, F.ground, 0); F.x0 = x0;
   F.root.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.mat0 = m.material; } });
   if (fullBody) { const b = F.meshes.body, src = assets.meshes.body?.geometry; if (b && src && b.geometry.index !== src.index) { const g = b.geometry.clone(); g.setIndex(src.index); b.geometry = g; b.userData.owned = g; } }
@@ -286,8 +286,11 @@ function applyRenderer(force) {
   if (force || w !== sw || h !== sh || f !== ssUsed) { sw = w; sh = h; ssUsed = f; renderer.setPixelRatio(f); renderer.setSize(w, h, false); composer?.setSize(w, h); composer?.setPixelRatio?.(f); placeCamera(); }
   renderer.toneMapping = TONES[S.tone]; renderer.toneMappingExposure = S.exp;
   scene.background = new THREE.Color(S.bg); renderer.shadowMap.enabled = S.shadows === 'on';
-  if (S.post === 'on' && !composer) composer = makeComposer(renderer, scene, camera, w, h);
-  if (S.post === 'off' && composer) { composer.dispose?.(); composer = null; }
+  // post and the photo camera share one composer; rebuilt when either changes
+  const want = S.post === 'on' || S.photo === 'on' ? `${S.post}|${S.photo}` : null;
+  if (composer && composer.key !== want) { composer.dispose?.(); composer = null; }
+  if (want && !composer) { composer = makeComposer(renderer, scene, camera, w, h, { post: S.post === 'on', photo: S.photo === 'on' }); composer.key = want; composer.setPixelRatio?.(f); composer.setSize(w, h); }
+  if (composer?.photo) setPhoto(composer.photo, LOOK.photo, f, w / h);
 }
 
 // ---------------------------------------------------------------- GPU time (where the browser offers a timer query)
@@ -706,6 +709,7 @@ function frame(now) {
   if (I.skel && fig) placeMarks();
   inspectUI.tick();
   gpuPoll(); const began = gpuBegin(); const t0 = performance.now();
+  if (composer?.photo) composer.photo.uniforms.seed.value = I.playing ? now * 0.06 : 0; // live grain moves; a still keeps one
   if (composer) composer.render(); else renderer.render(scene, camera);
   gpuEnd(began); ms = ms * 0.9 + (performance.now() - t0) * 0.1;
   const info = renderer.info.render;
