@@ -140,7 +140,7 @@ function solve3(cols, t) {
  */
 export function faceSkinMaterial(assets, face, make, o = {}) {
   const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, AC = FACE_RENDER.auCreases, FL = FACE_RENDER.foreheadLines, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, LP = FACE_RENDER.lips, MC = FACE_RENDER.mouthClosed, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
-  const SSS = FACE_RENDER.sss, ST = FACE_RENDER.sites;
+  const SSS = FACE_RENDER.sss, ST = FACE_RENDER.sites, FK = FACE_RENDER.freckles;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
   const FF = FACE_RENDER.female.fine, fk = femininity(face) * (1 - sagAmount(face)), fine = { pores: 1 + (FF.pores - 1) * fk, cells: 1 + (FF.cells - 1) * fk, grain: 1 + (FF.grain - 1) * fk }; // a young woman's finer skin
   const m = make(tex, assets.normal, undefined, { ...(lobes ? { lobes: LB } : {}), fine }); m.roughness = FACE_RENDER.roughness.skin;
@@ -213,7 +213,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
 varying vec3 vRest; varying vec3 vRestN; uniform vec4 fMicA; uniform vec4 fMicKV; uniform vec4 fMicKO; uniform vec4 fMicAV; uniform vec4 fMicN; uniform float fCrowK; varying float vThin; varying float vCurv; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform vec3 fSiteT[5]; uniform vec3 fRegT[4]; uniform vec4 fBlotch; uniform vec3 fRed; uniform vec3 fMel; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
 uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; varying float vFold; uniform float fCrease; uniform vec4 fSex; uniform float fOpen; uniform float fSag; uniform float fSmile; uniform float fAU[8]; uniform float fLipBk; uniform float fExprAge;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
-vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
+vec2 fFold(vec2 p, vec2 a, vec2 b, float up, float bend) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; float tc = clamp(t, 0.0, 1.0); return vec2(dot(pa, nn) + bend * 4.0 * tc * (1.0 - tc), t); } // bend: the line's middle sags this far (m) off the hanging side (a crescent)
 float fSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
 uniform vec4 fBlush; uniform vec4 fMakeup; uniform vec4 fNail; varying vec2 vNail; float fMakeRough; float fNailK;
 float fCoatK = 1.0; float fFuzzK = 1.0; float fCoatR = 0.0; // the oily lobe's and the peach fuzz's share here, the oily lobe's added roughness (FACE_RENDER.lobes)
@@ -349,9 +349,11 @@ ${microGLSL()}`)
       float skm = (1.0 - smoothstep(0.2, 1.0, length(vec2(X - fEye.x + ${SS.med[0].toFixed(4)}, q.y - fEye.y - ${SS.med[1].toFixed(4)}) / ${SS.med[2].toFixed(4)}))) * step(0.12, q.z);
       c *= 1.0 - fSag * (sk * ${SS.k.toFixed(2)} + skm * ${SS.med[3].toFixed(2)}) * vec3(1.0, 1.08, 1.04); }
     // freckles (cheeks and nose), blemishes and moles, age spots
-    float fz = (1.0 - smoothstep(0.02, 0.05, length(vec2(X - 0.03, q.y - 1.718)))) * step(0.11, q.z) * head;
-    float fr = fDots(q * 720.0, 0.32, 0.45, fMarks.w * 91.0) * fz * fMarks.x;
-    c *= 1.0 - fr * 0.28 * vec3(0.7, 0.95, 1.15);
+    { // freckles: pigment, two sizes of soft brown spots (FACE_RENDER.freckles), no relief
+      float fz = (1.0 - smoothstep(${FK.zone.r[0].toFixed(4)}, ${FK.zone.r[1].toFixed(4)}, length(vec2(X - ${FK.zone.at[0].toFixed(4)}, q.y - ${FK.zone.at[1].toFixed(4)})))) * step(0.11, q.z) * head;
+      float fr = max(fSpots(q * ${FK.cells[0].toFixed(1)}, ${FK.r[0].toFixed(3)}, ${FK.odds[0].toFixed(3)}, fMarks.w * 91.0, ${FK.wav.toFixed(2)}) * ${FK.weight[0].toFixed(2)},
+                     fSpots(q * ${FK.cells[1].toFixed(1)}, ${FK.r[1].toFixed(3)}, ${FK.odds[1].toFixed(3)}, fMarks.w * 57.0, ${FK.wav.toFixed(2)}) * ${FK.weight[1].toFixed(2)}) * fz * fMarks.x;
+      c *= 1.0 - fr * ${FK.dark.toFixed(3)} * vec3(${FK.tint.map((v) => v.toFixed(3)).join(', ')}); }
     float bl = fDots(q * 260.0, 0.3, 0.07, fMarks.w * 37.0) * fMarks.y * head;
     c = mix(c, c * vec3(0.92, 0.72, 0.68), bl * 0.6);
     float mole = fDots(q * 55.0, 0.09, 0.05, fMarks.w * 13.0) * head * step(0.05, fMarks.y + fMarks.x + 0.06);
@@ -508,7 +510,7 @@ ${microGLSL()}`)
       k *= head * step(0.1, q.z) * (1.0 - fLips(q));
       // loose skin's folds: the cheek hangs over the nose-to-mouth line, the jowl over the line down from the mouth's corner
       float foldH = 0.0, foldK = 0.0;
-      ${(FACE_RENDER.folds).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'});
+      ${(FACE_RENDER.folds).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'}, ${(F.bend || 0).toFixed(5)});
         float env = smoothstep(-0.15, 0.1, f.y) * (1.0 - smoothstep(0.9, 1.15, f.y)) * (${F.base.toFixed(2)} + fSag + ${(F.smile || 0).toFixed(2)} * fSmile * fExprAge);
         float u = (f.x - ${F.at.toFixed(4)}) / (f.x < ${F.at.toFixed(4)} ? ${F.in.toFixed(4)} : ${F.out.toFixed(4)});
         foldH += env * (1.0 - vFine) * (${F.bulge.toExponential(2)} * exp(-0.5 * u * u) - ${F.groove.toExponential(2)} * exp(-0.5 * pow(f.x / ${F.gw.toFixed(4)}, 2.0)));
@@ -517,7 +519,7 @@ ${microGLSL()}`)
       // on the fine face the folds are in the shape: with the anatomy (skin_age.js) a shade where the aged shape gained a
       // crease (attribute ffold); with the hand-placed sag (skin_sag.js SAG.folds), a soft shade in the groove under each rim
       ${ANATOMY.model !== 'sag' ? `foldK += vFine * vFold * ${FG.anatomy.toFixed(2)} * (1.0 + ${FG.smile.toFixed(2)} * fSmile * fExprAge);` : ''}
-      ${(ANATOMY.model === 'sag' ? SAG.folds || [] : []).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'});
+      ${(ANATOMY.model === 'sag' ? SAG.folds || [] : []).map((F) => `{ vec2 f = fFold(p, vec2(${F.a.map((x) => x.toFixed(4)).join(', ')}), vec2(${F.b.map((x) => x.toFixed(4)).join(', ')}), ${F.up ? '1.0' : '0.0'}, ${(F.bend || 0).toFixed(5)});
         float env = smoothstep(${(-F.taper[0]).toFixed(3)}, ${F.taper[0].toFixed(3)}, f.y) * (1.0 - smoothstep(${(1 - F.taper[1]).toFixed(3)}, ${(1 + F.taper[1]).toFixed(3)}, f.y));
         foldK += vFine * env * (fSag + ${(FG.smile).toFixed(2)} * fSmile * fExprAge) * ${FG.shade.toFixed(2)} * exp(-pow((f.x + ${(F.over * FG.at).toFixed(5)}) / ${(F.groove * FG.width).toFixed(5)}, 2.0)); }`).join('\n      ')}
       foldH *= head * step(0.1, q.z) * (1.0 + ${MK.asym.folds.toFixed(3)} * fSide); foldK *= head * step(0.1, q.z) * (1.0 - fLips(q)) * (1.0 + ${MK.asym.folds.toFixed(3)} * fSide);
@@ -649,7 +651,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-40${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-41${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }

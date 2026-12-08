@@ -27,191 +27,13 @@
 // layer's stiffnesses) the value is tuned and marked TUNED.
 import * as THREE from 'three';
 import { applySag, sagAmount, SAG } from '../../../src/skin_sag.js';
-
-export const ANATOMY = {
-  /** Which age model bakes the face: 'anatomy' (this file) or 'sag' (skin_sag.js, the hand-placed field). */
-  model: 'anatomy',
-  /** ... and for a game figure's head mesh (no close-up bake): the hand-placed field costs a few ms, the solve ~0.1 s. */
-  far: 'sag',
-  /**
-   * The face that moves (rest space): |x| up to x, y between y[0] and y[1], z over z (m). Within `fade` (m) of the box's
-   * edges the hold on the bone rises `edge` times (the scalp, the ear and the neck hold the face's border).
-   */
-  region: { x: 0.074, y: [1.552, 1.815], z: 0.015, fade: 0.012, edge: 60 },
-
-  /** Gravity (m/s², along -y) and the soft tissue's density (kg/m³, ~1.05 g/cm³). */
-  gravity: 9.81, density: 1050,
-  /**
-   * The sliding layer's thickness (m) everywhere on the face before the compartments add theirs: skin (epidermis +
-   * dermis ~1.2-1.4 mm, A1 §5.1) and the thin subcutaneous fat (periorbital rim 0.8-2 mm, A1 §3.1).
-   */
-  layer: 0.004,
-  /**
-   * The layer's hold on the bone (adhesion, Pa/m: pressure per metre of slide) and its coupling across the surface
-   * (N/m, an effective membrane stiffness: skin is stiff in tension, ~60-70 MPa, but buckles in compression, so this is
-   * the fat's shear, far below skin's modulus), young and at full age (the compliance, 1/stiffness, goes linearly with
-   * the amount). The free slide is about density · g · thickness / adhesion; a held line's reach about
-   * sqrt(coupling / adhesion). TUNED: ~5-7 mm free descent of the heavy cheek at 70 (the literature has no number);
-   * the coupling falls ~55% (A1 §5.2: the skin's restoring stiffness ~40-50% lower from 30 to 80).
-   */
-  adhesion: [9.0e4, 5.5e3], coupling: [3.2, 1.4],
-  /** A ligament of firmness 1 (A1 §2.2: penetration force / the zygomatic ligament's 9.16 N) holds the layer this many times more. */
-  anchor: 60,
-  /**
-   * Bone remodelling (m at full age, i.e. ~30 → 80): moves { c: centre [x mirrored, y] (front plane), r: radii [x, y]
-   * (m), d: move [x (outward), y, z] }, a smooth bump falling to nothing at the radii. The skin over it goes `follow` of
-   * the way (true ligaments ride on it: A1 §10.1).
-   */
-  bone: {
-    follow: 1,
-    moves: [ // A1 §4
-      { c: [0.043, 1.729], r: [0.016, 0.010], d: [0.0005, -0.0010, -0.0018], note: 'the orbit\'s lower outer rim recedes first (~1-2 mm; the aperture grows ~0.8 mm a decade)' },
-      { c: [0.019, 1.760], r: [0.010, 0.008], d: [0, 0.0006, -0.0010], note: 'the orbit\'s upper inner rim recedes later (~1 mm)' },
-      { c: [0.016, 1.692], r: [0.016, 0.014], d: [0.0012, 0, -0.0020], note: 'the pyriform aperture widens (+1 mm a decade) and the maxilla rotates back (-1 to -1.5° a decade)' },
-      { c: [0.038, 1.712], r: [0.022, 0.016], d: [0, -0.0004, -0.0012], note: 'the anterior maxillary wall retrudes' },
-      { c: [0.000, 1.628], r: [0.022, 0.014], d: [0, 0.0008, -0.0015], note: 'the chin retrudes (anterior body angle -1° a decade)' },
-      { c: [0.024, 1.640], r: [0.010, 0.010], d: [0, 0.0006, -0.0012], note: 'the pre-jowl notch at the mental foramen deepens' },
-      { c: [0.060, 1.640], r: [0.016, 0.026], d: [-0.0010, 0.0025, 0], note: 'the ramus shortens (-1.0 to -1.3 mm a decade) and the angle opens' },
-    ],
-  },
-  /**
-   * Fat compartments: { c: [x mirrored, y] (front plane), s: spread [x, y] (m, a gaussian, cut at 3 spreads), t: thickness
-   * at the centre (m, young), change: its share gained (+) or lost (-) at full age, shift: its volume's move down within
-   * the compartment (m at full age: the lower part gains, the upper loses), deep: under the sliding layer (it changes in
-   * place, the skin over it sinks or rises) or superficial (part of the layer: it loads it and slides with it) }.
-   */
-  fat: [ // A1 §3, §10.1
-    { c: [0.028, 1.686], s: [0.007, 0.014], t: 0.010, change: 0.2, shift: 0.006, deep: false, note: 'nasolabial fat: keeps or gains in its lower part, rolls over the crease' },
-    { c: [0.031, 1.711], s: [0.008, 0.008], t: 0.006, change: -0.5, shift: 0.006, deep: false, note: 'medial cheek fat: -1.1 mm a decade (30-60)' },
-    { c: [0.047, 1.701], s: [0.008, 0.010], t: 0.005, change: -0.45, shift: 0.002, deep: false, note: 'middle cheek fat: -0.8 mm a decade' },
-    { c: [0.062, 1.700], s: [0.006, 0.016], t: 0.004, change: -0.4, deep: false, note: 'lateral temporal-cheek fat' },
-    { c: [0.042, 1.643], s: [0.009, 0.008], t: 0.005, change: 0.3, shift: 0.002, deep: false, note: 'jowl fat (superior, inferior): hangs past the mandibular ligament\'s end' },
-    { c: [0.039, 1.7570], s: [0.012, 0.0028], t: 0.0025, change: 1.0, shift: 0.002, deep: false, note: 'the upper lid\'s skin grows redundant over the crease (dermatochalasis)' },
-    { c: [0.000, 1.612], s: [0.020, 0.010], t: 0.005, change: 0.3, deep: false, note: 'submental fat' },
-    { c: [0.031, 1.723], s: [0.010, 0.004], t: 0.003, change: -0.5, deep: false, note: 'infraorbital subcutaneous fat: -0.7 mm a decade' },
-    { c: [0.026, 1.706], s: [0.007, 0.008], t: 0.006, change: -0.65, deep: true, note: 'deep medial cheek fat (DMCF): ~-16% a decade' },
-    { c: [0.040, 1.722], s: [0.010, 0.004], t: 0.003, change: -0.5, deep: true, note: 'SOOF under the orbit\'s rim' },
-    { c: [0.030, 1.7365], s: [0.0085, 0.0028], t: 0.003, change: 0.8, deep: true, note: 'post-septal lower lid fat grows (the bag)' },
-    { c: [0.061, 1.773], s: [0.008, 0.012], t: 0.006, change: -0.6, deep: true, note: 'superficial temporal fat: the temple hollows ~3.4 mm by 60' },
-    { c: [0.050, 1.668], s: [0.008, 0.010], t: 0.005, change: -0.3, shift: 0.004, deep: true, note: 'buccal fat: its extension deflates, the pad lengthens down (+5.7 mm)' },
-    { c: [0.000, 1.676], s: [0.018, 0.0035], t: 0.004, change: -0.6, deep: true, note: 'upper lip volume thins' },
-    { c: [0.000, 1.663], s: [0.016, 0.0040], t: 0.005, change: -0.5, deep: true, note: 'lower lip volume thins' },
-  ],
-  /**
-   * Retaining ligaments and held structures: the layer is held 1 + anchor × `firm` times more within `w` (m) of the line
-   * a → b (front plane, x mirrored; a patch: r [x, y] radii round c), fading over another w; `lax`: share of that lost
-   * at full age (TUNED: lengthening per decade is unknown, A1 §2.3); `still`: share of the swelling, hollowing and bone's
-   * move kept off it (the lids lie on the eyeball, not the bone, and their thin margins fold back on themselves).
-   */
-  ligaments: [ // A1 §2.2 (firmness: force / 9.16 N, true ligaments raised, septa and adhesions lowered)
-    { c: [0.0, 1.716], r: [0.016, 0.030], w: 0.004, firm: 1, still: 0.7, note: 'the nose: cartilage and bone (its wings and nostrils keep their shape)' },
-    { c: [0.0, 1.6715], r: [0.024, 0.0075], w: 0.008, firm: 0.3, note: 'the lips: orbicularis oris held to the skin (a soft edge: the skin above lengthens, no ridge; TUNED softer and wider: a firm, narrow hold pleated the corners)' },
-    { c: [0.0, 1.6707], r: [0.030, 0.0018], w: 0.0015, firm: 0, still: 1, note: 'where the lips meet: their inner faces stay closed' },
-    { c: [0.0309, 1.7463], r: [0.0180, 0.0072], w: 0.0025, firm: 1.3, still: 1, note: 'the lids: tarsal plates, canthal tendons' },
-    { a: [0.013, 1.737], b: [0.027, 1.731], w: 0.0018, firm: 0.9, note: 'tear trough ligament (TTL)' },
-    { a: [0.027, 1.731], b: [0.047, 1.733], w: 0.0018, firm: 0.7, lax: 0.4, note: 'orbicularis retaining ligament (ORL), weakest centrally' },
-    { c: [0.051, 1.750], r: [0.005, 0.006], firm: 0.6, note: 'lateral orbital thickening (LOT)' },
-    { a: [0.051, 1.756], b: [0.068, 1.735], w: 0.002, firm: 0.4, note: 'inferior temporal septum' },
-    { a: [0.056, 1.772], b: [0.060, 1.815], w: 0.003, firm: 0.5, note: 'superior temporal septum (temporal ligamentous adhesion)' },
-    { c: [0.058, 1.713], r: [0.006, 0.006], w: 0.006, firm: 1, note: 'zygomatic ligament (McGregor\'s patch): a 6 mm patch, soft halo' },
-    { c: [0.055, 1.700], r: [0.003, 0.004], firm: 0.6, note: 'upper (key) masseteric ligament' },
-    { a: [0.052, 1.705], b: [0.047, 1.650], w: 0.0025, firm: 0.3, lax: 0.6, note: 'masseteric cutaneous row (a pseudoligament)' },
-    { a: [0.010, 1.641], b: [0.040, 1.644], w: 0.0025, firm: 0.8, note: 'mandibular ligament: the jowl hangs past its posterior end' },
-    { a: [0.066, 1.640], b: [0.072, 1.700], w: 0.003, firm: 0.5, note: 'platysma-auricular ligament' },
-    { a: [0.017, 1.703], b: [0.034, 1.672], w: 0.0015, firm: 0.4, note: 'nasolabial crease (perioral adhesion): it ends above and out from the corner, not at it (TUNED)' },
-    { a: [0.027, 1.666], b: [0.031, 1.640], w: 0.0025, firm: 0.35, note: 'labiomandibular crease (perioral adhesion: the marionette line, from the corner down; a soft line, TUNED)' },
-    { c: [0.0300, 1.6740], r: [0.0055, 0.0060], w: 0.006, firm: 0.4, lax: 0.5, still: 1, note: 'the modiolus: its pile is kept off (TUNED: the slid cheek piled into a lump beside the corner, a crumpled mouth at 61; widened over the pleats 2-6 mm out and up from the corner, all of the pile kept off)' },
-    { c: [0.0, 1.640], r: [0.014, 0.010], firm: 0.3, note: 'the chin (mentalis)' },
-    { c: [0.020, 1.787], r: [0.045, 0.020], w: 0.006, firm: 0.25, note: 'the forehead and brow (frontalis): the brow does not drop (A1 §5.4)' },
-  ],
-  /**
-   * The pile (soft tissue keeps its volume): its share kept (1: incompressible), its size capped softly at `max` (m) out
-   * and `min` (m) in. `roll`: the pile's own weight (and a superficial pad's gain) hangs it this share of its height
-   * further down the surface. TUNED: fold overhang is unknown (A1 §5.4).
-   */
-  pile: { share: 1, max: 0.007, min: -0.003, roll: 0.5 },
-  /** The hang away from the bone where the surface faces down: share of gravity's pull across the surface kept. */
-  hang: 1,
-  /**
-   * Passes of smoothing over the mesh (each: half its own, half its neighbours' area-weighted mean) for the normals and
-   * for the swelling (pile, fat, hang) and roll: skin a couple of millimetres thick bridges finer detail, and the finest
-   * triangles (lids, ~0.3 mm) are uneven enough that a vertex's own normal and divergence are noise. TUNED: 18 passes (was
-   * 10) keep the pile round the mouth's corner from breaking into pleats.
-   */
-  smooth: { normal: 3, swell: 18 },
-  /**
-   * The guard that keeps every triangle from turning over: up to `passes`, where one would keep under `least` of its area
-   * (or turn), its corners' moves are blended with their neighbours' and eased by `ease`.
-   */
-  guard: { passes: 16, least: 0.25, ease: 0.8 },
-  /**
-   * The creases the aged shape gains, for the skin shader's shade in the folds (attribute `ffold`, 0..1): the rise in
-   * concavity (mean curvature, 1/m) over `curv` (1 - e^-x), smoothed `smooth` passes.
-   */
-  crease: { curv: 300, smooth: 6 },
-  /** Conjugate gradients: stop at this relative residual or this many steps. */
-  solver: { tol: 5e-4, steps: 600 },
-};
+// the anatomy (its numbers and its fields: bone, fat, hold) is the live model's, so a change to the model moves both
+// bakes alike: this copy keeps only the pre-speed-up solve, smoothing and normals (the bake's reference)
+import { ANATOMY, boneAt, fatAt, holdAt } from '../../../src/skin_age.js';
+export { ANATOMY, boneAt, fatAt, holdAt };
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerpC = (v, a) => (Array.isArray(v) ? 1 / ((1 - a) / v[0] + a / v[1]) : v); // young → old: the compliance (1/stiffness) goes linearly
-
-/** The bone's move (m, at amount a) at rest point (x, y), out: [x, y, z]. */
-export function boneAt(x, y, a = 1, A = ANATOMY, out = [0, 0, 0]) {
-  const s = Math.sign(x) || 1, X = Math.abs(x); out[0] = out[1] = out[2] = 0;
-  for (const m of A.bone.moves) {
-    const u = (X - m.c[0]) / m.r[0], v = (y - m.c[1]) / m.r[1], d = Math.sqrt(u * u + v * v); if (d >= 1) continue;
-    const k = (1 - sm(0, 1, d)) * a * A.bone.follow; out[0] += m.d[0] * k * s; out[1] += m.d[1] * k; out[2] += m.d[2] * k;
-  }
-  return out;
-}
-
-const bump = (X, y, f, dy = 0) => { const u = (X - f.c[0]) / f.s[0], v = (y - f.c[1] + dy) / f.s[1], q = u * u + v * v; return q >= 9 ? 0 : f.t * Math.exp(-0.5 * q) * (1 - sm(4, 9, q)); };
-
-/**
- * The fat at rest point (x, y): [the sliding layer's thickness (m, young), the change in thickness (m) at amount a, the
- * superficial compartments' share of that change that gained (m, >= 0: it hangs with the pile)].
- */
-export function fatAt(x, y, a = 1, A = ANATOMY, out = [0, 0, 0]) {
-  const X = Math.abs(x); let t = A.layer, dh = 0, sup = 0;
-  for (const f of A.fat) {
-    const g = bump(X, y, f); if (!f.deep) t += g;
-    const s = f.shift ? f.shift * a : 0, g1 = s ? bump(X, y, f, s) : g; // the compartment's volume moved down by s
-    if (!g && !g1) continue; const d = g1 * (1 + f.change * a) - g; dh += d; if (!f.deep && d > 0) sup += d;
-  }
-  out[0] = t; out[1] = dh; out[2] = sup; return out;
-}
-
-/**
- * How many times more firmly the layer is held at rest point (x, y) (1: plain face), at amount a. still: an array, gets
- * [0] = the share of the swelling kept off (the most of the ligaments' `still` there).
- */
-export function holdAt(x, y, a = 1, A = ANATOMY, still = null, young = null) {
-  const X = Math.abs(x); let h = 1, hy = 1; if (still) still[0] = 0;
-  for (const L of A.ligaments) {
-    const B = reachOf(L); if (X < B[0] || X > B[1] || y < B[2] || y > B[3]) continue;
-    let d;
-    if (L.c) { const u = (X - L.c[0]) / L.r[0], v = (y - L.c[1]) / L.r[1]; d = Math.sqrt(u * u + v * v) - 1; d = d <= 0 ? 0 : d * Math.min(L.r[0], L.r[1]); }
-    else {
-      const dx = L.b[0] - L.a[0], dy = L.b[1] - L.a[1], t = Math.min(1, Math.max(0, ((X - L.a[0]) * dx + (y - L.a[1]) * dy) / (dx * dx + dy * dy)));
-      d = Math.max(0, Math.hypot(X - L.a[0] - t * dx, y - L.a[1] - t * dy) - L.w);
-    }
-    const w = L.w || 0.0015, k = 1 - sm(0, w, d);
-    if (k > 0) { const f = A.anchor * (L.firm || 0) * k; h += f * (1 - (L.lax || 0) * a); hy += f; if (still && L.still) still[0] = Math.max(still[0], L.still * k); }
-  }
-  if (young) young[0] = hy;
-  return h;
-}
-// a ligament's reach (its fade included) as a box [x0, x1, y0, y1] in the front plane (x mirrored), cached
-const reach = new WeakMap();
-function reachOf(L) {
-  let B = reach.get(L); if (B) return B;
-  const w = L.w || 0.0015;
-  if (L.c) { const e = 1 + w / Math.min(L.r[0], L.r[1]) + 1e-6; B = [L.c[0] - L.r[0] * e, L.c[0] + L.r[0] * e, L.c[1] - L.r[1] * e, L.c[1] + L.r[1] * e]; }
-  else { const e = L.w + w + 1e-6; B = [Math.min(L.a[0], L.b[0]) - e, Math.max(L.a[0], L.b[0]) + e, Math.min(L.a[1], L.b[1]) - e, Math.max(L.a[1], L.b[1]) + e]; }
-  reach.set(L, B); return B;
-}
-
 /** Does a rest point move with the face? -> its border hold (1 inside, rising to region.edge at the box's edges), or 0 outside. */
 export function regionHold(x, y, z, A = ANATOMY) {
   const G = A.region, X = Math.abs(x); if (X > G.x || y < G.y[0] || y > G.y[1] || z < G.z) return 0;
@@ -396,7 +218,7 @@ export function agingField(geo, amount, A = ANATOMY) {
     c[w] = mass[w] > 0 ? -(sx * sn[3 * w] + sy * sn[3 * w + 1] + sz * sn[3 * w + 2]) / mass[w] : 0; } return c; };
   const c1 = cav(1), c0 = cav(0); for (let w = 0; w < m; w++) c1[w] = Math.max(0, c1[w] - c0[w]) * free[w];
   const cs = smooth(c1, 1, A.crease.smooth, rowPtr, col, mass), crease = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const w = id[i]; if (w >= 0) { move[3 * i] = mv[3 * w]; move[3 * i + 1] = mv[3 * w + 1]; move[3 * i + 2] = mv[3 * w + 2]; crease[i] = 1 - Math.exp(-cs[w] / A.crease.curv); } }
+  for (let i = 0; i < n; i++) { const w = id[i]; if (w >= 0) { move[3 * i] = mv[3 * w]; move[3 * i + 1] = mv[3 * w + 1]; move[3 * i + 2] = mv[3 * w + 2]; crease[i] = 1 - Math.exp(-Math.max(0, cs[w] - (A.crease.floor || 0)) / A.crease.curv); } } // the crease's floor as in src (taken on purpose)
   stats.ms = performance.now() - t0; stats.setupMs = t1 - t0; stats.solveMs = t2 - t1;
   return { move, crease, stats, debug: { id, first, slide, pile, hang, dfat, nrm, hold } };
 }

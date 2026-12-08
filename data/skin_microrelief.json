@@ -17,6 +17,7 @@
   "jung2018": "Jung HJ, Ahn JY, Lee JI, et al. Analysis of the number of enlarged pores according to site, age, and sex. Skin Res Technol 2018;24(3):367-370. doi:10.1111/srt.12438. Abstract only (via search results; the PubMed host is blocked in this session)",
   "roh2006": "Roh M, Han M, Kim D, Chung K. Sebum output as a factor contributing to the size of facial pores. Br J Dermatol 2006;155:890-894. Abstract only",
   "zhou2024": "Zhou H, et al. An artificial intelligence powered study of enlarged facial pore prevalence on one million Chinese from different age groups and its correlation with environmental factors. Skin Res Technol 2024;30:e70025 (PMC11411701)",
+  "lee2022": "Lee S, Cherel M, Gougeon S, Jeong E, Lim J-M, Park SG. Identifying patterns behind the changes in skin pores using 3-dimensional measurements and K-means clustering. Skin Res Technol 2022;28(1):3-9. doi:10.1111/srt.13082 (PMC9292708, CC BY-NC-ND 4.0: numbers used, no text or figures copied)",
   "voros1990": "Voros E, Robert C, Robert AM. Age-related changes of the human skin surface microrelief. Gerontology 1990;36:276-285, as cited by Bachy et al. 2022 (site not stated in that citation)",
   "bachy2022": "Bachy M, Bosser C, Villain B, Auregan JC. Quantification of microstructural changes in the dermis of elderly women using morphometric indices of the skin surface. Materials 2022;15(22):8258. doi:10.3390/ma15228258 (PMC9697656, CC BY 4.0)",
   "diosa2021": "Diosa JG, Moreno R, Chica EL, Villarraga JA, Tepole AB. Changes in the three-dimensional microscale topography of human skin with aging impact its mechanical and tribological behavior. PLoS One 2021;16(7):e0241533 (PMC8270165, CC BY 4.0): primary-line orientations of forearm skin by age group, from Zahouani et al. topography data",
@@ -393,6 +394,26 @@
     "area_ratio_guess": 0.6,
     "guess": "a typical face's mean pore area against the SP+ subgroup's: the cohort's top of range over the subgroup's (0.22 / 0.37)"
    }
+  },
+  "cheek_3d": {
+   "source": "lee2022",
+   "site": "cheek (left or right)",
+   "sex": "female",
+   "n": 101,
+   "age": { "range": [3, 68], "mean": 36.6, "sd": 16.3 },
+   "method": "3D optical imaging (Primos), depth map; cavities under 0.02 mm2 excluded; resolution 20 um in plane, 5 um in depth",
+   "mean_area_by_cluster": [
+    { "age": 10.1, "n": 11, "mm2": 0.0478 },
+    { "age": 31.2, "n": 36, "mm2": 0.124 },
+    { "age": 35.8, "n": 16, "mm2": 0.148 },
+    { "age": 48.6, "n": 32, "mm2": 0.209 },
+    { "age": 55.8, "n": 6, "mm2": 0.277 }
+   ],
+   "mean_area_all": 0.156,
+   "kind": "Korean women; cluster means only (Table 2); no pore depth or volume values reported"
+  },
+  "depth_and_contrast": {
+   "guess": "no reachable source gives a facial pore's depth or its darkness against the skin round it (searched 2026-12-08: 3D profilometry and OCT studies report area, volume or a max-depth parameter without values in their abstracts); src/face_config.js keeps both as labelled guesses"
   },
   "follicles": {
    "nose_wing": {

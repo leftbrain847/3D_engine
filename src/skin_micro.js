@@ -96,6 +96,17 @@ export function microFor(face, M = FACE_RENDER.micro) {
  */
 export function aspectOf(angle, C = FACE_RENDER.micro.creases) { return Math.min(C.maxAspect, Math.max(1, 1 / Math.tan(angle / 2))); }
 
+/**
+ * How much darker a pixel at a pore's middle is than the skin round it (0..1): what the shader draws there (FACE_RENDER
+ * micro.pores: the floor's `shade` × the bowl (1 - t²)² averaged over the pixel, × `fade` by the pore's diameter in
+ * pixels). diam: the pore's diameter (m), pix: a pixel's size on the skin (m).
+ */
+export function poreShade(diam, pix, M = FACE_RENDER.micro) {
+  const P = M.pores, fd = sm(P.fade[0], P.fade[1], diam / pix), rho = Math.min(4, (pix / 2) / (diam / 2)); // the pixel's radius in pore radii
+  const bowl = rho <= 1 ? (1 - (1 - rho * rho) ** 3) / (3 * rho * rho) : 1 / (3 * rho * rho);
+  return P.shade * bowl * fd;
+}
+
 // ---- the shader's half and its JS mirror -----------------------------------------------------------------------------
 const fract = (x) => x - Math.floor(x), f32 = Math.fround;
 /** fH (face_shared.js NOISE) in JS: a hash of a 3D point, 0..1 (float32 steps as the GPU's). */

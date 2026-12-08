@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { FACE_RENDER } from '../src/face_config.js';
-import { microFor, poreAt, netAt, MICRO_SITES, atAge } from '../src/skin_micro.js';
+import { microFor, poreAt, netAt, MICRO_SITES, atAge, poreShade } from '../src/skin_micro.js';
 import { skinMaterial } from '../src/figures.js';
 import { faceSkinMaterial } from '../src/face_render.js';
 
@@ -135,7 +135,7 @@ test('per-face variation: the same age, sex and ancestry differ by seed; a seed 
   assert.deepEqual(microFor(face({ seed: 3 })), microFor(face({ seed: 3 })));
 });
 
-test('the face shader draws the measured microrelief, faded by screen size (face-40)', () => {
+test('the face shader draws the measured microrelief, faded by screen size (face-41)', () => {
   const f = face({ seed: 3, age: 70, choices: {}, colors: {} });
   const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, f, () => skinMaterial(new THREE.Texture(), null));
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
@@ -146,5 +146,24 @@ test('the face shader draws the measured microrelief, faded by screen size (face
   assert.deepEqual(U.fMicKV.value.toArray(), mi.pores.keepV); assert.equal(U.fMicA.value.x, mi.pores.aV);
   assert.ok(mi.pores.keepV.every((k) => k > 0 && k <= 1 + 1e-9), 'keep odds are odds');
   for (const k of ['fdV', 'fdO', 'fdN']) assert.ok(sh.fragmentShader.includes(`if (${k} > 0.0)`), `${k}: the layer is skipped once faded`);
-  assert.match(m.customProgramCacheKey(), /face-40/);
+  assert.match(m.customProgramCacheKey(), /face-41/);
+});
+
+// Pores up close are fine texture, not dark dots; at the face framing they are barely there. A pixel on the skin: the
+// lab's framings (tools/lab_state.js: face fills 0.3 m, mouth 0.15 m of the frame's height) on a 640 px frame rendered
+// at 2× (its supersampling), as J reviews them.
+test('pores: barely visible at the face framing, fine texture (not dark dots) at the mouth framing; the median face\'s size', () => {
+  const pixFace = 0.3 / 1280, pixMouth = 0.15 / 1280; // 'barely': a p90 pore under 3% darker than its pixel's surround (a guess near the eye's contrast threshold for a tiny spot)
+  // the median face's cheek pore (the 40-49 pooled SP+ mean × typical) lies inside the measured cohort's range and near the 3D study's mean
+  const pooled = Object.values(P.groups).map((G) => G.a[2][0]), med = (pooled.reduce((a, b) => a + b, 0) / pooled.length) * P.typical;
+  const [lo, hi] = P.population.area; assert.ok(Math.abs(med - (lo + hi) / 2) < 0.02, `the median face's pore ${med.toFixed(3)} mm² sits mid-range (${lo}-${hi})`);
+  assert.ok(Math.abs(med - DATA.pores.cheek_3d.mean_area_all) < 0.05, 'and near the 3D-imaged cheeks\' mean');
+  for (const [what, f] of [['median', face({ age: 45 })], ['large (Brazilian, 38)', face({ age: 38, ancestry: { latino: 1 }, values: { gender: 1 } })]]) {
+    const a = microFor(f).pores.sites.cheek.area, big = a * Math.exp(Math.sqrt(Math.log(1 + P.cv * P.cv)) * 1.28), d = 2 * Math.sqrt(big / Math.PI); // its p90 pore
+    const sf = poreShade(d, pixFace), sm = poreShade(d, pixMouth);
+    assert.ok(sf < 0.03, `${what}: at the face framing a p90 pore (${(d * 1e3).toFixed(2)} mm) darkens its pixel ${(sf * 100).toFixed(1)}% (barely)`);
+    assert.ok(sm > 0.01 && sm < 0.12, `${what}: at the mouth framing ${(sm * 100).toFixed(1)}% (there, but a fine texture)`);
+  }
+  // a pit's wall is a gentle slope, not a well: the bowl (1 - t²)² of depth `depth` × the diameter is steepest at 3.08 × depth
+  assert.ok(Math.atan(3.08 * P.depth) * 180 / Math.PI < 20, 'the pores\' walls under 20°');
 });

@@ -106,6 +106,14 @@ export const FACE_RENDER = {
    * its skin a little redder (`tone`: share, the sun-facing side of a life spent driving or walking one way).
    */
   asym: { creases: 0.15, folds: 0.1, tone: 0.025 },
+  /**
+   * Freckles (the freckles control, × its value): pigment only, soft brown spots in two sizes over the cheeks and nose
+   * (`zone`: full within r[0] of `at` [x mirrored, y], none past r[1], m): `cells` per m, spot radius `r` (share of a
+   * cell), `odds` a cell has one, `weight` of each size, the edge wavering by `wav`, darkening `dark` × `tint` (rgb:
+   * blue most, so brown). Ephelides are about 1-2 mm across, some up to ~5 (dermatology texts, recalled): spots of ~2
+   * and ~1 mm here. Was one size of 0.9 mm hard dots at 720 per m, which read as pits beside the pores.
+   */
+  freckles: { zone: { at: [0.03, 1.718], r: [0.02, 0.05] }, cells: [300, 560], r: [0.3, 0.26], odds: [0.4, 0.35], weight: [1, 0.7], wav: 0.35, dark: 0.3, tint: [0.55, 0.85, 1.15] },
   /** Oil and pore patches breaking up the sheen: noise scales (per m), roughness swing, specular × [low, high], reached
    * on the face at the noise's [edge0, edge1] (a narrower edge: crisper patches; real sheen breaks into patches, not a
    * sheet). */
@@ -144,13 +152,14 @@ export const FACE_RENDER = {
    * peaking `at` (m) out on the hanging side (spread `in` toward the line, `out` away), a shallow `groove` (m, spread
    * `gw`) where the skin folds under, and a broad soft shadow (`shade`, centred `so` m off the line, spread `sw` on the
    * side it is cast onto and `swOut` up the hanging side). Strength: `base` (a young face's share) + the sag amount +
-   * `smile` × the smile. `taper`: how much of the shade is gone by the line's end. `light`: how much the bulge's crest lightens (the roll catching the light).
+   * `smile` × the smile. `taper`: how much of the shade is gone by the line's end. `bend` (m): the line's middle sags this far off the
+   * hanging side, a crescent (the bag under the eye: a straight bar drew a diamond). `light`: how much the bulge's crest lightens (the roll catching the light).
    */
   folds: [
     { a: [0.017, 1.702], b: [0.035, 1.661], bulge: 0.0008, at: 0.004, in: 0.0025, out: 0.006, groove: 0.0012, gw: 0.0018, shade: 0.6, taper: 0.55, sw: 0.0036, swOut: 0.0014, so: -0.0010, light: 0.07, base: 0.2, smile: 0.3 },  // nose to mouth (a smile's fold is in the shape now: face_muscles.js)
     { a: [0.027, 1.666], b: [0.031, 1.622], bulge: 0.0006, at: 0.004, in: 0.0025, out: 0.005, groove: 0.0008, gw: 0.0018, shade: 0.30, sw: 0.0035, swOut: 0.0015, so: -0.0008, light: 0.05, base: 0.0 },   // the mouth's corner down (marionette)
     // the bag under the eye sits on the lid-cheek junction (+ up: the bag)
-    { a: [0.019, 1.729], b: [0.046, 1.7255], bulge: 0.0006, at: 0.0018, in: 0.0012, out: 0.003, groove: 0.0004, gw: 0.0010, shade: 0.22, sw: 0.0025, swOut: 0.0010, so: -0.0008, base: 0.1, up: true },
+    { a: [0.019, 1.7315], b: [0.046, 1.7285], bend: 0.003, bulge: 0.0006, at: 0.0018, in: 0.0012, out: 0.003, groove: 0.0004, gw: 0.0010, shade: 0.22, sw: 0.0025, swOut: 0.0010, so: -0.0008, base: 0.1, up: true },
     // the upper lid's hood: the skin under the brow hangs over the lid's crease
     { a: [0.0205, 1.7535], b: [0.034, 1.7545], bulge: 0.0006, at: 0.0015, in: 0.001, out: 0.003, groove: 0.0004, gw: 0.0008, shade: 0.22, sw: 0.0014, swOut: 0.0008, so: -0.0006, base: 0.2, up: true },
     { a: [0.034, 1.7545], b: [0.0505, 1.7495], bulge: 0.0008, at: 0.0015, in: 0.001, out: 0.0035, groove: 0.0005, gw: 0.0009, shade: 0.45, sw: 0.0024, swOut: 0.0010, so: -0.0007, base: 0.2, up: true },
@@ -242,7 +251,7 @@ export const FACE_RENDER = {
    * floor darkens by `cavity` and loses `specOcc` of its sheen. `pores`: the cheeks' and nose's coarser pores, stretched
    * down `stretch`× (cells per metre, pit threshold [from, full], depth m). `colour`: `desat` (toward grey), `yellow`
    * (blue cut), `blotch` [scale per m, red, light], lentigines [cells per m, radius share, odds, darkening], telangiectasia
-   * [cells per m, line width, redness]. `soft`: the share of the smooth (unbumped) normal the diffuse light uses per
+   * [cells per m, line width, redness: 0.45 with 0.06-wide lines added to a rash-like patch beside the nose on f_bun_61 (most of that patch is the lit glow, not this); halved, a guess]. `soft`: the share of the smooth (unbumped) normal the diffuse light uses per
    * channel, r g b (light scattered under the skin blurs its relief, red the most); `curv`: folds of high curvature
    * (1/m, [from, full]) wrap the light further by this much (a fold's shade goes soft and warm, not black).
    */
@@ -264,6 +273,13 @@ export const FACE_RENDER = {
    * Flament); `cv`: one pore's area round its site's mean (guess); `minArea` mm² (the cohort's smallest mean); `slab`,
    * `maxR`: the lattice (skin_micro.js poreAt); `depth`: a pit's depth × its diameter (guess); `shade`: its floor's
    * darkening (guess); `stretch`: pores lengthen down by this × the sag (guess); `fade`: [gone, full] at the pore's diameter in pixels.
+   * The size and count are the measured median face's (Flament's SP+ means × `typical`: pooled at 40-49, 0.21 × 0.6 =
+   * 0.125 mm², the middle of the whole cohort's 0.03-0.22 range, about 0.4 mm across; Korean cheeks by 3D imaging
+   * average 0.156 mm² at 37: 101 women by 3D imaging, PMC9292708, Table 2). No reachable source gives a pore's depth or its darkness
+   * against the skin round it, so those stay guesses, set low: a pore is the same skin, darker only by the light it
+   * traps (the bump and the cavity draw that); 0.45 and 0.2 × the diameter (a 32° wall) read as dark dots up close.
+   * A pore must span `fade` px to show at all: a median one (0.4 mm) spans about 1.7 px at the `face` framing (not drawn), 3.4 at `mouth`
+   * (faint), a large one (0.6 mm) 2.6 and 5 (skin_micro.js poreShade: the darkening a pixel sees).
    * creases: polygons per mm² by age (Vörös et al. 1990, via Bachy et al. 2022 Materials 15:8258: children 11.1, young
    * adults 5.8, older adults 3.7, their ages placed by guess; 82 y: 2.41, Bachy's elderly women) set the line spacing
    * (1/√density) ± `spacingCv` (guess); `angle`: degrees between the two line families by age (Diosa et al. 2021, PLoS
@@ -295,7 +311,7 @@ export const FACE_RENDER = {
       site: { area: { nose: 1.3, cheek: 1, forehead: 0.75, chin: 0.95 }, share: { nose: 1, cheek: 1, forehead: 0.7, chin: 0.85 } },
       male: { nose: 1.26, cheek: 1.04, forehead: 1.15, chin: 1.15 },
       siteJitter: 0.08, maxShare: 0.6, ostium: [40, 80], cv: 0.45, minArea: 0.03, slab: 0.3, maxR: 0.4,
-      depth: 0.2, shade: 0.45, stretch: 0.25, fade: [1.0, 2.2],
+      depth: 0.1, shade: 0.1, stretch: 0.25, fade: [2.0, 5.0],
     },
     creases: {
       polygons: [[10, 11.1], [25, 5.8], [65, 3.7], [82, 2.41]], spacingCv: 0.12,
@@ -309,7 +325,7 @@ export const FACE_RENDER = {
   aged: {
     lines: { fine: 0.00055, coarse: 0.0017, stretch: 7, width: 0.11, depth: [0.00006, 0.00002], cross: 0.45, fade: [0.35, 0.8], far: 0.1, cavity: 0.22, specOcc: 0.75 },
     pores: { cells: 950, stretch: 1.8, pit: [0.8, 0.9], depth: 0.00008, fade: [0.2, 0.5] },
-    colour: { desat: 0.28, yellow: 0.03, speckle: [260, 620, 1500, 0.18], pores: 0.35, blotch: [45, 0.12, 0.06], lentigo: [210, 0.38, 0.2, 0.3], telang: [330, 0.06, 0.45] },
+    colour: { desat: 0.28, yellow: 0.03, speckle: [260, 620, 1500, 0.18], pores: 0.35, blotch: [45, 0.12, 0.06], lentigo: [210, 0.38, 0.2, 0.3], telang: [330, 0.04, 0.22] },
     soft: [0.7, 0.4, 0.1], curv: [60, 300, 0.3],
     /**
      * The skin's texture between the pores and the blotches (a portrait sees it at ~0.5 mm a pixel): `dapple`, uneven
@@ -333,9 +349,20 @@ export const FACE_RENDER = {
    * far up and out they point), `curl` (upward curve, × length), `shade` (× the hair colour), roots moved `forward` and down by `drop` (m) to clear the lid.
    * `aged` (× the face's sag amount): fewer (count × 1 − count), shorter, less curled, and pointing less up (lift −), so
    * they stay under a hooded lid.
+   * `lower`: the lower lid's lashes, rooted on its margin as the bake measured it (eye_socket.js eyeFits: the lower lid's
+   * edge seen from the front, kept on the body as userData.lids) and following that skin (expressions, openLids). Along
+   * the opening from `span` [0] (the inner corner's share left bare: no lashes over the tear duct) to [1]; each root on
+   * the edge, riding the skin vertex nearest it (within `find`, m) that lies no more than `lining` (m) behind the eyeball's
+   * surface there (the margin, not the lid's lining), moved `forward` (m) along +z (they grow from the margin's front
+   * edge); pointing down by `down` (per unit forward) and out by `splay`, each turned by up to ± `jitter` (they cross
+   * and clump, not a comb), curling down by `curl` (× length). Count and length against the upper lashes': the textbook
+   * figures (recalled, not opened here: lower lid ~75-80 lashes of 6-8 mm, upper ~90-160 of 8-12 mm, in ophthalmology
+   * anatomy texts) give about × 0.6 and × 0.7; set lower (× 0.45, × 0.6, finer) as many lower lashes are fine and pale
+   * and at 0.6 they read as a dark fringe (by eye). `aged`: as the upper's (× sag).
    */
   lashes: { eyeball: [0.0308, 1.7465, 0.1329, 0.0166], gap: 0.0012, turn: 0.45, front: 0.004, below: -0.001, count: 100, length: 0.0065, width: 0.0003, lift: 0.05, splay: 0.35, curl: 0.3, shade: 0.5, forward: 0.0015, drop: 0.0009,
-    aged: { count: 0.45, length: 0.45, curl: 0.7, lift: 0.12 } },
+    aged: { count: 0.45, length: 0.45, curl: 0.7, lift: 0.12 },
+    lower: { count: 0.45, length: 0.6, width: 0.00016, span: [0.15, 0.97], find: 0.0015, lining: 0.0002, forward: 0.0002, down: 0.45, splay: 0.35, jitter: 0.25, curl: -0.2, aged: { count: 0.5, length: 0.35 } } },
   /**
    * Aged lips and the skin round them, all × the sag (fSag: 0 on a young face, which keeps its lips). `colour`: the lip
    * colour goes `toward` the skin's own (× `tint`: a little darker and rosier) and loses saturation (`desat`);

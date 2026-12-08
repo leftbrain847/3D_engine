@@ -192,7 +192,7 @@ export function bakeFace(assets, bodySpec, face, o = {}) {
     if (detail || FACE_RENDER.lips.aged?.far) step('tuckLips', () => tuckLips(out.body, sagAmount(face))); // aged: where they meet sits behind both lips' fronts (face_lips.js)
   }
   if (out.body && out.eyes && face && (o.lids ?? (detail || EYE_SOCKET.open.far))) step('openLids', () => openLids(out.body, out.eyes)); // the lids at their resting height (eye_socket.js)
-  if (out.body && out.eyes) step('eyes', () => { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); }); // the eyes in the lids' opening (eye_socket.js)
+  if (out.body && out.eyes) step('eyes', () => { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); out.body.userData.lids = fits.map(({ side, c, r, up, lo, half }) => ({ side, c, r, up, lo, half })); }); // the eyes in the lids' opening (eye_socket.js); the lids' edges kept for the lower lashes (face_hair.js)
   if (out.body && face && detail) step('curv', () => curvAttribute(out.body)); // the curvature per vertex, for the skin's light-under-the-skin wrap (skin_thickness.js; the far bodies measure it per triangle in the shader)
   return out;
 }

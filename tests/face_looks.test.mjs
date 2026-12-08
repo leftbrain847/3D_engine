@@ -328,3 +328,17 @@ test('brow hairs: ribbons in the brow band on both sides, slanting up and out at
   const base = new THREE.Color('#5f554d'), br = hairTone(base, 1.5, 1), gr = hairTone(new THREE.Color('#808080'), 1.5, 1);
   assert.ok(br.r / br.b > base.r / base.b, 'brown deepens'); assert.ok(Math.abs(gr.r - gr.b) < 1e-6, 'grey stays grey');
 });
+
+test('freckles read as pigment, not pits: soft brown spots of 1-3 mm, no relief; aged vessels a flush, not a rash', () => {
+  const F = FACE_RENDER.freckles;
+  F.cells.forEach((c, i) => { const d = (2 * F.r[i]) / c; assert.ok(d > 0.0008 && d < 0.003, `size ${i}: ${(d * 1000).toFixed(1)} mm across`); });
+  assert.ok(F.tint[2] > F.tint[1] && F.tint[1] > F.tint[0], 'darker in blue than red: brown');
+  const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 30, choices: {}, values: { freckles: 1 }, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  m.onBeforeCompile(sh, null); const f = sh.fragmentShader, a = f.indexOf('// freckles'), block = f.slice(a, f.indexOf('}', f.indexOf('c *= 1.0 - fr', a)));
+  assert.ok(a > 0 && /fSpots\(/.test(block), 'soft spots');
+  assert.ok(!/fHairH|fCav/.test(block), 'no relief and no cavity: pigment only');
+  assert.equal(m.userData.faceUniforms.fMarks.value.x, 1, 'the control reaches the shader');
+  // the aged skin's fine vessels (telangiectasia) stay a faint flush at full age: under a quarter redder at their middle
+  assert.ok(FACE_RENDER.aged.colour.telang[2] <= 0.25, 'telangiectasia redness');
+});

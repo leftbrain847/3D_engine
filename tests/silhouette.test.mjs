@@ -70,7 +70,7 @@ test('curvature per vertex: 1/r on a sphere, about k/2 on a cylinder; the skin s
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader }; m.onBeforeCompile(sh, null);
   assert.ok(sh.vertexShader.includes('attribute float fcurv;') && sh.vertexShader.includes('vCurv = fcurv;'));
   assert.ok(sh.fragmentShader.includes('fCurv = vFine > 0.5 ? vCurv :'), 'close-up bodies: the per-vertex curvature');
-  assert.match(m.customProgramCacheKey(), /face-40/);
+  assert.match(m.customProgramCacheKey(), /face-41/);
 });
 
 test('the thin-tissue glow is blurred by distance and stays off a surface facing another way', () => {

@@ -124,7 +124,7 @@ test('the face shader takes its tone and site tints from skinSites, and applies 
   SITE_ORDER.forEach((k, j) => assert.ok(U.fSiteT.value[j].toArray().every((x, i) => Math.abs(x - s.tint[k][i]) < 1e-6), k));
   for (let j = 0; j < 5; j++) assert.match(sh.fragmentShader, new RegExp(`fSiteT\\[${j}\\]`));
   assert.match(sh.fragmentShader, /float chinZ = /); assert.match(sh.fragmentShader, /float neckZ = /); assert.match(sh.fragmentShader, /float handZ = smoothstep/);
-  assert.match(m.customProgramCacheKey(), /face-40/);
+  assert.match(m.customProgramCacheKey(), /face-41/);
   // a reading includes the skin's own specular once (its F0): the diffuse albedo is the reading less it
   assert.ok(Math.abs(FACE_RENDER.measuredSpecular - 0.04 * FIGURES.skin.spec) < 1e-9);
   assert.ok(s.measured.cheek.every((x, i) => Math.abs(x - s.albedo.cheek[i] - FACE_RENDER.measuredSpecular) < 1e-12));

@@ -130,6 +130,10 @@ float fFbm(vec3 p) { return fN(p) * 0.5 + fN(p * 2.03) * 0.3 + fN(p * 4.1) * 0.2
 // dots: a jittered point per cell, 1 inside radius r (cells of 1)
 float fDots(vec3 p, float r, float odds, float s) { vec3 i = floor(p); vec3 c = vec3(fH(i + s), fH(i + s + 3.1), fH(i + s + 7.7));
   float on = step(1.0 - odds, fH(i + s + 11.3)); return on * (1.0 - smoothstep(r * 0.6, r, length(fract(p) - c))); }
+// soft spots (freckles): a jittered point per cell kept inside it (no spot cut square by its cell's edge), full at its
+// middle and fading to 0 at radius r (cells of 1), the edge wavering by the noise (wav: share of r)
+float fSpots(vec3 p, float r, float odds, float s, float wav) { vec3 i = floor(p); vec3 c = 0.5 + (vec3(fH(i + s), fH(i + s + 3.1), fH(i + s + 7.7)) - 0.5) * (1.0 - 2.0 * r);
+  float on = step(1.0 - odds, fH(i + s + 11.3)), rr = r * (1.0 - wav + wav * 2.0 * fN(p * 3.0 + s)); return on * (1.0 - smoothstep(rr * 0.3, rr, length(fract(p) - c))); }
 // hair from follicles (FACE_RENDER.follicles): q rest position (m), n the surface normal, d the growth direction,
 // cells per metre, L strand length (m), R radius (m), pix a pixel's size (m). x: cover (0..1), y: height (share of R)
 vec2 fStrands(vec3 q, vec3 n, vec3 d, float cells, float L, float R, float pix, float s, float curl, float fillK) {

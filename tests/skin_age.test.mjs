@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
-import { ANATOMY, agingField, applyAging, ageFace, fatAt, holdAt, areaKept } from '../src/skin_age.js';
-import { applySag, sagAmount } from '../src/skin_sag.js';
+import { ANATOMY, agingField, applyAging, ageFace, fatAt, holdAt, areaKept, pathOf } from '../src/skin_age.js';
+import { applySag, sagAmount, SAG, foldAt } from '../src/skin_sag.js';
 import { bakeFace, FACE_RENDER } from '../src/face_render.js';
 import { faceSpec } from '../src/faces.js';
 import { loadFigureAssets } from '../src/figures.js';
@@ -115,4 +115,32 @@ test('the bake: normals follow, the crease attribute is set, and the solve keeps
   for (let k = 0; k < 3; k++) { const c = process.cpuUsage(), t0 = performance.now(); agingField(base, a); const u = process.cpuUsage(c); ms.push(Math.min((u.user + u.system) / 1000, performance.now() - t0)); }
   ms.sort((p, q) => p - q);
   assert.ok(ms[1] < 450, `aging solve ${ms[1].toFixed(0)} ms`); // about 210-270 ms warm; headroom for shared CI runners (one hit 301)
+});
+
+// the under-eye bag: a crescent along the lid, not a diamond. Straight lines meeting at a kink (the tear trough and
+// orbicularis retaining ligaments as two segments, a straight fold) and a crease shade filling the broad hollow under
+// the bag drew a dark rhombus there on the older looks.
+const turnDeg = (P) => { let worst = 0; for (let i = 2; i < P.length; i++) { const a = Math.atan2(P[i - 1][1] - P[i - 2][1], P[i - 1][0] - P[i - 2][0]), b = Math.atan2(P[i][1] - P[i - 1][1], P[i][0] - P[i - 1][0]); worst = Math.max(worst, Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180 / Math.PI); } return worst; };
+test('the bag under the eye is a crescent: the lid-cheek junction is one smooth curve, the bag curves with the lid, no crease shade fills the hollow', async () => {
+  const box = (x, y) => x > 0.01 && x < 0.05 && y > 1.72 && y < 1.742; // under the eye, above the cheek (rest m, x mirrored)
+  const lines = ANATOMY.ligaments.filter((L) => L.a && (box(...L.a) || box(...L.b)));
+  assert.deepEqual(lines.map((L) => L.note), [], 'no straight ligament segments under the eye (they meet at a corner)');
+  const J = ANATOMY.ligaments.find((L) => L.arc && box(L.arc.c[0], L.arc.c[1] - L.arc.r[1]));
+  assert.ok(J, 'the lid-cheek junction is a curved ligament');
+  const P = pathOf(J), step = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
+  assert.ok(turnDeg(P) < 8 && step < 0.001, `no corner along it: at most ${turnDeg(P).toFixed(1)}° per ${(step * 1000).toFixed(2)} mm step`);
+  const low = P.reduce((m, p) => (p[1] < m[1] ? p : m)), rise = Math.min(P[0][1], P[P.length - 1][1]) - low[1];
+  assert.ok(rise > 0.003 && Math.abs(low[0] - 0.031) < 0.004, `a crescent: lowest under the pupil, both ends ${(rise * 1000).toFixed(1)} mm higher`);
+  // the bag's fat curves with the lid (its middle line rises toward both corners)
+  const bag = ANATOMY.fat.find((f) => /lower lid fat/.test(f.note)); assert.ok(bag.bend > 10, 'the bag\'s fat is a crescent');
+  // the far faces' drawn bag (FACE_RENDER folds' shade, the hand-placed sag's fold) curves too: its middle sags under the chord
+  const sagBag = SAG.folds.find((F) => F.up), out = [0, 0, 0, 0], mid = [(sagBag.a[0] + sagBag.b[0]) / 2, (sagBag.a[1] + sagBag.b[1]) / 2];
+  assert.ok(sagBag.bend > 0.002 && FACE_RENDER.folds.find((F) => F.up && F.a[1] < 1.74).bend > 0.002, 'both drawn bags bend');
+  foldAt(sagBag, mid[0], mid[1] + 0.002, 1, out); const onChord = out[3]; out.fill(0); foldAt(sagBag, mid[0], mid[1] - sagBag.bend + 0.002, 1, out);
+  assert.ok(Math.abs(out[3] - onChord) > 1e-5, 'the fold\'s rim follows its curve, not the chord');
+  // on the baked face at 61 (f_bun_61's age): the broad hollow under the bag casts no crease shade (only folds do)
+  const g = await youngBody(), { crease } = agingField(g, sagAmount(face(61))), R = g.attributes.frest, v = [];
+  for (let i = 0; i < R.count; i++) { const x = R.getX(i), y = R.getY(i); if (x > 0.018 && x < 0.04 && y > 1.712 && y < 1.728 && R.getZ(i) > 0.1) v.push(crease[i]); }
+  v.sort((p, q) => p - q); const med = v[v.length >> 1];
+  assert.ok(v.length > 50 && med < 0.1, `the hollow's median crease shade ${med.toFixed(3)} (a fold's shade is 0.3 and more)`);
 });

@@ -72,14 +72,15 @@ export const SAG = {
    * middle, or up with `up`) slides `over` (m) along the surface across the line within `edge` (m) of it, and rolls
    * out from the surface (its normal) to `lift` (m) by `roll` (m) in, the roll's volume running out by `fall` (m); the
    * low side sinks `sink` (m) in a groove `groove` (m) wide under the rim; `drop` (m) moves the hanging side down. Ends
-   * fade over `taper` (share of the line). Keep over under ~1.3 × edge: past that the skin folds back on itself (a true
+   * fade over `taper` (share of the line); `bend` (m): the line's middle sags this far off the hanging side, so it curves (the
+   * bag's edge is a crescent under the lid, not a straight bar). Keep over under ~1.3 × edge: past that the skin folds back on itself (a true
    * overhang), and at ~1 mm triangles that shows as a dark, jagged crack, not a rolled rim. Needs a fine mesh to show
    * (face_subdiv.js); on a coarse one it's a soft slope.
    */
   folds: [
     { a: [0.0170, 1.705], b: [0.0365, 1.657], edge: 0.0015, over: 0.0019, lift: 0.0056, roll: 0.0080, fall: 0.028, sink: 0.0018, groove: 0.0032, drop: 0.0020, taper: [0.15, 0.2] },  // the cheek over the nose-to-mouth line
     { a: [0.027, 1.666], b: [0.034, 1.618], edge: 0.0016, over: 0.0012, lift: 0.0024, roll: 0.0070, fall: 0.022, sink: 0.0007, groove: 0.0032, drop: 0.0040, taper: [0.2, 0.25] }, // the jowl over the line down from the mouth's corner
-    { a: [0.020, 1.7315], b: [0.046, 1.7300], up: true, edge: 0.0010, over: 0.0004, lift: 0.0008, roll: 0.0040, fall: 0.010, sink: 0.0003, groove: 0.0032, drop: 0.0, taper: [0.25, 0.25] },   // the bag's lower edge over the lid-cheek groove
+    { a: [0.020, 1.7345], b: [0.046, 1.7335], bend: 0.003, up: true, edge: 0.0010, over: 0.0004, lift: 0.0008, roll: 0.0040, fall: 0.010, sink: 0.0003, groove: 0.0032, drop: 0.0, taper: [0.25, 0.25] },   // the bag's lower edge over the lid-cheek groove
   ],
 };
 
@@ -147,7 +148,7 @@ export function foldAt(F, X, y, sx, out) {
   const t = ((X - F.a[0]) * dx + (y - F.a[1]) * dy) / L2; if (t < -F.taper[0] || t > 1 + F.taper[1]) return out;
   // the side: + toward the hanging side (away from the middle: larger X; or up)
   let nx = -dy / L, ny = dx / L; if (F.up ? ny < 0 : nx < 0) { nx = -nx; ny = -ny; }
-  const s = (X - F.a[0]) * nx + (y - F.a[1]) * ny; if (s < -F.groove * 2 || s > F.fall) return out;
+  const tc = Math.min(1, Math.max(0, t)), s = (X - F.a[0]) * nx + (y - F.a[1]) * ny + (F.bend || 0) * 4 * tc * (1 - tc); if (s < -F.groove * 2 || s > F.fall) return out;
   const env = sm(-F.taper[0], F.taper[0], t) * (1 - sm(1 - F.taper[1], 1 + F.taper[1], t));
   const rim = sm(-F.edge, F.edge, s), hang = rim * (1 - sm(F.roll, F.fall, s));
   const slide = F.over * rim * (1 - sm(0, F.fall, s));                          // across the line, the rim most

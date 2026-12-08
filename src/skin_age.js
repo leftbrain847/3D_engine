@@ -78,7 +78,9 @@ export const ANATOMY = {
    * Fat compartments: { c: [x mirrored, y] (front plane), s: spread [x, y] (m, a gaussian, cut at 3 spreads), t: thickness
    * at the centre (m, young), change: its share gained (+) or lost (-) at full age, shift: its volume's move down within
    * the compartment (m at full age: the lower part gains, the upper loses), deep: under the sliding layer (it changes in
-   * place, the skin over it sinks or rises) or superficial (part of the layer: it loads it and slides with it) }.
+   * place, the skin over it sinks or rises) or superficial (part of the layer: it loads it and slides with it, bend: its
+   * middle line's rise (1/m: y + bend × dx², dx from the centre), so a compartment round the orbit's rim curves with it
+   * (a crescent, not an axis-aligned ellipse) }.
    */
   fat: [ // A1 §3, §10.1
     { c: [0.028, 1.686], s: [0.007, 0.014], t: 0.010, change: 0.2, shift: 0.006, deep: false, note: 'nasolabial fat: keeps or gains in its lower part, rolls over the crease' },
@@ -88,10 +90,10 @@ export const ANATOMY = {
     { c: [0.042, 1.643], s: [0.009, 0.008], t: 0.005, change: 0.3, shift: 0.002, deep: false, note: 'jowl fat (superior, inferior): hangs past the mandibular ligament\'s end' },
     { c: [0.039, 1.7570], s: [0.012, 0.0028], t: 0.0025, change: 1.0, shift: 0.002, deep: false, note: 'the upper lid\'s skin grows redundant over the crease (dermatochalasis)' },
     { c: [0.000, 1.612], s: [0.020, 0.010], t: 0.005, change: 0.3, deep: false, note: 'submental fat' },
-    { c: [0.031, 1.723], s: [0.010, 0.004], t: 0.003, change: -0.5, deep: false, note: 'infraorbital subcutaneous fat: -0.7 mm a decade' },
+    { c: [0.031, 1.723], s: [0.010, 0.004], t: 0.003, change: -0.5, bend: 25, deep: false, note: 'infraorbital subcutaneous fat: -0.7 mm a decade' },
     { c: [0.026, 1.706], s: [0.007, 0.008], t: 0.006, change: -0.65, deep: true, note: 'deep medial cheek fat (DMCF): ~-16% a decade' },
-    { c: [0.040, 1.722], s: [0.010, 0.004], t: 0.003, change: -0.5, deep: true, note: 'SOOF under the orbit\'s rim' },
-    { c: [0.030, 1.7365], s: [0.0085, 0.0028], t: 0.003, change: 0.8, deep: true, note: 'post-septal lower lid fat grows (the bag)' },
+    { c: [0.040, 1.722], s: [0.010, 0.004], t: 0.003, change: -0.5, bend: 25, deep: true, note: 'SOOF under the orbit\'s rim' },
+    { c: [0.030, 1.7365], s: [0.0085, 0.0028], t: 0.003, change: 0.8, bend: 25, deep: true, note: 'post-septal lower lid fat grows (the bag)' },
     { c: [0.061, 1.773], s: [0.008, 0.012], t: 0.006, change: -0.6, deep: true, note: 'superficial temporal fat: the temple hollows ~3.4 mm by 60' },
     { c: [0.050, 1.668], s: [0.008, 0.010], t: 0.005, change: -0.3, shift: 0.004, deep: true, note: 'buccal fat: its extension deflates, the pad lengthens down (+5.7 mm)' },
     { c: [0.000, 1.676], s: [0.018, 0.0035], t: 0.004, change: -0.6, deep: true, note: 'upper lip volume thins' },
@@ -102,14 +104,20 @@ export const ANATOMY = {
    * a → b (front plane, x mirrored; a patch: r [x, y] radii round c), fading over another w; `lax`: share of that lost
    * at full age (TUNED: lengthening per decade is unknown, A1 §2.3); `still`: share of the swelling, hollowing and bone's
    * move kept off it (the lids lie on the eyeball, not the bone, and their thin margins fold back on themselves).
+   * A curved ligament: `arc` { c, r, x: [x0, x1] }, the lower half of the ellipse of centre c and radii r between x0 and
+   * x1 (front plane, x mirrored); its firm and lax may be [at x0, at x1], blended along it. `stillW` (m): the still
+   * share's own fade, when it should fade wider than the hold's (the nose keeps the cheek's hollowing off its side
+   * without a wall at its edge).
    */
   ligaments: [ // A1 §2.2 (firmness: force / 9.16 N, true ligaments raised, septa and adhesions lowered)
-    { c: [0.0, 1.716], r: [0.016, 0.030], w: 0.004, firm: 1, still: 0.7, note: 'the nose: cartilage and bone (its wings and nostrils keep their shape)' },
+    { c: [0.0, 1.716], r: [0.016, 0.030], w: 0.004, stillW: 0.009, firm: 1, still: 0.7, note: 'the nose: cartilage and bone (its wings and nostrils keep their shape)' },
     { c: [0.0, 1.6715], r: [0.024, 0.0075], w: 0.008, firm: 0.3, note: 'the lips: orbicularis oris held to the skin (a soft edge: the skin above lengthens, no ridge; TUNED softer and wider: a firm, narrow hold pleated the corners)' },
     { c: [0.0, 1.6707], r: [0.030, 0.0018], w: 0.0015, firm: 0, still: 1, note: 'where the lips meet: their inner faces stay closed' },
     { c: [0.0309, 1.7463], r: [0.0180, 0.0072], w: 0.0025, firm: 1.3, still: 1, note: 'the lids: tarsal plates, canthal tendons' },
-    { a: [0.013, 1.737], b: [0.027, 1.731], w: 0.0018, firm: 0.9, note: 'tear trough ligament (TTL)' },
-    { a: [0.027, 1.731], b: [0.047, 1.733], w: 0.0018, firm: 0.7, lax: 0.4, note: 'orbicularis retaining ligament (ORL), weakest centrally' },
+    // the lid-cheek junction: the tear trough ligament (medial) runs on into the orbicularis retaining ligament (lateral)
+    // round the orbit's lower rim, one curve (a lower half-ellipse about the eye; it was two straight lines meeting at a
+    // 29° kink below the pupil, which drew the bag over a diamond). Its ends and lowest point keep the old lines' places.
+    { arc: { c: [0.031, 1.7442], r: [0.0205, 0.0128], x: [0.013, 0.047] }, w: 0.0018, firm: [0.9, 0.7], lax: [0, 0.4], note: 'tear trough ligament (TTL) into the orbicularis retaining ligament (ORL), weakest centrally' },
     { c: [0.051, 1.750], r: [0.005, 0.006], firm: 0.6, note: 'lateral orbital thickening (LOT)' },
     { a: [0.051, 1.756], b: [0.068, 1.735], w: 0.002, firm: 0.4, note: 'inferior temporal septum' },
     { a: [0.056, 1.772], b: [0.060, 1.815], w: 0.003, firm: 0.5, note: 'superior temporal septum (temporal ligamentous adhesion)' },
@@ -146,9 +154,12 @@ export const ANATOMY = {
   guard: { passes: 16, least: 0.25, ease: 0.8 },
   /**
    * The creases the aged shape gains, for the skin shader's shade in the folds (attribute `ffold`, 0..1): the rise in
-   * concavity (mean curvature, 1/m) over `curv` (1 - e^-x), smoothed `smooth` passes.
+   * concavity (mean curvature, 1/m) past `floor`, over `curv` (1 - e^-x), smoothed `smooth` passes. The floor keeps the
+   * shade to folds: a broad hollow (the deflated mid-cheek: about 3 mm deep over 10 mm, ~60/m) casts no crease shadow,
+   * and shading it drew the hollow's whole outline, a dark diamond under the bag; a fold's groove (1 mm over 2 mm,
+   * ~500/m) keeps its shade. The floor is TUNED (the hollow's median rise on the baked head at age 61 is 62/m; 45 keeps a trace of it).
    */
-  crease: { curv: 300, smooth: 6 },
+  crease: { curv: 300, floor: 45, smooth: 6 },
   /** Conjugate gradients: stop at this relative residual or this many steps. */
   solver: { tol: 5e-4, steps: 600 },
 };
@@ -166,7 +177,7 @@ export function boneAt(x, y, a = 1, A = ANATOMY, out = [0, 0, 0]) {
   return out;
 }
 
-const bump = (X, y, f, dy = 0) => { const u = (X - f.c[0]) / f.s[0], v = (y - f.c[1] + dy) / f.s[1], q = u * u + v * v; return q >= 9 ? 0 : f.t * Math.exp(-0.5 * q) * (1 - sm(4, 9, q)); };
+const bump = (X, y, f, dy = 0) => { const u = (X - f.c[0]) / f.s[0], v = (y - f.c[1] + dy - (f.bend || 0) * (X - f.c[0]) ** 2) / f.s[1], q = u * u + v * v; return q >= 9 ? 0 : f.t * Math.exp(-0.5 * q) * (1 - sm(4, 9, q)); };
 
 /**
  * The fat at rest point (x, y): [the sliding layer's thickness (m, young), the change in thickness (m) at amount a, the
@@ -190,24 +201,45 @@ export function holdAt(x, y, a = 1, A = ANATOMY, still = null, young = null) {
   const X = Math.abs(x); let h = 1, hy = 1; if (still) still[0] = 0;
   for (const L of A.ligaments) {
     const B = reachOf(L); if (X < B[0] || X > B[1] || y < B[2] || y > B[3]) continue;
-    let d;
+    let d, u = 0;
     if (L.c) { const u = (X - L.c[0]) / L.r[0], v = (y - L.c[1]) / L.r[1]; d = Math.sqrt(u * u + v * v) - 1; d = d <= 0 ? 0 : d * Math.min(L.r[0], L.r[1]); }
+    else if (L.arc) { const q = nearPath(pathOf(L), X, y); d = Math.max(0, q[0] - L.w); u = q[1]; }
     else {
       const dx = L.b[0] - L.a[0], dy = L.b[1] - L.a[1], t = Math.min(1, Math.max(0, ((X - L.a[0]) * dx + (y - L.a[1]) * dy) / (dx * dx + dy * dy)));
       d = Math.max(0, Math.hypot(X - L.a[0] - t * dx, y - L.a[1] - t * dy) - L.w);
     }
-    const w = L.w || 0.0015, k = 1 - sm(0, w, d);
-    if (k > 0) { const f = A.anchor * (L.firm || 0) * k; h += f * (1 - (L.lax || 0) * a); hy += f; if (still && L.still) still[0] = Math.max(still[0], L.still * k); }
+    const w = L.w || 0.0015, k = 1 - sm(0, w, d), firm = along(L.firm, u), lax = along(L.lax, u);
+    if (k > 0) { const f = A.anchor * firm * k; h += f * (1 - lax * a); hy += f; }
+    if (still && L.still) { const ks = L.stillW ? 1 - sm(0, L.stillW, d) : k; if (ks > 0) still[0] = Math.max(still[0], L.still * ks); }
   }
   if (young) young[0] = hy;
   return h;
+}
+const along = (v, u) => (Array.isArray(v) ? v[0] + (v[1] - v[0]) * u : v || 0); // a value set [at the start, at the end] of a curved ligament
+/** A curved ligament's line as a polyline [[x, y, u (0..1 along it)], ...], cached: the lower half-ellipse of its `arc`. */
+const paths = new WeakMap();
+export function pathOf(L, n = 64) {
+  let P = paths.get(L); if (P) return P;
+  const { c, r, x } = L.arc; P = [];
+  for (let i = 0; i <= n; i++) { const X = x[0] + (x[1] - x[0]) * i / n, e = Math.max(0, 1 - ((X - c[0]) / r[0]) ** 2); P.push([X, c[1] - r[1] * Math.sqrt(e), i / n]); }
+  paths.set(L, P); return P;
+}
+// the distance from (x, y) to a polyline and how far along it (0..1) the nearest point is
+function nearPath(P, x, y) {
+  let bd = Infinity, bu = 0;
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); if (d < bd) { bd = d; bu = a[2] + (b[2] - a[2]) * t; }
+  }
+  return [bd, bu];
 }
 // a ligament's reach (its fade included) as a box [x0, x1, y0, y1] in the front plane (x mirrored), cached
 const reach = new WeakMap();
 function reachOf(L) {
   let B = reach.get(L); if (B) return B;
-  const w = L.w || 0.0015;
+  const w = Math.max(L.w || 0.0015, L.stillW || 0);
   if (L.c) { const e = 1 + w / Math.min(L.r[0], L.r[1]) + 1e-6; B = [L.c[0] - L.r[0] * e, L.c[0] + L.r[0] * e, L.c[1] - L.r[1] * e, L.c[1] + L.r[1] * e]; }
+  else if (L.arc) { const P = pathOf(L), e = L.w + w + 1e-6, xs = P.map((p) => p[0]), ys = P.map((p) => p[1]); B = [Math.min(...xs) - e, Math.max(...xs) + e, Math.min(...ys) - e, Math.max(...ys) + e]; }
   else { const e = L.w + w + 1e-6; B = [Math.min(L.a[0], L.b[0]) - e, Math.max(L.a[0], L.b[0]) + e, Math.min(L.a[1], L.b[1]) - e, Math.max(L.a[1], L.b[1]) + e]; }
   reach.set(L, B); return B;
 }
@@ -404,7 +436,7 @@ export function agingField(geo, amount, A = ANATOMY) {
     c[w] = mass[w] > 0 ? -(sx * sn[3 * w] + sy * sn[3 * w + 1] + sz * sn[3 * w + 2]) / mass[w] : 0; } return c; };
   const c1 = cav(1), c0 = cav(0); for (let w = 0; w < m; w++) c1[w] = Math.max(0, c1[w] - c0[w]) * free[w];
   const cs = smooth(c1, 1, A.crease.smooth, rowPtr, col, mass), crease = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const w = id[i]; if (w >= 0) { move[3 * i] = mv[3 * w]; move[3 * i + 1] = mv[3 * w + 1]; move[3 * i + 2] = mv[3 * w + 2]; crease[i] = 1 - Math.exp(-cs[w] / A.crease.curv); } }
+  for (let i = 0; i < n; i++) { const w = id[i]; if (w >= 0) { move[3 * i] = mv[3 * w]; move[3 * i + 1] = mv[3 * w + 1]; move[3 * i + 2] = mv[3 * w + 2]; crease[i] = 1 - Math.exp(-Math.max(0, cs[w] - (A.crease.floor || 0)) / A.crease.curv); } }
   stats.ms = performance.now() - t0; stats.setupMs = t1 - t0; stats.solveMs = t2 - t1;
   return { move, crease, stats, debug: { id, first, slide, pile, hang, dfat, nrm, hold } };
 }
