@@ -30,6 +30,8 @@ import { CHARACTER, CHARACTER_CONTROLS, controlGroups } from '../src/character_c
 import { clampCharacter, characterDiff, controlValue, randomCharacter } from '../src/character_spec.js';
 import { footballKit, footballOutfit, withUniformDefaults, bodySpec, footballMotionTable, FOOTBALL_ACTION_LABELS } from '../kits/football/index.js';
 import { LAB, parseState, stateQuery, lensFov, frameDistance, supersample, needsRebuild, drawn, outlineEdges } from './lab_state.js';
+import { cardPatches, cardSize, patchCentre, COLOUR_CARD } from '../src/colour_card.js';
+import { installNeutralTone } from '../src/tone.js';
 import { INSPECT, readLegs, scanFlags, nextFlag, leftSide } from './lab_inspect_math.js';
 
 // ---------------------------------------------------------------- settings for this page
@@ -72,6 +74,7 @@ const root = $('lab'), stageEl = $('stage'), canvas = $('view'), hud = $('hud'),
 try { const u = localStorage.getItem(UI.uiKey); if (u === 'full' || u === 'bar') I.ui = u; } catch { /* storage off */ }
 
 // ---------------------------------------------------------------- renderer, scene, camera
+installNeutralTone(); // tone 'neutral' (src/tone.js), before any program is built
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -96,8 +99,11 @@ let dirs = [];
 function setLights() {
   for (const d of dirs) { d.shadow?.map?.dispose(); d.removeFromParent(); d.target.removeFromParent(); } dirs = [];
   const L = LAB.lights[S.light], at = focusPoint();
+  // the camera's white balance for this rig (LAB.lights wb: linear gains), applied to the lights it balances
+  const wb = new THREE.Color().setRGB(...(L.wb || [1, 1, 1]), THREE.LinearSRGBColorSpace);
+  hemi.color.set(0xffffff).multiply(wb); hemi.groundColor.set(0x3a3a3a).multiply(wb);
   L.dirs.forEach(([i, c, x, y, z], k) => {
-    const d = new THREE.DirectionalLight(c, i); d.position.set(x * 3, y * 3, z * 3); d.target.position.set(0, 0, 0);
+    const d = new THREE.DirectionalLight(c, i); d.color.multiply(wb); d.position.set(x * 3, y * 3, z * 3); d.target.position.set(0, 0, 0);
     if (k === 0) { d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.bias = -0.0002; d.shadow.normalBias = 0.02; d.shadow.radius = L.soft ? 8 : 2; const sc = d.shadow.camera; sc.left = sc.bottom = -1.4; sc.right = sc.top = 1.4; sc.near = 0.1; sc.far = 12; }
     rig.add(d, d.target); dirs.push(d);
   });
@@ -107,6 +113,53 @@ function setLights() {
 }
 function envStrength(x) { scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) m.envMapIntensity = x; }); }
 let composer = null;
+
+// the colour card (src/colour_card.js; state card=1): Lambertian patches (no specular) beside the face, turned to the camera
+const CARD = (() => {
+  const g = new THREE.Group(), L = COLOUR_CARD.layout, [w, h] = cardSize(), patches = cardPatches();
+  const lambert = (rgb) => new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setRGB(...rgb, THREE.LinearSRGBColorSpace), roughness: 1, metalness: 0, specularIntensity: 0 });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lambert([L.backing, L.backing, L.backing])); g.add(back);
+  const quad = new THREE.PlaneGeometry(L.size, L.size);
+  for (const p of patches) { const m = new THREE.Mesh(quad, lambert(p.albedo)); const [x, y] = patchCentre(p); m.position.set(x, y, 0.0005); g.add(m); }
+  g.visible = false; g.name = 'colour-card'; scene.add(g);
+  return { g, patches };
+})();
+const headAt = new THREE.Vector3();
+function placeCard() {
+  CARD.g.visible = S.card === '1'; if (!CARD.g.visible) return;
+  const b = fig?.root.getObjectByName(UI.bones.head); if (b) b.getWorldPosition(headAt); else headAt.set(0, 1.65, 0);
+  CARD.g.position.copy(headAt).add(new THREE.Vector3(...COLOUR_CARD.layout.at)); CARD.g.lookAt(camera.position);
+}
+/** Screen places (drawing-buffer pixels, y down) of the card's patches and the cheeks' measured site (FACE_RENDER.sites.cheek), for tools/colour_check.mjs. */
+function probe() {
+  const W = renderer.domElement.width, H = renderer.domElement.height, v = new THREE.Vector3();
+  const px = (p) => { v.copy(p).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+  CARD.g.updateMatrixWorld(true);
+  const patches = CARD.patches.map((p, i) => {
+    const m = CARD.g.children[i + 1], c = px(m.getWorldPosition(new THREE.Vector3())), e = px(m.localToWorld(new THREE.Vector3(COLOUR_CARD.layout.size / 2, 0, 0)));
+    return { name: p.name, kind: p.kind, x: c[0], y: c[1], r: Math.hypot(e[0] - c[0], e[1] - c[1]) };
+  });
+  // the rig's direct light on a world normal (sum of intensity × N.L, no shadow): how lit a cheek is next to the card
+  const direct = (n) => dirs.reduce((a, d) => a + d.intensity * Math.max(0, n.dot(d.getWorldPosition(new THREE.Vector3()).sub(d.target.getWorldPosition(new THREE.Vector3())).normalize())), 0);
+  const cheeks = [], cardN = new THREE.Vector3(0, 0, 1).transformDirection(CARD.g.matrixWorld);
+  const site = FACE_RENDER.sites.cheek; let mesh = null;
+  fig?.root.traverseVisible((m) => { if (!mesh && m.isMesh && m.geometry.attributes.frest && m.material?.userData?.faceUniforms) mesh = m; });
+  if (mesh) {
+    const R = mesh.geometry.attributes.frest, eye = camera.getWorldPosition(new THREE.Vector3());
+    for (const side of [1, -1]) {
+      const pts = [], nrm = new THREE.Vector3();
+      for (let i = 0; i < R.count; i++) {
+        const dx = R.getX(i) - side * site.at[0], dy = R.getY(i) - site.at[1];
+        if (R.getZ(i) >= site.z && dx * dx + dy * dy < site.r[0] ** 2) { pts.push(mesh.localToWorld(mesh.getVertexPosition(i, new THREE.Vector3()))); nrm.add(new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.normal, i)); }
+      }
+      if (!pts.length) continue;
+      const c = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(pts.length), s = px(c);
+      const r = Math.max(...pts.map((p) => { const q = px(p); return Math.hypot(q[0] - s[0], q[1] - s[1]); }));
+      cheeks.push({ side: side > 0 ? 'left' : 'right', x: s[0], y: s[1], r, dist: c.distanceTo(eye), direct: direct(nrm.transformDirection(mesh.matrixWorld)) });
+    }
+  }
+  return { W, H, patches, cheeks, cardDirect: direct(cardN) };
+}
 
 // ---------------------------------------------------------------- assets and the subject
 wait.textContent = 'Loading the body and motions…';
@@ -284,13 +337,13 @@ function placeCamera() {
 }
 
 // ---------------------------------------------------------------- renderer settings (techniques)
-const TONES = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, reinhard: THREE.ReinhardToneMapping, linear: THREE.LinearToneMapping };
+const TONES = { neutral: THREE.CustomToneMapping, aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, reinhard: THREE.ReinhardToneMapping, linear: THREE.LinearToneMapping };
 let sw = 0, sh = 0, ssUsed = 1;
 function applyRenderer(force) {
   const w = stageEl.clientWidth || 1, h = stageEl.clientHeight || 1;
   const f = supersample(Number(S.ss), w, h, Math.min(2, window.devicePixelRatio || 1));
   if (force || w !== sw || h !== sh || f !== ssUsed) { sw = w; sh = h; ssUsed = f; renderer.setPixelRatio(f); renderer.setSize(w, h, false); composer?.setSize(w, h); composer?.setPixelRatio?.(f); placeCamera(); }
-  renderer.toneMapping = TONES[S.tone]; renderer.toneMappingExposure = S.exp;
+  renderer.toneMapping = TONES[S.tone]; renderer.toneMappingExposure = S.exp * (LAB.lights[S.light].exp ?? 1) * LAB.exposure.bias; // the rig's metered exposure (LAB.lights exp) × the slider × the portrait bias
   scene.background = new THREE.Color(S.bg); renderer.shadowMap.enabled = S.shadows === 'on';
   // post and the photo camera share one composer; rebuilt when either changes
   // (and still-frame accumulation: the composer's scene pass draws MSAA and averages jittered still frames)
@@ -738,6 +791,7 @@ function frame(now) {
   const ew = globalThis.__exprW || expressionWeights(S.expr, I.playing ? now / 1000 : null); for (const F of [fig, twin]) F?.setExpression?.(ew); // __exprW: weights set from outside (render scripts); paused: talking's still frame (an open vowel)
   const draw = stillTick(ew);
   if (I.skel && fig) placeMarks();
+  placeCard();
   inspectUI.tick();
   gpuPoll(); const began = gpuBegin(); const t0 = performance.now();
   if (composer?.photo) composer.photo.uniforms.seed.value = I.playing ? now * 0.06 : 0; // live grain moves; a still keeps one
@@ -765,6 +819,7 @@ window.__lab = {
   xray: (x) => { I.xray = x; applyLook(); syncAll(); }, skeleton: (on) => { I.skel = !!on; applyLook(); syncAll(); }, masks: (m) => { I.masks = m; rebuild(); }, hide: (keys) => { I.hidden = new Set(keys); applyLook(); syncAll(); }, ui: (u) => setUi(u),
   reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer && !strandsPending(), built: () => built, phone: () => ({ readyMs: phone.readyMs, fps: phone.rate, gpu: phone.gpu }),
   facets: () => facets(),
+  probe: () => probe(),
   still: () => { const p = composer?.scenePass; return p ? { frames: p.frames, of: p.accumulate, samples: p.samples, done: p.done } : null; },
   landmarks: (on = true) => { const m = landmarks(on); return m && { ...m, at: undefined }; },
   skinDebug: () => { const o = []; fig?.root.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes; o.push({ n: m.name, vis: m.visible, skin: !!m.material?.userData?.skin, face: !!m.material?.userData?.faceUniforms, A: !!a.skRegA, rest: !!a.frest, show: m.material?.userData?.skin?.skShow?.value, sample: a.skRegA ? [...a.skRegA.array.slice(0, 8)].map((x) => +x.toFixed(2)) : null }); } }); return o; },

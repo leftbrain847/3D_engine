@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { customToneOutput } from './tone.js';
 
 export const LOOK = {
   ao: { radius: 1.4, distanceExponent: 1.6, thickness: 2.5, scale: 3.2, distanceFallOff: 1.0, samples: 16 },
@@ -86,14 +87,14 @@ export function makeComposer(renderer, scene, camera, w, h, o = {}, look = LOOK)
   comp.addPass(comp.scenePass);
   const dispose = comp.dispose.bind(comp);
   comp.dispose = () => { for (const p of comp.passes) p.dispose?.(); dispose(); };
-  if (o.post === false) { comp.addPass(new OutputPass()); return withPhoto(comp, o, look, w, h); }
+  if (o.post === false) { comp.addPass(customToneOutput(new OutputPass())); return withPhoto(comp, o, look, w, h); } // customToneOutput: three's CustomToneMapping too (src/tone.js)
   if (o.ao !== false) {
     const ao = new GTAOPass(scene, camera, w, h);
     ao.updateGtaoMaterial(look.ao);
     ao.blendIntensity = 1.0; if (o.aoOut) ao.output = GTAOPass.OUTPUT[o.aoOut]; comp.addPass(ao); comp.ao = ao;
   }
   comp.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), look.bloom.strength, look.bloom.radius, look.bloom.threshold));
-  comp.addPass(new OutputPass());
+  comp.addPass(customToneOutput(new OutputPass()));
   const grade = new ShaderPass(GradeShader); for (const k of Object.keys(look.grade)) grade.uniforms[k].value = look.grade[k]; comp.addPass(grade);
   comp.addPass(new SMAAPass(w, h));
   return withPhoto(comp, o, look, w, h);
