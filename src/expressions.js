@@ -17,6 +17,17 @@ export const EXPRESSIONS = {
   names: FACE_MUSCLES.aus,
   /** The jaw: its AU; hinge [y, z] (m), how far it turns at full AU26 (degrees), the lip line (y at the middle, rise to the corners); the slit's triangles: front of z, within x (m); a dark bag behind the mouth's lining (centre, radii, colour at the back, the lining's red at its front, how fast (m) it darkens going in). */
   jaw: { au: 'AU26', hinge: [1.700, 0.045], degrees: 15, lip: [1.6707, 0.9], corner: 0.026, under: [1.585, 1.615], back: [0.045, 0.075], slit: [0.152, 0.025], bag: { centre: [0, 1.662, 0.118], radius: [0.026, 0.02, 0.03], colour: '#070303', front: '#3c1414', fade: 0.012 } },
+  /**
+   * The lips' own moves (AUs that act either side of the lip line rather than pull the skin; muscles named for each):
+   * `up`/`down`: the upper / lower lip's move away from the line (m) at the middle; `fwd`: forward (m); `narrow`: the
+   * share of x drawn in toward the middle; `reach`: how far from the lip line (m) the move fades (Gaussian); `width`: x
+   * where it starts and has faded to nothing [m, m]. Sizes are guesses, by eye in the lab.
+   */
+  lipMoves: {
+    AU25: { muscle: 'depressor labii inferioris, mentalis relaxed, orbicularis oris (lips part)', up: 0.0010, down: 0.0022, fwd: 0, narrow: 0, reach: 0.007, width: [0.012, 0.027] },
+    AU18: { muscle: 'incisivus labii superioris and inferioris (pucker)', up: 0, down: 0, fwd: 0.0045, narrow: 0.25, reach: 0.010, width: [0.016, 0.042] },
+    AU22: { muscle: 'orbicularis oris, marginal part (funnel: lips everted and pushed out)', up: 0.0016, down: 0.0022, fwd: 0.0038, narrow: 0.12, reach: 0.006, width: [0.014, 0.034] },
+  },
   /** AUs whose pull bares the teeth (the teeth light up with them as with the jaw), and the AU the face shader's smile folds follow. */
   bare: ['AU10', 'AU12', 'AU16', 'AU20'], smile: 'AU12',
   /** Closed lips: the slit's gap left (m), rest strips (m), how far from the lip line the move fades (m: full within `rim`, none past `reach`), how far behind the slit's front it reaches (m), passes (each closes what the fade left). */
@@ -53,6 +64,19 @@ function jawDisplacement(geo, J) {
   return d;
 }
 
+/** A lip move (EXPRESSIONS.lipMoves) at full on every vertex: the lips apart (upper up, lower down), forward and drawn in, fading from the lip line. */
+export function lipDisplacement(geo, L, J = EXPRESSIONS.jaw) {
+  const R = geo.attributes.frest || geo.attributes.position, n = R.count, d = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const x = R.getX(i), y = R.getY(i), z = R.getZ(i); if (y < 1.55 || z < J.back[0]) continue;
+    const X = Math.abs(x), lip = J.lip[0] + J.lip[1] * X * X, low = 1 - sm(lip - 0.0006, lip + 0.0006, y);
+    const g = Math.exp(-Math.pow((y - lip) / L.reach, 2)) * (1 - sm(L.width[0], L.width[1], X)) * sm(J.back[0], J.back[1], z);
+    if (g < 1e-4) continue;
+    d[i * 3] = -x * L.narrow * g; d[i * 3 + 1] = (L.up * (1 - low) - L.down * low) * g; d[i * 3 + 2] = L.fwd * g;
+  }
+  return d;
+}
+
 /**
  * Morph targets for a shaped body geometry with `frest` (rest positions): { position, normal } arrays of
  * BufferAttributes in E.names order. Normals: the moved shape's area-weighted vertex normals less the rest shape's,
@@ -74,7 +98,7 @@ export function expressionMorphs(geo, E = EXPRESSIONS, M = FACE_MUSCLES) {
     if (R.getY(a) > 1.54 || R.getY(b) > 1.54 || R.getY(c) > 1.54) head.push(a, b, c); // only the head's triangles can move
   }
   for (const name of E.names) {
-    const d = name === E.jaw.au ? jawDisplacement(geo, E.jaw) : auDisplacement(F, name, M);
+    const d = name === E.jaw.au ? jawDisplacement(geo, E.jaw) : E.lipMoves[name] ? lipDisplacement(geo, E.lipMoves[name], E.jaw) : auDisplacement(F, name, M);
     out.position.push(new THREE.Float32BufferAttribute(d, 3));
     const S1 = new Float32Array(n * 3), touched = new Uint8Array(n), moved = (v) => d[v * 3] !== 0 || d[v * 3 + 1] !== 0 || d[v * 3 + 2] !== 0;
     for (let f = 0; f < head.length; f += 3) {
@@ -112,11 +136,11 @@ export function followMorphs(geo, follow, m) {
 
 /**
  * Morph weights (EXPRESSIONS.names order) for a named look (face_muscles.js FACE_MUSCLES.mixes: smile, grin, angry,
- * surprised, sad, disgust, open), 'talking' (t: seconds; the jaw and lips move), or an object of looks and AUs
+ * surprised, sad, disgust, open), 'talking' (t: seconds; the jaw and lips move; null: its still frame, FACE_MUSCLES.talk.still), or an object of looks and AUs
  * ({ smile: 0.5, AU4: 1 }).
  */
 export function expressionWeights(look, t = 0) {
-  const W = look === 'talking' ? talkWeights(t) : look && typeof look === 'object' ? auWeights(look) : auWeights({ [look]: 1 });
+  const W = look === 'talking' ? talkWeights(t ?? FACE_MUSCLES.talk.still) : look && typeof look === 'object' ? auWeights(look) : auWeights({ [look]: 1 });
   return EXPRESSIONS.names.map((n) => W[n] || 0);
 }
 

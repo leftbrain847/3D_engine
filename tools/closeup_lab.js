@@ -729,7 +729,7 @@ function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   applyRenderer();
   if (fig && I.playing) { I.T = (I.T + dt * I.speed) % span(); if (I.T < (I.at ?? 0)) startMotion(); poseAt(I.T); for (const F of [fig, twin]) { const c = F?.stepCloth?.(dt * I.speed); if (c) clothMs = c.cost; } }
-  const ew = globalThis.__exprW || expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); // __exprW: weights set from outside (render scripts)
+  const ew = globalThis.__exprW || expressionWeights(S.expr, I.playing ? now / 1000 : null); for (const F of [fig, twin]) F?.setExpression?.(ew); // __exprW: weights set from outside (render scripts); paused: talking's still frame (an open vowel)
   const draw = stillTick(ew);
   if (I.skel && fig) placeMarks();
   inspectUI.tick();

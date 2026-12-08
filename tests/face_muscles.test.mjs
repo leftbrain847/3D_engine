@@ -37,7 +37,7 @@ test('named looks are FACS mixes; AUs pass through by name; weights stay in 0..1
 });
 
 test('talking moves the jaw and the lips, unevenly, over time', () => {
-  const seen = { AU26: new Set(), AU23: new Set(), AU20: new Set() };
+  const seen = { AU26: new Set(), AU25: new Set(), AU18: new Set(), AU22: new Set(), AU20: new Set() };
   for (let t = 0; t < 3; t += 0.05) { const w = talkWeights(t); for (const k of Object.keys(seen)) seen[k].add(w[k].toFixed(2)); for (const v of Object.values(w)) assert.ok(v >= 0 && v <= 1); }
   for (const [k, s] of Object.entries(seen)) assert.ok(s.size > 5, `${k} changes while talking`);
 });
