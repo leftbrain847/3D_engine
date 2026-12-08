@@ -28,7 +28,7 @@ test('light under the skin: the wrap grows with curvature, red furthest, and a f
   const { m, f } = shader();
   assert.ok(f.includes('fSssW() + fCurvW()'), 'the lights use the curvature wrap');
   assert.ok(f.includes(S.dist[0].toExponential(3)) && f.includes(S.curvMax.toFixed(1)));
-  assert.match(m.customProgramCacheKey(), /face-39/);
+  assert.match(m.customProgramCacheKey(), /face-40/);
 });
 
 test('a cast shadow\'s penumbra keeps more red; full light and full shade are unchanged', () => {

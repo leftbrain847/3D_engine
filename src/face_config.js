@@ -434,6 +434,17 @@ export const FACE_RENDER = {
       far: false, // a far, low-detail bake (bakeFace o.detail false) keeps the base lips: their few pixels show none of it
       retrude: { depth: 0.003, up: 0.009, down: 0.011, fade: [0.55, 1.1] },
       drape: { k: 2.5, reach: 0.0045, full: 0.4, gap: 0.0001, over: 0.001, most: 0.004, z: [0.14, 0.18], bins: 80, fade: [0.75, 1.0], smooth: 12 } },
+    /**
+     * Where closed aged lips meet sits behind both their fronts (face_lips.js tuckLips, x min(1, `k` x sag), as the
+     * drape: the young looks' lips already do, and moving them back kinked the upper lip): the upper lip's skin within `reach`
+     * (rest m) over the line, full to `full` x it, goes back to `ahead` (m) behind the lower lip's front (its most
+     * forward point within `below` m under the line), at most `most` (m), smoothed `smooth` passes; none by `fade` x the
+     * corner's X; `minZ`, `bin` as aged. In a relaxed closed mouth's profile the stomion lies behind labrale inferius as
+     * well as superius. Without it the aged looks' drape left the upper lip's edge 0.6-0.9 mm ahead of the lower lip's
+     * front (a beak at the line; pursed lips at 55-70), where the young looks' lower lips stand 1.9-4 mm ahead of it.
+     * `ahead` is a guess, by eye; the smoothing leaves the aged looks ~0.3-0.5 mm short of it.
+     */
+    tuck: { k: 2.5, ahead: 0.0015, reach: 0.005, full: 0.3, below: 0.012, most: 0.004, smooth: 8, fade: [0.75, 1.0], minZ: 0.14, bin: 0.001 },
     volume: { upper: 0.0011, upPeak: 0.6, upW: 0.5, lower: 0.0013, loPeak: 0.5, loW: 0.5, inner: 0.3, above: 0.6, below: 0.5, centre: [0.3, 0.012], fade: [0.6, 0.95], facing: [0.15, 0.45], aged: [0.9, 0.5] },
   },
   /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
@@ -446,9 +457,11 @@ export const FACE_RENDER = {
    * mouth's lining (a fitted head's lower lip can stand a little ahead of the upper, its top in view). Opening the jaw
    * brings the lining back. That skin is in the other lip's shadow: up to `contact` (m) from the line, its up- or
    * down-facing part takes `shade` of the seam's darkening and gloss cut (a lit, glossy ledge there reads as teeth).
-   * Widths are guesses, by eye in the lab.
+   * Past shelf[3], closed, skin whose rest facet normal faces forward (z from `face`[0] to [1]) is face too: the lower
+   * lip's underside and the mentolabial fold face down, and were painted the lining's near black, a jagged band under the
+   * lower lip (face_lips.js mouthLining). Widths are guesses, by eye in the lab.
    */
-  mouthClosed: { curve: 0.9, line: [0.0004, 0.0009], shelf: [0.0005, 0.001, 0.0045, 0.006], contact: 0.003, shade: 0.6 },
+  mouthClosed: { curve: 0.9, line: [0.0004, 0.0009], shelf: [0.0005, 0.001, 0.0045, 0.006], face: [-0.2, 0.0], contact: 0.003, shade: 0.6 },
   /** Brows: opacity on the fairest and the deepest skin (the contrast a brow makes), how much fair skin lightens it, half height at full thickness (m), strands [cells/m, length, radius (m), share of the dense-hair gap fill]. */
   brow: { opacity: [0.85, 0.92], lighten: 0.05, shift: -0.0035, height: 0.0048, strands: [1600, 0.007, 0.00004, 1],
     /**

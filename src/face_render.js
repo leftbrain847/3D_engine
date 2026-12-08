@@ -19,7 +19,7 @@ import { ageFace } from './skin_age.js';
 import { subdivideFace } from './face_subdiv.js';
 import { thinAttribute, curvAttribute } from './skin_thickness.js';
 import { sealLips } from './expressions.js';
-import { swellLips, ageLips } from './face_lips.js';
+import { swellLips, ageLips, tuckLips } from './face_lips.js';
 import { eyeFits, aimEyes, socketAttributes, openLids, EYE_SOCKET } from './eye_socket.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
@@ -189,6 +189,7 @@ export function bakeFace(assets, bodySpec, face, o = {}) {
     step('swellLips', () => swellLips(out.body, face, sagAmount(face))); // the lips' volume (face_lips.js)
     step('sealLips', () => sealLips(out.body)); // closed lips meet (expressions.js)
     if (detail || FACE_RENDER.lips.aged?.far) step('ageLips', () => ageLips(out.body, sagAmount(face))); // the aged lips lengthen, sit back and press together (face_lips.js; close-up only)
+    if (detail || FACE_RENDER.lips.aged?.far) step('tuckLips', () => tuckLips(out.body, sagAmount(face))); // aged: where they meet sits behind both lips' fronts (face_lips.js)
   }
   if (out.body && out.eyes && face && (o.lids ?? (detail || EYE_SOCKET.open.far))) step('openLids', () => openLids(out.body, out.eyes)); // the lids at their resting height (eye_socket.js)
   if (out.body && out.eyes) step('eyes', () => { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); }); // the eyes in the lids' opening (eye_socket.js)

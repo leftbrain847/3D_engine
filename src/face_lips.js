@@ -10,6 +10,7 @@
 //   lipVolume(X, dy)        -> m forward: the lips' volume (FACE_RENDER.lips.volume)
 //   swellLips(geo, face)    -> bakes that volume into a shaped body with `frest` (face_render.js bakeFace)
 //   ageLips(geo, sag)       -> the aged upper lip's lengthening and the corners' droop (lips.aged)
+//   tuckLips(geo, sag)      -> the line where the lips meet sits behind both lips' fronts (lips.tuck)
 
 import * as THREE from 'three';
 import { FACE_RENDER } from './face_config.js';
@@ -146,16 +147,56 @@ function drapeLips(geo, k, A, J = EXPRESSIONS.jaw) {
     const w = k * (1 - sm(D.reach * D.full, D.reach, dy)) * (1 - sm(D.fade[0] * L.corner, D.fade[1] * L.corner, X));
     drop[v] = Math.max(drop[v], Math.min(D.most, (py - target) * w));
   }
-  // smoothed over that skin (`smooth` passes: half its own, half its neighbours' mean), so the edge drops as one, not tooth by tooth
-  const nv = drop.length, nb = Array.from({ length: nv }, () => new Set()), I = geo.index.array;
-  for (let t = 0; t < I.length; t += 3) { const a = of[I[t]], b = of[I[t + 1]], c = of[I[t + 2]]; if (a < 0 || b < 0 || c < 0) continue; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
-  const lst = nb.map((S) => Int32Array.from(S)); let h = Float32Array.from(drop);
-  for (let p = 0; p < D.smooth; p++) { const h2 = new Float32Array(nv); for (let v = 0; v < nv; v++) { const l = lst[v]; let s2 = 0; for (let j = 0; j < l.length; j++) s2 += h[l[j]]; h2[v] = l.length ? 0.5 * h[v] + 0.5 * s2 / l.length : h[v]; } h = h2; }
+  // smoothed over that skin, so the edge drops as one, not tooth by tooth
+  const h = smoothOnSkin(geo, of, drop, D.smooth);
   let most = 0;
   for (let i = 0; i < R.count; i++) {
     const v = of[i]; if (v < 0 || !(h[v] > 0)) continue;
     P.setY(i, P.getY(i) - h[v]); most = Math.max(most, h[v]);
   }
+  return most;
+}
+
+/** Values on welded skin points (`of`: vertex -> point, -1 off it) smoothed `passes` times: half their own, half their neighbours' mean. */
+function smoothOnSkin(geo, of, vals, passes) {
+  const nv = vals.length, nb = Array.from({ length: nv }, () => new Set()), I = geo.index.array;
+  for (let t = 0; t < I.length; t += 3) { const a = of[I[t]], b = of[I[t + 1]], c = of[I[t + 2]]; if (a < 0 || b < 0 || c < 0) continue; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
+  const lst = nb.map((S) => Int32Array.from(S)); let h = Float32Array.from(vals);
+  for (let p = 0; p < passes; p++) { const h2 = new Float32Array(nv); for (let v = 0; v < nv; v++) { const l = lst[v]; let s2 = 0; for (let j = 0; j < l.length; j++) s2 += h[l[j]]; h2[v] = l.length ? 0.5 * h[v] + 0.5 * s2 / l.length : h[v]; } h = h2; }
+  return h;
+}
+
+/**
+ * Closed aged lips meet behind both their fronts (FACE_RENDER.lips.tuck, x min(1, `k` x sag)): in profile the line where they meet (the
+ * stomion) sits back from the lower lip's most forward point as well as the upper's. Per strip of X, where the upper
+ * lip's skin by the line (rest dy under `reach` over it, full to `full` x it) stands less than `ahead` (m) behind the
+ * lower lip's front (its most forward shaped z within `below` m under the line), it moves back to there (at most
+ * `most` m, smoothed `smooth` passes over the skin; none by `fade` x the corner's X). The aged upper lip's drape
+ * (drapeLips) left its edge hanging over the lower lip's front: a beak at the line, lips that read pursed. Back only,
+ * so it opens nothing between the lips. -> the largest move (m).
+ */
+export function tuckLips(geo, sag = 0, L = FACE_RENDER.lips, J = EXPRESSIONS.jaw) {
+  const T = L.tuck, R = geo.attributes.frest, P = geo.attributes.position, N = geo.attributes.normal, k = Math.min(1, (T?.k ?? 0) * sag); if (!T || !R || !geo.index || !(k > 0)) return 0;
+  const nx = Math.ceil(L.corner / T.bin) + 1, front = new Float32Array(nx).fill(-Infinity), line = (X) => J.lip[0] + J.lip[1] * X * X;
+  for (let i = 0; i < R.count; i++) { // the lower lip's front per strip
+    const x = R.getX(i), X = Math.abs(x), y = R.getY(i), z = R.getZ(i), dy = y - line(X); if (X >= L.corner || z < T.minZ || dy > 0 || dy < -T.below) continue;
+    if (jawWeight(x, y, z, J) <= 0.5) continue;
+    const b = Math.floor(X / T.bin); front[b] = Math.max(front[b], P.getZ(i));
+  }
+  const key = (i) => `${Math.round(R.getX(i) * 1e6)},${Math.round(R.getY(i) * 1e6)},${Math.round(R.getZ(i) * 1e6)}`, id = new Map(), of = new Int32Array(R.count).fill(-1), back = [];
+  for (let i = 0; i < R.count; i++) {
+    const x = R.getX(i), X = Math.abs(x), y = R.getY(i), z = R.getZ(i), dy = y - line(X); if (z < T.minZ || dy < 0 || dy > T.reach || X >= L.corner || jawWeight(x, y, z, J) > 0.5) continue;
+    const kk = key(i); let v = id.get(kk); if (v === undefined) { v = back.length; id.set(kk, v); back.push(0); } of[i] = v;
+    const f = front[Math.floor(X / T.bin)]; if (!Number.isFinite(f)) continue;
+    const over = k * (P.getZ(i) - (f - T.ahead)) * (1 - sm(T.reach * T.full, T.reach, dy)) * (1 - sm(T.fade[0] * L.corner, T.fade[1] * L.corner, X)); if (!(over > 0)) continue;
+    back[v] = Math.max(back[v], Math.min(T.most, over));
+  }
+  if (!back.some((v) => v > 0)) return 0;
+  const h = smoothOnSkin(geo, of, back, T.smooth), before = N ? Float32Array.from(P.array) : null;
+  let most = 0;
+  for (let i = 0; i < R.count; i++) { const v = of[i]; if (v < 0 || !(h[v] > 0)) continue; P.setZ(i, P.getZ(i) - h[v]); most = Math.max(most, h[v]); }
+  P.needsUpdate = true;
+  if (before) shiftNormals(N, before, P.array, geo.index.array); // normals: the moved shape's, less the old shape's (mesh_ops.js)
   return most;
 }
 
@@ -171,6 +212,20 @@ export function lipColour(skin, lips, mix = 0.5, dark = 0, L = FACE_RENDER.lips)
   });
 }
 
+/**
+ * The mouth's lining in the face shader (closed or open; FACE_RENDER.mouth, FACE_RENDER.mouthClosed): 0..1 at rest
+ * point q (m), rest facet normal n, rest distance from the lip line `lineD` (m), `shut` 1 with the jaw closed. Skin
+ * facing back, up or down round the mouth is the lining, except, closed, the lips' skin from shelf[0] out from the line:
+ * up to shelf[3] all of it, and past that the skin facing forward (rest normal z over `face`: the lower lip's underside
+ * and the mentolabial fold face down, and were painted the lining's near black in a stair-stepped band, triangle by
+ * triangle). The same formula as fMouthLining (lipsGlsl).
+ */
+export function mouthLining(q, n, lineD, shut, M = FACE_RENDER.mouth, MC = FACE_RENDER.mouthClosed) {
+  const X = Math.abs(q[0]), face = shut * sm(MC.shelf[0], MC.shelf[1], lineD) * Math.max(1 - sm(MC.shelf[2], MC.shelf[3], lineD), sm(MC.face[0], MC.face[1], n[2]));
+  return (1 - sm(0.024, 0.034, X)) * sm(1.642, 1.648, q[1]) * (1 - sm(1.688, 1.694, q[1])) * (1 - sm(M[1], M[0], q[2])) * (q[2] >= 0.09 ? 1 : 0)
+    * Math.max(1 - sm(-0.2, 0.35, n[2]), sm(0.45, 0.7, Math.abs(n[1]))) * (1 - face);
+}
+
 const f = (x) => x.toFixed(5), v2 = (a) => `vec2(${f(a[0])}, ${f(a[1])})`;
 
 /**
@@ -179,7 +234,7 @@ const f = (x) => x.toFixed(5), v2 = (a) => `vec2(${f(a[0])}, ${f(a[1])})`;
  * vec3 fLipCol(vec3 skin, vec3 lips, float mx, float dark), and vec4 fLipRelief(float X, float dy, float bk) ->
  * (height m, shade, lightening, seam weight along the line). Needs fN (NOISE).
  */
-export function lipsGlsl(L = FACE_RENDER.lips) {
+export function lipsGlsl(L = FACE_RENDER.lips, M = FACE_RENDER, MC = FACE_RENDER.mouthClosed) {
   const B = L.bow, P = L.philtrum, T = L.tubercle, F = L.lowerFull, S = L.sulcus, K = L.corners, R = L.roll, C = L.colour, SM = L.seam;
   return `
 // the lips (FACE_RENDER.lips, src/face_lips.js): borders, mask, colour and relief; X = |x|, dy from the mouth's y (rest m)
@@ -216,5 +271,10 @@ vec4 fLipRelief(float X, float dy, float bk) {
   float sw = ${f(SM.w)} * (0.6 + 0.8 * fN(vec3(X * ${(SM.cells * 0.7).toFixed(1)}, 1.3, 2.9)));
   float seam = exp(-pow((dy - ly) / sw, 2.0)) * vr * (0.55 + 0.45 * max(exp(-pow(X / 0.006, 2.0)), smoothstep(${f(L.corner * 0.65)}, ${f(L.corner * 0.9)}, X))) * (1.0 - smoothstep(${f(L.corner * 0.95)}, ${f(L.corner * 1.1)}, X));
   return vec4(h, sh, lt, seam); }
+// the mouth's lining (mouthLining in face_lips.js): q rest, n its rest facet normal, lineD rest distance from the lip line, shut 1 closed
+float fMouthLining(vec3 q, vec3 n, float lineD, float shut) {
+  float X = abs(q.x), face = shut * smoothstep(${MC.shelf[0].toExponential(3)}, ${MC.shelf[1].toExponential(3)}, lineD) * max(1.0 - smoothstep(${MC.shelf[2].toExponential(3)}, ${MC.shelf[3].toExponential(3)}, lineD), smoothstep(${MC.face[0].toFixed(3)}, ${MC.face[1].toFixed(3)}, n.z));
+  return (1.0 - smoothstep(0.024, 0.034, X)) * smoothstep(1.642, 1.648, q.y) * (1.0 - smoothstep(1.688, 1.694, q.y)) * (1.0 - smoothstep(${M.mouth[1].toFixed(4)}, ${M.mouth[0].toFixed(4)}, q.z)) * step(0.09, q.z)
+    * max(1.0 - smoothstep(-0.2, 0.35, n.z), smoothstep(0.45, 0.7, abs(n.y))) * (1.0 - face); }
 `;
 }

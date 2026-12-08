@@ -325,8 +325,8 @@ ${microGLSL()}`)
       fHairH -= yl * ${LP.lines.depth.toExponential(3)}; c *= 1.0 - yl * ${LP.lines.shade.toFixed(3)}; }
     // inside the mouth (the lips' lining, behind the lips): dark and wet, shown when the jaw opens
     float fShut = 1.0 - smoothstep(0.02, 0.15, fOpen), fLineD = abs(q.y - ${FACE_RENDER.mouth[5].toFixed(4)} - ${MC.curve.toFixed(3)} * X * X); // closed lips (FACE_RENDER.mouthClosed): rest distance from the lip line
-    float fShutLine = 1.0 - smoothstep(${MC.line[0].toExponential(3)}, ${MC.line[1].toExponential(3)}, fLineD), fShelf = fShut * smoothstep(${MC.shelf[0].toExponential(3)}, ${MC.shelf[1].toExponential(3)}, fLineD) * (1.0 - smoothstep(${MC.shelf[2].toExponential(3)}, ${MC.shelf[3].toExponential(3)}, fLineD));
-    fMouth = (1.0 - smoothstep(0.024, 0.034, X)) * smoothstep(1.642, 1.648, q.y) * (1.0 - smoothstep(1.688, 1.694, q.y)) * (1.0 - smoothstep(${FACE_RENDER.mouth[1].toFixed(4)}, ${FACE_RENDER.mouth[0].toFixed(4)}, q.z)) * step(0.09, q.z) * max(1.0 - smoothstep(-0.2, 0.35, fNrm.z), smoothstep(0.45, 0.7, abs(fNrm.y))) * (1.0 - fShelf); // facing back, up or down: the lining, not the face (closed, the lips' own faces near the line stay lip)
+    float fShutLine = 1.0 - smoothstep(${MC.line[0].toExponential(3)}, ${MC.line[1].toExponential(3)}, fLineD);
+    fMouth = fMouthLining(q, fNrm, fLineD, fShut); // facing back, up or down: the lining, not the face (closed: the lips' skin by the line and the forward-facing skin past it stay face; face_lips.js mouthLining)
     fMouth = max(fMouth, smoothstep(0.02, 0.15, fOpen) * (1.0 - smoothstep(0.022, 0.03, X)) * (1.0 - smoothstep(0.1618, 0.1632, q.z)) * smoothstep(0.6, 0.85, abs(fNrm.y)) * (1.0 - smoothstep(0.0015, 0.0035, abs(q.y - ${FACE_RENDER.mouth[5].toFixed(4)})))); // the lips' inner faces at the line
     fMouth = max(fMouth, smoothstep(0.35, 0.9, vSeam) * smoothstep(0.02, 0.15, fOpen));
     if (vSeam > 0.5 && fOpen > 0.02) discard; // open: the slit's stretched triangles would curtain the teeth // the slit between the lips (expressions.js): dark as the jaw opens, a line when closed
@@ -649,7 +649,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-39${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-40${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }

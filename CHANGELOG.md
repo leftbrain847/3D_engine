@@ -25,6 +25,11 @@
   precomputed triangles from a flat grid, and its blur walks flat cell-sorted arrays and skips vertices no glow reaches;
   the lips, sealing and ageing take the normals' change only round the triangles that moved (src/mesh_ops.js); welds hash
   the rounded positions instead of sorting them. `bakeFace(..., { timings })` reports ms per step.
+- The resting mouth: no jagged dark band under the lower lip at any age (the face shader painted the lower lip's
+  down-facing underside and the mentolabial fold as the mouth's lining, triangle by triangle; `mouthLining`,
+  `FACE_RENDER.mouthClosed.face`), and aged lips meet behind both their fronts instead of the upper lip's edge hanging
+  over the lower lip (`tuckLips`, `FACE_RENDER.lips.tuck`), which read as pursed. tests/mouth_rest.test.mjs checks
+  all ten looks, with Ricketts' E-line for the white-norm ones.
 
 ## 0.45.0 (2026-12-07)
 
