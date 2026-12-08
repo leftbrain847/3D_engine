@@ -42,7 +42,7 @@ export const FACE_RENDER = {
   /** How much of the skin's specular a full cover of short hair takes away (hairs shade each other). */
   hairSpecCut: 0.75,
   /** Skin light: wrap per channel (red wraps furthest: a warm terminator, the cheap look of light under the skin). */
-  wrap: [0.5, 0.21, 0.13],
+  wrap: [0.3, 0.17, 0.12],
   /** Skin: the detail texture's light and shade kept within [min, max] of the tone; T-zone sheen and cheek roughness. */
   shade: [0.5, 1.25], sheen: 0.22, cheekRough: 0.08,
   /**
