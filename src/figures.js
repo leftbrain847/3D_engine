@@ -19,10 +19,11 @@ import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
 import { remapIndex } from './face_subdiv.js';
 import { createClothSim } from './cloth.js';
+import { applyBodyFat, withFatMorphs } from './body_fat.js';
 import { addExpressions, followMorphs, mouthBag, teethMesh, shadeTeeth, EXPRESSIONS } from './expressions.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
-  weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
+  weldMap, comp, loftShell, bodyProfile, bodyMeasures, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
 } from './gear.js';
 
 export const FIGURES = {
@@ -201,14 +202,16 @@ const specKey = (spec) => JSON.stringify(Object.entries(spec?.values || {}).sort
  */
 export function bodyFor(assets, spec) {
   const key = `body|${specKey(spec)}`; let b = assets.cache.get(key); if (b) return b;
-  const w = morphWeights(spec), moves = morphJoints(assets.morphs, w), geos = {};
+  const w = withFatMorphs(morphWeights(spec), spec), moves = morphJoints(assets.morphs, w), geos = {};
   for (const [n, m] of Object.entries(assets.meshes)) {
     const src = m.geometry;
     if (!src.userData.sparseMorphs || !w.size) { geos[n] = src; continue; }
     const g = new THREE.BufferGeometry();
     for (const [a, attr] of Object.entries(src.attributes)) g.setAttribute(a, a === 'position' || a === 'normal' ? attr.clone() : attr);
     g.setIndex(src.index); g.userData.sparseMorphs = src.userData.sparseMorphs;
-    bakeGeometry(g, w); delete g.userData.sparseMorphs; geos[n] = g;
+    bakeGeometry(g, w);
+    if (/^body/.test(n)) applyBodyFat(g, spec.values || {}, assets.joints, { age: spec.age }); // where the weight goes (src/body_fat.js)
+    delete g.userData.sparseMorphs; geos[n] = g;
   }
   // eyes ride the head: move them with the Head joint's move (unless the morph set moves them itself)
   if (geos.eyes && moves.get('Head') && !assets.meshes.eyes?.geometry.userData.sparseMorphs) {
@@ -239,6 +242,11 @@ function profileFor(assets, body, boneIndex) {
   return body.profile;
 }
 
+function measuresFor(body, boneIndex) {
+  body.measures ||= bodyMeasures(body.geos.body || Object.values(body.geos)[0], body.joints, { boneIndex, arms: FIGURES.limbs });
+  return body.measures;
+}
+
 /** Gear for a body spec and an outfit shape, per detail level: { [mesh]: { gear, bodyIndex } }. Cached on the assets. */
 export function gearFor(assets, spec, outfit) {
   const key = `gear|${specKey(spec)}|${outfit.key}`; let g = assets.cache.get(key); if (g) return g;
@@ -248,7 +256,7 @@ export function gearFor(assets, spec, outfit) {
     const geo = body.geos[n]; if (!geo) continue;
     const weld = weldMap(geo);
     // the garments see the body's own extent by height (arms left out), measured on the full mesh
-    const ctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex) };
+    const ctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex), measures: measuresFor(body, boneIndex) };
     const shells = outfit.garments.map((gm) => (gm.loft ? loftShell(geo, gm, ctx, { boneIndex }) : garmentShell(geo, gm, ctx, { boneIndex, weld }))).filter((s) => s.index.count);
     g[n] = { gear: mergeShells(shells, { seams: outfit.seams }), bodyIndex: coverBody(geo, outfit.garments, ctx, { boneIndex }) };
     // loose cloth (src/cloth.js): each vertex's pin from its garment (1 rides the skin), by slot, at its rest place
