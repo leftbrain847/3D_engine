@@ -17,7 +17,8 @@ export const EXPRESSIONS = {
   shapes: {
     smile: [
       { c: [0.024, 1.6715, 0.150], r: [0.018, 0.016, 0.022], d: [0.0040, 0.0055, -0.0040] },  // the mouth's corners: up, out, back
-      { c: [0.0, 1.6735, 0.166], r: [0.022, 0.006, 0.02], d: [0, 0.0006, -0.0004] },       // the upper lip lifts a little
+      { c: [0.006, 1.6728, 0.163], r: [0.024, 0.0055, 0.014], d: [0, 0.0028, -0.0006] },   // the upper lip lifts off the teeth
+      { c: [0.006, 1.6686, 0.163], r: [0.022, 0.005, 0.014], d: [0, -0.0010, -0.0004] },   // the lower lip drops a little
       { c: [0.036, 1.700, 0.135], r: [0.024, 0.022, 0.027], d: [0.0010, 0.0040, 0.0024] },    // the cheeks rise and fill
       { c: [0.031, 1.737, 0.146], r: [0.013, 0.007, 0.012], d: [0, 0.0018, 0.0005] },       // the lower lids push up (the eyes smile)
       { c: [0.050, 1.747, 0.120], r: [0.010, 0.010, 0.015], d: [0, 0.0006, 0] },            // crow's feet bunch
@@ -41,6 +42,11 @@ export const EXPRESSIONS = {
   },
   /** The jaw: hinge [y, z] (m), how far it turns at full `open` (degrees), the lip line (y at the middle, rise to the corners); the slit's triangles: front of z, within x (m); a dark bag behind the mouth's lining (centre, radii, colour). */
   jaw: { hinge: [1.700, 0.045], degrees: 15, lip: [1.6707, 0.9], corner: 0.026, under: [1.585, 1.615], back: [0.045, 0.075], slit: [0.152, 0.025], bag: { centre: [0, 1.662, 0.118], radius: [0.026, 0.02, 0.03], colour: '#120606' } },
+  /**
+   * Teeth: an arch per jaw (half width, depth back to the last tooth, front z (rest, m)), teeth per side, the upper
+   * set's gum line and edge (y), the lower set's edge and root (y) and how far it sits behind, enamel and gum colours.
+   */
+  teeth: { half: 0.0235, depth: 0.026, front: 0.1535, widths: [0.0086, 0.0066, 0.0076, 0.007, 0.0068, 0.0095, 0.0095], lowerK: 0.72, upper: [1.6805, 1.6668], lower: [1.6695, 1.6600], behind: 0.0016, enamel: '#f2ebdd', gum: '#b5605a' },
 };
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -153,5 +159,55 @@ export function mouthBag(geo, J = EXPRESSIONS.jaw) {
   const off = best < 0 ? [0, 0, 0] : [P.getX(best) - R.getX(best), P.getY(best) - R.getY(best), P.getZ(best) - R.getZ(best)];
   const B = J.bag, g = new THREE.SphereGeometry(1, 16, 12); g.scale(...B.radius); g.translate(B.centre[0] + off[0], B.centre[1] + off[1], B.centre[2] + off[2]);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(B.colour) })); m.name = 'mouth';
+  return m;
+}
+
+/** Teeth: two arches inside the mouth (rest space, moved with the shaped lips like the bag); the lower set opens with the jaw. */
+export function teethMesh(geo, J = EXPRESSIONS.jaw, T = EXPRESSIONS.teeth) {
+  const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position; let best = -1, bd = Infinity;
+  for (let i = 0; i < R.count; i++) { const d = Math.hypot(R.getX(i), R.getY(i) - J.lip[0], R.getZ(i) - 0.165); if (d < bd) { bd = d; best = i; } }
+  const off = best < 0 ? [0, 0, 0] : [P.getX(best) - R.getX(best), P.getY(best) - R.getY(best), P.getZ(best) - R.getZ(best)];
+  const pos = [], col = [], idx = [], lowerV = [], en = new THREE.Color(T.enamel), gum = new THREE.Color(T.gum);
+  const arch = (t, back) => [T.half * Math.sin(t * Math.PI / 2), T.front - back - T.depth * (1 - Math.cos(t * Math.PI / 2))];
+  // the arch's arc length, sampled, so the teeth sit by their real widths from the middle out
+  const AS = 200, arcT = [0], arcL = [0];
+  for (let k = 1; k <= AS; k++) { const t = k / AS, [x0, z0] = arch((k - 1) / AS, 0), [x1, z1] = arch(t, 0); arcT.push(t); arcL.push(arcL[k - 1] + Math.hypot(x1 - x0, z1 - z0)); }
+  const tAt = (L) => { let k = 1; while (k < AS && arcL[k] < L) k++; const f = (L - arcL[k - 1]) / Math.max(1e-9, arcL[k] - arcL[k - 1]); return Math.min(1, arcT[k - 1] + f / AS); };
+  for (const lower of [false, true]) {
+    const back = lower ? T.behind : 0, [yTop, yBot] = lower ? T.lower : T.upper, S = 6;
+    for (const sd of [-1, 1]) {
+      let L0 = 0;
+      for (const [ti, w0] of T.widths.entries()) {
+        const w = w0 * (lower ? T.lowerK : 1) * (lower && ti > 2 ? 1.25 : 1), L1 = L0 + w, t0 = tAt(L0), t1 = tAt(L1); L0 = L1;
+        if (t0 >= 1) break;
+        const shade = 1 - 0.6 * Math.min(1, ti / 6), len = (1 - 0.06 * ti) * (yTop - yBot) * (ti === 1 ? 0.9 : 1);
+        const edgeY = lower ? yTop : yTop - len, rootY = lower ? yTop - len : yTop, base = pos.length / 3;
+        for (let i = 0; i <= S; i++) for (let j = 0; j <= 2; j++) {
+          const u = i / S, t = t0 + (t1 - t0) * u, [ax, z0] = arch(t, back), v = j / 2;
+          const y = rootY + (edgeY - rootY) * v; // v: 0 at the root, 1 at the biting edge
+          const z = z0 + 0.0007 * Math.sin(u * Math.PI) * (1 - 0.4 * v);
+          pos.push(sd * ax + off[0], y + off[1], z + off[2]);
+          const gap = Math.pow(Math.sin(u * Math.PI), 0.3), c = en.clone().multiplyScalar(shade * (0.72 + 0.28 * gap));
+          if (v > 0.99) c.lerp(new THREE.Color('#b9bcc0').multiplyScalar(shade), 0.25); // the biting edge: thin, a little translucent
+          if (v < 0.01) c.lerp(gum.clone().multiplyScalar(shade), 0.5);
+          col.push(c.r, c.g, c.b); lowerV.push(lower ? 1 : 0);
+        }
+        for (let i = 0; i < S; i++) for (let j = 0; j < 2; j++) { const a = base + i * 3 + j, b = a + 3; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // morphs in EXPRESSIONS.names order: only `open` moves the lower set (about the jaw's hinge, from its rest place)
+  const a = THREE.MathUtils.degToRad(J.degrees), ca = Math.cos(a), sa = Math.sin(a);
+  g.morphAttributes.position = EXPRESSIONS.names.map((name) => {
+    const d = new Float32Array(pos.length);
+    if (name === 'open') for (let i = 0; i < lowerV.length; i++) if (lowerV[i]) {
+      const dy = pos[i * 3 + 1] - off[1] - J.hinge[0], dz = pos[i * 3 + 2] - off[2] - J.hinge[1];
+      d[i * 3 + 1] = dy * ca - dz * sa - dy; d[i * 3 + 2] = dy * sa + dz * ca - dz;
+    }
+    return new THREE.Float32BufferAttribute(d, 3);
+  });
+  g.morphTargetsRelative = true;
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: THREE.DoubleSide })); m.name = 'teeth'; m.updateMorphTargets();
   return m;
 }

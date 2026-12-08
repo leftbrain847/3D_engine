@@ -702,7 +702,7 @@ function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   applyRenderer();
   if (fig && I.playing) { I.T = (I.T + dt * I.speed) % span(); if (I.T < (I.at ?? 0)) startMotion(); poseAt(I.T); for (const F of [fig, twin]) { const c = F?.stepCloth?.(dt * I.speed); if (c) clothMs = c.cost; } }
-  { const ew = expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); }
+  { const ew = globalThis.__exprW || expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); } // __exprW: weights set from outside (render scripts)
   if (I.skel && fig) placeMarks();
   inspectUI.tick();
   gpuPoll(); const began = gpuBegin(); const t0 = performance.now();

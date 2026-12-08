@@ -18,7 +18,7 @@ import { readUrl, textureUrl } from './asset_urls.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
 import { createClothSim } from './cloth.js';
-import { addExpressions, followMorphs, mouthBag, EXPRESSIONS } from './expressions.js';
+import { addExpressions, followMorphs, mouthBag, teethMesh, EXPRESSIONS } from './expressions.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
   weldMap, comp, loftShell, bodyProfile, garmentMaterial, outfitFor, textAtlas, blockGlyph, attachToBone, pickLod, paintedShellMaterial, sceneCost,
@@ -479,7 +479,7 @@ export function makeFigure(assets, o = {}) {
     const anyMesh = meshes[levels[0]] || Object.values(meshes)[0];
     for (const h of face.hair) { attachToBone(anyMesh, 'Head', h); hairs.push({ mesh: h, upTo: h.name === 'locs' ? 1 : 0 }); }
     if (expr) for (const h of face.hair) if (h.geometry.userData.follow) { followMorphs(h.geometry, h.geometry.userData.follow, expr); h.updateMorphTargets(); }
-    if (expr) { const bag = mouthBag(faced.body); attachToBone(anyMesh, 'Head', bag); hairs.push({ mesh: bag, upTo: 0 }); }
+    if (expr) for (const part of [mouthBag(faced.body), teethMesh(faced.body)]) { attachToBone(anyMesh, 'Head', part); hairs.push({ mesh: part, upTo: 0 }); }
     // horns and a tail show at every detail level (they change the silhouette)
     for (const e of face.extras || []) { attachToBone(anyMesh, e.bone, e.mesh); hairs.push({ mesh: e.mesh, upTo: Infinity }); }
   }
@@ -527,6 +527,7 @@ export function makeFigure(assets, o = {}) {
     setExpression(w) {
       if (!expr) return; const arr = Array.isArray(w) ? w : EXPRESSIONS.names.map((n) => w?.[n] || 0);
       for (const m of [meshes.body, ...hairs.map((h) => h.mesh)]) if (m?.morphTargetInfluences) for (let k = 0; k < arr.length; k++) m.morphTargetInfluences[k] = arr[k];
+      const fu = meshes.body?.material?.userData?.faceUniforms; if (fu?.fOpen) fu.fOpen.value = arr[EXPRESSIONS.names.indexOf('open')] || 0;
     },
     /**
      * Move the loose cloth over dt seconds (after the pose is set and the root's matrices updated); near level only.
@@ -541,7 +542,7 @@ export function makeFigure(assets, o = {}) {
       for (const m of Object.values(meshes)) if (m.material !== skinMat && m.material !== eyeMat && m.material !== team.material) m.material.dispose?.();
       if (face) { face.dispose(); for (const g of Object.values(faced)) g?.dispose(); }
       if (clothMesh) { cloth?.dispose(); clothMesh.userData.owned?.dispose(); }
-      for (const h of hairs) if (h.mesh.name === 'mouth') { h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
+      for (const h of hairs) if (h.mesh.name === 'mouth' || h.mesh.name === 'teeth') { h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
       root.removeFromParent();
     },
   };

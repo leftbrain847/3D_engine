@@ -43,8 +43,18 @@ test('a figure with a face carries the morphs, the slit and the mouth bag, and t
   }
   const seam = g.attributes.fseam; assert.ok(seam); let n = 0; for (const v of seam.array) n += v > 0; assert.ok(n > 4 && n < 400, `${n} slit vertices`);
   assert.ok(fig.root.getObjectByName('mouth'), 'a dark mouth bag behind the lips');
+  // teeth: two arches inside the mouth; only the lower set opens with the jaw
+  const teeth = fig.root.getObjectByName('teeth'); assert.ok(teeth, 'teeth inside the mouth');
+  const tg = teeth.geometry, TP = tg.attributes.position, open = tg.morphAttributes.position[EXPRESSIONS.names.indexOf('open')];
+  let lowMoved = 0, highMoved = 0, ys = [];
+  for (let i = 0; i < TP.count; i++) ys.push(TP.getY(i));
+  const midY = (Math.min(...ys) + Math.max(...ys)) / 2;
+  for (let i = 0; i < TP.count; i++) { const m = Math.hypot(open.getY(i), open.getZ(i)); if (TP.getY(i) < midY - 0.003) lowMoved = Math.max(lowMoved, m); else if (TP.getY(i) > midY + 0.003) highMoved = Math.max(highMoved, m); }
+  assert.ok(lowMoved > 0.002, `the lower teeth drop with the jaw (${lowMoved})`); assert.equal(highMoved, 0, 'the upper teeth stay');
   fig.setExpression({ smile: 1, open: 0.5 });
   assert.equal(fig.meshes.body.morphTargetInfluences[0], 1); assert.equal(fig.meshes.body.morphTargetInfluences[3], 0.5);
+  assert.equal(teeth.morphTargetInfluences[3], 0.5, 'the teeth take the weights');
+  assert.equal(fig.meshes.body.material.userData.faceUniforms.fOpen.value, 0.5, 'the shader knows how far the jaw is open');
   const lashes = fig.hair.find((m) => m.name === 'lashes'); if (lashes) assert.equal(lashes.morphTargetInfluences[0], 1);
   fig.setExpression([0, 0, 0, 0]); assert.equal(fig.meshes.body.morphTargetInfluences[0], 0);
   fig.dispose();
