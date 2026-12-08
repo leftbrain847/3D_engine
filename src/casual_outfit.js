@@ -38,10 +38,11 @@ export const CASUAL = {
     folds: {
       contact: [0.003, 0.012], // stand-off (m) over which the cloth goes from lying on the body to hanging
       below: 0.08, hang: [0.002, 0.014], // how far under a point (m) to look, and the hang there (m) that makes it an apex
-      apex: 1, bustAngle: 0.5, bellyAngle: 0.15, // tension at an apex; its ridges' angle over the bust and the belly
-      drape: [0.008, 0.035, 0.6, 1.45], // hanging cloth: stand-off from [0] to [1] m gives drape [2] at angle [3]
+      apex: 0.5, bustAngle: 0.5, bellyAngle: 0.15, // tension at an apex; its ridges' angle over the bust and the belly
+      drape: [0.004, 0.03, 0.9, 1.5, 0.35], // hanging cloth: stand-off from [0] to [1] m gives drape [2] at angle [3]; [4] anywhere under the chest
       shoulder: 0.6, shoulderAngle: 1.1, // over the top of the shoulders (the shirt hangs from them)
-      belt: 0.4, beltBand: 0.05, underarm: 0.6, smooth: 2,
+      shoulderX: [0.2, 0.45], // ... out from [0] to [1] x the shoulder ball joint's distance from the middle (not the upper chest)
+      belt: 0.25, beltBand: 0.04, underarm: 0.6, smooth: 6,
     },
   },
   jeans: {
@@ -68,9 +69,9 @@ export const CASUAL = {
   shoes: { collar: 0.05, sole: 0.022, thick: 0.007, sections: 16, around: 20, exp: 2.2, toeBox: [0.046, 0.034] },
   /** Fabric shading per slot (src/gear.js garmentMaterial): weave 1 = cotton jersey knit, 2 = denim twill. */
   fabric: {
-    // fold: soft rounded jersey folds; denim's fewer, sharper ones (gear.js garmentMaterial)
-    shirt: { rough: 0.86, sheen: 0.3, knit: 0, weave: 1, weaveScale: 0.0008, thread: '#2f5a99', fold: { period: 0.045, amp: 0.0035, sharp: 1.3, sag: 0.04 } },
-    jeans: { rough: 0.8, sheen: 0.12, knit: 0, weave: 2, weaveScale: 0.0007, thread: '#c8923e', weft: '#b9c0cc', fold: { period: 0.05, amp: 0.0025, sharp: 2.5, sag: 0.04 } },
+    // fold: the typical spacing (m) of drape, tension and bunching folds and their height (gear.js garmentMaterial)
+    shirt: { rough: 0.86, sheen: 0.3, knit: 0, weave: 1, weaveScale: 0.0008, thread: '#2f5a99', fold: { drape: 0.09, tension: 0.06, sag: 0.04, amp: 0.02 } },
+    jeans: { rough: 0.8, sheen: 0.12, knit: 0, weave: 2, weaveScale: 0.0007, thread: '#c8923e', weft: '#b9c0cc', fold: { drape: 0.07, tension: 0.04, sag: 0.03, amp: 0.01 } },
     shoes: { rough: 0.55, sheen: 0.1, knit: 0.15, knitScale: 0.002 },
     sole: { rough: 0.7 },
   },
@@ -217,13 +218,14 @@ export function casualGarments() {
       const contact = 1 - sm(F.contact[0], F.contact[1], own), yb = y - F.below;
       const hang = yb > H.hem ? H.off(yb, th) : 0;
       const apex = F.apex * contact * sm(F.hang[0], F.hang[1], hang) * (1 - sm(H.from, H.from + 0.04, y));
-      const drape = F.drape[2] * sm(F.drape[0], F.drape[1], own);
-      const shoulder = F.shoulder * contact * sm(0.1, 0.5, n.y) * sm(H.from - 0.02, H.from + 0.02, y) * sm(0, 0.04, Math.max(0, collarDist(p, ctx)));
+      const drape = Math.max(F.drape[2] * sm(F.drape[0], F.drape[1], own), F.drape[4] * sm(ctx.j('Spine1').y, ctx.j('Spine').y, y));
+      const shoulder = F.shoulder * contact * sm(0.1, 0.5, n.y) * sm(H.from - 0.02, H.from + 0.02, y) * sm(0, 0.04, Math.max(0, collarDist(p, ctx)))
+        * sm(F.shoulderX[0], F.shoulderX[1], Math.abs(p.x / ctx.j(`${side(p)}Arm`).x));
       const ang = F.bellyAngle + (F.bustAngle - F.bellyAngle) * sm(ctx.j('Spine').y, ctx.j('Spine1').y + 0.04, y);
       // the ridges' way: the three pulls' angles averaged by their strength (as axes: doubled angles, so 0 and pi agree)
       let dx = 0, dy = 0; for (const [k, g] of [[apex, ang], [drape, F.drape[3]], [shoulder, F.shoulderAngle]]) { dx += k * Math.cos(2 * g); dy += k * Math.sin(2 * g); }
       const belt = F.belt * sm(F.beltBand, 0, Math.abs(y - waistY0(ctx)));
-      return [Math.max(apex, drape, shoulder), dx || dy ? Math.atan2(dy, dx) / 2 : ang, belt * (1 - a)];
+      const l = Math.hypot(dx, dy); return [Math.max(apex, drape, shoulder), l ? dx / l : Math.cos(2 * ang), belt * (1 - a)];
     },
     foldSmooth: T.folds.smooth,
     // gaux: [round (m, round the torso or the arm), height (m, from the neck), the distance to the nearest hem (m)]
@@ -325,7 +327,7 @@ export function casualGarments() {
       const B = J.underBelly, th = Math.atan2(p.x, p.z - ctx.j('Hips').z);
       const belt = F.belt * sm(0.06, 0, waistY(ctx, p) - p.y) * Math.min(1, belly(ctx) / 0.04) * Math.max(0, Math.cos(th)) ** B.exp;
       const ax = Math.abs(p.x), whisker = F.whisker * sm(0.2, 0.5, n.z) * sm(crotch - 0.03, crotch + 0.01, p.y) * sm(crotch + 0.12, crotch + 0.06, p.y) * sm(0.02, 0.05, ax) * sm(0.16, 0.11, ax);
-      return [whisker, F.whiskerAngle, Math.max(kneeSag, ankle, belt)];
+      return [whisker, Math.cos(2 * F.whiskerAngle), Math.max(kneeSag, ankle, belt)];
     },
     foldSmooth: J.folds.smooth,
     // after smoothing: thigh cloth smoothing pulled inside the tube goes back out onto it (radially from the leg's axis)

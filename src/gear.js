@@ -12,7 +12,8 @@
 //             on the other half, so bands round a limb and prints there are drawn only where facing > 0).
 //     settle(q, ctx)  may move a finished cloth point q (Vector3, rest metres) in place, before smoothing (cloth spanning a hollow).
 //     after(q, p, ctx)  the same after smoothing (p: the skin point under it): cloth smoothed back inside its hull goes out again.
-//     fold(p, n, ctx, w, e)  [tension 0..1, ridge angle (radians in gaux's (|around|, along) plane), sag 0..1] per point,
+//     fold(p, n, ctx, w, e)  [tension 0..1, cos(2 x the ridges' angle) (1: round the cloth, -1: down it; a doubled
+//                     angle so it blends between points without a wrap), sag 0..1] per point,
 //                     stored as `gfold` (after offset, so a garment may use what its offset found); foldSmooth: passes
 //                     that soften it over the shell. The shader draws strain folds (ridges along the angle where the
 //                     cloth is pulled) and drag folds (soft ridges round the cloth where it bunches) by the slot's `fold`.
@@ -624,8 +625,8 @@ export function garmentMaterial(o = {}) {
     gFab: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4(o.slots?.[i]?.knit ?? 0, o.slots?.[i]?.knitScale ?? 0.004, o.slots?.[i]?.twill ?? 0, 0)) },
     gWv: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4(o.slots?.[i]?.weave ?? 0, o.slots?.[i]?.weaveScale ?? 0.0008, 0, 0)) },
     gThr: { value: Array.from({ length: S }, (_, i) => col(o.slots?.[i]?.thread ?? o.slots?.[i]?.color)) },
-    // folds per slot: { period (m, between strain ridges), amp (m, their height), sharp (ridge shape), sag (m, between drag folds) }
-    gFold: { value: Array.from({ length: S }, (_, i) => { const f = o.slots?.[i]?.fold; return new THREE.Vector4(f?.period ?? 0.04, f?.amp ?? 0, f?.sharp ?? 2, f?.sag ?? 0.03); }) },
+    // folds per slot: { drape, tension, sag: the typical spacing (m) of drape, tension and bunching folds; amp: their height (m) }
+    gFold: { value: Array.from({ length: S }, (_, i) => { const f = o.slots?.[i]?.fold; return new THREE.Vector4(f?.drape ?? 0.08, f?.amp ?? 0, f?.tension ?? 0.05, f?.sag ?? 0.03); }) },
     gPal: { value: Array.from({ length: 8 }, (_, i) => col(o.palette?.[i])) },
     gPrint: { value: Array.from({ length: PR }, () => new THREE.Vector4(0, 0, 0, 0)) },
     gPrintCell: { value: Array.from({ length: PR }, () => new THREE.Vector4(0, 0, 0, 0)) },
@@ -645,7 +646,7 @@ attribute vec3 clothOff; attribute vec3 clothN; // src/cloth.js: the moved cloth
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec3 gC1[${S}]; uniform vec3 gC2[${S}]; uniform vec4 gPat[${S}]; uniform vec4 gFab[${S}]; uniform vec4 gBand[${S * B}]; uniform vec3 gPal[8];
 uniform vec4 gPrint[${PR}]; uniform vec4 gPrintCell[${PR}]; uniform vec4 gPrintMeta[${PR}]; uniform sampler2D gAtlas;
-varying float vSlot; varying vec3 vAux; varying vec3 vGpos; float gRough; float gSheen; float gKnit; float gH;
+varying float vSlot; varying vec3 vAux; varying vec3 vGpos; float gRough; float gSheen; float gKnit; float gH; vec2 gFd;
 uniform vec4 gWv[${S}]; uniform vec3 gThr[${S}]; uniform vec4 gFold[${S}]; varying vec4 vFold;
 float gHash(vec3 p) { p = fract(mod(p, 289.0) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 float gNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -653,6 +654,8 @@ float gNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
              mix(mix(gHash(i + vec3(0, 0, 1)), gHash(i + vec3(1, 0, 1)), f.x), mix(gHash(i + vec3(0, 1, 1)), gHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 // a thread line at x = at (w wide), anti-aliased: never thinner than a pixel, its opacity cut to match
 float gLine(float x, float at, float w) { float fw = max(fwidth(x), 1e-6), r = max(w, fw); return (1.0 - smoothstep(r * 0.5, r, abs(x - at))) * min(1.0, w / fw); }
+// a fold's cross-section where a noise n crosses its middle: a rounded crest (no cusp, which reads as a step), w wide in n
+float gFoldRidge(float n, float w) { float x = (2.0 * n - 1.0) / w; return exp(-x * x); }
 // a running stitch: dashes len long with a gap, along s
 float gDash(float s, float len) { float fw = fwidth(s) / len; return mix(smoothstep(0.12, 0.2, fract(s / len)) * (1.0 - smoothstep(0.8, 0.88, fract(s / len))), 0.68, smoothstep(0.3, 0.8, fw)); }
 // a knit's cells in 3D (the rest position): a soft bump per cell, faded out where a cell is smaller than a pixel
@@ -703,7 +706,7 @@ float gKnitAt(vec3 p, float cell) {
     c *= 1.0 + 0.16 * kn;
     // woven and knitted cloth (gaux: x round, y along, z the distance to the nearest edge; all metres)
     vec4 wv = gWv[0]; vec3 thr = gThr[0]; for (int i = 0; i < ${S}; i++) { if (i == s) { wv = gWv[i]; thr = gThr[i]; } }
-    gH = 0.0;
+    gH = 0.0; gFd = vec2(0.0);
     if (wv.x > 0.5) {
       vec2 uv = vAux.xy; float e = vAux.z, cell = wv.y, pix = max(length(fwidth(uv)), 1e-7), fade = 1.0 - smoothstep(0.35, 0.9, pix / cell);
       float stitch = 0.0;
@@ -757,20 +760,30 @@ float gKnitAt(vec3 p, float cell) {
     // strain and drag folds (gfold: x tension, y the ridges' angle, z sag), as relief in gH and a little shade in the grooves
     vec4 fo = gFold[0]; for (int i = 0; i < ${S}; i++) { if (i == s) fo = gFold[i]; }
     if (fo.y > 0.0 && (vFold.x > 0.01 || vFold.z > 0.01)) {
-      vec2 q = vec2(abs(vAux.x), vAux.y);
-      float w2 = gNoise(vec3(q * 5.0, 9.0));
-      // pulled cloth: a few long ridges along the pull. Two fixed families (round the body and down it), mixed by the
-      // pull's angle, so a turning angle never winds the ridges into rings
-      float ca = cos(vFold.y), sa = sin(vFold.y);
-      float tA = (q.y * 0.95 - q.x * 0.3) / fo.x + 0.9 * (gNoise(vec3(q.x * 4.0, q.y * 18.0, 2.0)) - 0.5); // across (ridges round)
-      float tB = q.x / fo.x + 0.9 * (gNoise(vec3(q.x * 18.0, q.y * 4.0, 3.0)) - 0.5);                        // down (ridges falling)
-      float rA = pow(0.5 + 0.5 * cos(6.2832 * tA), 2.0 * fo.z), rB = pow(0.5 + 0.5 * cos(6.2832 * tB), 2.0 * fo.z);
-      float hT = vFold.x * smoothstep(0.35, 0.75, w2) * ((ca * ca) * rA + (sa * sa) * rB - 0.25);
-      // bunched cloth: soft wavy ridges round it (over a bend, at a hem resting on a belt, at a trouser break)
-      float ts = vAux.y / fo.w + 1.4 * (gNoise(vec3(q.x * 7.0, q.y * 3.0, 4.0)) - 0.5), sag = pow(0.5 + 0.5 * cos(6.2832 * ts), 1.5 * max(1.0, fo.z * 0.7));
-      float hS = vFold.z * (sag - 0.25) * smoothstep(0.25, 0.7, gNoise(vec3(q * 8.0, 6.0))); // folds that come and go round the cloth
-      float hf = fo.y * (hT + 1.3 * hS);
-      gH += hf; c *= 1.0 - 0.2 * clamp(-hf / fo.y, 0.0, 1.0) + 0.05 * clamp(hf / fo.y, 0.0, 1.0);
+      // each fold is where a stretched noise crosses its middle: lines that wander, part, end and never sit evenly
+      // spaced or parallel (no periodic pattern). gfold.y mixes two families by the pull's angle: drape hanging down
+      // the cloth, and tension running out and up from the middle (armpit to bust, round a belly); gfold.z bunching
+      // round the cloth. Spacings (m): fo.x drape, fo.z tension, fo.w bunching; fo.y the folds' height.
+      vec2 q = vAux.xy; float c2 = clamp(vFold.y, -1.0, 1.0), sd = 0.0;
+      float nD = 0.75 * gNoise(vec3(q.x / fo.x, q.y * 2.0, 11.0 + sd)) + 0.25 * gNoise(vec3(q.x / fo.x * 2.3, q.y * 4.5, 12.0 + sd));
+      float rD = gFoldRidge(nD, 0.35) * smoothstep(0.2, 0.6, gNoise(vec3(q.x / fo.x * 0.5, q.y * 1.5, 13.0 + sd)));
+      // tension runs out and up from the middle: one family each side, blended across the middle (no crease there)
+      float rT = 0.0;
+      for (int k = 0; k < 2; k++) {
+        float sg = k == 0 ? 1.0 : -1.0, wk = smoothstep(-0.03, 0.03, sg * q.x); if (wk <= 0.0) continue;
+        vec2 d = vec2(0.894 * sg, 0.447); float u = dot(q, d), v = dot(q, vec2(-d.y, d.x));
+        float nT = 0.75 * gNoise(vec3(v / fo.z, u * 5.0, 21.0 + 9.0 * float(k))) + 0.25 * gNoise(vec3(v / fo.z * 2.1, u * 9.0, 22.0 + 9.0 * float(k)));
+        rT += wk * gFoldRidge(nT, 0.3) * smoothstep(0.3, 0.7, gNoise(vec3(v / fo.z * 0.4, u * 3.0, 23.0 + 9.0 * float(k))));
+      }
+      float nS = 0.75 * gNoise(vec3(q.x * 6.0, q.y / fo.w, 31.0 + sd)) + 0.25 * gNoise(vec3(q.x * 13.0, q.y / fo.w * 2.2, 32.0 + sd));
+      float rS = gFoldRidge(nS, 0.35);
+      // each family less its mean (measured over the noise), weighted by how much of it there is here. The relief's
+      // slope is the families' own slopes by those weights: where folds start or change kind the weights change, but
+      // that change is not a slope of the cloth (it drew a stepped line along the triangles where they did)
+      float pD = rD - 0.37, pT = rT - 0.25, pS = rS - 0.56, wD = vFold.x * 0.5 * (1.0 - c2), wT = vFold.x * 0.5 * (1.0 + c2), wS = vFold.z;
+      float hf = fo.y * (wD * pD + wT * pT + wS * pS);
+      gFd = fo.y * (wD * vec2(dFdx(pD), dFdy(pD)) + wT * vec2(dFdx(pT), dFdy(pT)) + wS * vec2(dFdx(pS), dFdy(pS)));
+      c *= 1.0 + 0.06 * hf / fo.y; // a crest catches a little more light
     }
     if (!gl_FrontFacing) c *= 0.3;
     diffuseColor.rgb *= c; gRough = clamp(pat.z + 0.18 * kn - 0.12 * onPrint * fab.z, 0.05, 1.0); gSheen = pat.w * (1.0 - onPrint * 0.6); gKnit = kn;
@@ -780,7 +793,7 @@ float gKnitAt(vec3 p, float cell) {
   { // the cloth's own relief (weave, stitches) as a bump: screen-space derivatives of its height (m)
     vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp);
     vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
-    vec3 g = sign(det) * (dFdx(gH) * r1 + dFdy(gH) * r2);
+    vec3 g = sign(det) * ((dFdx(gH) + gFd.x) * r1 + (dFdy(gH) + gFd.y) * r2);
     if (abs(det) > 1e-14) normal = normalize(abs(det) * normal - g);
   }`)
       // sheen: synthetic jersey knit catches light at grazing angles (a cheap fresnel term on the lit colour)
@@ -790,7 +803,7 @@ float gKnitAt(vec3 p, float cell) {
   }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'gear-outfit-4';
+  m.customProgramCacheKey = () => 'gear-outfit-5';
   return m;
 }
 /** Bands: [{ slot, from, to, color (palette index), axis: 0 along gaux.y | 1 around gaux.x }]. */
