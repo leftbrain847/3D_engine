@@ -100,6 +100,11 @@ export const FACE_RENDER = {
    * chin's dimpling over the mentalis (AU17: pits `chin` [cell size m, share]), radial lip lines (AU23). Places [guesses]
    * on the engine's head (FACE_RENDER.at).
    */
+  /**
+   * The forehead's lines, irregular as real ones: gaps above the first (m, uneven), the shared wave (m), each line's own
+   * wander [m, cycles per m], breaks [share of each line missing, cycles per m] and the width's spread (share).
+   */
+  foreheadLines: { gaps: [0, 0.0083, 0.0181, 0.0262], wave: 0.0012, wobble: [0.0009, 170], breaks: [0.3, 150], width: 0.3 },
   auCreases: { aus: ['AU1', 'AU2', 'AU4', 'AU6', 'AU7', 'AU9', 'AU17', 'AU23'], forehead: 1.1, crow: 1.5, lid: 0.8, glabella: 1.4, radix: 0.8, bunny: 1.1, chin: [0.0024, 0.9], lips: 0.7 },
   /**
    * Folds of loose skin (with skin_sag.js's volume, which carries the broad roll): a line a → b (front plane, x

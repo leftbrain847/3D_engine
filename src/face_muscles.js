@@ -19,13 +19,17 @@
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export const FACE_MUSCLES = {
-  /** The baked AUs, in morph order. AU26 (jaw drop) is the jaw's hinge (expressions.js), not a skin pull. */
-  aus: ['AU1', 'AU2', 'AU4', 'AU5', 'AU6', 'AU7', 'AU9', 'AU10', 'AU12', 'AU15', 'AU16', 'AU17', 'AU20', 'AU23', 'AU26'],
+  /**
+   * The baked AUs, in morph order. AU26 (jaw drop) is the jaw's hinge, and AU18, AU22 and AU25 move the lips themselves
+   * either side of the lip line (expressions.js EXPRESSIONS.lipMoves), not skin pulls.
+   */
+  aus: ['AU1', 'AU2', 'AU4', 'AU5', 'AU6', 'AU7', 'AU9', 'AU10', 'AU12', 'AU15', 'AU16', 'AU17', 'AU18', 'AU20', 'AU22', 'AU23', 'AU25', 'AU26'],
   /** What each AU is (FACS names). */
   names: {
     AU1: 'inner brow raiser', AU2: 'outer brow raiser', AU4: 'brow lowerer', AU5: 'upper lid raiser', AU6: 'cheek raiser',
     AU7: 'lid tightener', AU9: 'nose wrinkler', AU10: 'upper lip raiser', AU12: 'lip corner puller', AU15: 'lip corner depressor',
-    AU16: 'lower lip depressor', AU17: 'chin raiser', AU20: 'lip stretcher', AU23: 'lip tightener', AU26: 'jaw drop',
+    AU16: 'lower lip depressor', AU17: 'chin raiser', AU18: 'lip pucker', AU20: 'lip stretcher', AU22: 'lip funneler', AU23: 'lip tightener',
+    AU25: 'lips part', AU26: 'jaw drop',
   },
   /** Which vertices can move: rest y above `minY`, z in front of `minZ` (m). */
   region: { minY: 1.58, minZ: 0.04 },
@@ -111,14 +115,14 @@ export const FACE_MUSCLES = {
   ],
   /**
    * Creases where mobile skin meets held skin: across one, a muscle's pull drops to its `keep` share over `w` (m), so the
-   * skin bunches at the line, fading past its ends over `ends` (m). `roll`: the fold the bunching makes, per m of push
+   * skin bunches at the line, fading past its ends over `ends` (m) and, with `hold` [from, to] (shares of its length), letting go toward its foot (no shear step beside the mouth's corner). `roll`: the fold the bunching makes, per m of push
    * across the line: a rim `gain` m high centred `at` m over on the lagging side (widths `in` toward the line, `out`
    * away), and the line held in `groove` m deep over `gw` (m), scaled along the line from `along[0]` at its top (the
    * alar crease) to `along[1]` at its foot [shape: guesses, after the SAG folds' profile; the fold is deepest by the
    * nose's wing in a smile].
    */
   gates: {
-    nl: { line: [[0.0175, 1.705], [0.0295, 1.684], [0.040, 1.660]], w: 0.004, ends: 0.008, roll: { at: 0.005, in: 0.003, out: 0.008, gain: 0.3, groove: 0.06, gw: 0.0025, along: [1.0, 0.0] } },
+    nl: { line: [[0.0175, 1.705], [0.0295, 1.684], [0.040, 1.660]], w: 0.004, ends: 0.008, hold: [0.45, 0.9], roll: { at: 0.005, in: 0.003, out: 0.008, gain: 0.3, groove: 0.06, gw: 0.0025, along: [1.0, 0.0] } },
   },
   /**
    * Bunched skin thickens: bulge (m along the normal) = -(area change) × the soft tissue's thickness × `k`, clamped to
@@ -143,13 +147,16 @@ export const FACE_MUSCLES = {
     sad: { AU1: 0.9, AU4: 0.6, AU15: 0.8, AU17: 0.4 },
     disgust: { AU9: 1, AU10: 0.7, AU17: 0.4, AU4: 0.3 },
     open: { AU26: 1 },
+    pucker: { AU18: 1, AU23: 0.2 },
+    funnel: { AU22: 1, AU25: 0.4, AU26: 0.15 },
   },
   /**
-   * Talking: the jaw opens and closes 4–5 times a second, unevenly (syllables), while the lips cycle through rounded
-   * (AU23 with the jaw a little open, "oo"), spread (AU20, "ee") and raised (AU10/AU16, open vowels) shapes; `rates`
-   * (rad/s) and the shapes' shares are guesses that read as speech.
+   * Talking: the jaw opens and closes 4–5 times a second, unevenly (syllables), the lips parting with it (AU25), while
+   * they cycle through rounded (AU18 pucker and AU22 funnel, "oo", "sh"), spread (AU20, "ee") and raised (AU10/AU16,
+   * open vowels) shapes; `jaw` and `visemes` rates (rad/s) and the shapes' shares are guesses that read as speech.
+   * `still`: the time a still frame shows (the lab when paused): an open vowel, the jaw well down and the lips apart.
    */
-  talk: { jaw: [9.1, 14.3, 1.1], jawMax: 0.55, visemes: 2.3, round: 0.5, spread: 0.45, raise: 0.3, smile: 0.12 },
+  talk: { jaw: [9.1, 14.3, 1.1], jawMax: 0.55, visemes: 2.3, part: 0.7, round: 0.45, funnel: 0.35, spread: 0.45, raise: 0.3, smile: 0.12, still: 1.44 },
 };
 
 /** AU weights { AUn: w } from a look's name, AU names, or a mix of both ({ smile: 1, AU4: 0.3 }); each clamped to 0..1. */
@@ -168,7 +175,8 @@ export function auWeights(w, M = FACE_MUSCLES) {
 export function talkWeights(t, M = FACE_MUSCLES) {
   const T = M.talk, s = Math.max(0, Math.sin(t * T.jaw[0]) * 0.6 + Math.sin(t * T.jaw[1] + T.jaw[2]) * 0.35 + 0.15);
   const ph = t * T.visemes, round = Math.max(0, Math.sin(ph)), spread = Math.max(0, Math.sin(ph + 2.1)), raise = Math.max(0, Math.sin(ph + 4.2));
-  return auWeights({ AU26: Math.min(T.jawMax, s * 0.6), AU23: T.round * round, AU20: T.spread * spread, AU10: T.raise * raise, AU16: T.raise * raise * s, AU12: T.smile * (1 + Math.sin(t * 1.7)) / 2 }, M);
+  return auWeights({ AU26: Math.min(T.jawMax, s * 0.6), AU25: T.part * Math.min(1, s * 1.5), AU18: T.round * round, AU22: T.funnel * round * Math.min(1, s * 2),
+    AU20: T.spread * spread, AU10: T.raise * raise, AU16: T.raise * raise * s, AU12: T.smile * (1 + Math.sin(t * 1.7)) / 2 }, M);
 }
 
 // ---- geometry helpers (front plane, X mirrored) ----
@@ -203,8 +211,8 @@ export function anchorKeep(X, y, M = FACE_MUSCLES) {
 }
 
 /** A gate's share at a point (signed distance sd: + toward the far side from the muscle's insertion; past its ends) for a muscle that keeps `keep` across it. */
-function gateShare(G, keep, sd, past) {
-  return 1 - (1 - keep) * sm(-1, 1, sd / G.w) * (1 - sm(0, G.ends, past));
+function gateShare(G, keep, sd, past, along = 0) {
+  return 1 - (1 - keep) * sm(-1, 1, sd / G.w) * (1 - sm(0, G.ends, past)) * (G.hold ? 1 - sm(G.hold[0], G.hold[1], along) : 1);
 }
 
 const MA = new Float64Array(7); // muscleAt's result: [weight, dir x, y, z, direct (1: dir is the move itself), the belly's bulge (m), the modiolus's weight (not gated)]
@@ -357,7 +365,7 @@ export function auDisplacement(F, au, M = FACE_MUSCLES) {
       const m = ms[mi]; if (F.X[k] < m.box[0] || F.X[k] > m.box[1] || F.Y[k] < m.box[2] || F.Y[k] > m.box[3]) continue;
       const r = muscleAt(m, F.X[k], F.Y[k], F.Z[k]); if (!r) continue;
       let w = r[0], dx = r[1], dy = r[2], dz = r[3]; hb += r[5];
-      for (let g = 0; g < m.gates.length; g++) { const gt = m.gates[g], gi = gt.gi; w *= gateShare(gt.G, gt.keep, F.gateD[gi][k] * F.gateS[gi][k] * gt.side, F.gateP[gi][k]); }
+      for (let g = 0; g < m.gates.length; g++) { const gt = m.gates[g], gi = gt.gi; w *= gateShare(gt.G, gt.keep, F.gateD[gi][k] * F.gateS[gi][k] * gt.side, F.gateP[gi][k], F.gateT[gi][k]); }
       if (r[6]) w = m.pull * (1 - (1 - w / m.pull) * (1 - r[6])); // the modiolus moves as one, across the crease too
       if (r[4]) { ex += w * dx; ey += w * dy; ez += w * dz; continue; } // a direct move (rings, lids): kept sharp, not relaxed
       // along the fibres, kept on the surface: the front-plane direction with the depth change the surface's slope asks
