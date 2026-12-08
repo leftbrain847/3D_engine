@@ -111,7 +111,7 @@ export const FACE_RENDER = {
   /** Oil and pore patches breaking up the sheen: noise scales (per m), roughness swing, specular × [low, high], reached
    * on the face at the noise's [edge0, edge1] (a narrower edge: crisper patches; real sheen breaks into patches, not a
    * sheet). */
-  oil: { scale: [220, 700], rough: 0.2, spec: [0.4, 1.35], edge: [0.25, 0.75] },
+  oil: { scale: [220, 700], rough: 0.2, spec: [0.4, 1.35], edge: [0.25, 0.75], deep: 0.35 }, // deep: share of the breakup kept on the deepest skin (guess: at full it read ashy on deep skin)
   /**
    * Creases as a bump (m): forehead lines, crow's feet, under-eye, the nose-to-mouth fold. depth and width (m), age
    * [no lines, full] (years) and the share a young face keeps, each crease's weight (the fold's line `foldWidth` × the

@@ -470,7 +470,7 @@ clearcoatNormal = normalize(mix(clearcoatNormal, normal, ${LB.coatBump.toFixed(3
       .replace('#include <lights_physical_pars_fragment>', wrapLight())
       .replace('#include <lights_fragment_begin>', shadowBleed(DIR_INDEX))
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-{ float hk = (1.0 - ${FACE_RENDER.hairSpecCut.toFixed(2)} * fHairCov) * (1.0 - 0.85 * fMouth); hk *= mix(${MK.oil.spec[0].toFixed(2)}, ${MK.oil.spec[1].toFixed(2)}, fOil); hk *= 1.0 - ${MK.cheekSpec.toFixed(3)} * fCheek; hk *= 1.0 - fCav * ${AG.lines.specOcc.toFixed(2)}; hk *= 1.0 - fSeamK * ${LA.seam[2].toFixed(2)}; material.specularColor *= hk; material.specularF90 *= hk; } // coiled hair shades its own sheen; inside the mouth is in shadow
+{ float hk = (1.0 - ${FACE_RENDER.hairSpecCut.toFixed(2)} * fHairCov) * (1.0 - 0.85 * fMouth); hk *= mix(1.0, mix(${MK.oil.spec[0].toFixed(2)}, ${MK.oil.spec[1].toFixed(2)}, fOil), mix(${MK.oil.deep.toFixed(2)}, 1.0, smoothstep(0.02, 0.3, dot(fTone, vec3(0.3, 0.55, 0.15))))); hk *= 1.0 - ${MK.cheekSpec.toFixed(3)} * fCheek; hk *= 1.0 - fCav * ${AG.lines.specOcc.toFixed(2)}; hk *= 1.0 - fSeamK * ${LA.seam[2].toFixed(2)}; material.specularColor *= hk; material.specularF90 *= hk; } // coiled hair shades its own sheen; inside the mouth is in shadow
 #ifdef USE_CLEARCOAT
 material.clearcoat *= fCoatK; material.clearcoatRoughness = clamp(material.clearcoatRoughness + fCoatR, 0.0, 1.0);
 #endif
@@ -479,7 +479,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-31${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-32${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }

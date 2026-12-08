@@ -28,7 +28,7 @@ test('light under the skin: the wrap grows with curvature, red furthest, and a f
   const { m, f } = shader();
   assert.ok(f.includes('fSssW() + fCurvW()'), 'the lights use the curvature wrap');
   assert.ok(f.includes(S.dist[0].toExponential(3)) && f.includes(S.curvMax.toFixed(1)));
-  assert.match(m.customProgramCacheKey(), /face-31/);
+  assert.match(m.customProgramCacheKey(), /face-32/);
 });
 
 test('a cast shadow\'s penumbra keeps more red; full light and full shade are unchanged', () => {
@@ -78,4 +78,10 @@ test('the jaw in front of the ear is not read as ear: no pink patch on a narrow 
   assert.equal(regionScale(SKIN_THICK, 0.08, 1.75, 0.045), 0.5, 'the ear itself is still thin');
   assert.equal(regionScale(SKIN_THICK, -0.07, 1.69, 0.09), 50, 'the cheek wall by the ear: the mouth behind stops the light');
   assert.equal(regionScale(SKIN_THICK, 0.07, 1.9, 0.09), 1, 'elsewhere: as measured');
+});
+
+test('deep skin keeps a gentler sheen breakup (crisp oil patches read ashy there)', () => {
+  const D = FACE_RENDER.oil.deep; assert.ok(D > 0 && D < 1);
+  const { f } = shader();
+  assert.ok(f.includes(`mix(${D.toFixed(2)}, 1.0, smoothstep(0.02, 0.3, dot(fTone`), 'the breakup scales with the skin tone');
 });
