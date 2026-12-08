@@ -8,7 +8,7 @@ button, input, select { font: inherit; color: inherit; }
 .stage { position: relative; flex: 1 1 auto; min-height: 220px; overflow: hidden; }
 .view { display: block; width: 100%; height: 100%; touch-action: none; }
 .glass { background: rgba(20,22,26,.72); backdrop-filter: blur(8px); border-radius: 12px; }
-.hud { position: absolute; left: 8px; bottom: 8px; padding: 4px 10px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; pointer-events: none; max-width: calc(100% - 16px); }
+.hud { position: absolute; left: 8px; bottom: 8px; padding: 4px 10px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; pointer-events: auto; cursor: pointer; max-width: calc(100% - 16px); }
 .wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); margin: 0; padding: 10px 16px; border-radius: 999px; background: rgba(20,22,26,.8); color: var(--soft); }
 .show { position: absolute; right: 8px; top: 8px; height: 44px; padding: 0 16px; border: 0; }
 .refbox { position: absolute; inset: 0; pointer-events: none; }

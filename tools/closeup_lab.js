@@ -10,6 +10,7 @@
 //            reference photo (side, wipe, onion), pin A and compare, export PNG, copy link.
 //
 // Settings live in LAB (lab_state.js) and INSPECT (lab_inspect_math.js); the URL carries the view (stateQuery).
+import { wantsPhoneCheck, fpsMeter, gpuName, phoneLine } from './phone_check.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -689,6 +690,9 @@ function syncAll() {
 
 // ---------------------------------------------------------------- the frame loop
 let last = 0, ms = 0;
+// the phone check (tools/phone_check.js): always measured (cheap), shown with ?perf=1 or by tapping the stats line
+const phone = { show: wantsPhoneCheck(location.search), fps: fpsMeter(), gpu: gpuName(renderer.getContext()), readyMs: null, rate: null };
+hud.addEventListener('click', () => { phone.show = !phone.show; });
 
 // "No polygons": project the visible skin's outline edges and measure them in device pixels. Segments past
 // LAB.facets.maxPx are where facets show. Occlusion is ignored, so it errs toward flagging.
@@ -745,6 +749,10 @@ function frame(now) {
   if (now - facetAt > 1000 && fig) { facetAt = now; facetRead = facets(); }
   if (clothMs != null && S.outfit === 'casual') hud.textContent += ` · cloth ${clothMs.toFixed(1)} ms`;
   if (facetRead) hud.textContent += ` · outline ${facetRead.p90} px p90${facetRead.over ? ` · ${facetRead.over} faceted` : ''}`;
+  phone.rate = phone.fps(now) ?? phone.rate; if (phone.readyMs == null && window.__lab.ready()) phone.readyMs = performance.now();
+  if (phone.show) {
+    hud.textContent = `${phoneLine({ readyMs: phone.readyMs, fps: phone.rate, dpr: renderer.getPixelRatio(), gpu: phone.gpu, heapMb: performance.memory ? performance.memory.usedJSHeapSize / 1e6 : null })} · ${hud.textContent}`;
+  }
   requestAnimationFrame(frame);
 }
 new ResizeObserver(() => applyRenderer()).observe(stageEl);
@@ -755,7 +763,7 @@ window.__lab = {
   set: (patch) => setState(patch), spec: () => spec, setSpec: (s) => design.setSpec(s), control: (id, v) => design.set(id, v), mode: (m) => { mode = m; syncAll(); },
   action: (a, from = '') => { I.action = a; I.from = from; I.T = 0; scan(); syncAll(); }, frame: (f) => inspectUI.gotoFrame(f), pause: () => { I.playing = false; syncAll(); },
   xray: (x) => { I.xray = x; applyLook(); syncAll(); }, skeleton: (on) => { I.skel = !!on; applyLook(); syncAll(); }, masks: (m) => { I.masks = m; rebuild(); }, hide: (keys) => { I.hidden = new Set(keys); applyLook(); syncAll(); }, ui: (u) => setUi(u),
-  reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer && !strandsPending(), built: () => built,
+  reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer && !strandsPending(), built: () => built, phone: () => ({ readyMs: phone.readyMs, fps: phone.rate, gpu: phone.gpu }),
   facets: () => facets(),
   still: () => { const p = composer?.scenePass; return p ? { frames: p.frames, of: p.accumulate, samples: p.samples, done: p.done } : null; },
   landmarks: (on = true) => { const m = landmarks(on); return m && { ...m, at: undefined }; },
