@@ -20,6 +20,7 @@ import { FACE_RENDER } from '../src/face_render.js';
 import { measureHead, posedPositions, HEAD_NORMS, MEASURES, normScore } from './head_measure.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { makeComposer, setPhoto, LOOK } from '../src/look.js';
+import { BUDGETS } from '../src/budget.js';
 import { faceSpec, FACES } from '../src/faces.js';
 import { CHARACTER, CHARACTER_CONTROLS, controlGroups } from '../src/character_controls.js';
 import { clampCharacter, characterDiff, controlValue, randomCharacter } from '../src/character_spec.js';
@@ -288,9 +289,12 @@ function applyRenderer(force) {
   renderer.toneMapping = TONES[S.tone]; renderer.toneMappingExposure = S.exp;
   scene.background = new THREE.Color(S.bg); renderer.shadowMap.enabled = S.shadows === 'on';
   // post and the photo camera share one composer; rebuilt when either changes
-  const want = S.post === 'on' || S.photo === 'on' ? `${S.post}|${S.photo}` : null;
+  // (and still-frame accumulation: the composer's scene pass draws MSAA and averages jittered still frames)
+  const still = S.still === 'off' ? 0 : Number(S.still);
+  const msaa = BUDGETS[S.detail === 'phone' ? 'phone' : 'desktop'].msaa; // the detail's device, not this window's width
+  const want = S.post === 'on' || S.photo === 'on' || still ? `${S.post}|${S.photo}|${still}|${msaa}` : null;
   if (composer && composer.key !== want) { composer.dispose?.(); composer = null; }
-  if (want && !composer) { composer = makeComposer(renderer, scene, camera, w, h, { post: S.post === 'on', photo: S.photo === 'on' }); composer.key = want; composer.setPixelRatio?.(f); composer.setSize(w, h); }
+  if (want && !composer) { composer = makeComposer(renderer, scene, camera, w, h, { post: S.post === 'on', photo: S.photo === 'on', still, msaa }); composer.key = want; composer.setPixelRatio?.(f); composer.setSize(w, h); }
   if (composer?.photo) setPhoto(composer.photo, LOOK.photo, f, w / h);
 }
 
@@ -586,6 +590,7 @@ function skinMats(F) {
   return [...out];
 }
 function applySkin() {
+  stillReset();
   for (const F of [fig, twin]) for (const m of skinMats(F)) {
     setSkin(m, SK);
     const U = m.userData.faceUniforms; if (U) { U.fWrap.value.set(...SK.wrap); U.fShineK?.value.set(SK.sheen, SK.cheekRough); }
@@ -672,6 +677,7 @@ function setState(patch) {
   syncAll();
 }
 function syncAll() {
+  stillReset();
   root.dataset.ui = I.ui; $('show').hidden = I.ui !== 'clear';
   modes.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   for (const [k, p] of Object.entries(panes)) p.hidden = k !== mode;
@@ -703,17 +709,32 @@ function facets() {
   return { edges: lens.length, p90: +q(0.9).toFixed(1), max: +q(1).toFixed(1), over: lens.filter((x) => x > LAB.facets.maxPx).length, limit: LAB.facets.maxPx };
 }
 
+// Still frames: the composer's scene pass averages jittered frames while nothing moves. It sees the camera itself; the
+// lab restarts it on everything else (a state or skin change, any UI input, a new figure, a moving expression, play).
+let stillKey = '', stillShown = false;
+function stillReset() { composer?.scenePass?.reset(); stillShown = false; }
+for (const ev of ['input', 'change', 'pointerdown', 'wheel', 'keydown']) document.addEventListener(ev, stillReset, true);
+function stillTick(ew) {
+  const p = composer?.scenePass; if (!p) return true;
+  const key = `${I.playing}|${fig?.root.uuid}|${twin?.root.uuid}|${ew ? Array.from(ew, (x) => x.toFixed(4)).join(',') : ''}`;
+  if (key !== stillKey || p.cameraMoved()) { stillKey = key; stillReset(); } // the camera too: a converged frame isn't drawn, so the pass can't see it move
+  p.still = !I.playing;
+  if (p.done && stillShown) return false; // converged and on screen (the canvas keeps it): nothing to draw
+  stillShown = p.done; return true;
+}
+
 let clothMs = null;
 function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   applyRenderer();
   if (fig && I.playing) { I.T = (I.T + dt * I.speed) % span(); if (I.T < (I.at ?? 0)) startMotion(); poseAt(I.T); for (const F of [fig, twin]) { const c = F?.stepCloth?.(dt * I.speed); if (c) clothMs = c.cost; } }
-  { const ew = globalThis.__exprW || expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); } // __exprW: weights set from outside (render scripts)
+  const ew = globalThis.__exprW || expressionWeights(S.expr, now / 1000); for (const F of [fig, twin]) F?.setExpression?.(ew); // __exprW: weights set from outside (render scripts)
+  const draw = stillTick(ew);
   if (I.skel && fig) placeMarks();
   inspectUI.tick();
   gpuPoll(); const began = gpuBegin(); const t0 = performance.now();
   if (composer?.photo) composer.photo.uniforms.seed.value = I.playing ? now * 0.06 : 0; // live grain moves; a still keeps one
-  if (composer) composer.render(); else renderer.render(scene, camera);
+  if (!draw) { /* the still frame is done and on screen */ } else if (composer) composer.render(); else renderer.render(scene, camera);
   gpuEnd(began); ms = ms * 0.9 + (performance.now() - t0) * 0.1;
   const info = renderer.info.render;
   hud.textContent = `${(info.triangles / 1000).toFixed(0)}k tris · ${info.calls} draws · cpu ${ms.toFixed(1)} ms${gpuMs != null ? ` · gpu ${gpuMs.toFixed(1)} ms` : ''} · ${ssUsed.toFixed(2)}× pixels · build ${buildMs.toFixed(0)} ms · ${LAB.cameras[S.cam].label}, ${S.mm || LAB.cameras[S.cam].mm} mm`;
@@ -732,6 +753,7 @@ window.__lab = {
   xray: (x) => { I.xray = x; applyLook(); syncAll(); }, skeleton: (on) => { I.skel = !!on; applyLook(); syncAll(); }, masks: (m) => { I.masks = m; rebuild(); }, hide: (keys) => { I.hidden = new Set(keys); applyLook(); syncAll(); }, ui: (u) => setUi(u),
   reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer, built: () => built,
   facets: () => facets(),
+  still: () => { const p = composer?.scenePass; return p ? { frames: p.frames, of: p.accumulate, samples: p.samples, done: p.done } : null; },
   landmarks: (on = true) => { const m = landmarks(on); return m && { ...m, at: undefined }; },
   skinDebug: () => { const o = []; fig?.root.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes; o.push({ n: m.name, vis: m.visible, skin: !!m.material?.userData?.skin, face: !!m.material?.userData?.faceUniforms, A: !!a.skRegA, rest: !!a.frest, show: m.material?.userData?.skin?.skShow?.value, sample: a.skRegA ? [...a.skRegA.array.slice(0, 8)].map((x) => +x.toFixed(2)) : null }); } }); return o; },
   undrawn: () => CONTROLS.filter((c) => !drawn(c, targets)).map((c) => c.id), counts: () => ({ controls: CONTROLS.length, drawn: CONTROLS.filter((c) => drawn(c, targets)).length }),

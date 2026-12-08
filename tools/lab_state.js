@@ -50,6 +50,8 @@ export const LAB = {
     lobes: { label: 'Skin lobes (oily coat, fuzz)', choices: ['auto', 'on', 'off'], def: 'auto' },
     // a camera's own marks (src/look.js LOOK.photo): grain, vignette, colour fringe at the corners, a film tone curve; lab only
     photo: { label: 'Photo camera (grain, vignette, fringe)', choices: ['off', 'on'], def: 'off' },
+    // still-frame accumulation (src/scene_pass.js): this many sub-pixel-jittered frames averaged while paused; restarts on any change
+    still: { label: 'Still-frame accumulation (paused)', choices: ['off', '8', '16', '32'], def: '16' },
   },
   /** Expression demos (src/expressions.js expressionWeights): the near-level face's morphs; talking moves the jaw. */
   expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking'],
