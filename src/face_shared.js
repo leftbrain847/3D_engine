@@ -139,7 +139,7 @@ vec2 fStrands(vec3 q, vec3 n, vec3 d, float cells, float L, float R, float pix, 
 }
 `;
 // regions, in rest space: q = rest position. A = angle round the head from the front (0) to the back (pi).
-export const REGIONS = (A) => `
+export const REGIONS = (A, BL = FACE_RENDER.beardLine) => `
 const vec3 fEye = vec3(${A.eye.map((x) => x.toFixed(4)).join(',')});
 const vec3 fCen = vec3(${A.centre.map((x) => x.toFixed(4)).join(',')});
 float fAng(vec3 q) { return atan(abs(q.x), q.z - fCen.z); }
@@ -158,12 +158,14 @@ float fHairY(vec3 q, float recede) {
 // where a beard grows (0..1, soft), and its parts: x cheeks, y chin, z upper lip, w jaw line
 vec4 fBeardParts(vec3 q) {
   float a = fAng(q), X = abs(q.x);
-  float front = smoothstep(${(A.earX - 0.01).toFixed(3)}, ${(A.earX - 0.025).toFixed(3)}, X) * step(-0.01, q.z);
+  float front = smoothstep(${BL.ear[0].toFixed(3)}, ${BL.ear[1].toFixed(3)}, q.z);    // in front of the ear, to the sideburn
   float top = mix(1.712, 1.738, smoothstep(0.55, 1.0, a));                            // cheek line rising to the sideburn
-  top = mix(top, ${A.noseBase[1].toFixed(4)}, 1.0 - smoothstep(0.022, 0.04, X));         // under the nose
+  top = min(top, mix(${BL.inner[1].toFixed(4)}, ${BL.outer[1].toFixed(4)}, smoothstep(${BL.inner[0].toFixed(4)}, ${BL.outer[0].toFixed(4)}, X))); // slopes from the moustache
+  top = mix(top, ${A.noseBase[1].toFixed(4)}, 1.0 - smoothstep(0.022, ${BL.inner[0].toFixed(4)}, X)); // under the nose
+  top += ${BL.ragged.toFixed(4)} * (2.0 * fN(q * 260.0) - 1.0);                         // a ragged edge
   float jawY = mix(1.638, 1.676, smoothstep(0.3, 1.1, a));
   float under = smoothstep(jawY - 0.03, jawY - 0.016, q.y);                            // under the jaw, not down the neck
-  float cheek = (1.0 - smoothstep(top - 0.014, top + 0.004 + 0.006 * fN(q * 500.0), q.y)) * front * under;
+  float cheek = (1.0 - smoothstep(top - ${BL.fade.toFixed(4)}, top + 0.004 + 0.006 * fN(q * 500.0), q.y)) * front * under;
   float chin = (1.0 - smoothstep(0.022, 0.034, X)) * (1.0 - smoothstep(1.664, 1.668, q.y)) * step(0.09, q.z) * under;
   float lip = (1.0 - smoothstep(0.022, 0.036, X)) * smoothstep(1.681, 1.686, q.y) * (1.0 - smoothstep(${A.noseBase[1].toFixed(4)}, ${(A.noseBase[1] + 0.004).toFixed(4)}, q.y)) * step(0.13, q.z);
   float jaw = (1.0 - smoothstep(jawY + 0.01, jawY + 0.02, q.y)) * cheek;

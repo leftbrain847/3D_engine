@@ -118,6 +118,9 @@ test('scalp and beard regions: hairline from the forehead down to the nape; bear
   assert.equal(beardReach(0, A.mouth[1], 0.165, full), 0, 'lips');
   assert.equal(beardReach(0.02, 1.55, 0.08, full), 0, 'neck');
   assert.equal(beardReach(0.045, 1.68, 0.12, FACES.beardStyles.clean), 0);
+  // the cheek line slopes up from the moustache: bare beside the nose, grown on the outer cheek (FACE_RENDER.beardLine)
+  assert.ok(beardReach(0.034, 1.706, 0.15, full) < 0.05, 'not up beside the nose');
+  assert.ok(beardReach(0.064, 1.69, 0.09, full) > 0.5, 'the outer cheek');
 });
 
 test('on the real body: a face bakes the full body and eyes, hair and beards stay in budget and are deterministic', async () => {

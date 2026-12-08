@@ -251,6 +251,12 @@ export const FACE_RENDER = {
   /** Beard strands: cells per metre (one strand per cell, two grids), strand radius in a cell, lean down per layer. */
   beard: { cells: 1300, radius: 0.5, lean: 3.2, painted: 0.6 },
   /**
+   * The beard's cheek line (rest m): from the moustache's outer end `inner` [x, y] it slopes up and out to `outer`, then
+   * follows the cheek to the sideburn, as a groomed or natural beard does (it never climbs beside the nose). `fade`: how far
+   * the edge thins out (m), `ragged`: the edge's wander (m), `ear`: rest depth z where the beard starts in front of the ear and where it is full (m).
+   */
+  beardLine: { inner: [0.028, 1.686], outer: [0.07, 1.714], fade: 0.012, ragged: 0.004, ear: [0.028, 0.05] },
+  /**
    * Hair from follicles, drawn in the skin (as the pores are): one strand per cell of two offset grids, rooted at a
    * jittered point and lying along the growth direction, `cells` per metre (scalp 1000: ~200 hairs/cm^2; beard 700:
    * ~100/cm^2), strand radius (m), how much of its length shows lying down (`lie`), a soft tint for the hair under the

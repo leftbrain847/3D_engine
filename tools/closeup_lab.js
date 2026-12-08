@@ -23,6 +23,7 @@ import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { makeComposer, setPhoto, LOOK } from '../src/look.js';
 import { BUDGETS } from '../src/budget.js';
 import { faceSpec, FACES } from '../src/faces.js';
+import { LOOKS, lookSpec } from '../src/looks.js';
 import { CHARACTER, CHARACTER_CONTROLS, controlGroups } from '../src/character_controls.js';
 import { clampCharacter, characterDiff, controlValue, randomCharacter } from '../src/character_spec.js';
 import { footballKit, footballOutfit, withUniformDefaults, bodySpec, footballMotionTable, FOOTBALL_ACTION_LABELS } from '../kits/football/index.js';
@@ -419,6 +420,9 @@ const design = (() => {
     const fillSeeds = (from) => { g1.replaceChildren(); for (let i = 0; i < 12; i++) { const sd = from + i, f = faceSpec(sd, { build: S.body, sex: LAB.sexes[S.sex] }); g1.append(card(`Seed ${sd}`, `${f.age} · ${Object.keys(f.ancestry).join(' / ').replace(/_/g, ' ')}`, () => { S.seed = sd; setSpec(seedSpec()); syncUrl(); })); } };
     next.addEventListener('click', () => fillSeeds(+g1.dataset.from + 12 || S.seed + 12)); g1.dataset.from = String(S.seed); fillSeeds(S.seed);
     const a1 = el('div', 'foot'); a1.append(go, next); s.append(a1, g1);
+    s.append(el('div', 'sec', 'Ten looks'), el('p', 'note', 'Stock men and women across ages and styles (src/looks.js): seeded faces with the hair and beard pinned.'));
+    const gL = el('div', 'cards'); s.append(gL);
+    for (const L of LOOKS) gL.append(card(L.label, `${L.profile.replace(/_/g, ' ')} · ${L.body}`, () => { setState({ body: L.body, sex: L.sex === 'female' ? 'f' : 'm', ...LAB.heads.view, ...(LAB.dressed[S.outfit] ? { outfit: LAB.dressed[S.outfit] } : {}) }); setSpec(lookSpec(L)); }));
     s.append(el('div', 'sec', 'Measured heads'), el('p', 'note', 'Face proportions fitted to published adult norms (tools/head_fit.mjs). Measure shows how close each is.'));
     const g0 = el('div', 'cards'); s.append(g0);
     for (const h of LAB.heads.list) g0.append(card(h.label, `${h.body} · seed ${h.id.split('_').pop()}`, () => loadHead(h)));
