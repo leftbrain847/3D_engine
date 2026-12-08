@@ -460,7 +460,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-28${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-29${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }
