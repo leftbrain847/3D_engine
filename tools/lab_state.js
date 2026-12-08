@@ -43,6 +43,8 @@ export const LAB = {
     ss: { label: 'Supersampling', choices: ['1', '2', '3'], def: '2' },
     shadows: { label: 'Shadows', choices: ['off', 'on'], def: 'on' },
     hair: { label: 'Hair and beard', choices: ['off', 'on'], def: 'on' },
+    // GPU hair strands (src/hair_strands.js) over the shells; off: the shells and cards alone
+    strands: { label: 'Hair strands', choices: ['on', 'off'], def: 'on' },
     detail: { label: 'Figure detail', choices: ['desktop', 'phone'], def: 'desktop' },
     // the skin's oily second lobe and peach fuzz (FACE_RENDER.lobes); auto: as the detail's device has them
     lobes: { label: 'Skin lobes (oily coat, fuzz)', choices: ['auto', 'on', 'off'], def: 'auto' },
@@ -143,7 +145,7 @@ export function drawn(c, targets) {
 }
 
 /** Which keys need the figure rebuilt (not just the camera, lights or renderer changed). */
-export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'detail', 'lobes'];
+export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'strands', 'detail', 'lobes'];
 export const needsRebuild = (a, b) => REBUILD_KEYS.some((k) => a[k] !== b[k]);
 
 /**
