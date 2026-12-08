@@ -276,8 +276,11 @@ export function buildGroom(geo, face, o = {}) {
     const j = Math.floor(rnd() * (i + 1)); if (j === i) continue;
     for (const [A, s] of [[aG, 3], [aB, 4], [aR, 4]]) for (let c = 0; c < s; c++) { const t = A[i * s + c]; A[i * s + c] = A[j * s + c]; A[j * s + c] = t; }
   }
+  // the prefixes' summed coverage (width × length), so an LOD prefix is widened to keep the whole head's exactly
+  const cover = new Float64Array(n); let cs = 0;
+  for (let i = 0; i < n; i++) { cs += aB[i * 4 + 2] * aB[i * 4 + 3] * (aB[i * 4] * lens[aG[i * 3]] + aB[i * 4 + 1] * lens[aG[i * 3 + 1]] + (1 - aB[i * 4] - aB[i * 4 + 1]) * lens[aG[i * 3 + 2]]); cover[i] = cs; }
   const box = new THREE.Box3(); for (const r of roots) box.expandByPoint(new THREE.Vector3(...r.p));
-  return { kind, style: S, P: NP, guides: roots.length, tex, roots, tris, segments: segs, device, budget: B,
+  return { kind, style: S, P: NP, guides: roots.length, tex, roots, tris, segments: segs, device, budget: B, cover,
     strands: { count: n, aG: aG.subarray(0, n * 3), aB: aB.subarray(0, n * 4), aR: aR.subarray(0, n * 4) }, centre: box.getCenter(new THREE.Vector3()).toArray() };
 }
 
@@ -297,15 +300,15 @@ export function groomHash(groom) {
 
 /**
  * The strands drawn for a head `px` device pixels across (HAIR_STRANDS.lod): { count, widen, far }. count: a prefix of
- * the shuffled strands, from the budget's least to its full as the head grows; widen: total / count, so the summed
- * coverage (width × length) holds; far: the head is too small for strands (shells and cards instead).
+ * the shuffled strands, from the budget's least to its full as the head grows; widen: the whole head's summed coverage
+ * (width × length) over the prefix's (about total / count), so it holds; far: the head is too small for strands (shells and cards instead).
  */
 export function strandLod(groom, px, L = HAIR_STRANDS.lod) {
   const total = groom.strands.count, [lo, hi] = groom.budget.strands;
   if (px < L.farPx || total === 0) return { count: 0, widen: 1, far: true };
   const f = clamp((px - L.minPx) / (L.fullPx - L.minPx), 0, 1), want = Math.round(lo + (hi - lo) * f);
   const count = Math.max(1, Math.min(total, Math.round(want * (total / hi))));
-  return { count, widen: total / count, far: false };
+  return { count, widen: groom.cover ? groom.cover[total - 1] / groom.cover[count - 1] : total / count, far: false };
 }
 
 /** Summed coverage (Σ width × length, m²) of the first n strands, each widened by `widen` (the LOD test). */
