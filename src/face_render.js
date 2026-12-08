@@ -699,7 +699,7 @@ roughnessFactor = mix(roughnessFactor, 0.5, fMouth); // inside the mouth`)
 { float hk = (1.0 - ${FACE_RENDER.hairSpecCut.toFixed(2)} * fHairCov) * (1.0 - 0.85 * fMouth); hk *= mix(${MK.oil.spec[0].toFixed(2)}, ${MK.oil.spec[1].toFixed(2)}, fOil); hk *= 1.0 - fCav * ${AG.lines.specOcc.toFixed(2)}; material.specularColor *= hk; material.specularF90 *= hk; } // coiled hair shades its own sheen; inside the mouth is in shadow`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-16`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-17`;
   m.userData.faceUniforms = U;
   return m;
 }
