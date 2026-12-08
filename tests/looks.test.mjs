@@ -22,3 +22,16 @@ test('ten looks: five men, five women, distinct faces, pinned hair and beard, on
   assert.deepEqual(lookSpec('f_afro_24'), lookSpec('f_afro_24'), 'stable');
   assert.throws(() => lookSpec('nobody'));
 });
+
+test('each look is fitted to a published norm: designs/looks/<id>.json near it, with the look\'s pins kept', async () => {
+  const { HEAD_NORMS } = await import('../tools/head_measure.js');
+  const { readFile } = await import('node:fs/promises');
+  for (const L of LOOKS) {
+    assert.ok(HEAD_NORMS[L.norm], `${L.id} norm ${L.norm}`);
+    const d = JSON.parse(await readFile(new URL(`../designs/looks/${L.id}.json`, import.meta.url), 'utf8'));
+    assert.equal(d.spec.id, `look-${L.id}`); assert.equal(d.normId, L.norm);
+    assert.ok(d.score.rms < 0.7, `${L.id} rms ${d.score.rms}`);
+    assert.equal(d.spec.age, L.age); assert.equal(d.spec.choices.hair, L.choices.hair);
+    for (const [k, v] of Object.entries(L.colors || {})) assert.equal(d.spec.colors[k], v);
+  }
+});

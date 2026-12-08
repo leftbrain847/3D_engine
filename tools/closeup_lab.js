@@ -23,7 +23,7 @@ import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { makeComposer, setPhoto, LOOK } from '../src/look.js';
 import { BUDGETS } from '../src/budget.js';
 import { faceSpec, FACES } from '../src/faces.js';
-import { LOOKS, lookSpec } from '../src/looks.js';
+import { LOOKS, LOOKS_DIR, lookSpec } from '../src/looks.js';
 import { CHARACTER, CHARACTER_CONTROLS, controlGroups } from '../src/character_controls.js';
 import { clampCharacter, characterDiff, controlValue, randomCharacter } from '../src/character_spec.js';
 import { footballKit, footballOutfit, withUniformDefaults, bodySpec, footballMotionTable, FOOTBALL_ACTION_LABELS } from '../kits/football/index.js';
@@ -395,6 +395,12 @@ const design = (() => {
       const d = await r.json(); setState({ body: h.body, ...LAB.heads.view, ...(h.outfit ? { outfit: h.outfit } : {}) }); measureNorm = d.normId || measureNorm; setSpec(d.spec);
     } catch (err) { note.textContent = `Couldn't load ${h.label} (${String(err.message || err).slice(0, 60)}).`; }
   }
+  /** A stock look: its fitted design (designs/looks, tools/fit_looks.mjs), or the unfitted seed face if that won't load. */
+  async function loadLook(L) {
+    setState({ body: L.body, sex: L.sex === 'female' ? 'f' : 'm', ...LAB.heads.view, ...(LAB.dressed[S.outfit] ? { outfit: LAB.dressed[S.outfit] } : {}) });
+    try { const r = await fetch(new URL(`${LOOKS_DIR}${L.id}.json`, import.meta.url)); if (!r.ok) throw new Error(`HTTP ${r.status}`); const d = await r.json(); measureNorm = d.normId || measureNorm; setSpec(d.spec); }
+    catch { setSpec(lookSpec(L)); }
+  }
   bMeasure.addEventListener('click', () => openSheet((s) => {
     s.append(el('h3', null, 'Measure'), el('p', 'note', 'This face at rest, in mm, against a published norm (SD: standard deviations from its mean). Yellow markers show the landmarks. Ear norms are unverified; NAW and AA width SDs borrow the Kenyan SD.'));
     const tbl = el('div', 'measure'), fill = () => {
@@ -422,7 +428,7 @@ const design = (() => {
     const a1 = el('div', 'foot'); a1.append(go, next); s.append(a1, g1);
     s.append(el('div', 'sec', 'Ten looks'), el('p', 'note', 'Stock men and women across ages and styles (src/looks.js): seeded faces with the hair and beard pinned.'));
     const gL = el('div', 'cards'); s.append(gL);
-    for (const L of LOOKS) gL.append(card(L.label, `${L.profile.replace(/_/g, ' ')} · ${L.body}`, () => { setState({ body: L.body, sex: L.sex === 'female' ? 'f' : 'm', ...LAB.heads.view, ...(LAB.dressed[S.outfit] ? { outfit: LAB.dressed[S.outfit] } : {}) }); setSpec(lookSpec(L)); }));
+    for (const L of LOOKS) gL.append(card(L.label, `${L.profile.replace(/_/g, ' ')} · ${L.body}`, () => loadLook(L)));
     s.append(el('div', 'sec', 'Measured heads'), el('p', 'note', 'Face proportions fitted to published adult norms (tools/head_fit.mjs). Measure shows how close each is.'));
     const g0 = el('div', 'cards'); s.append(g0);
     for (const h of LAB.heads.list) g0.append(card(h.label, `${h.body} · seed ${h.id.split('_').pop()}`, () => loadHead(h)));

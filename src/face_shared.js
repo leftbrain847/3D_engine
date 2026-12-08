@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SKIN_THICK } from './skin_thickness.js';
 import { FACE_RENDER } from './face_config.js';
+import { lipsGlsl } from './face_lips.js';
 
 /** How feminine a face is (0..1): its masculine-to-feminine control (values.gender), for FACE_RENDER.female. */
 export function femininity(face) { return Math.min(1, Math.max(0, face?.values?.gender || 0)); }
@@ -171,8 +172,8 @@ vec4 fBeardParts(vec3 q) {
   float jaw = (1.0 - smoothstep(jawY + 0.01, jawY + 0.02, q.y)) * cheek;
   return vec4(cheek, chin, lip, jaw);
 }
-float fLips(vec3 q) { vec2 d = vec2(q.x / 0.0245, (q.y - ${A.mouth[1].toFixed(4)}) / mix(0.0115, 0.0095, step(${A.mouth[1].toFixed(4)}, q.y)));
-  return (1.0 - smoothstep(0.75, 1.05, length(d))) * step(0.14, q.z); }
+${lipsGlsl()}
+float fLips(vec3 q) { return fLipMask(abs(q.x), q.y - ${A.mouth[1].toFixed(4)}, 1.0, 1.0, 1.0, 0.0) * step(0.14, q.z); }
 `;
 
 // wrapped diffuse for skin: each channel's light reaches past the terminator by fWrap (specular keeps the plain N.L)

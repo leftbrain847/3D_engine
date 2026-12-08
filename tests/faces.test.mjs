@@ -67,8 +67,8 @@ test('plausible, not random: skin, eyes, hair and freckles follow ancestry', () 
   const avgOf = (b, k) => Array.from({ length: 300 }, (_, i) => faceSpec(i, { build: b }).values[k] || 0).reduce((s, v) => s + v, 0) / 300;
   assert.ok(avgOf('lineman', 'cheek_fullness') > avgOf('skill', 'cheek_fullness') + 0.1);
   assert.ok(avgOf('lineman', 'jaw_width') > avgOf('skill', 'jaw_width') + 0.2);
-  // age: older faces grey and recede more
-  const old = Array.from({ length: 200 }, (_, i) => faceSpec(i, { age: 36 })), young = Array.from({ length: 200 }, (_, i) => faceSpec(i, { age: 22 }));
+  // age: older faces grey and recede more (at 50: greying starts in the mid-30s to mid-40s, FACES.grey)
+  const old = Array.from({ length: 200 }, (_, i) => faceSpec(i, { age: 50 })), young = Array.from({ length: 200 }, (_, i) => faceSpec(i, { age: 22 }));
   const avg = (fs, k) => fs.reduce((s, f) => s + (f.values[k] || 0), 0) / fs.length;
   assert.ok(avg(old, 'hair_grey') > avg(young, 'hair_grey') + 0.1 && avg(old, 'hairline') > avg(young, 'hairline'));
 });
@@ -218,4 +218,13 @@ test('realism pass: skin specular at skin F0, eye ring stays near the iris colou
   assert.ok(FACE_RENDER.eye.ring > 1 && FACE_RENDER.eye.ring < 3);
   const F = FACE_RENDER.follicles; assert.ok(F.fill[2] <= 1 && F.scalp.clump.length === 3);
   assert.ok(FACE_RENDER.hairSpecCut > 0 && FACE_RENDER.hairSpecCut <= 1);
+});
+
+test('greying starts by origin (mid-30s white, mid-40s African) and few 50-year-olds are half grey', () => {
+  const at = (profile, age) => { const g = []; for (let s = 1; s <= 200; s++) g.push(faceSpec(s, { profile, age }).values.hair_grey || 0); return g; };
+  const avg = (a) => a.reduce((p, q) => p + q, 0) / a.length;
+  assert.ok(avg(at('west_african', 45)) < avg(at('european', 45)) - 0.1, 'African hair greys later');
+  const half = at('european', 50).filter((g) => g >= 0.5).length / 200;
+  assert.ok(half < 0.25, `half grey at 50: ${half}`); // the survey: about 6-23%
+  assert.ok(avg(at('european', 70)) > 0.6, 'mostly grey by 70');
 });
