@@ -54,6 +54,9 @@ export const GEAR = {
   /** A shell's pieces smaller than this share of its biggest piece's triangles are dropped (a scrap of cloth the
    * field left on a bulge, e.g. under a double chin, apart from the garment). */
   island: 0.02,
+  /** Where a garment's round-the-limb coordinate (gaux.x) wraps (a trouser's inseam), one triangle spans its whole
+   * range: patterns driven by it (yarn slubs, folds) are faded out where it changes by [0] to [1] m per pixel. */
+  wrap: [0.01, 0.03],
   /**
    * Detail levels and budgets for a crowd of dressed figures, per device. lod: distances (m) where a figure drops to the
    * next level; tris: the whole crowd's triangle budget; draws: its draw calls. A football field is 22 players and up
@@ -707,6 +710,7 @@ float gKnitAt(vec3 p, float cell) {
     // woven and knitted cloth (gaux: x round, y along, z the distance to the nearest edge; all metres)
     vec4 wv = gWv[0]; vec3 thr = gThr[0]; for (int i = 0; i < ${S}; i++) { if (i == s) { wv = gWv[i]; thr = gThr[i]; } }
     gH = 0.0; gFd = vec2(0.0);
+    float gWrap = 1.0 - smoothstep(${GEAR.wrap[0].toFixed(4)}, ${GEAR.wrap[1].toFixed(4)}, fwidth(vAux.x)); // 0 across a wrap
     if (wv.x > 0.5) {
       vec2 uv = vAux.xy; float e = vAux.z, cell = wv.y, pix = max(length(fwidth(uv)), 1e-7), fade = 1.0 - smoothstep(0.35, 0.9, pix / cell);
       float stitch = 0.0;
@@ -714,7 +718,7 @@ float gKnitAt(vec3 p, float cell) {
         // cotton jersey: columns of V-shaped loops (wales) down the cloth, a soft heather in the yarn
         vec2 g = vec2(uv.x / cell, -uv.y / (cell * 0.8)); vec2 f = fract(g) - 0.5;
         float loop = 1.0 - smoothstep(0.08, 0.26, abs(abs(f.x) - 0.25 - f.y * 0.3));
-        float slub = gNoise(vec3(uv.x * 700.0, uv.y * 90.0, 3.0)) * 0.6 + gNoise(vec3(uv.x * 60.0, uv.y * 60.0, 7.0)) * 0.4;
+        float slub = mix(0.5, gNoise(vec3(uv.x * 700.0, uv.y * 90.0, 3.0)) * 0.6 + gNoise(vec3(uv.x * 60.0, uv.y * 60.0, 7.0)) * 0.4, gWrap);
         c *= (0.95 + 0.1 * slub) * (1.0 + (loop - 0.5) * 0.14 * fade);
         gH = (loop - 0.5) * fade * cell * 0.35;
         // the crew neck's rib band, and double-needle hems at the sleeves and the bottom
@@ -727,7 +731,7 @@ float gKnitAt(vec3 p, float cell) {
         // denim: indigo warp down the leg, a white weft across, a 3/1 right-hand twill; slub streaks along the warp
         float t = (uv.x - uv.y) / (cell * 1.5);
         float ridge = 0.5 + 0.5 * sin(t * 6.2832);
-        float slub = gNoise(vec3(uv.x * 520.0, uv.y * 18.0, 1.0)) * 0.7 + gNoise(vec3(uv.x * 1500.0, uv.y * 60.0, 5.0)) * 0.3;
+        float slub = mix(0.5, gNoise(vec3(uv.x * 520.0, uv.y * 18.0, 1.0)) * 0.7 + gNoise(vec3(uv.x * 1500.0, uv.y * 60.0, 5.0)) * 0.3, gWrap);
         float wear = smoothstep(0.45, 0.85, gNoise(vGpos * 9.0)) * 0.5 + smoothstep(0.5, 0.9, gNoise(vGpos * 3.0)) * 0.5;
         float weft = mix(0.2, 0.08 + 0.3 * (1.0 - ridge), fade) + 0.12 * wear;
         c = mix(c * (0.78 + 0.4 * slub), c2, clamp(weft, 0.0, 0.6));
@@ -751,7 +755,7 @@ float gKnitAt(vec3 p, float cell) {
         stitch = clamp(sl, 0.0, 1.0) * gDash(uv.x + uv.y, 0.0032);
         gH += stitch * 0.00018;
         // the outside seam: a ridge (felled, no topstitch)
-        gH += gLine(abs(uv.x), 0.0, 0.0025) * 0.0003; c *= 1.0 - 0.12 * gLine(abs(uv.x), 0.0, 0.0012);
+        gH += gLine(abs(uv.x), 0.0, 0.0025) * 0.0003 * gWrap; c *= 1.0 - 0.12 * gLine(abs(uv.x), 0.0, 0.0012) * gWrap;
         // rivets at the front pockets' corners
         if (front) { float rv = length(vec2(ax - 0.095, uv.y - 0.04)); float riv = 1.0 - smoothstep(0.0025, 0.0035, rv); c = mix(c, vec3(0.55, 0.36, 0.2), riv); gH += riv * 0.0008; }
       }
@@ -759,6 +763,7 @@ float gKnitAt(vec3 p, float cell) {
     }
     // strain and drag folds (gfold: x tension, y the ridges' angle, z sag), as relief in gH and a little shade in the grooves
     vec4 fo = gFold[0]; for (int i = 0; i < ${S}; i++) { if (i == s) fo = gFold[i]; }
+    fo.y *= gWrap;
     if (fo.y > 0.0 && (vFold.x > 0.01 || vFold.z > 0.01)) {
       // each fold is where a stretched noise crosses its middle: lines that wander, part, end and never sit evenly
       // spaced or parallel (no periodic pattern). gfold.y mixes two families by the pull's angle: drape hanging down
@@ -803,7 +808,7 @@ float gKnitAt(vec3 p, float cell) {
   }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'gear-outfit-5';
+  m.customProgramCacheKey = () => 'gear-outfit-6';
   return m;
 }
 /** Bands: [{ slot, from, to, color (palette index), axis: 0 along gaux.y | 1 around gaux.x }]. */

@@ -62,6 +62,10 @@ export const CASUAL = {
     // `around` angles; blended in from `from` (m) under the crotch over `blend` (m)
     // and on past the knee by `below` (m), so the run spans a knee's fat pad down to the straight leg
     tube: { around: 36, from: 0.02, blend: 0.06, below: 0.12 },
+    // round the knee the cloth goes out level from the leg's bone line, not along the skin's normal: offset along the
+    // normals in the hollow behind the knee, the cloth crossed itself (a stepped crease). Within `band` (m) of the knee,
+    // fully inside `core` (m)
+    radial: { band: 0.14, core: 0.07 },
     // drag folds: bunched behind and over the knee (within `kneeBand` m, the back `kneeBack` stronger), the break
     // over the shoe (from `break` m above the ankle), the waistband under a belly; whiskers: tension from the crotch
     folds: { knee: 0.8, kneeBand: 0.08, kneeBack: 0.5, ankle: 0.9, break: 0.12, belt: 0.7, whisker: 0.7, whiskerAngle: 0.45, smooth: 3 },
@@ -304,11 +308,19 @@ export function casualGarments() {
     const need = Tb.radius(p.y, Math.atan2(dx, dz)) + ease - r, nr = (n.x * dx + n.z * dz) / r;
     return Math.max(0, need) / Math.max(0.4, nr) * sm(Tb.top - J.tube.from, Tb.top - J.tube.from - J.tube.blend, p.y);
   };
+  // the way out (CASUAL.jeans.radial): level and away from the leg's bone line round the knee, the skin's normal elsewhere
+  const legDir = (p, n, ctx) => {
+    const s = side(p), k = sm(J.radial.band, J.radial.core, Math.abs(p.y - ctx.j(`${s}Leg`).y)); if (k <= 0) return n;
+    const [cx, cz] = legAxis(ctx, s, p.y), rx = p.x - cx, rz = p.z - cz, rl = Math.hypot(rx, rz); if (rl < 1e-4) return n;
+    const x = n.x + (rx / rl - n.x) * k, y = n.y * (1 - k), z = n.z + (rz / rl - n.z) * k, l = Math.hypot(x, y, z) || 1;
+    return { x: x / l, y: y / l, z: z / l };
+  };
   const jeans = {
     name: 'jeans', slot: S.jeans, cover: 0.02,
     field: (p, ctx, i) => Math.min(waistY(ctx, p) - p.y, p.y - (ankleY(ctx) + J.hemAboveAnkle), 0.5 - armW(ctx, i)),
-    offset: (p, n, ctx) => {
-      const s = side(p), up = ctx.along(p, `${s}UpLeg`, `${s}Leg`), lo = ctx.along(p, `${s}Leg`, `${s}Foot`);
+    dir: (p, n, ctx) => legDir(p, n, ctx),
+    offset: (p, n0, ctx) => {
+      const n = legDir(p, n0, ctx), s = side(p), up = ctx.along(p, `${s}UpLeg`, `${s}Leg`), lo = ctx.along(p, `${s}Leg`, `${s}Foot`);
       const ease = up.t < 0.15 ? J.ease.seat + (J.ease.thigh - J.ease.seat) * sm(0, 0.15, up.t) : J.ease.thigh + (J.ease.knee - J.ease.thigh) * sm(0.5, 1, up.t);
       if (up.t < 0.95) return J.thick + Math.max(ease, thighOut(p, n, ctx, ease));
       // below the knee: out to the straight leg's radius (radial, so the normal's tilt barely matters)
