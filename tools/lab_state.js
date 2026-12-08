@@ -29,6 +29,7 @@ export const LAB = {
   // light rigs: directional lights as [intensity, colour, x, y, z from the subject: x right, y up, z toward camera]
   lights: {
     studio: { label: 'Studio 3-point', env: 0.35, hemi: 0.2, dirs: [[2.6, '#fff4e8', 1.2, 1.4, 1.6], [0.7, '#e8f0ff', -1.6, 0.6, 1.2], [1.8, '#ffffff', -0.8, 1.4, -1.8]] },
+    portrait: { label: 'Portrait (high key, soft fill)', env: 0.3, hemi: 0.25, dirs: [[3.2, '#fff4ea', 1.0, 2.4, 1.5], [0.55, '#e4ecff', -1.6, 0.2, 1.2], [1.0, '#ffffff', -0.6, 1.6, -1.8]] },
     window: { label: 'Window (soft side)', env: 0.25, hemi: 0.15, dirs: [[3.0, '#f4f7ff', 2.0, 0.6, 0.6]], soft: true },
     overcast: { label: 'Overcast', env: 1.0, hemi: 0.6, dirs: [[0.6, '#eef2f8', 0, 3, 1]] },
     sun: { label: 'Hard sun', env: 0.45, hemi: 0.25, dirs: [[4.0, '#fff1dc', 1.5, 2.5, 1.0]] },
