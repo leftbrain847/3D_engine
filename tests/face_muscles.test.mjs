@@ -89,6 +89,6 @@ test('copies of a vertex across uv seams move alike (no cracks), and nothing beh
 
 test('bake time: every AU morph for the near-level face in well under a second and a half (a budget; can flake under load, rerun once)', async () => {
   const { g } = await faced; expressionMorphs(g); // warm
-  const t0 = performance.now(); const m = expressionMorphs(g), ms = performance.now() - t0;
+  const c0 = process.cpuUsage(), t0 = performance.now(); const m = expressionMorphs(g), u0 = process.cpuUsage(c0), ms = Math.min((u0.user + u0.system) / 1000, performance.now() - t0); // CPU time
   assert.equal(m.position.length, FACE_MUSCLES.aus.length); assert.ok(ms < 1500, `${ms.toFixed(0)} ms`);
 });

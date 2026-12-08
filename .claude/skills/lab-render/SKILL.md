@@ -26,3 +26,6 @@ node .claude/skills/lab-render/render.mjs --out shot.png \
 - For a before/after, render with `git stash` applied, then again with it popped. Compare at the same `--size` and state.
 - Swiftshader is software GL. Its timings show what changed, not what a phone will see.
 - Look at the PNG yourself (Read the file) before describing it. Send J the image with SendUserFile when it matters.
+
+## Publishing the lab artifact
+`node .claude/skills/lab-render/changed.mjs <scratchpad>/lab_manifest.json` lists the lab files that changed since the last publish: everything tools/closeup_lab.js imports, plus designs/heads. Publish exactly those with publish_files, then rerun with `--save`. On a first run with no manifest, every file is listed. Seed the manifest from the artifact's list_files sha256 values instead of republishing everything.

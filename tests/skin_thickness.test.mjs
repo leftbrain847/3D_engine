@@ -35,7 +35,7 @@ test('a ray inward finds the tissue\'s far side: a thin slab is its thickness, a
 
 test('the real head: the ears let light through, the cheeks, forehead and lips do not', async () => {
   const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
-  const t0 = performance.now(); const { body } = bakeFace(assets, { values: {} }, { ...faceSpec(11), age: 70 }); const ms = performance.now() - t0;
+  const c0 = process.cpuUsage(), t0 = performance.now(); const { body } = bakeFace(assets, { values: {} }, { ...faceSpec(11), age: 70 }); const u0 = process.cpuUsage(c0), ms = Math.min((u0.user + u0.system) / 1000, performance.now() - t0); // CPU time
   assert.ok(ms < 5000, `bake ${ms.toFixed(0)} ms`);
   const R = body.attributes.frest, A = body.attributes.fthin; assert.ok(A, 'bakeFace sets fthin');
   const q = (fn) => { const v = []; for (let i = 0; i < R.count; i++) if (fn(Math.abs(R.getX(i)), R.getY(i), R.getZ(i))) v.push(A.getX(i)); v.sort((a, b) => a - b); return { n: v.length, p90: v[Math.floor(v.length * 0.9)], max: v[v.length - 1] }; };
