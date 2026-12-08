@@ -22,6 +22,7 @@ import { denoiseMorphs, rideBones } from './morph_denoise.js';
 import { createClothSim } from './cloth.js';
 import { HAIR_STRANDS } from './hair_strands.js';
 import { applyBodyFat, withFatMorphs } from './body_fat.js';
+import { armAbduction, abductArms } from './arm_pose.js';
 import { addExpressions, followMorphs, mouthBag, teethMesh, shadeTeeth, expressionWeights, EXPRESSIONS } from './expressions.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
@@ -221,7 +222,18 @@ export function bodyFor(assets, spec) {
     g.translate(d.x, d.y, d.z); geos.eyes = g;
   }
   const joints = {}; for (const [n, v] of Object.entries(assets.joints)) joints[n] = v.clone().add(moves.get(n) || new THREE.Vector3());
-  b = { geos, moves, joints, ctx: gearContext(joints) }; assets.cache.set(key, b); return b;
+  // a wide trunk holds the arms out (src/arm_pose.js): the swing is baked into the rest skin and the arm's joints
+  const arms = geos.body ? armAbduction(geos.body, joints, assets.skeleton) : { Left: 0, Right: 0 };
+  if (arms.Left || arms.Right) {
+    let am = null;
+    for (const n of Object.keys(geos)) {
+      if (!/^body/.test(n)) continue;
+      if (geos[n] === assets.meshes[n]?.geometry) { const g = geos[n].clone(); delete g.userData.sparseMorphs; geos[n] = g; }
+      const m = abductArms(geos[n], joints, assets.skeleton, arms); am ||= m;
+    }
+    for (const [n, d] of am || []) { (moves.get(n) || moves.set(n, new THREE.Vector3()).get(n)).add(d); joints[n]?.add(d); }
+  }
+  b = { geos, moves, joints, arms, ctx: gearContext(joints) }; assets.cache.set(key, b); return b;
 }
 
 /** The head's box at rest (metres): skin mostly on the Head bone. -> { center: [x, y, z], size: [w, h, d] }. */
@@ -448,7 +460,7 @@ export function makeFigure(assets, o = {}) {
   skeleton.boneInverses = skeleton.boneInverses.map((m) => m.clone());
   for (const m of Object.values(meshes)) { m.skeleton = skeleton; m.geometry = body.geos[m.name] || m.geometry; m.frustumCulled = false; }
   // a face: the full body and eyes baked with it, its own skin and eyes; hair comes after the bones are shaped
-  const faced = o.face ? bakeFace(assets, spec, o.face, { detail: !!o.faceDetail }) : null; // the close-up bake only where asked (it costs ~0.5 s a face)
+  const faced = o.face ? bakeFace(assets, spec, o.face, { detail: !!o.faceDetail, arms: body.arms, armJoints: body.joints }) : null; // the close-up bake only where asked (it costs ~0.5 s a face)
   const expr = faced && o.expressions !== false ? addExpressions(faced.body) : null; // FACS action units (src/face_muscles.js), near level
   if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
   if (expr && meshes.body) meshes.body.updateMorphTargets();
