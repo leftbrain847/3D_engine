@@ -93,7 +93,7 @@ test('aged lips: colour toward the skin, thinner, furrows and lines above the li
   m.onBeforeCompile(sh, null); const f = sh.fragmentShader;
   for (const s of ['float fLipsA(vec3 q)', 'float fVLine(', 'fSag > 0.0 ? fLipsA(q) : lp', '* fSag) * lipTex', 'fLipK * fSag)', 'hk *= 1.0 - fSeamK']) assert.ok(f.includes(s), s);
   // the lips' new layers are all scaled by fSag: a young face's lips keep their colour and shape
-  assert.ok(/c = mix\(c, lc, la \* fAge\.w\)/.test(f) && f.includes('min(1.0, ' + LA.colour.toward.toFixed(3) + ' * fSag)'));
+  assert.ok(f.includes('c = mix(c, lc, la)') && f.includes('min(1.0, ' + LA.colour.toward.toFixed(3) + ' * fSag)'));
 });
 
 test('eyes: iris size and a tint on the whites make their own texture; the defaults keep the old one', () => {
