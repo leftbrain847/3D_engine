@@ -112,18 +112,19 @@ export function casualGarments() {
     // the sides never reach into an arm hanging by them (the arm presses the cloth to the body): at most `armGap` inside
     // the arm's inner skin, never closer than the cloth's thickness to the body
     const armIn = ctx.measures?.armIn;
-    const R = []; let union = [];
+    const R = [], clamp = []; let union = [];
     for (let i = n - 1; i >= 0; i--) {
       const y = y0 + i * step, sec = pr.section(y), own = convex(sec);
       if (y <= from) union = convex(union.flat().concat(sec)); // the curtain: everything from hangFrom down to here
       const body = polar(own, cx, cz, K), cloth = polar(y <= from && union.length > 2 ? union : own, cx, cz, K), e = ease(y);
       const lim = armIn && y < from ? armIn(y) - T.armGap : Infinity;
-      for (let k = 0; k < K; k++) {
-        const sn = Math.sin((k / K) * Math.PI * 2), sx = Math.abs(sn); let r = cloth[k] + e;
-        if (sx > 1e-3 && Number.isFinite(lim)) { const rl = (lim - Math.sign(sn) * cx) / sx; if (r > rl) r = Math.max(body[k] + T.thick, rl); }
-        cloth[k] = r;
-      }
-      R[i] = cloth;
+      const fit = (r, k) => { // the arm's clamp on a radius at this height
+        const sn = Math.sin((k / K) * Math.PI * 2), sx = Math.abs(sn);
+        if (sx > 1e-3 && Number.isFinite(lim)) { const rl = (lim - Math.sign(sn) * cx) / sx; if (r > rl) return Math.max(body[k] + T.thick, rl); }
+        return r;
+      };
+      for (let k = 0; k < K; k++) cloth[k] = fit(cloth[k] + e, k);
+      R[i] = cloth; clamp[i] = fit;
     }
     // and up and down: per angle, the upper hull of the radii over the curtain's height, so the cloth spans from a bust's
     // apex to a belly's (a straight run of fabric between them, not a crease under the bust)
@@ -135,7 +136,7 @@ export function casualGarments() {
         while (h.length >= 2) { const [a, b] = [h[h.length - 2], h[h.length - 1]]; if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0) h.pop(); else break; }
         h.push(q);
       }
-      for (let m = 1; m < h.length; m++) for (let i = h[m - 1][0]; i <= h[m][0]; i++) { const t = (i - h[m - 1][0]) / (h[m][0] - h[m - 1][0] || 1); R[i][k] = Math.max(R[i][k], h[m - 1][1] + (h[m][1] - h[m - 1][1]) * t); }
+      for (let m = 1; m < h.length; m++) for (let i = h[m - 1][0]; i <= h[m][0]; i++) { const t = (i - h[m - 1][0]) / (h[m][0] - h[m - 1][0] || 1); R[i][k] = Math.max(R[i][k], clamp[i](h[m - 1][1] + (h[m][1] - h[m - 1][1]) * t, k)); }
     }
     const radius = (y, th) => {
       const f = Math.min(n - 1, Math.max(0, (y - y0) / step)), i = Math.floor(f), j = Math.min(n - 1, i + 1), t = f - i;
