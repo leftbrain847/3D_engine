@@ -37,6 +37,7 @@ export const ANATOMY = {
    * edges the hold on the bone rises `edge` times (the scalp, the ear and the neck hold the face's border).
    */
   region: { x: 0.074, y: [1.552, 1.815], z: 0.015, fade: 0.012, edge: 60 },
+
   /** Gravity (m/s², along -y) and the soft tissue's density (kg/m³, ~1.05 g/cm³). */
   gravity: 9.81, density: 1050,
   /**
@@ -52,7 +53,7 @@ export const ANATOMY = {
    * sqrt(coupling / adhesion). TUNED: ~5-7 mm free descent of the heavy cheek at 70 (the literature has no number);
    * the coupling falls ~55% (A1 §5.2: the skin's restoring stiffness ~40-50% lower from 30 to 80).
    */
-  adhesion: [9.0e4, 7.0e3], coupling: [3.2, 1.4],
+  adhesion: [9.0e4, 5.5e3], coupling: [3.2, 1.4],
   /** A ligament of firmness 1 (A1 §2.2: penetration force / the zygomatic ligament's 9.16 N) holds the layer this many times more. */
   anchor: 60,
   /**
@@ -79,12 +80,12 @@ export const ANATOMY = {
    * place, the skin over it sinks or rises) or superficial (part of the layer: it loads it and slides with it) }.
    */
   fat: [ // A1 §3, §10.1
-    { c: [0.027, 1.690], s: [0.007, 0.012], t: 0.008, change: 0.2, shift: 0.004, deep: false, note: 'nasolabial fat: keeps or gains in its lower part, rolls over the crease' },
-    { c: [0.031, 1.711], s: [0.008, 0.008], t: 0.006, change: -0.5, shift: 0.003, deep: false, note: 'medial cheek fat: -1.1 mm a decade (30-60)' },
+    { c: [0.028, 1.686], s: [0.007, 0.014], t: 0.010, change: 0.2, shift: 0.006, deep: false, note: 'nasolabial fat: keeps or gains in its lower part, rolls over the crease' },
+    { c: [0.031, 1.711], s: [0.008, 0.008], t: 0.006, change: -0.5, shift: 0.006, deep: false, note: 'medial cheek fat: -1.1 mm a decade (30-60)' },
     { c: [0.047, 1.701], s: [0.008, 0.010], t: 0.005, change: -0.45, shift: 0.002, deep: false, note: 'middle cheek fat: -0.8 mm a decade' },
     { c: [0.062, 1.700], s: [0.006, 0.016], t: 0.004, change: -0.4, deep: false, note: 'lateral temporal-cheek fat' },
     { c: [0.042, 1.643], s: [0.009, 0.008], t: 0.005, change: 0.3, shift: 0.002, deep: false, note: 'jowl fat (superior, inferior): hangs past the mandibular ligament\'s end' },
-    { c: [0.036, 1.7565], s: [0.011, 0.0025], t: 0.0012, change: 1.0, shift: 0.0015, deep: false, note: 'the upper lid\'s skin grows redundant over the crease (dermatochalasis)' },
+    { c: [0.039, 1.7570], s: [0.012, 0.0028], t: 0.0025, change: 1.0, shift: 0.002, deep: false, note: 'the upper lid\'s skin grows redundant over the crease (dermatochalasis)' },
     { c: [0.000, 1.612], s: [0.020, 0.010], t: 0.005, change: 0.3, deep: false, note: 'submental fat' },
     { c: [0.031, 1.723], s: [0.010, 0.004], t: 0.003, change: -0.5, deep: false, note: 'infraorbital subcutaneous fat: -0.7 mm a decade' },
     { c: [0.026, 1.706], s: [0.007, 0.008], t: 0.006, change: -0.65, deep: true, note: 'deep medial cheek fat (DMCF): ~-16% a decade' },
@@ -103,7 +104,7 @@ export const ANATOMY = {
    */
   ligaments: [ // A1 §2.2 (firmness: force / 9.16 N, true ligaments raised, septa and adhesions lowered)
     { c: [0.0, 1.716], r: [0.016, 0.030], w: 0.004, firm: 1, still: 0.7, note: 'the nose: cartilage and bone (its wings and nostrils keep their shape)' },
-    { c: [0.0, 1.6715], r: [0.026, 0.0085], firm: 0.8, note: 'the lips: orbicularis oris held to the skin' },
+    { c: [0.0, 1.6715], r: [0.026, 0.0085], w: 0.004, firm: 0.6, note: 'the lips: orbicularis oris held to the skin (a soft edge: the skin above lengthens, no ridge)' },
     { c: [0.0, 1.6707], r: [0.030, 0.0018], w: 0.0015, firm: 0, still: 1, note: 'where the lips meet: their inner faces stay closed' },
     { c: [0.0309, 1.7463], r: [0.0180, 0.0072], w: 0.0025, firm: 1.3, still: 1, note: 'the lids: tarsal plates, canthal tendons' },
     { a: [0.013, 1.737], b: [0.027, 1.731], w: 0.0018, firm: 0.9, note: 'tear trough ligament (TTL)' },
@@ -116,9 +117,9 @@ export const ANATOMY = {
     { a: [0.052, 1.705], b: [0.047, 1.650], w: 0.0025, firm: 0.3, lax: 0.6, note: 'masseteric cutaneous row (a pseudoligament)' },
     { a: [0.010, 1.641], b: [0.040, 1.644], w: 0.0025, firm: 0.8, note: 'mandibular ligament: the jowl hangs past its posterior end' },
     { a: [0.066, 1.640], b: [0.072, 1.700], w: 0.003, firm: 0.5, note: 'platysma-auricular ligament' },
-    { a: [0.017, 1.703], b: [0.033, 1.664], w: 0.0010, firm: 0.35, note: 'nasolabial crease (perioral adhesion)' },
-    { a: [0.029, 1.665], b: [0.031, 1.640], w: 0.0012, firm: 0.3, note: 'labiomandibular crease (perioral adhesion: the marionette line)' },
-    { c: [0.0285, 1.6705], r: [0.0035, 0.0035], firm: 0.4, lax: 0.5, note: 'the modiolus' },
+    { a: [0.017, 1.703], b: [0.033, 1.664], w: 0.0010, firm: 0.5, note: 'nasolabial crease (perioral adhesion)' },
+    { a: [0.029, 1.665], b: [0.031, 1.640], w: 0.0015, firm: 0.45, note: 'labiomandibular crease (perioral adhesion: the marionette line)' },
+    { c: [0.0285, 1.6705], r: [0.0035, 0.0035], w: 0.004, firm: 0.4, lax: 0.5, note: 'the modiolus' },
     { c: [0.0, 1.640], r: [0.014, 0.010], firm: 0.3, note: 'the chin (mentalis)' },
     { c: [0.020, 1.787], r: [0.045, 0.020], w: 0.006, firm: 0.25, note: 'the forehead and brow (frontalis): the brow does not drop (A1 §5.4)' },
   ],
@@ -127,7 +128,7 @@ export const ANATOMY = {
    * and `min` (m) in. `roll`: the pile's own weight (and a superficial pad's gain) hangs it this share of its height
    * further down the surface. TUNED: fold overhang is unknown (A1 §5.4).
    */
-  pile: { share: 1, max: 0.006, min: -0.003, roll: 0.8 },
+  pile: { share: 1, max: 0.007, min: -0.003, roll: 0.5 },
   /** The hang away from the bone where the surface faces down: share of gravity's pull across the surface kept. */
   hang: 1,
   /**
@@ -135,7 +136,7 @@ export const ANATOMY = {
    * for the swelling (pile, fat, hang) and roll: skin a couple of millimetres thick bridges finer detail, and the finest
    * triangles (lids, ~0.3 mm) are uneven enough that a vertex's own normal and divergence are noise.
    */
-  smooth: { normal: 3, swell: 8 },
+  smooth: { normal: 3, swell: 10 },
   /**
    * The guard that keeps every triangle from turning over: up to `passes`, where one would keep under `least` of its area
    * (or turn), its corners' moves are blended with their neighbours' and eased by `ease`.
@@ -328,7 +329,7 @@ export function agingField(geo, amount, A = ANATOMY) {
   const solve = (a, H, x) => {
     const ad = lerpC(A.adhesion, a), cp = lerpC(A.coupling, a), diag = new Float64Array(m), val = new Float64Array(kv.length);
     for (let k = 0; k < kv.length; k++) val[k] = cp * kv[k];
-    for (let w = 0; w < m; w++) diag[w] = cp * ksum[w] + ad * H[w] * mass[w];
+    for (let w = 0; w < m; w++) diag[w] = cp * ksum[w] + ad * H[w] * mass[w] || 1; // (a vertex on no moving triangle: fixed)
     return cg(rowPtr, col, val, diag, rhs, x, A.solver.tol, A.solver.steps);
   };
   const uy = new Float64Array(m), uo = new Float64Array(m);
