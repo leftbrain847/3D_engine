@@ -58,6 +58,18 @@ export const FACE_RENDER = {
     socketSkin: { y: 0.005, rx: 0.018, ry: 0.0085, k: 0.45, med: [0.011, 0.005, 0.008, 0.35] },
     socket: { up: 0.65, band: 0.0028, lo: 0.25, corner: 0.35, base: 0.95, agedUp: 0.25, agedBand: 1.6, agedCorner: 0.3, agedBase: 0.85, caruncle: ['#c06a5e', 0.85], temporal: 0.3, tear: 0.05 },
   },
+  /**
+   * Female skin and aging (× the face's femininity: the masculine-to-feminine control, 0..1). Sources: men's skin is
+   * thicker (Shuster et al. 1975, Br J Dermatol); women lose about 30% of skin collagen in the first 5 years after
+   * menopause (Brincat 2000, Maturitas); women's perioral wrinkles are more and deeper (Paes et al. 2009, Aesthet Surg J,
+   * PMID 19944990); men's wrinkles, the forehead's most, are more severe and start earlier (Tsukahara et al. 2013, PMID
+   * 24267416; Hamer et al. 2017, the Rotterdam Study, PMID 28392345). `fine`: a young woman's finer skin (pore strength ×, pore cells × (smaller pores), grain ×),
+   * fading to the shared skin as the skin loosens (sag). `lines` (aged lines, × on the male tuning): women's thinner skin
+   * after menopause crinkles finer (`fine`, `coarse`), lines round the mouth are more marked (`perioral`, also the
+   * lips' vertical furrows) and forehead lines lighter (`forehead`). `browGroomed`: groomed brows (FACES.sexes) keep
+   * hairs only to this share of the band's half height (plucked strays) and their edge noise × `edgeNoise`.
+   */
+  female: { fine: { pores: 0.7, cells: 1.25, grain: 0.8 }, lines: { fine: 1.2, coarse: 0.75, perioral: 1.6, forehead: 0.7 }, browGroomed: { edge: [0.05, 0.85], edgeNoise: 0.4 } },
   /** Body macros capped above the neck (blended in from `from` to `to`, rest y in metres): a heavy build keeps a strong, not swollen, face. */
   headMacro: { cap: { weight: 0.1, muscle: 0.5 }, from: 1.56, to: 1.63 },
   /** Hairline: the shell starts `shellIn` above the painted edge and rises over `ramp`; painted single hairs reach `fringe` below it; the painted cover softens over `soft` (m). */
@@ -338,6 +350,9 @@ export const FACE_RENDER = {
     flyaway: { count: [12, 110], length: [0.008, 0.028], width: 0.0008, out: [0.2, 0.7], arc: [90, 40], opacity: 0.7, above: 0.02 },
   },
 };
+
+/** How feminine a face is (0..1): its masculine-to-feminine control (values.gender), for FACE_RENDER.female. */
+export function femininity(face) { return Math.min(1, Math.max(0, face?.values?.gender || 0)); }
 
 /** How thin a face's scalp hair is (FACE_RENDER.thin): 0 full .. 1 sparse, from age, grey and hair_thin. */
 export function hairThin(face, T = FACE_RENDER.thin) {
@@ -655,7 +670,8 @@ const DIR_INDEX = (() => {
 export function faceSkinMaterial(assets, face, make, o = {}) {
   const tex = assets.skins[FACE_RENDER.detail] || Object.values(assets.skins)[0] || null, BS = FACE_RENDER.brow.shape, BU = FACE_RENDER.brow.under, TS = FACE_RENDER.thin.strands, MK = FACE_RENDER, Z = FACE_RENDER.zones, C = FACE_RENDER.creases, AG = FACE_RENDER.aged, LB = FACE_RENDER.lobes, FG = FACE_RENDER.fineFolds, LA = FACE_RENDER.lipsAged, TX = FACE_RENDER.aged.texture, WL = FACE_RENDER.eye.waterline, SS = FACE_RENDER.eye.socketSkin;
   const lobes = o.lobes ?? LB.devices.includes(o.device);
-  const m = make(tex, assets.normal, undefined, lobes ? { lobes: LB } : {}); m.roughness = FACE_RENDER.roughness.skin;
+  const FF = FACE_RENDER.female.fine, fk = femininity(face) * (1 - sagAmount(face)), fine = { pores: 1 + (FF.pores - 1) * fk, cells: 1 + (FF.cells - 1) * fk, grain: 1 + (FF.grain - 1) * fk }; // a young woman's finer skin
+  const m = make(tex, assets.normal, undefined, { ...(lobes ? { lobes: LB } : {}), fine }); m.roughness = FACE_RENDER.roughness.skin;
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
   const hair = lin(face.colors?.hair_color || '#1a1410').lerp(lin(FACES.grey.color), (v.hair_grey || 0) * 0.85);
   const scalpCover = face.choices?.hair === 'shaved' ? 0.32 : st.paint ? (st.rows ? 0.95 : 0.8) : 1;
@@ -682,6 +698,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
     fWrap: { value: new THREE.Vector3(...FACE_RENDER.wrap) },
     fKeySoft: { value: FACE_RENDER.keySoft }, // the key light as an area light (the lab's rig sets it)
     fMarks: { value: new THREE.Vector4(v.freckles || 0, v.blemishes || 0, v.scars || 0, seedOf(face)) },
+    fSex: { value: (() => { const k = femininity(face), L = FACE_RENDER.female.lines, f = (x) => 1 + (x - 1) * k; return new THREE.Vector4(f(L.perioral), f(L.forehead), f(L.fine), f(L.coarse)); })() }, // female aging (FACE_RENDER.female.lines): perioral, forehead, fine, coarse ×
     fSag: { value: sagAmount(face) }, // loose skin (skin_sag.js): the folds' edges, drawn as a bump
     fOpen: { value: 0 }, fSmile: { value: 0 }, // expression weights the folds deepen with // the jaw's opening (figures.js setExpression): the lips' lining and slit darken only as it opens
     fCrease: { value: (() => { const C = FACE_RENDER.creases, a = Math.min(1, Math.max(0, ((face.age ?? 30) - C.age[0]) / (C.age[1] - C.age[0]))); return C.young + (1 - C.young) * a; })() },
@@ -703,7 +720,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine; vThin = fthin;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest; varying float vThin; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
-uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; uniform float fCrease; uniform float fOpen; uniform float fSag; uniform float fSmile;
+uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; uniform float fCrease; uniform vec4 fSex; uniform float fOpen; uniform float fSag; uniform float fSmile;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
 vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
 float fSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
@@ -945,7 +962,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     { // creases (a bump into the skin, and a little shade in each)
       float w = ${C.width.toFixed(5)}, k = 0.0; vec2 p = vec2(X, q.y);
       for (int i = 0; i < 3; i++) { float fi = float(i); float y = ${(FACE_RENDER.at.brow + 0.014).toFixed(4)} + fi * 0.009 + 0.0015 * sin(X * 110.0 + fi * 2.0);
-        k += ${C.forehead.toFixed(2)} * (1.0 - fi * 0.25) * exp(-pow((q.y - y) / w, 2.0)) * (1.0 - smoothstep(0.025, 0.045, X)); }
+        k += ${C.forehead.toFixed(2)} * fSex.y * (1.0 - fi * 0.25) * exp(-pow((q.y - y) / w, 2.0)) * (1.0 - smoothstep(0.025, 0.045, X)); }
       vec2 ec = vec2(fEye.x + 0.017, fEye.y);
       for (int i = -1; i <= 1; i++) { float a = float(i) * 0.4; k += ${C.crow.toFixed(2)} * exp(-pow(fSeg(p, ec, ec + 0.011 * vec2(cos(a), sin(a))) / w, 2.0)); }
       k += ${C.under.toFixed(2)} * exp(-pow((length(vec2((X - fEye.x) * 0.8, q.y - fEye.y - 0.004)) - 0.0165) / w, 2.0)) * (1.0 - smoothstep(fEye.y - 0.008, fEye.y - 0.004, q.y)) * (1.0 - smoothstep(0.012, 0.02, abs(X - fEye.x)));
@@ -997,6 +1014,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
         #undef F_OCT
         float ak = fSag * step(0.0, q.z + 0.02) * (1.0 - fLips(q) * 0.7) * (1.0 - fHairCov) * (0.75 + 0.5 * fN(q * 150.0 + 1.0)); // patchy, as real crepe is
         lf *= ak;
+        lf *= fSex.zw; // female: finer crinkling, shallower coarse lines
         fHairH -= lf.x * fdF * ${AG.lines.depth[0].toExponential(3)} + lf.y * fdC * ${AG.lines.depth[1].toExponential(3)};
         fCav = clamp(lf.x * fdF * 0.5 + lf.y * fdC * 0.4, 0.0, 1.0);
         fCrepeFar = ((1.0 - fdF) * 0.6 + (1.0 - fdC) * 0.4) * ak;
@@ -1014,7 +1032,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
           float my = ${FACE_RENDER.at.mouth[1].toFixed(4)}, border = my + 0.0095 * (1.0 - ${LA.upper.toFixed(3)} * fSag);
           float fu = fVLine(X, abs(q.y - my), 1.0 / ${LA.furrows[0].toExponential(3)}, ${LA.furrows[1].toExponential(3)}, 0.02, 11.0, fPix) * fLipK * (1.0 - fSeamK);
           float ph = q.y - border, pz = smoothstep(-0.0008, 0.0004, ph) * (1.0 - smoothstep(0.017, 0.022, X)) * step(0.13, q.z);
-          float pl = fVLine(X + ${LA.perioral[3].toFixed(2)} * X / 0.02 * ph, ph, 1.0 / ${LA.perioral[0].toExponential(3)}, ${LA.perioral[1].toExponential(3)}, ${LA.perioral[2].toFixed(4)}, 13.0, fPix) * pz;
+          float pl = fVLine(X + ${LA.perioral[3].toFixed(2)} * X / 0.02 * ph, ph, 1.0 / ${LA.perioral[0].toExponential(3)}, ${LA.perioral[1].toExponential(3)}, ${LA.perioral[2].toFixed(4)}, 13.0, fPix) * pz * fSex.x; // more marked on women
           fHairH -= fSag * (fu * ${LA.furrows[2].toExponential(3)} + pl * ${LA.perioral[4].toExponential(3)});
           c *= 1.0 - fSag * (fu * ${LA.furrows[3].toFixed(3)} + pl * ${LA.perioral[5].toFixed(3)});
           vec4 su = vec4(${LA.shadow.under.map((x) => x.toFixed(4)).join(', ')}), sc = vec4(${LA.shadow.corner.map((x) => x.toFixed(4)).join(', ')});
@@ -1263,6 +1281,7 @@ const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x 
  */
 export function browGeometry(geo, face) {
   const C = FACE_RENDER.brow.cards, CA = C.aged, v = face.values || {}, ag = sagAmount(face), rnd = rng(((face.seed || 1) * 7 + 3) >>> 0);
+  const GR = FACE_RENDER.female.browGroomed, groomed = face.choices?.brows === 'groomed', edge = groomed ? GR.edge : C.edge; // groomed: plucked strays, a cleaner edge
   const P = geo.attributes.position, N = geo.attributes.normal, R = geo.attributes.frest || P, I = geo.index.array, A = FACE_RENDER.at;
   // the skin near the brows, hashed by position (2 mm cells): the local plane under a point
   const cell = 0.002, grid = new Map(), key = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
@@ -1298,8 +1317,8 @@ export function browGeometry(geo, face) {
       const lerp3 = (X) => [0, 1, 2].map((k) => X.getComponent(a, k) * r0 + X.getComponent(b, k) * r1 + X.getComponent(c, k) * r2);
       const rp = lerp3(R), bb = browBand(rp[0], rp[1], rp[2], v, ag);
       // a broken edge: the band's top and bottom wander (a noise), the head is densest
-      const en = vnoise(rp[0] * 900 + (rp[0] > 0 ? 0 : 50), rp[1] * 900), u = Math.abs(bb.u) * (1 + 0.7 * (en - 0.5)) - 0.15 * (1 - smooth(0, 0.3, bb.t));
-      const keep = Math.max(0, 1 - smooth(C.edge[0], C.edge[1], u)) * (1 - C.tail * smooth(0.3, 1, bb.t)) * smooth(-0.1, 0.12, (Math.abs(rp[0]) - FACE_RENDER.brow.shape.x0) / (FACE_RENDER.brow.shape.len * (v.brow_length ?? 1))) * (1 - smooth(0.72, 1, bb.t));
+      const en = vnoise(rp[0] * 900 + (rp[0] > 0 ? 0 : 50), rp[1] * 900), u = Math.abs(bb.u) * (1 + 0.7 * (groomed ? GR.edgeNoise : 1) * (en - 0.5)) - 0.15 * (1 - smooth(0, 0.3, bb.t));
+      const keep = Math.max(0, 1 - smooth(edge[0], edge[1], u)) * (1 - C.tail * smooth(0.3, 1, bb.t)) * smooth(-0.1, 0.12, (Math.abs(rp[0]) - FACE_RENDER.brow.shape.x0) / (FACE_RENDER.brow.shape.len * (v.brow_length ?? 1))) * (1 - smooth(0.72, 1, bb.t));
       if (rp[2] < 0.12 || rnd() > keep) continue;
       const sx = rp[0] > 0 ? 1 : -1, wiry = rnd() < wiryShare;
       const ang = C.angle[0] + (C.angle[1] - C.angle[0]) * smooth(0, 0.45, bb.t) - C.herring * Math.max(-1, Math.min(1, bb.u)) * (0.4 + 0.6 * smooth(0, 0.35, bb.t))

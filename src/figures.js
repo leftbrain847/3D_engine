@@ -18,6 +18,7 @@ import { readUrl, textureUrl } from './asset_urls.js';
 import { applyCharacter, bakeGeometry, morphWeights } from './characters.js';
 import { prepareFaceAssets, bakeFace, faceParts } from './face_render.js';
 import { remapIndex } from './face_subdiv.js';
+import { denoiseMorphs, rideBones } from './morph_denoise.js';
 import { createClothSim } from './cloth.js';
 import { HAIR_STRANDS } from './hair_strands.js';
 import { addExpressions, followMorphs, mouthBag, teethMesh, shadeTeeth, EXPRESSIONS } from './expressions.js';
@@ -95,7 +96,8 @@ export function loadFigureAssets(o) {
  *   skins: { tone: image }, normal: image, where an image is a THREE.Texture, an ImageBitmap / image / canvas, bytes
  *     (ArrayBuffer, typed array, Blob), a data: URL, or a path read through `read`,
  *   texture: async (url) => THREE.Texture for images given as paths (loadFigureAssets sets TextureLoader's),
- *   decode: async (bytes, mime) => ImageBitmap (default createImageBitmap), textures: false to skip images }.
+ *   decode: async (bytes, mime) => ImageBitmap (default createImageBitmap), textures: false to skip images,
+ *   denoise: false to keep coarse morph targets as packed (src/morph_denoise.js) }.
  */
 export async function readFigureAssets(o) {
   const read = o.read || (() => { throw new Error('readFigureAssets needs read (or gltf and morphs.set)'); });
@@ -110,10 +112,9 @@ export async function readFigureAssets(o) {
   const meshes = {}; let skeleton = null;
   gltf.scene.traverse((m) => { if (m.isSkinnedMesh) { meshes[m.name] = m; skeleton ||= m.skeleton; } });
   const unitOf = (n) => set.meshes[n] || set.meshes.body || { unit: [1, 1, 1], offset: [0, 0, 0] };
-  for (const [n, m] of Object.entries(meshes)) {
-    dequantizeSkinned(m, unitOf(n).unit, unitOf(n).offset);
-    if (set.meshes[n]) attachMorphs(m.geometry, set, n);
-  }
+  for (const [n, m] of Object.entries(meshes)) dequantizeSkinned(m, unitOf(n).unit, unitOf(n).offset);
+  if (o.denoise !== false) { rideBones(set, meshes); denoiseMorphs(set, meshes); } // coarse int8 targets (the macros) back to smooth shapes
+  for (const [n, m] of Object.entries(meshes)) if (set.meshes[n]) attachMorphs(m.geometry, set, n);
   const image = (src) => textureFrom(src, { read, texture: o.texture, decode: o.decode });
   const skins = {};
   if (o.textures !== false && o.skins) {
@@ -302,11 +303,11 @@ export function prepareSkinRegions(assets, B = FIGURES) {
 }
 
 /** The skin's uniforms for settings S (FIGURES.skin's shape). */
-function skinUniforms(S) {
-  const R = SKIN_REGIONS.map((k) => ({ pores: 1, size: 1, rough: 0, ...(S.regions?.[k] || {}) }));
+function skinUniforms(S, fine = null) {
+  const R = SKIN_REGIONS.map((k) => ({ pores: 1, size: 1, rough: 0, ...(S.regions?.[k] || {}) })), f = { pores: 1, cells: 1, grain: 1, ...(fine || {}) };
   return {
-    skDetail: { value: new THREE.Vector4(S.sharpen, 1 / S.texel, S.pores, S.poreCells) },
-    skPore2: { value: new THREE.Vector4(S.poreRough, S.pits, S.grain, S.depth) },
+    skDetail: { value: new THREE.Vector4(S.sharpen, 1 / S.texel, S.pores * f.pores, S.poreCells * f.cells) },
+    skPore2: { value: new THREE.Vector4(S.poreRough, S.pits, S.grain * f.grain, S.depth) },
     skSpec: { value: S.spec ?? 1 }, skSpecK: { value: new THREE.Vector2(S.farRough ?? 0, 0) },
     skShow: { value: S.show ? 1 : 0 }, skPick: { value: S.pick != null ? SKIN_REGIONS.indexOf(S.pick) : -1 },
     skRAmt: { value: R.map((x) => x.pores) }, skRSize: { value: R.map((x) => x.size) }, skRRough: { value: R.map((x) => x.rough) },
@@ -317,7 +318,7 @@ function skinUniforms(S) {
 export function setSkin(m, S) {
   const U = m?.userData?.skin; if (!U) return;
   const cur = { ...m.userData.skinSettings, ...S, regions: { ...m.userData.skinSettings.regions, ...(S.regions || {}) } };
-  const N = skinUniforms(cur);
+  const N = skinUniforms(cur, m.userData.skinFine);
   for (const k of Object.keys(U)) { if (U[k].value?.copy) U[k].value.copy(N[k].value); else U[k].value = N[k].value; }
   m.roughness = cur.roughness; m.normalScale?.set(cur.normalScale, cur.normalScale); m.userData.skinSettings = cur;
 }
@@ -328,13 +329,14 @@ export function setSkin(m, S) {
  * moves), set per region. m.userData.skin holds the uniforms; setSkin(m, S) changes them live.
  */
 export function skinMaterial(map, normalMap, S = FIGURES.skin, o = {}) {
+  // o.fine: { pores, cells, grain } × this material's own (a finer-skinned face: face_render.js FACE_RENDER.female; kept through setSkin)
   // o.lobes: { coat, coatRough, fuzz, fuzzRough, fuzzColor } makes it a MeshPhysicalMaterial with a second specular
   // lobe (clearcoat) and a velvet sheen (peach fuzz); the face (face_render.js FACE_RENDER.lobes) masks both per region
   const L = o.lobes, base = { map, normalMap, normalScale: new THREE.Vector2(S.normalScale, S.normalScale), roughness: S.roughness };
   const m = L ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: L.coat, clearcoatRoughness: L.coatRough, sheen: L.fuzz, sheenRoughness: L.fuzzRough, sheenColor: new THREE.Color(L.fuzzColor) })
     : new THREE.MeshStandardMaterial(base);
   if (!map) return m;
-  const U = skinUniforms(S); m.userData.skin = U; m.userData.skinSettings = { ...S, regions: { ...S.regions } };
+  const U = skinUniforms(S, o.fine); m.userData.skin = U; m.userData.skinSettings = { ...S, regions: { ...S.regions } }; m.userData.skinFine = o.fine || null;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 skRegA; attribute vec4 skRegB; varying vec4 vSkA; varying vec4 vSkB; varying vec3 vSkRest;')

@@ -54,6 +54,10 @@ export const LAB = {
   /** Expression demos (src/expressions.js expressionWeights): the near-level face's morphs; talking moves the jaw. */
   expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking'],
   bodies: ['skill', 'back', 'qb', 'big', 'lineman', 'kicker', 'official'],
+  /** Seeded faces as a man or a woman (src/faces.js faceSpec's sex; FACES.sexes). */
+  sexes: { m: 'male', f: 'female' },
+  /** Choosing a woman swaps these outfits for everyday clothes (the lab is public: a woman is never shown undressed or in pads by default). */
+  dressed: { none: 'casual', jersey: 'casual', helmet: 'casual' },
   /** Heads fitted to published face norms by tools/head_fit.mjs (designs/heads/<id>.json), offered under Looks. */
   // loading a head always lands on the face framing (from a drag or another framing alike)
   heads: { dir: '../designs/heads/', view: { cam: 'face', mm: 0, orbit: 20, tilt: 0, zoom: 1 }, list: [
@@ -78,6 +82,7 @@ const int = (min, max) => (s) => { const n = num(min, max)(s); return n === unde
 export const STATE_KEYS = {
   seed: { def: 7, parse: int(0, 2 ** 31 - 1) },
   body: { def: 'skill', parse: pick(LAB.bodies) },
+  sex: { def: 'm', parse: pick(Object.keys(LAB.sexes)) },
   age: { def: 0, parse: int(0, LAB.ages.max) }, // 0: the seed's own age
   outfit: { def: 'jersey', parse: pick(LAB.outfits) },
   cam: { def: 'face', parse: pick(Object.keys(LAB.cameras)) },
@@ -145,7 +150,7 @@ export function drawn(c, targets) {
 }
 
 /** Which keys need the figure rebuilt (not just the camera, lights or renderer changed). */
-export const REBUILD_KEYS = ['seed', 'body', 'age', 'outfit', 'hair', 'strands', 'detail', 'lobes'];
+export const REBUILD_KEYS = ['seed', 'body', 'sex', 'age', 'outfit', 'hair', 'strands', 'detail', 'lobes'];
 export const needsRebuild = (a, b) => REBUILD_KEYS.some((k) => a[k] !== b[k]);
 
 /**

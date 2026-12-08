@@ -56,9 +56,12 @@ test('the body asset: one rig, three detail levels and eyes, a morph set for the
 
 test('body types shape the body: a lineman is heavier and taller than a receiver, the same spec gives the same mesh', async () => {
   const a = await assetsP;
-  const size = (t) => new THREE.Box3().setFromBufferAttribute(bodyFor(a, bodySpec(t)).geos.body.attributes.position).getSize(new THREE.Vector3());
+  // the trunk's depth (|x| < 15 cm: no hands, whose fingers reach furthest forward) and the whole body's width and height
+  const size = (t) => { const P = bodyFor(a, bodySpec(t)).geos.body.attributes.position, s = new THREE.Box3().setFromBufferAttribute(P).getSize(new THREE.Vector3()); let z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < P.count; i++) if (Math.abs(P.getX(i)) < 0.15 && P.getY(i) > 0.9 && P.getY(i) < 1.5) { z0 = Math.min(z0, P.getZ(i)); z1 = Math.max(z1, P.getZ(i)); } s.z = z1 - z0; return s; };
   const L = size('lineman'), R = size('skill');
-  assert.ok(L.x > R.x * 1.05 && L.z > R.z * 1.1, `lineman ${L.x.toFixed(2)} x ${L.z.toFixed(2)}, receiver ${R.x.toFixed(2)} x ${R.z.toFixed(2)}`);
+  // (the whole box's depth once passed 1.1x only through the height macro's shredded fingertips: morph_denoise.js)
+  assert.ok(L.x > R.x * 1.05 && L.z > R.z * 1.07, `lineman ${L.x.toFixed(2)} x ${L.z.toFixed(2)}, receiver ${R.x.toFixed(2)} x ${R.z.toFixed(2)}`);
   assert.ok(L.y > R.y + 0.03, 'taller');
   assert.equal(bodyFor(a, bodySpec('lineman')), bodyFor(a, bodySpec('lineman')), 'cached');
   assert.ok(bodyFor(a, bodySpec('lineman')).moves.get('Head').y > 0, 'joints move with the shape');
