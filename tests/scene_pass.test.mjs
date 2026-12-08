@@ -94,3 +94,49 @@ test('the lab accumulates still frames by default without a rebuild; portraits k
   assert.equal(portraitKey(f, { size: 'card' }), portraitKey(f, { size: 'card', still: 0 }), 'old keys unchanged');
   assert.notEqual(portraitKey(f, { size: 'card' }), portraitKey(f, { size: 'card', still: 16 }));
 });
+
+// warmPrograms: a renderer that records compile calls and reports its programs ready on the third poll
+function compileRenderer(parallel) {
+  const r = { target: null, compiles: [], info: { programs: [] }, polls: 0,
+    extensions: { has: (k) => parallel && k === 'KHR_parallel_shader_compile' },
+    getRenderTarget: () => r.target, setRenderTarget: (t) => { r.target = t; },
+    compile: (view, cam, target) => {
+      const seen = []; view.traverse((o) => seen.push(o)); let lights = 0; view.traverseVisible(() => lights++);
+      r.compiles.push({ seen, target, bound: r.target, lights }); r.info.programs.push({ isReady: () => ++r.polls >= 3 }); return new Set();
+    } };
+  return r;
+}
+
+test('drawnObjects: what a frame draws (visible, a visible material, in the frustum), not hidden or out-of-shot parts', async () => {
+  const { drawnObjects } = await import('../src/scene_pass.js');
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.1, 50); cam.position.set(0, 0, 5); cam.lookAt(0, 0, 0);
+  const box = () => new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshStandardMaterial());
+  const inShot = box(), behind = box(), hidden = box(), underHidden = box(), noMat = box(), unculled = box();
+  behind.position.z = 20; hidden.visible = false; noMat.material.visible = false; unculled.position.z = 20; unculled.frustumCulled = false;
+  const g = new THREE.Group(); g.visible = false; g.add(underHidden);
+  scene.add(inShot, behind, hidden, g, noMat, unculled, new THREE.DirectionalLight());
+  assert.deepEqual(new Set(drawnObjects(scene, cam)), new Set([inShot, unculled]));
+});
+
+test('warmPrograms: the scene\'s lights, programs for the drawn objects with the target bound, then the target restored', async () => {
+  const { warmPrograms } = await import('../src/scene_pass.js');
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.1, 50); cam.position.set(0, 0, 5);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()), off = m.clone(); off.visible = false; scene.add(m, off);
+  const target = new THREE.WebGLRenderTarget(4, 4), prev = new THREE.WebGLRenderTarget(2, 2);
+  const r = compileRenderer(false); r.target = prev;
+  const res = await warmPrograms(r, scene, cam, { target });
+  assert.equal(r.compiles.length, 1); const c = r.compiles[0];
+  assert.equal(c.target, scene, 'the light state is the scene\'s (set up before the first shadow pass)');
+  assert.deepEqual(c.seen, [m]); assert.equal(c.lights, 0, 'the scene\'s lights once, not again from the view');
+  assert.equal(c.bound, target); assert.equal(r.target, prev);
+  assert.deepEqual(res, { programs: 1, parallel: false }); assert.equal(r.polls, 0, 'no parallel compile: no waiting');
+});
+
+test('warmPrograms waits for the driver where KHR_parallel_shader_compile is offered', async () => {
+  const { warmPrograms } = await import('../src/scene_pass.js');
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(); scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+  const r = compileRenderer(true);
+  const res = await warmPrograms(r, scene, cam, { poll: 1 });
+  assert.ok(r.polls >= 3, 'polled until ready'); assert.equal(res.parallel, true);
+  assert.ok(LAB.load.warm && LAB.load.strandsAfterDraw, 'the lab warms its first frame and builds strands after it');
+});
