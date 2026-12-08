@@ -205,7 +205,7 @@ export const wrapLight = (T = FACE_RENDER.translucency) => {
   return src.replace(a, `${a}
 \tvec3 fSk = fSoftK(); vec3 fL = directLight.direction;
 \tvec3 fDots3 = vec3( dot( normalize( mix( geometryNormal, fSoftN, fSk.r ) ), fL ), dot( normalize( mix( geometryNormal, fSoftN, fSk.g ) ), fL ), dot( normalize( mix( geometryNormal, fSoftN, fSk.b ) ), fL ) );
-\tvec3 fW = fWrap + fCurvW() + vThin * vec3( ${T.wrap.map((x) => x.toFixed(3)).join(', ')} );
+\tvec3 fW = fWrap + fSssW() + fCurvW() + vThin * vec3( ${T.wrap.map((x) => x.toFixed(3)).join(', ')} );
 \tvec3 fWrapIrr = saturate( ( fDots3 + fW ) / ( 1.0 + fW ) ) * directLight.color;`)
     .replace(b, `reflectedLight.directDiffuse += fWrapIrr * BRDF_Lambert( material.diffuseColor );
 \t// light through thin tissue (FACE_RENDER.translucency): from behind (N.L on the far side) and seen straight through

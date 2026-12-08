@@ -53,20 +53,44 @@ export const FACE_RENDER = {
   /** A bun: radius (m), its rest place on the scalp (the back of the crown, followed onto the shaped head), how much of it sinks into the hair. */
   bun: { r: 0.034, at: [0, 1.835, -0.075], sink: 0.35 },
   /** Hairline: the shell starts `shellIn` above the painted edge and rises over `ramp`; painted single hairs reach `fringe` below it; the painted cover softens over `soft` (m);
-   * `under`: under a shell or strand cut the paint is the roots in the hair's shade (× this), not the mass's own colour. */
-  hairline: { shellIn: 0.003, ramp: 0.03, fringe: 0.006, soft: 0.01, under: 0.45 },
+   * `under`: under a shell or strand cut the paint is the roots in the hair's shade (× this), not the mass's own colour.
+   * `fringeFall`: the painted single hairs' cover under a pixel falls as (share of the fringe)^this, × `fringeCover`.
+   * `floor`: the shell's density right above the edge (it rises to full over the band): low, so the mass thins into the
+   * skin over several millimetres. A real hairline's transition zone of sparse fine single hairs is about 5-10 mm wide
+   * (hair-restoration literature, recalled; a guess here). */
+  hairline: { shellIn: 0.003, ramp: 0.03, fringe: 0.012, soft: 0.01, under: 0.45, floor: 0.15, fringeFall: 1.5, fringeCover: 0.75 },
   /** Hair layers' roughness by style kind. */
   roughness: { skin: 0.6, hair: 0.78, slick: 0.45, beard: 0.82 },
   /** How much of the skin's specular a full cover of short hair takes away (hairs shade each other). */
   hairSpecCut: 0.75,
-  /** Skin light: wrap per channel (red wraps furthest: a warm terminator, the cheap look of light under the skin). */
-  wrap: [0.3, 0.17, 0.12],
-  /** Skin: the detail texture's light and shade kept within [min, max] of the tone; T-zone sheen and cheek roughness. */
-  shade: [0.5, 1.25], sheen: 0.22, cheekRough: 0.08,
+  /** Skin light: wrap per channel everywhere (a floor under `sss`'s curvature-scaled wrap; red wraps furthest). */
+  wrap: [0.05, 0.025, 0.012],
+  /**
+   * Light under the skin, as a pre-integrated wrap (Penner 2011, "Pre-Integrated Skin Shading", GPU Pro 2): light that
+   * enters the skin spreads a few millimetres, so on a surface of curvature k (1/m) the terminator moves by about the
+   * spread × k (in N.L). `dist`: each channel's spread (m), from the widest Gaussians of d'Eon & Luebke's skin profile
+   * (GPU Gems 3 ch. 14, variances 7.41 / 0.567 / 0.187 mm², so σ about 2.7 / 0.75 / 0.43 mm; red ×1.6 for the tail,
+   * green and blue × the weights those Gaussians carry: a guess). A flat cheek (k about 15/m) barely wraps; the nose's
+   * wings and the lids (k 100/m and more) glow red at the terminator. `curvMax`: k clamped (1/m; silhouettes and seams).
+   * `shadow`: the cast shadow's penumbra lifted per channel (× s(1-s)·4: none in full light or full shade), the red
+   * light bleeding a few millimetres into the shade (Jimenez et al. 2009, "Screen-Space Perceptual Rendering of Human
+   * Skin": the shadow edge goes red; the shares are guesses).
+   */
+  sss: { dist: [0.0045, 0.0012, 0.0005], curvMax: 140, shadow: [0.5, 0.12, 0.05] },
+  /**
+   * Skin: the detail texture's light and shade kept within [min, max] of the tone; T-zone sheen and cheek roughness;
+   * `cheekSpec`: the cheeks' specular × (1 - this). Weyrich et al. 2006 (ACM TOG 25(3), "Analysis of human faces using
+   * a measurement-based skin reflectance model") fit the most specular reflectance on the forehead and nose and the
+   * least, and broadest, on the cheeks and chin (recalled, the shares here are guesses).
+   */
+  shade: [0.5, 1.25], sheen: 0.3, cheekRough: 0.14, cheekSpec: 0.35,
   /**
    * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
    * share of it (`ear`) and their own extra pink (`earTint`), the eye sockets' darkening (rgb), round the mouth (fair,
-   * deep), and blotches [blood, melanin] (× noise, ±0.5).
+   * deep), and blotches [blood, melanin] (× noise, ±0.5); `bloodBlotch`: the blood blotches × (1 + this) in the blood
+   * zones (redness pools on the cheeks and nose, not evenly), and `capillary`: a finer blood mottle [cells per m, ±]
+   * (a few millimetres across). `earFront`: the ears' zone ends over this rest z (m; the baked head's ears lie at z
+   * 0.03-0.065, the jaw in front at 0.07 and more), so the jaw by the ear isn't pink. Mottle sizes and strengths are guesses tuned to a* spread on a render.
    */
   /**
    * Skin's two specular lobes and its peach fuzz (MeshPhysicalMaterial; on for `devices`, or makeFigure's skinLobes).
@@ -84,8 +108,10 @@ export const FACE_RENDER = {
    * its skin a little redder (`tone`: share, the sun-facing side of a life spent driving or walking one way).
    */
   asym: { creases: 0.15, folds: 0.1, tone: 0.025 },
-  /** Oil and pore patches breaking up the sheen: noise scales (per m), roughness swing, specular × [low, high]. */
-  oil: { scale: [220, 700], rough: 0.2, spec: [0.45, 1.3] },
+  /** Oil and pore patches breaking up the sheen: noise scales (per m), roughness swing, specular × [low, high], reached
+   * on the face at the noise's [edge0, edge1] (a narrower edge: crisper patches; real sheen breaks into patches, not a
+   * sheet). */
+  oil: { scale: [220, 700], rough: 0.2, spec: [0.4, 1.35], edge: [0.25, 0.75] },
   /**
    * Creases as a bump (m): forehead lines, crow's feet, under-eye, the nose-to-mouth fold. depth and width (m), age
    * [no lines, full] (years) and the share a young face keeps, each crease's weight (the fold's line `foldWidth` × the
@@ -139,7 +165,7 @@ export const FACE_RENDER = {
    * gained (attribute `ffold`) instead.
    */
   fineFolds: { crease: 0.2, shade: 0.7, at: 0.5, width: 1.3, smile: 0.15, anatomy: 0.35 },
-  zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.22, 0.14] },
+  zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.3, 0.14], bloodBlotch: 1.0, capillary: [380, 0.12], earFront: [0.064, 0.074] },
   /**
    * Light through thin tissue (ears, the nose's wings, the lids): skin_thickness.js gives each head vertex its tissue's
    * thickness (attribute `fthin`, up to its maxT). What gets through: exp(-thickness / `mfp`) per channel (mean free
