@@ -94,7 +94,7 @@ export const FACE_RENDER = {
    * [no lines, full] (years) and the share a young face keeps, each crease's weight (the fold's line `foldWidth` × the
    * width: soft, the broad fold itself is FACE_RENDER.folds), and the shade a crease adds.
    */
-  creases: { smile: 0.8, depth: 0.00035, width: 0.0007, age: [20, 65], young: 0.35, forehead: 0.6, crow: 0.7, under: 0.6, fold: 0.5, foldWidth: 3.0, shade: 0.12 },
+  creases: { smile: 0.8, depth: 0.00035, width: 0.0007, age: [20, 65], young: 0.35, forehead: 0.6, crow: 0.7, under: 0.35, fold: 0.5, foldWidth: 3.0, shade: 0.12 },
   /**
    * Folds of loose skin (with skin_sag.js's volume, which carries the broad roll): a line a → b (front plane, x
    * mirrored, m; + is the hanging side, away from the middle, or up with `up`). Across it a soft rolling `bulge` (m)

@@ -33,7 +33,7 @@ export const SAG = {
    */
   pads: [
     { c: [0.037, 1.700, 0.140], s: [0.010, 0.009, 0.020], lift: 0.0050 },   // malar fat: full and low on the cheek
-    { c: [0.032, 1.7315, 0.146], s: [0.0085, 0.0028, 0.012], lift: 0.0020 }, // under-eye fat: the bags
+    { c: [0.032, 1.7315, 0.146], s: [0.0095, 0.0042, 0.012], lift: 0.0017 }, // under-eye fat: the bags
     { c: [0.022, 1.7255, 0.148], s: [0.0055, 0.0024, 0.014], lift: -0.0014 }, // the tear trough: thin skin over a lost pad
     { c: [0.042, 1.634, 0.120], s: [0.011, 0.009, 0.025], lift: 0.0070 },   // jowl fat, past the jaw's edge (blurs it)
     { c: [0.026, 1.634, 0.140], s: [0.0045, 0.008, 0.020], lift: -0.0016 }, // the pre-jowl hollow beside the chin
@@ -73,7 +73,7 @@ export const SAG = {
   folds: [
     { a: [0.0170, 1.705], b: [0.0365, 1.657], edge: 0.0015, over: 0.0019, lift: 0.0056, roll: 0.0080, fall: 0.028, sink: 0.0018, groove: 0.0032, drop: 0.0020, taper: [0.15, 0.2] },  // the cheek over the nose-to-mouth line
     { a: [0.027, 1.666], b: [0.034, 1.618], edge: 0.0016, over: 0.0012, lift: 0.0024, roll: 0.0070, fall: 0.022, sink: 0.0007, groove: 0.0032, drop: 0.0040, taper: [0.2, 0.25] }, // the jowl over the line down from the mouth's corner
-    { a: [0.020, 1.7315], b: [0.046, 1.7300], up: true, edge: 0.0010, over: 0.0008, lift: 0.0012, roll: 0.0030, fall: 0.008, sink: 0.0004, groove: 0.0020, drop: 0.0, taper: [0.25, 0.25] },   // the bag's lower edge over the lid-cheek groove
+    { a: [0.020, 1.7315], b: [0.046, 1.7300], up: true, edge: 0.0010, over: 0.0004, lift: 0.0008, roll: 0.0040, fall: 0.010, sink: 0.0003, groove: 0.0032, drop: 0.0, taper: [0.25, 0.25] },   // the bag's lower edge over the lid-cheek groove
   ],
 };
 
