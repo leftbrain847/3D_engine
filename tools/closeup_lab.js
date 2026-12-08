@@ -390,12 +390,6 @@ const design = (() => {
   const saved = () => { try { return JSON.parse(localStorage.getItem(UI.storageKey) || '[]'); } catch { return []; } };
   const keepSaved = (a) => { try { localStorage.setItem(UI.storageKey, JSON.stringify(a.slice(0, UI.maxSaved))); } catch { /* storage off */ } };
   const card = (t, sub, run) => { const b = btn(''); b.append(el('b', null, t), el('span', null, sub)); b.addEventListener('click', () => { run(); closeSheet(); }); return b; };
-  async function loadHead(h) {
-    try {
-      const r = await fetch(new URL(`${LAB.heads.dir}${h.id}.json`, import.meta.url)); if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = await r.json(); setState({ body: h.body, ...LAB.heads.view, ...(h.outfit ? { outfit: h.outfit } : {}) }); measureNorm = d.normId || measureNorm; setSpec(d.spec);
-    } catch (err) { note.textContent = `Couldn't load ${h.label} (${String(err.message || err).slice(0, 60)}).`; }
-  }
   /** A stock look: its fitted design (designs/looks, tools/fit_looks.mjs), or the unfitted seed face if that won't load. */
   async function loadLook(L) {
     setState({ body: L.body, sex: L.sex === 'female' ? 'f' : 'm', ...LAB.heads.view, ...(LAB.dressed[S.outfit] ? { outfit: LAB.dressed[S.outfit] } : {}) });
@@ -430,9 +424,6 @@ const design = (() => {
     s.append(el('div', 'sec', 'Ten looks'), el('p', 'note', 'Stock men and women across ages and styles (src/looks.js): seeded faces with the hair and beard pinned.'));
     const gL = el('div', 'cards'); s.append(gL);
     for (const L of LOOKS) gL.append(card(L.label, `${L.profile.replace(/_/g, ' ')} · ${L.body}`, () => loadLook(L)));
-    s.append(el('div', 'sec', 'Measured heads'), el('p', 'note', 'Face proportions fitted to published adult norms (tools/head_fit.mjs). Measure shows how close each is.'));
-    const g0 = el('div', 'cards'); s.append(g0);
-    for (const h of LAB.heads.list) g0.append(card(h.label, `${h.body} · seed ${h.id.split('_').pop()}`, () => loadHead(h)));
     const mine = saved(); s.append(el('div', 'sec', `Saved on this device (${mine.length})`));
     const g2 = el('div', 'cards'); for (const m of mine) g2.append(card(m.name || 'Untitled', `seed ${m.spec?.seed ?? '?'}`, () => setSpec(m.spec))); s.append(g2);
     const acts = el('div', 'foot'), bSave = btn('Save this look', 'btn'), bDown = el('a', 'btn', 'Download'), bUp = btn('Upload', 'btn'), file = el('input');

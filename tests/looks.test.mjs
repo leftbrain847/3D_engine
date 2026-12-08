@@ -35,3 +35,10 @@ test('each look is fitted to a published norm: designs/looks/<id>.json near it, 
     for (const [k, v] of Object.entries(L.colors || {})) assert.equal(d.spec.colors[k], v);
   }
 });
+
+test('the lab offers only the ten looks, not the early measured heads (kept as test fixtures)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../tools/closeup_lab.js', import.meta.url), 'utf8');
+  assert.ok(!src.includes('LAB.heads.list') && !src.includes('Measured heads'), 'no measured-heads cards');
+  assert.ok(src.includes('Ten looks') && src.includes('loadLook'));
+});
