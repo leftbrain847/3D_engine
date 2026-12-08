@@ -8,7 +8,8 @@ import { faceSpec } from '../src/faces.js';
 import { loadFigureAssets, makeFigure } from '../src/figures.js';
 import { bakeFace, hairMeshes } from '../src/face_render.js';
 import { HAIR_STRANDS, buildGroom, strandLod, prefixCoverage, strandVertices, strandEdgeY, scalpDensity, babyDensity } from '../src/hair_strands.js';
-import { BEARD_STRANDS, buildBeardGroom, beardStyle, beardDensity, beardCurl } from '../src/beard_strands.js';
+import { BEARD_STRANDS, buildBeardGroom, beardStyle, beardDensity, beardCurl, beardGrowth, beardEdge, edgeLength, beardClump, beardColor } from '../src/beard_strands.js';
+import { FACE_RENDER } from '../src/face_config.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -83,4 +84,75 @@ test('baby hairs: the hairline thins over a few mm with sparse, short, fine stra
   }
   assert.ok(baby > 50 && baby < main * 0.05, `${baby} baby hairs of ${main}`);
   assert.ok(babyW / baby < 0.7, 'baby hairs are finer');
+});
+
+// ---- beards that read as hair: growth pattern, soft edges, coils, see-through short beards, the phone's budget ----
+const meanBy = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+
+test('beard growth follows the face: down on the cheeks and chin, down and out on the moustache, back under the jaw', async () => {
+  const A = FACE_RENDER.at, f = BEARDS[1], g = buildBeardGroom(await bodyOf(f), f), groups = { lip: [], chin: [], cheek: [], under: [] };
+  for (const r of g.roots) {
+    const [x, y, z] = r.q, d = beardGrowth(r.q, r.n);
+    assert.ok(Math.abs(Math.hypot(...d) - 1) < 1e-6 && Math.abs(d[0] * r.n[0] + d[1] * r.n[1] + d[2] * r.n[2]) < 1e-6, 'a unit direction along the skin');
+    if (r.n[1] < -0.6) groups.under.push(d);
+    else if (z > 0.13 && r.n[2] > 0.3 && y > A.mouth[1] + 0.009 && y < A.noseBase[1] - 0.003 && Math.abs(x) > 0.008 && Math.abs(x) < 0.03) groups.lip.push([d[0] * Math.sign(x), d[1]]);
+    else if (z > 0.12 && y < A.chin[1] + 0.02 && Math.abs(x) < 0.02 && r.n[1] > -0.3) groups.chin.push(d);
+    else if (Math.abs(x) > 0.05 && y > 1.66 && Math.abs(r.n[1]) < 0.4) groups.cheek.push(d);
+  }
+  for (const [k, v] of Object.entries(groups)) assert.ok(v.length >= 3, `${k}: ${v.length} roots`);
+  assert.ok(groups.lip.every(([out, dy]) => out > 0.2 && dy < -0.3), 'moustache: down and out from the philtrum');
+  assert.ok(groups.chin.every((d) => d[1] < -0.35) && meanBy(groups.chin.map((d) => d[1])) < -0.8, 'chin: down (turning back toward the neck where it curves under)');
+  assert.ok(groups.cheek.every((d) => d[1] < -0.3) && groups.cheek.filter((d) => d[1] < -0.6).length > groups.cheek.length * 0.95, 'cheeks and jaw: down (back toward the neck at the jaw angle)');
+  assert.ok(meanBy(groups.under.map((d) => d[2])) < -0.6, 'under the jaw: back toward the neck');
+});
+
+test('the beard edge thins smoothly into stubble: density and hair length fall without a step, edge hairs shorter', async () => {
+  const f = BEARDS[1], bd = beardStyle(f);
+  // up the cheek across the cheek line, and down past the neckline: 0.25 mm steps
+  for (const [x, z, y0, y1] of [[0.06, 0.1, 1.68, 1.74], [0.035, 0.12, 1.6, 1.7]]) {
+    let prev = null, maxStep = 0, nonzero = 0;
+    for (let y = y0; y <= y1; y += 0.00025) { const d = beardDensity(x, y, z, f); if (prev != null) maxStep = Math.max(maxStep, Math.abs(d - prev)); prev = d; nonzero += d > 0; }
+    assert.ok(nonzero > 4 && maxStep < 0.08, `a density step of ${maxStep.toFixed(3)} at x ${x}`);
+  }
+  assert.ok(edgeLength(0) < 0.5 && edgeLength(1) === 1 && edgeLength(0.3) > edgeLength(0.1), 'edge hairs shorter');
+  const g = buildBeardGroom(await bodyOf(f), f), edge = [], core = [];
+  for (let i = 0; i < g.strands.count; i++) { const q = rootOf(g, i), e = beardEdge(q[0], q[1], q[2], bd); if (e < 0.3) edge.push(g.strands.aB[i * 4 + 3]); else if (e > 0.8) core.push(g.strands.aB[i * 4 + 3]); }
+  assert.ok(edge.length > 50 && meanBy(edge) < meanBy(core) * 0.8, `edge length share ${meanBy(edge).toFixed(2)} vs core ${meanBy(core).toFixed(2)}`);
+});
+
+test('coily beards coil in wisps over open skin, not a matted block; a short beard shows the skin through it', async () => {
+  const cover = (g) => { // the strands' summed drawn area (width × represent × length) over the beard's: the skin open between them is ~e^-cover
+    const { aG, aB } = g.strands, W = g.P + 1; let s = 0;
+    for (let i = 0; i < g.strands.count; i++) s += aB[i * 4 + 2] * aB[i * 4 + 3] * (aB[i * 4] * g.tex[aG[i * 3] * W * 4 + 3] + aB[i * 4 + 1] * g.tex[aG[i * 3 + 1] * W * 4 + 3] + (1 - aB[i * 4] - aB[i * 4 + 1]) * g.tex[aG[i * 3 + 2] * W * 4 + 3]);
+    let area = 0; for (const [a, b, c] of g.tris) { const r = g.roots, e1 = r[b].p.map((x, k) => x - r[a].p[k]), e2 = r[c].p.map((x, k) => x - r[a].p[k]); area += Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) / 2; }
+    return (s * g.look.width * g.represent) / area;
+  };
+  const coily = BEARDS[2], gc = buildBeardGroom(await bodyOf(coily), coily);
+  assert.ok(gc.look.clump[3] < 1 && gc.look.clump[0] >= 0.4, 'coils turn together per wisp (ringlet < 1), gathered');
+  assert.ok(gc.look.curl.radius > gc.look.curl.period / 4, 'a coil, not a wave');
+  assert.ok(Math.exp(-cover(gc)) > 0.25, `coily goatee: ${(100 * Math.exp(-cover(gc))).toFixed(0)}% open`);
+  const hm = hairMeshes(await bodyOf(coily), coily, { strands: 'desktop' }), shell = hm.find((m) => m.name === 'beard');
+  assert.ok(shell.geometry.drawRange.count === 0 || !shell.visible, 'no shell sheet under the coils close up');
+  const short = BEARDS[0], gs = buildBeardGroom(await bodyOf(short), short);
+  assert.ok(Math.exp(-cover(gs)) > 0.3, `short beard: ${(100 * Math.exp(-cover(gs))).toFixed(0)}% skin open`);
+  assert.deepEqual(beardClump(0, 0.005), BEARD_STRANDS.clump.straight); assert.ok(beardClump(0, 0.03)[0] >= BEARD_STRANDS.clump.long, 'long beards gather into wisps');
+});
+
+test('beard strands: count bounded by the device budget and scaled by the head on screen; phone strands never straw-wide', async () => {
+  const f = BEARDS[1], gd = buildBeardGroom(await bodyOf(f), f, { device: 'desktop' }), gp = buildBeardGroom(await bodyOf(f), f, { device: 'phone' });
+  assert.ok(gp.strands.count <= BEARD_STRANDS.budget.phone.strands[1] && gd.strands.count <= BEARD_STRANDS.budget.desktop.strands[1]);
+  const counts = [100, 300, 500, 700, 1400].map((px) => strandLod(gp, px).count);
+  assert.equal(counts[0], 0, 'a small head: the shell'); for (let i = 2; i < counts.length; i++) assert.ok(counts[i] >= counts[i - 1], `more strands as the head grows: ${counts}`);
+  assert.ok(counts[1] < counts[4] && counts[4] === gp.strands.count);
+  assert.ok(gp.represent > BEARD_STRANDS.maxRepresent, 'the phone draws fewer strands than hairs');
+  assert.ok(gp.look.width * gp.represent <= BEARD_STRANDS.fibre.width * BEARD_STRANDS.maxRepresent * (1 + 1e-9), 'drawn no wider than maxRepresent hairs');
+  if (gd.represent <= BEARD_STRANDS.maxRepresent) assert.equal(gd.look.width, BEARD_STRANDS.fibre.width, 'desktop: the true width × represent');
+});
+
+test('moustache hairs are grown (BEARD_STRANDS.styleMin), the beard tint is less on black hair, and the fibre light is the beard\'s', async () => {
+  const mo = BEARDS[3], g = buildBeardGroom(await bodyOf(mo), mo);
+  assert.ok(g.maxLen >= BEARD_STRANDS.styleMin.lip - 1e-9, `moustache ${g.maxLen}`);
+  const tint = (hex) => { const c = beardColor({ colors: { hair_color: hex } }), h = c.clone().setStyle(hex); return Math.hypot(c.r - h.r, c.g - h.g, c.b - h.b); };
+  assert.ok(tint('#141010') < tint('#a0703c') * 0.3, 'black hair grows a black beard');
+  assert.equal(g.look.rough, 'beard'); assert.ok(g.look.hits > 0 && g.look.hits < 1);
 });

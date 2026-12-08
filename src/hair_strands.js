@@ -658,7 +658,8 @@ void strandExpand( inout vec4 mvPosition ) {
 export function strandMaterial(groom, face, o = {}) {
   const H = HAIR_STRANDS, S = groom.style, C = H.curl, v = face.values || {}, HSh = FACE_RENDER.hairShade;
   // groom.look: another groom's own values (beard_strands.js): curl { radius, period, frizz }, wave [amp, period],
-  // clump (uClump), layer (m), width (m, before represent), tip, pigment colour; each defaults to the scalp's
+  // clump (uClump), layer (m), width (m, before represent), tip, pigment colour, hits (× the fibres per metre), rough
+  // (FACE_RENDER.hairShade.rough kind); each defaults to the scalp's
   const LK = groom.look || {};
   const shading = o.shading || (HSh.lite.includes(o.device || 'desktop') ? HAIR_STRAND_SHADING_LITE : HAIR_STRAND_SHADING);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.35 });
@@ -683,10 +684,10 @@ export function strandMaterial(groom, face, o = {}) {
     uPig: { value: rgb(mixed[0]).multiplyScalar(H.color.albedo) }, uGreyC: { value: rgb(mixed[1]) }, uWhiteC: { value: rgb(mixed[2]) },
     uColK: { value: new THREE.Vector4(S.grey, H.color.vary, 0, 0) },
     // the fibre light's depth into the hair at the root (m), how far along it fades, fibres per metre (thin hair: fewer)
-    uDepth: { value: new THREE.Vector3(H.color.depth, H.color.depthAlong, HSh.hits * (1 - HSh.thinHits * S.thin)) },
+    uDepth: { value: new THREE.Vector3(H.color.depth, H.color.depthAlong, HSh.hits * (LK.hits ?? 1) * (1 - HSh.thinHits * S.thin)) },
     // the hair layer's thickness (m: what light from behind crosses), from the style's layer height
     uThick: { value: Math.max(H.color.depth, layer) }, uAO: { value: new THREE.Vector2(...H.color.ao) }, uTipFade: { value: new THREE.Vector2(...H.fibre.tipFade) },
-    ...shading.uniforms(),
+    ...shading.uniforms(), ...(LK.rough ? hairFibreUniforms(LK.rough) : {}),
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
