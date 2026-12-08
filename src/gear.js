@@ -11,6 +11,7 @@
 //             0 on its outside), along it, and facing > 0 on the half where `around` holds (an angle's wrap sits
 //             on the other half, so bands round a limb and prints there are drawn only where facing > 0).
 //     settle(q, ctx)  may move a finished cloth point q (Vector3, rest metres) in place, before smoothing (cloth spanning a hollow).
+//     after(q, p, ctx)  the same after smoothing (p: the skin point under it): cloth smoothed back inside its hull goes out again.
 //     facing  true: gaux.z becomes the finished shell's rest normal z (which way the cloth faces: a torso's front and
 //             back prints stay on their side; see garmentMaterial's print `facing`).
 //     smooth  Laplacian passes over the shell, or { passes, mask(p, ctx) } (0..1 per vertex: a crotch bridged, not pinched).
@@ -283,6 +284,10 @@ export function garmentShell(geometry, garment, ctx, o = {}) {
   if (garment.smooth) {
     const sm = typeof garment.smooth === 'number' ? { passes: garment.smooth } : garment.smooth;
     smoothShell(pos, tris, sm.passes, 0.5, sm.mask ? V.map((v) => Math.max(0, Math.min(1, sm.mask(v.p, ctx)))) : null);
+  }
+  if (garment.after) { // a last say over each smoothed point (cloth back out onto its hull where smoothing pulled it in)
+    const q = new THREE.Vector3();
+    V.forEach((v, k) => { q.set(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); garment.after(q, v.p, ctx); pos[k * 3] = q.x; pos[k * 3 + 1] = q.y; pos[k * 3 + 2] = q.z; });
   }
   gpos.set(pos); // prints sit on the final cloth
   const g = new THREE.BufferGeometry();
