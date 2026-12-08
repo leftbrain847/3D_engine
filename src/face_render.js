@@ -74,6 +74,8 @@ export const FACE_RENDER = {
   female: { fine: { pores: 0.7, cells: 1.25, grain: 0.8 }, lines: { fine: 1.2, coarse: 0.75, perioral: 1.6, forehead: 0.7 }, browGroomed: { edge: [0.05, 0.85], edgeNoise: 0.4 } },
   /** Body macros capped above the neck (blended in from `from` to `to`, rest y in metres): a heavy build keeps a strong, not swollen, face. */
   headMacro: { cap: { weight: 0.1, muscle: 0.5 }, from: 1.56, to: 1.63 },
+  /** A bun: radius (m), its rest place on the scalp (the back of the crown, followed onto the shaped head), how much of it sinks into the hair. */
+  bun: { r: 0.034, at: [0, 1.835, -0.075], sink: 0.35 },
   /** Hairline: the shell starts `shellIn` above the painted edge and rises over `ramp`; painted single hairs reach `fringe` below it; the painted cover softens over `soft` (m). */
   hairline: { shellIn: 0.003, ramp: 0.03, fringe: 0.006, soft: 0.01 },
   /** Hair layers' roughness by style kind. */
@@ -1683,6 +1685,17 @@ export function cardsGeometry(roots, o = {}) {
   g.setIndex(idx); g.computeBoundingSphere(); return g;
 }
 
+/**
+ * Where a rest-space point (FACE_RENDER.at's frame: the shipped base body) is on a shaped head: the vertex whose rest
+ * position is nearest, and its shaped position and normal. Anything placed by a fixed rest point (a bun) must go through
+ * this, or it stays where the base body's head was (a woman's head sits ~13 cm lower). -> { i, p: [x, y, z], n }.
+ */
+export function onShapedHead(geo, rest) {
+  const R = geo.attributes.frest || geo.attributes.position, P = geo.attributes.position, N = geo.attributes.normal; let best = 0, bd = Infinity;
+  for (let i = 0; i < R.count; i++) { const d = (R.getX(i) - rest[0]) ** 2 + (R.getY(i) - rest[1]) ** 2 + (R.getZ(i) - rest[2]) ** 2; if (d < bd) { bd = d; best = i; } }
+  return { i: best, p: [P.getX(best), P.getY(best), P.getZ(best)], n: N ? [N.getX(best), N.getY(best), N.getZ(best)] : [0, 0, -1] };
+}
+
 /** A bundle of tubes (locs, long clumps) from roots on the scalp, falling with gravity. -> BufferGeometry (fh: 0 root .. 1 tip). */
 export function tubesGeometry(roots, o) {
   const S = o.sides, G = o.segments, pos = [], nor = [], idx = [], rest = [], fl = [], along = [], tan = [];
@@ -1840,7 +1853,9 @@ export function hairMeshes(geo, face, o = {}) {
     out.push(new THREE.Mesh(g, m)); out[out.length - 1].name = 'locs';
   }
   if (st.bun && !o.helmet) {
-    const g = new THREE.SphereGeometry(0.035, 12, 10); g.translate(0, 1.84, -0.07);
+    // on the shaped head: at the scalp point nearest FACE_RENDER.bun's rest place, sitting `sink` of its radius into the hair
+    const B = FACE_RENDER.bun, at = onShapedHead(geo, B.at), g = new THREE.SphereGeometry(B.r, 12, 10);
+    g.translate(...at.p.map((x, k) => x + at.n[k] * B.r * (1 - B.sink)));
     const n = g.attributes.position.count; g.setAttribute('frest', g.attributes.position.clone()); g.setAttribute('fl', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('fh', new THREE.Float32BufferAttribute(new Float32Array(n).fill(0.7), 1));
     g.setAttribute('fd', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1));
     out.push(new THREE.Mesh(g, hairMaterial(hairCol, { ...common, curl: 0.3, solid: true }))); out[out.length - 1].name = 'bun';

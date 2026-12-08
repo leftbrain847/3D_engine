@@ -41,7 +41,7 @@ export async function fitHead({ norm, seed, profile, age, body = 'skill', sex, c
   // the unmeasured sliders keep FIT.keep of the seed's own value; a sex profile's shift (FACES.sexes) is kept whole
   const shift = FACES.sexes?.[sex]?.face || {};
   for (const k of FIT.unmeasured) if (k in values) values[k] = +((shift[k] || 0) + (values[k] - (shift[k] || 0)) * FIT.keep).toFixed(3);
-  for (const [k, lim] of Object.entries(FIT.limits)) if (k in values) values[k] = Math.max(-lim, Math.min(lim, values[k]));
+  for (const k of FIT.controls) if (k in values) { const lim = FIT.limits[k] ?? FIT.limit; values[k] = Math.max(-lim, Math.min(lim, values[k])); }
   let spec = clampCharacter({ ...f, values, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices, ...choices } }, CHARACTER_CONTROLS);
   const v0 = { ...spec.values };
   const measure = (s) => {

@@ -18,6 +18,7 @@ node .claude/skills/lab-render/render.mjs --out shot.png \
 - `--set`: state patch through `__lab.set`.
 - `--time`: prints the ms until `__lab.ready()`.
 - `--ui`: keeps the panels, which are hidden by default.
+- The lab averages 16 jittered frames while paused, and the script waits for them (slow in SwiftShader). Add `still=off` to `--query` for a quick single frame.
 
 ## Rules
 - Write output to the scratchpad, never the repo. Renders are not committed.

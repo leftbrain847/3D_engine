@@ -142,6 +142,8 @@ test('the female designs load, stay near their norms and the lab offers them', {
     const F = makeFigure(A, { spec: d.spec, face: d.spec }); F.root.updateMatrixWorld(true);
     const sc = normScore(measureHead(posedPositions(F.meshes.body, F.root), A.morphs), HEAD_NORMS[d.normId]); F.dispose(); A.cache.clear();
     assert.ok(sc.rms < 0.7, `${h.id} rms ${sc.rms}`);
+    const { FIT } = await import('../tools/head_fit.mjs');
+    for (const k of FIT.controls) assert.ok(Math.abs(d.spec.values[k] || 0) <= (FIT.limits[k] ?? FIT.limit) + 1e-9, `${h.id} ${k} within its limit`);
   }
   assert.ok(ages.size >= 3 && profiles.size >= 3, 'different ages and backgrounds');
 });

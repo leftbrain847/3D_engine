@@ -17,6 +17,7 @@ import { loadFigureAssets, makeFigure, teamCache, FIGURES, SKIN_REGIONS, setSkin
 import { casualOutfit } from '../src/casual_outfit.js';
 import { expressionWeights } from '../src/expressions.js';
 import { FACE_RENDER } from '../src/face_render.js';
+import { strandsPending } from '../src/hair_strands.js';
 import { measureHead, posedPositions, HEAD_NORMS, MEASURES, normScore } from './head_measure.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { makeComposer, setPhoto, LOOK } from '../src/look.js';
@@ -751,7 +752,7 @@ window.__lab = {
   set: (patch) => setState(patch), spec: () => spec, setSpec: (s) => design.setSpec(s), control: (id, v) => design.set(id, v), mode: (m) => { mode = m; syncAll(); },
   action: (a, from = '') => { I.action = a; I.from = from; I.T = 0; scan(); syncAll(); }, frame: (f) => inspectUI.gotoFrame(f), pause: () => { I.playing = false; syncAll(); },
   xray: (x) => { I.xray = x; applyLook(); syncAll(); }, skeleton: (on) => { I.skel = !!on; applyLook(); syncAll(); }, masks: (m) => { I.masks = m; rebuild(); }, hide: (keys) => { I.hidden = new Set(keys); applyLook(); syncAll(); }, ui: (u) => setUi(u),
-  reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer, built: () => built,
+  reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer && !strandsPending(), built: () => built,
   facets: () => facets(),
   still: () => { const p = composer?.scenePass; return p ? { frames: p.frames, of: p.accumulate, samples: p.samples, done: p.done } : null; },
   landmarks: (on = true) => { const m = landmarks(on); return m && { ...m, at: undefined }; },

@@ -1,6 +1,7 @@
 // Render the close-up lab headlessly, with no local web server: Playwright answers every request from the repo.
 // node .claude/skills/lab-render/render.mjs --out shot.png [--query "cam=face&outfit=none"] [--spec design.json]
 //   [--set '{"orbit":30}'] [--size 640] [--time] [--ui (keep the panels)]
+// Add still=off to --query for a quick single frame (the lab otherwise averages 16 frames while paused).
 import { createRequire } from 'node:module';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { extname, resolve, dirname } from 'node:path';
@@ -37,6 +38,8 @@ if (specPath || Object.keys(set).length) {
   await ready();
 }
 await page.waitForTimeout(900); await page.evaluate(() => window.__lab.pause());
+// the lab averages jittered frames while paused (still-frame accumulation): wait for the final frame
+await page.waitForFunction(() => { const s = window.__lab.still?.(); return !s || s.done || !s.frames; }, null, { timeout: 300000, polling: 500 });
 await page.screenshot({ path: out });
 if (process.argv.includes('--time')) console.log(`ready in ${loadMs} ms`);
 console.log(errors.length ? `wrote ${out}; errors:\n${errors.slice(0, 5).join('\n')}` : `wrote ${out}`);
