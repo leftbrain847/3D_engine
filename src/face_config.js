@@ -52,8 +52,9 @@ export const FACE_RENDER = {
   headMacro: { cap: { weight: 0.1, muscle: 0.5 }, from: 1.56, to: 1.63 },
   /** A bun: radius (m), its rest place on the scalp (the back of the crown, followed onto the shaped head), how much of it sinks into the hair. */
   bun: { r: 0.034, at: [0, 1.835, -0.075], sink: 0.35 },
-  /** Hairline: the shell starts `shellIn` above the painted edge and rises over `ramp`; painted single hairs reach `fringe` below it; the painted cover softens over `soft` (m). */
-  hairline: { shellIn: 0.003, ramp: 0.03, fringe: 0.006, soft: 0.01 },
+  /** Hairline: the shell starts `shellIn` above the painted edge and rises over `ramp`; painted single hairs reach `fringe` below it; the painted cover softens over `soft` (m);
+   * `under`: under a shell or strand cut the paint is the roots in the hair's shade (× this), not the mass's own colour. */
+  hairline: { shellIn: 0.003, ramp: 0.03, fringe: 0.006, soft: 0.01, under: 0.45 },
   /** Hair layers' roughness by style kind. */
   roughness: { skin: 0.6, hair: 0.78, slick: 0.45, beard: 0.82 },
   /** How much of the skin's specular a full cover of short hair takes away (hairs shade each other). */
@@ -292,8 +293,9 @@ export const FACE_RENDER = {
   },
   /** Strand cards over a hair shell: count by style kind, segments, width (m), length (× the style's top length, min m). */
   cards: { count: { short: 700, curly: 500, long: 150 }, rise: { straight: [0.85, 0.1], curly: [0.75, 0.45] }, curlLength: [0.006, 0.35], segments: 3, width: 0.008, lengthK: 1.7, minLength: 0.016, longLength: [0.14, 0.24], longSegments: 6, longWidth: 0.018 },
-  /** Beard strands: cells per metre (one strand per cell, two grids), strand radius in a cell, lean down per layer. */
-  beard: { cells: 1300, radius: 0.5, lean: 3.2, painted: 0.6 },
+  /** Beard strands: cells per metre (one strand per cell, two grids), strand radius in a cell, lean down per layer;
+   * `coil` by hair_curl: [helix radius (cells), turns over the strand, lean lost (coily beard hair springs out, it doesn't lie down)]. */
+  beard: { cells: 1300, radius: 0.5, lean: 3.2, painted: 0.6, coil: [0.2, 1.6, 0.7] },
   /**
    * The beard's cheek line (rest m): from the moustache's outer end `inner` [x, y] it slopes up and out to `outer`, then
    * follows the cheek to the sideburn, as a groomed or natural beard does (it never climbs beside the nose). `fade`: how far
@@ -354,6 +356,8 @@ export const FACE_RENDER = {
     eta: 1.55, shift: 0.035, rough: { hair: 0.4, slick: 0.34, beard: 0.5, solid: 0.45 }, bn: 0.3, white: [0.002, 0.002],
     lobes: [1, 0.4, 0.6], hits: 600, thinHits: 0.6, minCos: 0.2, ao: 0.2, aoTop: 0.85, gap: 0.003,
     ms: { fresnel: 0.07, df: 0.7, db: 0.7, back: -0.07 }, tilt: 0.22, lite: ['phone'], fitW: [0.3, 0.6, 0.1], backlit: 0.25,
+    /** Grey hair's strands in company (face_shared.js hairMixColors): on, and the brightest mass colour taken back to an albedo (1: a white mass would scatter everything). */
+    mix: { on: true, maxC: 0.995 },
   },
   /** Skin tone shifts (skin_hue, skin_sat, skin_light) turn the tone in OKLCh (perceptual): lightness never passes `maxL`. */
   tone: { maxL: 0.95 },

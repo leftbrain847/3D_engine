@@ -4,7 +4,7 @@ import { sagAmount, SAG } from './skin_sag.js';
 import { ANATOMY } from './skin_age.js';
 import { FACES } from './faces.js';
 import { FACE_RENDER } from './face_config.js';
-import { femininity, hairThin, lin, hairTone, shiftTone, seedOf, NOISE, REGIONS, wrapLight, DIR_INDEX } from './face_shared.js';
+import { femininity, hairThin, lin, hairTone, hairMixColors, shiftTone, seedOf, NOISE, REGIONS, wrapLight, DIR_INDEX } from './face_shared.js';
 
 // ---- the skin ---------------------------------------------------------------------------------------------------------
 /**
@@ -18,7 +18,10 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
   const FF = FACE_RENDER.female.fine, fk = femininity(face) * (1 - sagAmount(face)), fine = { pores: 1 + (FF.pores - 1) * fk, cells: 1 + (FF.cells - 1) * fk, grain: 1 + (FF.grain - 1) * fk }; // a young woman's finer skin
   const m = make(tex, assets.normal, undefined, { ...(lobes ? { lobes: LB } : {}), fine }); m.roughness = FACE_RENDER.roughness.skin;
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
-  const hair = lin(face.colors?.hair_color || '#1a1410').lerp(lin(FACES.grey.color), (v.hair_grey || 0) * 0.85);
+  // painted hair: the grey share of white hairs among the pigmented ones, as a mass of both shows (hairMixColors), not a blend
+  const hairPig = lin(face.colors?.hair_color || '#1a1410'), greyC = lin(FACES.grey.color), greyShare = Math.min(1, Math.max(0, v.hair_grey || 0));
+  const hair = new THREE.Color().setRGB(...hairMixColors([[1 - greyShare, hairPig.toArray()], [greyShare, greyC.toArray()]]).mean, THREE.LinearSRGBColorSpace)
+    .multiplyScalar(st.paint || !(st.len > 0) ? 1 : FACE_RENDER.hairline.under);
   const scalpCover = face.choices?.hair === 'shaved' ? 0.32 : st.paint ? (st.rows ? 0.95 : 0.8) : 1;
   const longBeard = (bd.len || 0) > 0;
   const FS = FACE_RENDER.follicles.scalp, FB = FACE_RENDER.follicles.beard, hairChoice = face.choices?.hair;
