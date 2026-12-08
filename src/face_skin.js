@@ -4,6 +4,7 @@ import { sagAmount, SAG } from './skin_sag.js';
 import { ANATOMY } from './skin_age.js';
 import { FACES, linToLab, labToLin, skinSiteOffset, skinSiteDraws } from './faces.js';
 import { FACE_RENDER } from './face_config.js';
+import { microFor, microGLSL } from './skin_micro.js';
 import { femininity, hairThin, lin, hairTone, hairMixColors, shiftTone, seedOf, NOISE, REGIONS, wrapLight, DIR_INDEX, smooth } from './face_shared.js';
 
 // ---- the measured skin sites --------------------------------------------------------------------------------------------
@@ -59,6 +60,7 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
   const lobes = o.lobes ?? LB.devices.includes(o.device);
   const FF = FACE_RENDER.female.fine, fk = femininity(face) * (1 - sagAmount(face)), fine = { pores: 1 + (FF.pores - 1) * fk, cells: 1 + (FF.cells - 1) * fk, grain: 1 + (FF.grain - 1) * fk }; // a young woman's finer skin
   const m = make(tex, assets.normal, undefined, { ...(lobes ? { lobes: LB } : {}), fine }); m.roughness = FACE_RENDER.roughness.skin;
+  const MI = microFor(face), MP = FACE_RENDER.micro.pores, MCR = FACE_RENDER.micro.creases; // the skin's microrelief, drawn for this face (src/skin_micro.js)
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
   // painted hair: the grey share of white hairs among the pigmented ones, as a mass of both shows (hairMixColors), not a blend
   const hairPig = lin(face.colors?.hair_color || '#1a1410'), greyC = lin(FACES.grey.color), greyShare = Math.min(1, Math.max(0, v.hair_grey || 0));
@@ -94,6 +96,12 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
     fSag: { value: sagAmount(face) }, // loose skin (skin_sag.js): the folds' edges, drawn as a bump
     fAU: { value: new Float32Array(8) }, // the expression's AU weights, FACE_RENDER.auCreases.aus order (figures.js setExpression)
     fOpen: { value: 0 }, fSmile: { value: 0 }, // expression weights the folds deepen with // the jaw's opening (figures.js setExpression): the lips' lining and slit darken only as it opens
+    // microrelief (src/skin_micro.js microFor): lattices [visible cell m, ostia cell m, ostium mean area m², network depth m]; per
+    // site (MICRO_SITES order: nose, cheek, forehead, chin) the visible and ostia keep odds and the visible pores' mean area (m²);
+    // the network [cells per m across, along the tension lines, groove half width m, 1 / spacing]; crow's feet depth × (its data depth)
+    fMicA: { value: new THREE.Vector4(MI.pores.aV, MI.pores.aO, MI.pores.oArea, MI.net.depth) },
+    fMicKV: { value: new THREE.Vector4(...MI.pores.keepV) }, fMicKO: { value: new THREE.Vector4(...MI.pores.keepO) }, fMicAV: { value: new THREE.Vector4(...MI.pores.areaV) },
+    fMicN: { value: new THREE.Vector4(Math.sqrt(MI.net.aspect) / MI.net.spacing, 1 / (Math.sqrt(MI.net.aspect) * MI.net.spacing), MI.net.width * MI.net.spacing, 1 / MI.net.spacing) },
     fCrease: { value: (() => { const C = FACE_RENDER.creases, a = Math.min(1, Math.max(0, ((face.age ?? 30) - C.age[0]) / (C.age[1] - C.age[0]))); return C.young + (1 - C.young) * a; })() },
     fAge: { value: new THREE.Vector4(v.under_eye || 0, v.age_spots || 0, v.skin_shine ?? 0.5, v.lips_mix ?? 0.4) },
     fLipC: { value: lin(face.colors?.lips || '#9a5a4a') },
@@ -107,14 +115,16 @@ export function faceSkinMaterial(assets, face, make, o = {}) {
     fMakeup: { value: new THREE.Vector4(...lin(face.colors?.makeup_color || '#3a2a40').toArray(), v.makeup_eyes || 0) },
     fNail: { value: new THREE.Vector4(...lin(face.colors?.nails || '#ffffff').toArray(), v.nails_mix || 0) },
   };
+  U.fCrowK = { value: MI.crow / (C.depth * C.crow * U.fCrease.value) }; // the crow's feet's drawn depth x this = the data's (FACE_RENDER.micro.crow)
   const prev = m.onBeforeCompile, hasSkin = !!m.userData.skin;
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; attribute float ffine; attribute float fthin; attribute float ffold; attribute float fcurv; varying vec3 vRest; varying vec2 vNail; varying float vSeam; varying float vFine; varying float vThin; varying float vFold; varying float vCurv;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 frest; attribute vec2 fnail; attribute float fseam; attribute float ffine; attribute float fthin; attribute float ffold; varying vec3 vRestN; attribute float fcurv; varying vec3 vRest; varying vec2 vNail; varying float vSeam; varying float vFine; varying float vThin; varying float vFold; varying float vCurv;')
+      .replace('#include <morphnormal_vertex>', '#include <morphnormal_vertex>\nvRestN = objectNormal;') // the rest shape's normal, before skinning (the pores' lattice)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = frest; vNail = fnail; vSeam = fseam; vFine = ffine; vThin = fthin; vFold = ffold; vCurv = fcurv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRest; varying float vThin; varying float vCurv; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform vec3 fSiteT[5]; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
+varying vec3 vRest; varying vec3 vRestN; uniform vec4 fMicA; uniform vec4 fMicKV; uniform vec4 fMicKO; uniform vec4 fMicAV; uniform vec4 fMicN; uniform float fCrowK; varying float vThin; varying float vCurv; uniform float fKeySoft; int fDirI = -1; uniform vec3 fTone; uniform vec3 fSiteT[5]; uniform float fMeanL; uniform vec3 fHair; uniform vec4 fHairP; uniform vec4 fThin; uniform vec2 fThinF; uniform vec4 fBeard; uniform vec4 fBeardP;
 uniform vec4 fBrow; uniform vec3 fBrowC; uniform vec4 fMarks; uniform vec4 fAge; uniform vec3 fLipC; uniform vec3 fWrap; uniform vec2 fShineK; uniform vec4 fFol; float fShine; float fCheek; float fHairCov; float fMouth; float fOil; float fWL; varying float vSeam; varying float vFine; varying float vFold; uniform float fCrease; uniform vec4 fSex; uniform float fOpen; uniform float fSag; uniform float fSmile; uniform float fAU[8]; uniform float fLipBk; uniform float fExprAge;
 // a fold along a line (front plane, x mirrored): signed distance (+ away from the middle) and how far along (0..1)
 vec2 fFold(vec2 p, vec2 a, vec2 b, float up) { vec2 ba = b - a, pa = p - a; float t = dot(pa, ba) / dot(ba, ba); vec2 nn = normalize(vec2(-ba.y, ba.x)); if ((up > 0.5 ? nn.y : nn.x) < 0.0) nn = -nn; return vec2(dot(pa, nn), t); }
@@ -146,7 +156,7 @@ float fVLine(float x, float h, float F, float w, float reach, float s, float pix
 float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = vec2(uv.x * F, uv.y * F / st);
   float ph = g.x + 1.4 * fN(vec3(g.x * 0.3, g.y, s)); float d = abs(fract(ph) - 0.5), we = max(w, pw * 0.8);
   return (1.0 - smoothstep(0.0, we, 0.5 - d)) * (w / we) * smoothstep(0.35, 0.65, fN(vec3(g.x * 0.5 + 7.0, g.y * 1.3, s + 3.0))); }
-`)
+${microGLSL()}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   {
     vec3 q = vRest; float X = abs(q.x); vec3 c; float fHairH = 0.0; fHairCov = 0.0; fMouth = 0.0;
@@ -389,7 +399,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
       vec2 ec = vec2(fEye.x + 0.017, fEye.y);
       for (int i = -1; i <= 1; i++) { float a = float(i) * 0.4; kC += exp(-pow(fSeg(p, ec, ec + 0.011 * vec2(cos(a), sin(a))) / w, 2.0)); }
       for (int i = -2; i <= 2; i++) { float a = float(i) * 0.3 + 0.15; kE += ${AC.crow.toFixed(2)} * (fAU[3] + 0.5 * fAU[4]) * (1.0 - 0.2 * abs(float(i))) * exp(-pow(fSeg(p, ec - 0.002 * vec2(cos(a), sin(a)), ec + (0.013 - 0.002 * abs(float(i))) * vec2(cos(a), sin(a))) / w, 2.0)); } // radial round the eye's outer corner
-      kC *= ${C.crow.toFixed(2)};
+      kC *= ${C.crow.toFixed(2)} * fCrowK; // crow's feet: depth by age from the data (FACE_RENDER.micro.crow)
       float under = exp(-pow((length(vec2((X - fEye.x) * 0.8, q.y - fEye.y - 0.004)) - 0.0165) / w, 2.0)) * (1.0 - smoothstep(fEye.y - 0.008, fEye.y - 0.004, q.y)) * (1.0 - smoothstep(0.012, 0.02, abs(X - fEye.x)));
       kU = ${C.under.toFixed(2)} * under; kE += ${AC.lid.toFixed(2)} * (fAU[3] + fAU[4]) * under;
       // glabella: two vertical lines between the brows (corrugator), one across the nose's root (procerus)
@@ -429,6 +439,30 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
       fHairH += foldH; c *= 1.0 - clamp(foldK, -0.15, 0.6);
       fHairH -= k * ${C.depth.toFixed(5)}; c *= 1.0 - min(k, 1.0) * ${C.shade.toFixed(2)};
       fCav = 0.0; fCrepeFar = 0.0;
+      { // the skin's microrelief (src/skin_micro.js, FACE_RENDER.micro: measured pores per site, the fine crease network); each layer fades under a pixel or two
+        float mk = head * (1.0 - fLips(q)) * (1.0 - fHairCov);
+        vec4 sw = vec4(noseZ, 0.0, foreZ * head * (1.0 - noseZ), ${sitePatch(ST.chin)} * head * (1.0 - noseZ)); sw /= max(1.0, sw.x + sw.z + sw.w); sw.y = max(0.0, 1.0 - sw.x - sw.z - sw.w); // nose, cheek (and the rest), forehead, chin
+        vec3 rn = dot(vRestN, vRestN) > 1e-8 ? normalize(vRestN) : fNrm, mq = vec3(q.x, q.y / (1.0 + ${MP.stretch.toFixed(2)} * fSag), q.z); // pores stretch down as the skin hangs
+        float aV = dot(sw, fMicAV), fdV = smoothstep(${MP.fade[0].toFixed(2)}, ${MP.fade[1].toFixed(2)}, 2.0 * sqrt(aV / 3.14159) / fPix) * mk;
+        if (fdV > 0.0) { vec2 pv = fPoreL(mq, rn, fMicA.x, dot(sw, fMicKV), aV, ${MP.cv.toFixed(2)}, 61.0); float pit = pv.x * fdV;
+          fHairH -= pit * ${(2 * MP.depth).toFixed(3)} * pv.y; c *= 1.0 - ${MP.shade.toFixed(3)} * pit; fCav = max(fCav, pit * 0.5); }
+        float fdO = smoothstep(${MP.fade[0].toFixed(2)}, ${MP.fade[1].toFixed(2)}, 2.0 * sqrt(fMicA.z / 3.14159) / fPix) * mk;
+        if (fdO > 0.0) { vec2 po = fPoreL(mq, rn, fMicA.y, dot(sw, fMicKO), fMicA.z, 0.35, 83.0); float pit = po.x * fdO;
+          fHairH -= pit * ${(2 * MP.depth).toFixed(3)} * po.y; c *= 1.0 - ${(MP.shade * 0.6).toFixed(3)} * pit; }
+        float Fn = fMicN.w, nk = mk * step(0.0, q.z + 0.02), fdN = (1.0 - smoothstep(${MCR.fade[0].toFixed(2)}, ${MCR.fade[1].toFixed(2)}, fPix * Fn)) * nk;
+        if (fdN > 0.0) { // soft grooves round the plateaus, longer along the local tension lines with age: horizontal (forehead, nose, chin), slanting down the cheeks, radial at the eye's corner
+          vec2 ec = vec2(fEye.x + 0.0105, fEye.y + 0.001), cd = p - ec; float cr = length(cd);
+          float wCrow = smoothstep(-0.001, 0.004, cd.x) * (1.0 - smoothstep(0.014, 0.024, cr)) * (1.0 - smoothstep(fEye.y + 0.017, fEye.y + 0.027, q.y));
+          float wChk = (1.0 - smoothstep(fEye.y - 0.012, fEye.y - 0.004, q.y)) * smoothstep(0.012, 0.024, X) * smoothstep(1.615, 1.64, q.y) * (1.0 - wCrow), wHor = max(0.0, 1.0 - wCrow - wChk);
+          float nl = 0.0;
+          if (wHor > 0.01) nl += wHor * fNet(vec2(q.y, X), fMicN.xy, fMicN.z, 91.0, fPix);
+          if (wChk > 0.01) nl += wChk * fNet(vec2(dot(p, vec2(0.958, -0.287)), dot(p, vec2(0.287, 0.958))), fMicN.xy, fMicN.z, 93.0, fPix);
+          if (wCrow > 0.01) nl += wCrow * fNet(vec2(atan(cd.y, cd.x) * 0.012, cr), fMicN.xy, fMicN.z, 95.0, fPix);
+          nl *= fdN;
+          fHairH -= nl * fMicA.w; c *= 1.0 - ${MCR.shade.toFixed(3)} * min(nl, 1.0); fCav = max(fCav, min(nl, 1.0) * 0.35);
+        }
+        fCrepeFar = (nk - fdN) * 0.6 * fSag; // lines under a pixel: matte (aged skin, as before)
+      }
       if (fSag > 0.0) { // aged: crepey fine lines along the tension lines (two octaves, faded under a pixel), and coarser pores stretched down
         float Ff = 1.0 / ${AG.lines.fine.toExponential(4)}, Fc = 1.0 / ${AG.lines.coarse.toExponential(4)};
         float st = ${AG.lines.stretch.toFixed(2)}, lw = ${AG.lines.width.toFixed(3)};
@@ -444,7 +478,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
         float tot = wNeck + wFore + wCrow + wLid + wLip + wChk; float nk = tot > 1.0 ? 1.0 / tot : 1.0;
         wNeck *= nk; wFore *= nk; wCrow *= nk; wLid *= nk; wLip *= nk; wChk *= nk; float wDef = max(0.0, 1.0 - tot * nk);
         vec2 lf = vec2(0.0); // x: fine lines, y: coarse
-        #define F_OCT(uv, s, w) if (w > 0.01) { lf += w * vec2(fLine(uv, Ff, st, lw, s, fPix * Ff) + ${AG.lines.cross.toFixed(2)} * fLine(vec2(dot(uv, vec2(0.5, 0.866)), dot(uv, vec2(-0.866, 0.5))), Ff, st * 0.6, lw, s + 5.0, fPix * Ff), fLine(uv, Fc, st, lw * 1.3, s + 9.0, fPix * Fc)); }
+        #define F_OCT(uv, s, w) if (w > 0.01) { lf.y += w * fLine(uv, Fc, st, lw * 1.3, s + 9.0, fPix * Fc); } // coarse only: the fine lines are the microrelief's network
         F_OCT(vec2(q.y, X), 1.0, wFore)
         F_OCT(vec2(q.y, atan(q.x, q.z) * 0.06), 2.0, wNeck)
         F_OCT(vec2(atan(cd.y, cd.x) * 0.012, cr), 3.0, wCrow)
@@ -456,13 +490,9 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
         float ak = fSag * step(0.0, q.z + 0.02) * (1.0 - fLips(q) * 0.7) * (1.0 - fHairCov) * (0.75 + 0.5 * fN(q * 150.0 + 1.0)); // patchy, as real crepe is
         lf *= ak;
         lf *= fSex.zw; // female: finer crinkling, shallower coarse lines
-        fHairH -= lf.x * fdF * ${AG.lines.depth[0].toExponential(3)} + lf.y * fdC * ${AG.lines.depth[1].toExponential(3)};
-        fCav = clamp(lf.x * fdF * 0.5 + lf.y * fdC * 0.4, 0.0, 1.0);
-        fCrepeFar = ((1.0 - fdF) * 0.6 + (1.0 - fdC) * 0.4) * ak;
-        // pores: coarser on the cheeks and nose, stretched down as the skin hangs
-        float pz = clamp(fCheek * 1.2 + noseZ, 0.0, 1.0) * fSag * head, pfd = 1.0 - smoothstep(${AG.pores.fade[0].toFixed(2)}, ${AG.pores.fade[1].toFixed(2)}, fPix * ${AG.pores.cells.toFixed(1)}); // a pit under ~2 px is a speck: gone (the relief's finest octave and roughness carry it)
-        if (pz * pfd > 0.0) { float pn = fN(vec3(X * ${AG.pores.cells.toFixed(1)}, q.y * ${(AG.pores.cells / AG.pores.stretch).toFixed(1)}, q.z * ${AG.pores.cells.toFixed(1)}) + 41.0);
-          float pit = smoothstep(${AG.pores.pit[0].toFixed(2)}, ${AG.pores.pit[1].toFixed(2)}, pn) * pz * pfd; fHairH -= pit * ${AG.pores.depth.toExponential(3)}; fCav = max(fCav, pit * 0.6); }
+        fHairH -= lf.y * fdC * ${AG.lines.depth[1].toExponential(3)};
+        fCav = max(fCav, clamp(lf.y * fdC * 0.4, 0.0, 1.0));
+        fCrepeFar = fCrepeFar * ak + (1.0 - fdC) * 0.4 * ak;
         { // relief (FACE_RENDER.aged.texture): the surface's lumps; an octave under a pixel turns into roughness
           float rv; fReliefFar = 0.0;
           ${TX.relief.cells.map((F, i) => `rv = 1.0 - smoothstep(${TX.fade[0].toFixed(2)}, ${TX.fade[1].toFixed(2)}, fPix * ${F.toFixed(1)}); fHairH += fSag * head * fTexZ * rv * ${TX.relief.height[i].toExponential(3)} * (fN(q * ${F.toFixed(1)} + ${(151 + 23 * i).toFixed(1)}) - 0.5) * 2.0; fReliefFar += (1.0 - rv) * ${(TX.relief.height[i] / TX.relief.height[0]).toFixed(3)};`).join('\n          ')}
@@ -495,7 +525,7 @@ float fLine(vec2 uv, float F, float st, float w, float s, float pw) { vec2 g = v
     fNailK = (1.0 - smoothstep(1.0 - ${MK.nails.soft.toFixed(3)}, 1.0, vNail.x + 0.25 * (1.0 - clamp(vNail.y, 0.0, 1.0))))
       * smoothstep(${(MK.nails.back - 0.12).toFixed(3)}, ${(MK.nails.back + 0.12).toFixed(3)}, vNail.y) * fNail.w;
     c = mix(c, fNail.rgb * mix(1.0, shadeK, 0.3), fNailK);${hasSkin ? '\n    skPore *= 1.0 - fNailK; // polish fills the skin\'s grain\n    skPore *= 1.0 - ' + AG.colour.pores.toFixed(2) + ' * fSag * head; // aged: the even orange-peel gives way to crepe lines' : ''}
-    diffuseColor.rgb = c;${hasSkin ? ' skHairH = fHairH;' : ''}
+    diffuseColor.rgb = c;${hasSkin ? ' skHairH = fHairH; skPore *= 1.0 - head * (1.0 - fLips(q)); // the face: measured pores (above) instead of the shared noise (the lips keep their grain)' : ''}
     // the oily lobe and the peach fuzz (FACE_RENDER.lobes): oily in the T-zone and the oil patches, fuzz on the face's
     // soft skin; neither under hair, inside the mouth or on polish
     float lobeOff = (1.0 - fHairCov) * (1.0 - fMouth) * (1.0 - fNailK);
@@ -533,7 +563,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-37${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-38${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }

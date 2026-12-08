@@ -220,6 +220,66 @@ export const FACE_RENDER = {
    * channel, r g b (light scattered under the skin blurs its relief, red the most); `curv`: folds of high curvature
    * (1/m, [from, full]) wrap the light further by this much (a fold's shade goes soft and warm, not black).
    */
+  /**
+   * The skin's microrelief from published measurements (src/skin_micro.js draws each face's values; the numbers are
+   * copied from data/skin_microrelief.json, which credits every source, and tests/skin_micro.test.mjs checks the copy).
+   * Phone cost: each layer fades out once it is under a pixel or two (`fade`), so a small face pays nothing.
+   * pores: visible cheek pores by group and age class (`ages`: mid-points of 18-29 .. 70+): [mean, sd] density per cm²
+   * (`d`) and mean area mm² (`a`) (Flament et al. 2015, Clin Cosmet Investig Dermatol 8:85, SP+ subgroup, women);
+   * `typical`: a typical face's mean area against that subgroup's (guess: the cohort's top of range over the subgroup's,
+   * 0.22 / 0.37); `population`: the whole cohort's ranges, clamping the draws. `ancestry`: FACES profile -> groups (a
+   * profile not listed pools all groups: a guess). `follicles` per cm²: nose 1220 (Pagnoni et al. 1994, Br J Dermatol
+   * 131:862), forehead the mean of 292 (Otberg et al. 2004, J Invest Dermatol 122:14) and 455 (Pagnoni); cheek and chin
+   * guesses set by Pagnoni's centre-to-side gradient. `site`: each site's pore size and visible share against the cheek
+   * (guesses: nose largest after Jung et al. 2018, Skin Res Technol 24:367; forehead finer). `male`: × pore area for men
+   * (Zhou et al. 2024, Skin Res Technol 30:e70025: men worse by 26% on the nose, 4% on the cheek; forehead and chin
+   * guesses between). `siteJitter`: a site's spread round the face's own draw (guess); `maxShare`: visible pores at
+   * most this share of the follicles (guess); `ostium`: the follicle openings' diameter range µm (Plewig & Kligman, via
+   * Flament); `cv`: one pore's area round its site's mean (guess); `minArea` mm² (the cohort's smallest mean); `slab`,
+   * `maxR`: the lattice (skin_micro.js poreAt); `depth`: a pit's depth × its diameter (guess); `shade`: its floor's
+   * darkening (guess); `stretch`: pores lengthen down by this × the sag (guess); `fade`: [gone, full] at the pore's diameter in pixels.
+   * creases: polygons per mm² by age (Vörös et al. 1990, via Bachy et al. 2022 Materials 15:8258: children 11.1, young
+   * adults 5.8, older adults 3.7, their ages placed by guess; 82 y: 2.41, Bachy's elderly women) set the line spacing
+   * (1/√density) ± `spacingCv` (guess); `angle`: degrees between the two line families by age (Diosa et al. 2021, PLoS
+   * One 16:e0241533, forearm: 93.2 at 30-40, 57.6 at 50-60, 19 at 70-80) ± `angleSd` (guess), never under `angleMin`;
+   * `ra` [age, mean, sd] µm (Li et al. 2006, via Bachy), of which the lines carry `raShare` (guess: the rest is the
+   * pores and coarser relief). The lines are the edges of a jittered Voronoi tiling (the plateaus its cells), each a soft
+   * groove `width` × spacing half wide, its strength varying edge to edge by up to `edgeVar`; the cells are 1/tan(angle/2)
+   * longer along the tension lines than across (two families crossing at that angle cut such rhombi), at most `maxAspect`
+   * (Bachy: elderly polygons' aspect 3.12 ± 1.28, up to 7.1); width, edgeVar and maxAspect are guesses; `maleShift`: men's lines this many years ahead (Luebberding et
+   * al. 2014, Dermatol Surg 40:22: earlier and more severe in men; the years a guess); `shade` a line's darkening
+   * (guess); `fade` [full, gone] at the spacing in pixels⁻¹ (as aged.lines).
+   * crow: crow's-feet depth µm by age (Corcuff et al. 1987, J Soc Cosmet Chem 38:145: ~25 µm young, ~200 µm in the
+   * sixties; Akazaki et al. 2002, Br J Dermatol 147:689: fast from 40, plateau at 60), men `maleShift` years ahead, ± cv
+   * (guesses).
+   */
+  micro: {
+    pores: {
+      ages: [24, 35, 45, 55, 65, 75],
+      groups: {
+        brazilian: { d: [[91.26, 14.37], [81.75, 16.79], [68.7, 12.04], [61.73, 7.95], null, null], a: [[0.23, 0.06], [0.29, 0.08], [0.33, 0.07], [0.37, 0], null, null] },
+        caucasian: { d: [[63.96, 11.72], [62.22, 11.8], [64.49, 8.53], [59.93, 7.76], [61.13, 8.04], null], a: [[0.16, 0.02], [0.2, 0.03], [0.21, 0.03], [0.22, 0.06], [0.21, 0.03], null] },
+        chinese: { d: [[21.13, 9.49], [23.24, 7.48], [20.77, 6.55], [24.51, 6.67], [20.2, 6.82], [21.66, 8.59]], a: [[0.06, 0.01], [0.06, 0.01], [0.06, 0.01], [0.06, 0.01], [0.06, 0.01], [0.06, 0.01]] },
+        indian: { d: [[82.68, 15.42], [79.91, 12.24], [77.12, 9.89], [77.53, 10.88], [73.56, 7.51], [71.19, 9.88]], a: [[0.17, 0.02], [0.21, 0.02], [0.25, 0.02], [0.25, 0.03], [0.28, 0.03], [0.29, 0.03]] },
+        japanese: { d: [[67.41, 13.95], [69.64, 12.1], [69.78, 12.71], [72.44, 12.89], [69.75, 10.22], [68.83, 9.01]], a: [[0.14, 0.01], [0.16, 0.02], [0.19, 0.03], [0.18, 0.02], [0.18, 0.02], [0.17, 0.02]] },
+      },
+      typical: 0.6, population: { density: [10, 80], area: [0.03, 0.22] },
+      ancestry: { european: { caucasian: 1 }, mediterranean: { caucasian: 1 }, east_asian: { chinese: 0.5, japanese: 0.5 }, south_asian: { indian: 1 }, latino: { brazilian: 1 } },
+      follicles: { nose: 1220, cheek: 420, forehead: 373.5, chin: 520 },
+      site: { area: { nose: 1.3, cheek: 1, forehead: 0.75, chin: 0.95 }, share: { nose: 1, cheek: 1, forehead: 0.7, chin: 0.85 } },
+      male: { nose: 1.26, cheek: 1.04, forehead: 1.15, chin: 1.15 },
+      siteJitter: 0.08, maxShare: 0.6, ostium: [40, 80], cv: 0.45, minArea: 0.03, slab: 0.3, maxR: 0.4,
+      depth: 0.2, shade: 0.45, stretch: 0.25, fade: [1.0, 2.2],
+    },
+    creases: {
+      polygons: [[10, 11.1], [25, 5.8], [65, 3.7], [82, 2.41]], spacingCv: 0.12,
+      angle: [[35, 93.2], [55, 57.6], [75, 19]], angleSd: 6, angleMin: 10,
+      ra: [[25, 16.9, 3.4], [67, 28.5, 6.8]], raShare: 0.3,
+      width: 0.07, edgeVar: 0.7, maxAspect: 5,
+      maleShift: 5, shade: 0.03, fade: [0.25, 0.6],
+    },
+    crow: { depth: [[30, 25], [40, 50], [60, 200]], maleShift: 5, cv: 0.15 },
+  },
   aged: {
     lines: { fine: 0.00055, coarse: 0.0017, stretch: 7, width: 0.11, depth: [0.00006, 0.00002], cross: 0.45, fade: [0.35, 0.8], far: 0.1, cavity: 0.22, specOcc: 0.75 },
     pores: { cells: 950, stretch: 1.8, pit: [0.8, 0.9], depth: 0.00008, fade: [0.2, 0.5] },
