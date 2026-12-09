@@ -93,11 +93,12 @@ export const FACE_RENDER = {
    * forehead / cheek casual sebum 127.8 / 84.2 µg/cm² in men, 105.5 / 48.7 in women (Luebberding et al. 2013, Int J Cosmet
    * Sci 35:477-483, n = 300), a 1.5-2.2× ratio that `lobes.tzone` keeps the oily coat within. three.js's GGX alpha is
    * roughness², and a GGX alpha about equals a Beckmann m (Walter et al. 2007, EGSR), so the face's roughness floor is
-   * sqrt(m). `shine`: the skin_shine control (0..1, 0.5 neutral) scales the T-zone's m by 1 - shine × (value - 0.5).
+   * sqrt(m). `shine`: the skin_shine control (0..1, 0.5 neutral) scales the T-zone's m by 1 - shine × (value - 0.5):
+   * 1.4 lets the slider reach the old oily look at 1 (m about 0.075; J liked how it showed wrinkles and pores) and a matte face at 0.
    * `body`: the floor off the face (unchanged). Was a floor of 0.34 (m about 0.12) everywhere, with a base of 0.27 (m
    * about 0.07) the T-zone sheen pulled down to it: a highlight 2.5-4× too sharp, which read as oil.
    */
-  gloss: { m: 0.3, tzone: 0.25, cheek: 0.36, shine: 0.6, body: 0.34 },
+  gloss: { m: 0.3, tzone: 0.25, cheek: 0.36, shine: 1.4, body: 0.34 },
   /**
    * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
    * share of it (`ear`: the face's `base`, as their redness is unmeasured; the glow through them adds the rest) and their own extra pink (`earTint`: none, a guess: with the glow they read +5 a* or more over the cheek), the eye sockets' darkening (rgb), round the mouth (fair,
