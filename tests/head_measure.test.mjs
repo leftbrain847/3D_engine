@@ -18,7 +18,7 @@ const measure = async (values = {}) => {
 
 test('a seeded face measures in human ranges (mm)', async () => {
   const m = await measure();
-  const range = { ns: [40, 70], sme: [40, 95], ssto: [10, 35], enen: [25, 45], exen: [24, 40], exex: [80, 110], alal: [28, 60], chch: [40, 70], zyzy: [110, 170], gogo: [85, 150], stosl: [10, 35], nla: [50, 140], lma: [80, 180], ulp: [-5, 20], llp: [-10, 20], ear: [45, 80], earW: [22, 45] };
+  const range = { ns: [40, 70], sme: [40, 95], ssto: [10, 35], enen: [25, 45], exen: [24, 40], exex: [80, 110], alal: [28, 60], chch: [40, 70], zyzy: [110, 170], gogo: [85, 150], stosl: [10, 35], nla: [50, 140], lma: [80, 180], ulp: [-5, 20], llp: [-10, 20], ear: [45, 80], earW: [22, 45], snprn: [10, 30] };
   for (const [k, [lo, hi]] of Object.entries(range)) assert.ok(m[k] >= lo && m[k] <= hi, `${k} ${m[k]} in [${lo}, ${hi}]`);
   assert.ok(m.at.me[1] < m.at.pog[1] + 0.001 && m.at.pog[2] > m.at.sm[2] - 1e-6 && m.at.me[1] < m.at.sto[1] - 0.04, 'menton under the chin, below the fold');
   assert.ok(m.at.zyL[2] > m.at.earFront[2] && m.at.sto[1] < m.at.ls[1] && m.at.sto[1] > m.at.li[1], 'zygion in front of the ear; stomion between the lips');
@@ -28,7 +28,7 @@ test('a seeded face measures in human ranges (mm)', async () => {
 
 test('each proportion slider moves its own measurement', async () => {
   const base = await measure();
-  for (const [id, key] of [['ear_size', 'ear'], ['nose_width', 'alal'], ['mouth_width', 'chch'], ['eye_spacing', 'enen'], ['nose_length', 'ns'], ['chin_length', 'sme'], ['head_width', 'zyzy'], ['jaw_width', 'gogo']]) {
+  for (const [id, key] of [['ear_size', 'ear'], ['nose_width', 'alal'], ['mouth_width', 'chch'], ['eye_spacing', 'enen'], ['nose_length', 'ns'], ['chin_length', 'sme'], ['head_width', 'zyzy'], ['jaw_width', 'gogo'], ['nose_depth', 'snprn']]) {
     const up = await measure({ [id]: (faceSpec(7).values[id] || 0) + 1 });
     assert.ok(up[key] > base[key] + 0.5, `${id} +1 grows ${key}: ${base[key]} -> ${up[key]}`);
   }

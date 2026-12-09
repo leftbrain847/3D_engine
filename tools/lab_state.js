@@ -102,7 +102,7 @@ export const LAB = {
   // first frame sooner: warm the programs before it (src/scene_pass.js warmPrograms: the lights set up first, so the
   // shadow programs aren't built twice; parallel compile where the GPU has it), and build a new figure's hair strands
   // right after its first frame is sent to the GPU, while the GPU draws it (not after the next frame)
-  load: { warm: true, strandsAfterDraw: true },
+  load: { warm: true, strandsAfterDraw: true, marks: true }, // marks: the load-time breakdown (src/load_marks.js) in __lab.phone() and ?perf=1
 };
 
 // key -> { def, parse(str) -> value or undefined }: what a state holds and how a query string becomes one
@@ -171,7 +171,8 @@ export function supersample(asked, w, h, dpr = 1, L = LAB) {
 export const DRAWN = ['hair', 'hair_length', 'hair_curl', 'hair_part', 'hairline', 'hair_fade', 'hair_thin', 'beard', 'beard_length',
   'beard_density', 'stubble', 'brows', 'brow_thick', 'brow_arch', 'brow_length', 'skin', 'freckles', 'age_spots', 'blemishes',
   'scars', 'under_eye', 'skin_shine', 'hair_color', 'hair_grey', 'brow_color', 'iris', 'lips', 'lips_mix',
-  'skin_hue', 'skin_sat', 'skin_light', 'blush', 'blush_color', 'makeup_eyes', 'makeup_color', 'nails', 'nails_mix', 'sclera',
+  'skin_hue', 'skin_sat', 'skin_light', 'skin_scatter', 'skin_red_reach', 'skin_melanin', 'skin_blood', 'skin_oxy',
+  'skin_spec_tzone', 'skin_rough_tzone', 'skin_spec_cheek', 'skin_rough_cheek', 'skin_spec_rest', 'skin_rough_rest', 'skin_oil', 'blush', 'blush_color', 'makeup_eyes', 'makeup_color', 'nails', 'nails_mix', 'sclera',
   'iris_size', 'hair_tip', 'hair_tip_mix', 'hair_volume', 'hair_wave', 'hair_lift', 'hair_fringe', 'horns', 'horn_size',
   'horn_color', 'tail', 'tail_curl', 'tail_color'];
 

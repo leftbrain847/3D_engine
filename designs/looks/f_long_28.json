@@ -77,14 +77,14 @@
       "asym_eyes": -0.021,
       "nose_length": -0.04,
       "nose_width": -0.11,
-      "nose_depth": -0.15,
+      "nose_depth": -0.04,
       "nose_height": 0.31,
       "nose_forward": 0.036,
       "nose_bridge": -0.283,
       "nose_mid": 0.108,
       "nose_base": -0.042,
       "nose_hump": 0.186,
-      "nose_greek": 0.057,
+      "nose_greek": -0.643,
       "nose_curve": 0.075,
       "nose_tip": -0.17,
       "nose_tip_width": 0.042,
@@ -171,10 +171,11 @@
     "zyzy": 141.5,
     "gogo": 101.8,
     "stosl": 20.5,
-    "nla": 83,
+    "snprn": 15.3,
+    "nla": 82.3,
     "lma": 145.4,
-    "ulp": 10,
-    "llp": 9.9,
+    "ulp": 9.8,
+    "llp": 9.7,
     "ear": 64.8,
     "earW": 39.7
   },
@@ -182,11 +183,12 @@
     "z": {
       "enen": -0.12,
       "exen": -0.06,
-      "exex": 0.16
+      "exex": 0.16,
+      "snprn": -0.06
     },
-    "rms": 0.12
+    "rms": 0.11
   },
-  "norm": "Hong Kong Chinese, female (eyes only)",
+  "norm": "Hong Kong Chinese, female (eyes, nose tip)",
   "normId": "hk_f",
-  "made": "node tools/fit_looks.mjs f_long_28"
+  "made": "node tools/fit_looks.mjs f_long_28, then --only=nose_depth f_long_28"
 }

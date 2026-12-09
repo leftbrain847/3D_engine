@@ -14,7 +14,7 @@ import { measureHead, posedPositions, HEAD_NORMS, normScore } from './head_measu
 
 /** Which sliders set which measurement (the fitter moves only these). */
 export const FIT = {
-  controls: ['nose_length', 'nose_height', 'chin_length', 'jaw_drop', 'mouth_up', 'upper_lip_height', 'eye_spacing', 'eye_size', 'nose_width', 'nose_flare', 'mouth_width', 'head_width', 'jaw_width', 'nose_tip', 'chin_prominence', 'underbite', 'mouth_forward', 'mouth_height', 'upper_lip', 'lower_lip', 'ear_size', 'ear_height_scale', 'ear_depth'],
+  controls: ['nose_length', 'nose_height', 'chin_length', 'jaw_drop', 'mouth_up', 'upper_lip_height', 'eye_spacing', 'eye_size', 'nose_width', 'nose_flare', 'mouth_width', 'head_width', 'jaw_width', 'nose_tip', 'nose_depth', 'chin_prominence', 'underbite', 'mouth_forward', 'mouth_height', 'upper_lip', 'lower_lip', 'ear_size', 'ear_height_scale', 'ear_depth'],
   steps: [1, 0.5, 0.25, 0.1, 0.04], limit: 1.2, pull: 0.04, rounds: 8,
   /** Every fitted slider stays within limit (past about 1.2 a face stops looking human), tighter here (a chin ledge, puckered lips). */
   limits: { chin_prominence: 0.9, underbite: 0.6, mouth_forward: 0.8, nose_tip: 0.8, upper_lip_height: 0.8, mouth_height: 0.8, upper_lip: 0.8, lower_lip: 0.8 },
@@ -25,13 +25,17 @@ export const FIT = {
   unmeasured: ['head_width', 'head_height', 'head_depth', 'head_back', 'head_round', 'head_square', 'head_oval', 'head_triangle', 'head_inv_triangle', 'head_diamond', 'head_rect', 'forehead_height', 'forehead_slope', 'forehead_bulge', 'temples', 'ear_out', 'ear_angle', 'head_fat',
     'cheekbones', 'cheek_fullness', 'cheek_hollow', 'cheek_height', 'brow_ridge', 'eye_bags', 'asym_jaw', 'asym_cheek', 'asym_eyes', 'asym_nose', 'asym_mouth', 'asym_ears',
     'face_african', 'face_european', 'face_asian',
-    'nose_bridge', 'nose_mid', 'nose_greek', 'nose_depth', 'nose_base', 'nose_tip_width', 'nose_volume', 'nose_forward', 'nose_hump', 'nose_curve'],
+    'nose_bridge', 'nose_mid', 'nose_greek', 'nose_base', 'nose_tip_width', 'nose_volume', 'nose_forward', 'nose_hump', 'nose_curve'],
   keep: 0.3,
 };
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 
-export async function fitHead({ norm, seed, profile, age, body = 'skill', sex, choices = {} }, log = () => {}) {
+/**
+ * from: a fitted spec to start from as is (no reseeding or damping), so a refit after a new measure keeps the face;
+ * only: the controls to move (default FIT.controls).
+ */
+export async function fitHead({ norm, seed, profile, age, body = 'skill', sex, choices = {}, from, only = FIT.controls }, log = () => {}) {
   // the full morph set too: the masculine-to-feminine macro lives there
   const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false, morphs: { extra: [footballKit.morphSets.full] } });
   const N = HEAD_NORMS[norm]; if (!N) throw new Error(`no norm ${norm}`);
@@ -42,7 +46,7 @@ export async function fitHead({ norm, seed, profile, age, body = 'skill', sex, c
   const shift = FACES.sexes?.[sex]?.face || {};
   for (const k of FIT.unmeasured) if (k in values) values[k] = +((shift[k] || 0) + (values[k] - (shift[k] || 0)) * FIT.keep).toFixed(3);
   for (const k of FIT.controls) if (k in values) { const lim = FIT.limits[k] ?? FIT.limit; values[k] = Math.max(-lim, Math.min(lim, values[k])); }
-  let spec = clampCharacter({ ...f, values, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices, ...choices } }, CHARACTER_CONTROLS);
+  let spec = from || clampCharacter({ ...f, values, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices, ...choices } }, CHARACTER_CONTROLS);
   const v0 = { ...spec.values };
   const measure = (s) => {
     const F = makeFigure(assets, { spec: s, face: s }); F.root.updateMatrixWorld(true);
@@ -50,7 +54,7 @@ export async function fitHead({ norm, seed, profile, age, body = 'skill', sex, c
   };
   const cost = (s) => { const m = measure(s), sc = normScore(m, N); let c = Object.values(sc.z).reduce((t, z) => t + z * z, 0); for (const k of FIT.controls) c += FIT.pull * ((s.values[k] || 0) - (v0[k] || 0)) ** 2; return { c, m, sc }; };
   let cur = cost(spec); log(`start rms ${cur.sc.rms}`);
-  for (let round = 0; round < FIT.rounds; round++) for (const st of FIT.steps) for (const k of FIT.controls) for (const dir of [1, -1]) {
+  for (let round = 0; round < FIT.rounds; round++) for (const st of FIT.steps) for (const k of only) for (const dir of [1, -1]) {
     const v = (spec.values[k] || 0) + dir * st; if (Math.abs(v) > (FIT.limits[k] ?? FIT.limit)) continue;
     const s2 = { ...spec, values: { ...spec.values, [k]: +v.toFixed(3) } }, c2 = cost(s2);
     if (c2.c < cur.c) { spec = s2; cur = c2; }
