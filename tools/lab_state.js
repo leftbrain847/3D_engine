@@ -102,7 +102,7 @@ export const LAB = {
   // first frame sooner: warm the programs before it (src/scene_pass.js warmPrograms: the lights set up first, so the
   // shadow programs aren't built twice; parallel compile where the GPU has it), and build a new figure's hair strands
   // right after its first frame is sent to the GPU, while the GPU draws it (not after the next frame)
-  load: { warm: true, strandsAfterDraw: true },
+  load: { warm: true, strandsAfterDraw: true, marks: true }, // marks: the load-time breakdown (src/load_marks.js) in __lab.phone() and ?perf=1
 };
 
 // key -> { def, parse(str) -> value or undefined }: what a state holds and how a query string becomes one

@@ -16,7 +16,8 @@ node .claude/skills/lab-render/render.mjs --out shot.png \
 - `--query`: lab URL state (the same keys as `stateQuery` in tools/lab_state.js).
 - `--spec`: a head or body design JSON (`{spec}` or a bare spec), applied with `__lab.setSpec`.
 - `--set`: state patch through `__lab.set`.
-- `--time`: prints the ms until `__lab.ready()`.
+- `--time`: prints the ms until `__lab.ready()`, then the lab's load breakdown (`__lab.phone().load`, src/load_marks.js: ms per span, `ready` and `wait` from the page's own clock). With `--spec`, the design is the first build, so the time is that look's load.
+- `--frame N`: pause on motion frame N instead of after 900 ms of play, for a repeatable pose (byte-identical before/after checks).
 - `--ui`: keeps the panels, which are hidden by default.
 - The lab averages 16 jittered frames while paused, and the script waits for them (slow in SwiftShader). Add `still=off` to `--query` for a quick single frame.
 
