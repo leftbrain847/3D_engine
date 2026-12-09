@@ -98,7 +98,9 @@ export const FACE_RENDER = {
    * `body`: the floor off the face (unchanged). Was a floor of 0.34 (m about 0.12) everywhere, with a base of 0.27 (m
    * about 0.07) the T-zone sheen pulled down to it: a highlight 2.5-4× too sharp, which read as oil.
    */
-  gloss: { m: 0.3, tzone: 0.25, cheek: 0.36, shine: 1.4, body: 0.34 },
+  // J (2026-12-09): shine on by default. The old sheen (m about 0.1) shows wrinkles and pores and reads less like clay than
+  // the measured average (m 0.3, Weyrich 2006); skin_shine 0 gives a soft, near-measured face.
+  gloss: { m: 0.116, tzone: 0.1, cheek: 0.13, shine: 1.0, body: 0.34 },
   /**
    * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
    * share of it (`ear`: the face's `base`, as their redness is unmeasured; the glow through them adds the rest) and their own extra pink (`earTint`: none, a guess: with the glow they read +5 a* or more over the cheek), the eye sockets' darkening (rgb), round the mouth (fair,
@@ -116,7 +118,7 @@ export const FACE_RENDER = {
    * `coat` 0.2 and `coatRough` 0.5 (GGX alpha 0.25, the T-zone's m: a thin sebum film follows the skin's own relief) were
    * 0.32 and 0.4 (alpha 0.16), whose sharp lobe at up to ~0.5 strength on the T-zone read as a wet face; both are guesses.
    */
-  lobes: { devices: ['desktop'], coat: 0.2, coatRough: 0.5, coatBump: 0.5, tzone: [0.65, 1.0], oil: [0.35, 1.3], coatBody: 0.4, cheekRough: 0.08,
+  lobes: { devices: ['desktop'], coat: 0.32, coatRough: 0.4, coatBump: 0.5, tzone: [0.65, 1.0], oil: [0.35, 1.3], coatBody: 0.4, cheekRough: 0.08,
     fuzz: 0.3, fuzzRough: 0.5, fuzzColor: '#e2c8b8', fuzzNose: 0.4, fuzzBody: 0.35, speck: [2000, 0.5, 0.8, 0.2, 0.24] },
   /**
    * No face is a mirror: one side (picked by the seed) has its creases and folds × (1 + k) and the other × (1 - k), and
