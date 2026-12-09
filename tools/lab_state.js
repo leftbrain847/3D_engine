@@ -53,7 +53,8 @@ export const LAB = {
   techniques: {
     tone: { label: 'Tone mapping', choices: ['neutral', 'aces', 'agx', 'reinhard', 'linear'], def: 'neutral' },
     post: { label: 'Post (AO, bloom, grade, SMAA)', choices: ['off', 'on'], def: 'off' },
-    ss: { label: 'Supersampling', choices: ['1', '2', '3'], def: '2' },
+    // auto: 2× on a 1× screen, 1× (the screen's own pixels, up to 2× dpr) on a high-dpr phone; 2× there is 16× the pixels for little visible gain
+    ss: { label: 'Supersampling', choices: ['auto', '1', '2', '3'], def: 'auto' },
     shadows: { label: 'Shadows', choices: ['off', 'on'], def: 'on' },
     hair: { label: 'Hair and beard', choices: ['off', 'on'], def: 'on' },
     // GPU hair strands (src/hair_strands.js) over the shells; off: the shells and cards alone
@@ -96,6 +97,7 @@ export const LAB = {
   ages: { min: 18, max: 70 },
   facets: { maxPx: 3 }, // an outline segment longer than this many screen pixels shows as a polygon edge
   maxSs: 3, // the supersampling factor is capped by the device pixel ratio budget below
+  autoSs: { hiDpr: 1.5 }, // supersampling 'auto': at or above this device pixel ratio, render at the screen's own pixels
   maxPixels: 3840 * 2160 * 2, // render target pixels at most (supersampling backs off past this)
   // first frame sooner: warm the programs before it (src/scene_pass.js warmPrograms: the lights set up first, so the
   // shadow programs aren't built twice; parallel compile where the GPU has it), and build a new figure's hair strands
@@ -153,6 +155,8 @@ export const frameDistance = (fill, mm, zoom = 1) => fill / 2 / Math.tan((lensFo
 
 /** The supersampling factor actually used: the asked one, backed off until the render target fits maxPixels. */
 export function supersample(asked, w, h, dpr = 1, L = LAB) {
+  if (asked === 'auto') asked = dpr >= L.autoSs.hiDpr ? 1 : 2;
+  asked = Number(asked);
   let f = Math.min(L.maxSs, Math.max(1, asked)) * dpr;
   while (f > 1 && w * h * f * f > L.maxPixels) f -= 0.25;
   return Math.max(1, f);

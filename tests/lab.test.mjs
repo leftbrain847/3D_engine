@@ -35,6 +35,10 @@ test('supersampling backs off past the pixel budget and never drops below 1', ()
   const f = supersample(3, 3840, 2160, 2);
   assert.ok(3840 * 2160 * f * f <= LAB.maxPixels && f >= 1);
   assert.equal(supersample(0, 10, 10), 1);
+  // auto: 2× on a 1× screen; the screen's own pixels on a phone (dpr 3 → capped 2 by the lab → 2, not 4)
+  assert.equal(supersample('auto', 800, 600, 1), 2);
+  assert.equal(supersample('auto', 390, 844, 2), 2);
+  assert.equal(LAB.techniques.ss.def, 'auto');
 });
 
 test('only figure keys rebuild the figure', () => {
