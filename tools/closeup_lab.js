@@ -380,7 +380,7 @@ const TONES = { neutral: THREE.CustomToneMapping, aces: THREE.ACESFilmicToneMapp
 let sw = 0, sh = 0, ssUsed = 1;
 function applyRenderer(force) {
   const w = stageEl.clientWidth || 1, h = stageEl.clientHeight || 1;
-  const f = supersample(Number(S.ss), w, h, Math.min(2, window.devicePixelRatio || 1));
+  const f = supersample(S.ss, w, h, Math.min(2, window.devicePixelRatio || 1));
   if (force || w !== sw || h !== sh || f !== ssUsed) { sw = w; sh = h; ssUsed = f; renderer.setPixelRatio(f); renderer.setSize(w, h, false); composer?.setSize(w, h); composer?.setPixelRatio?.(f); placeCamera(); }
   renderer.toneMapping = TONES[S.tone]; renderer.toneMappingExposure = S.exp * (LAB.lights[S.light].exp ?? 1) * LAB.exposure.bias; // the rig's metered exposure (LAB.lights exp) × the slider × the portrait bias
   scene.background = new THREE.Color(S.bg); renderer.shadowMap.enabled = S.shadows === 'on';
