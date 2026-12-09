@@ -41,13 +41,13 @@ test('a face is a character spec: every value a known control in range, so the s
 });
 
 test('the shipped morph set carries every target a face moves (and every face slider), under its size budget', async () => {
-  const json = JSON.parse(await readFile(new URL('../kits/football/assets/players/body.morphs.json', import.meta.url)));
+  const json = JSON.parse(await readFile(new URL('../kits/bodies/football/assets/body.morphs.json', import.meta.url)));
   const have = new Set(json.targets);
   for (const f of faces.slice(0, 200)) for (const t of morphWeights(f).keys()) assert.ok(have.has(t), t);
   const faceTabs = CHARACTER_CONTROLS.filter((c) => c.kind === 'morph' && ['head', 'face', 'eyes', 'nose', 'mouth', 'ears'].includes(c.group));
   const missing = faceTabs.flatMap((c) => [...c.pos, ...c.neg]).filter((t) => !have.has(t) && !/^(animal|synth)\/|elvs_flap/.test(t));
   assert.deepEqual(missing, []);
-  const bin = await readFile(new URL('../kits/football/assets/players/body.morphs.bin', import.meta.url));
+  const bin = await readFile(new URL('../kits/bodies/football/assets/body.morphs.bin', import.meta.url));
   assert.ok(bin.length < 1024 * 1024, `${bin.length} bytes`);
   assert.ok(json.meshes.eyes, 'the eyes move with the face');
 });

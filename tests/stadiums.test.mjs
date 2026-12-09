@@ -7,8 +7,8 @@ import { footballKit } from '../kits/football/index.js';
 import { soccerKit } from '../kits/soccer/index.js';
 
 useKit(footballKit); useKit(soccerKit);
-const load = (kit, n) => JSON.parse(readFileSync(new URL(`../kits/${kit}/presets/${n}.json`, import.meta.url)));
-const index = (kit) => JSON.parse(readFileSync(new URL(`../kits/${kit}/presets/index.json`, import.meta.url)));
+const load = (kit, n) => JSON.parse(readFileSync(new URL(`../kits/presets/${kit}/${n}.json`, import.meta.url)));
+const index = (kit) => JSON.parse(readFileSync(new URL(`../kits/presets/${kit}/index.json`, import.meta.url)));
 const all = [...index('football').stadium.map((n) => ['football', n]), ...index('soccer').stadium.map((n) => ['soccer', n])];
 const withField = (kit, n) => { const s = load(kit, n); return { s, f: planField(load(kit, s.field)) }; };
 

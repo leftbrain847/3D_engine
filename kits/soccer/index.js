@@ -1,10 +1,12 @@
-// The soccer kit: association football's markings as a field style, and a pitch preset. Shows that a second sport is
-// data on the same field module (no fork). Register with useKit(soccerKit). Imports nothing from src/.
-import { association } from './field.js';
+// Old name, kept so games keep working: the soccer kit as one object (association markings and pitch presets). Its
+// content now lives by type (kits/fields/soccer, kits/presets/soccer); kits/tags/soccer.js merges them.
+// Register with useKit(soccerKit). Imports nothing from src/.
+import { association } from '../fields/soccer/index.js';
+import { presets } from '../presets/soccer/index.js';
 
 export const soccerKit = {
   name: 'soccer',
   fields: { styles: { association } },
-  presets: { url: new URL('./presets/', import.meta.url).href },
+  presets,
 };
 export default soccerKit;

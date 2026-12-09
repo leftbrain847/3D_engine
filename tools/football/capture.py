@@ -10,7 +10,7 @@ modified, or redistributed without permission"), as BVH from github.com/una-dino
 The player rig is MakeHuman's `cmu_mb` skeleton, which names its bones as CMU's BVH does, so the retarget maps bone for
 bone: each rig bone takes its source bone's world rotation (relative to the T-pose), turned so the bone's rest direction
 follows the source bone's (frames built the same way for both, so twist carries over). The rig is read from the shipped
-kits/football/assets/players/body.gltf, so the clips always match it; this needs numpy and scipy, not Blender.
+kits/bodies/football/assets/body.gltf, so the clips always match it; this needs numpy and scipy, not Blender.
 
 Then, per clip (the CLIPS table): a time range, mirrored or not (a right cut from a left one), facing turned so the body
 faces +z (plus `turn`: a backpedal travels backward), and:

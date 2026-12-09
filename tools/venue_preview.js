@@ -48,7 +48,7 @@ function logoCanvas() {
 }
 
 let field = null, stadium = null, light = null, look = LOOK;
-const preset = async (kit, name) => (await fetch(`../kits/${kit}/presets/${name}.json`)).json();
+const preset = async (kit, name) => (await fetch(`../kits/presets/${kit}/${name}.json`)).json();
 async function load() {
   const sname = $('stadium').value, skit = CFG.stadiums[sname], sspec = skit ? await preset(skit, sname) : null;
   const fname = sspec?.field || $('field').value, fspec = await preset(CFG.fields[fname] || 'football', fname);

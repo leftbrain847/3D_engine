@@ -15,7 +15,7 @@ import {
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const assetsP = loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
-const meta = JSON.parse(await readFile(new URL('../kits/football/assets/players/motions.json', import.meta.url), 'utf8'));
+const meta = JSON.parse(await readFile(new URL('../kits/motions/football/assets/motions.json', import.meta.url), 'utf8'));
 const ids = new Map(CHARACTER_CONTROLS.map((c) => [c.id, c]));
 
 test('a typical player, or no measures, is exactly his type at scale 1', () => {

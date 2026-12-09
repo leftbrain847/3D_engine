@@ -1,18 +1,14 @@
-// The modern kit: contemporary home furniture for the engine as plain data plus small builder functions. A hundred
-// recipes keyed by id (furniture/shapes.js: kind, mount, footprint, height, swatches, light; furniture/*.js: the
-// builds, made with the engine's furniture toolkit), picture textures (textures.js), furniture verbs by kind
-// (verbs.js), wall and floor finishes for lots (finishes.js) and the `modern` colour palette (colors.js). Game-agnostic: no names, prices or needs; a game keeps those
-// in its own catalog and builds a piece with buildFurniture(id, { color, device }). Imports nothing from src/.
-// Register with useKit(modernKit), alone or on top of other kits.
-import { recipes } from './furniture/index.js';
-import { textures } from './textures.js';
-import { furnitureVerbs } from './verbs.js';
-import { colors } from './colors.js';
-import { FINISHES, WALL_FINISHES, FLOOR_FINISHES, LOT_SETTINGS } from './finishes.js';
+// Old name, kept so games keep working: the modern kit as one object (furniture, verbs, colours, lot finishes). Its
+// content now lives by type (kits/furniture/modern, kits/verbs/modern, kits/colors/modern, kits/finishes/modern);
+// kits/tags/modern.js merges every item tagged modern, today's street cars (kits/vehicles/street) included.
+// Register with useKit(modernKit), alone or on top of other kits. Imports nothing from src/.
+import { recipes, textures } from '../furniture/modern/index.js';
+import { furnitureVerbs } from '../verbs/modern/index.js';
+import { colors } from '../colors/modern/index.js';
+import { FINISHES, LOT_SETTINGS } from '../finishes/modern/index.js';
 
-export { SHAPES } from './furniture/shapes.js';
-export { GROUPS } from './furniture/index.js';
-export { FINISHES, WALL_FINISHES, FLOOR_FINISHES, LOT_SETTINGS } from './finishes.js';
+export { SHAPES, GROUPS } from '../furniture/modern/index.js';
+export { FINISHES, WALL_FINISHES, FLOOR_FINISHES, LOT_SETTINGS } from '../finishes/modern/index.js';
 
 export const modernKit = {
   name: 'modern',

@@ -10,7 +10,7 @@
  *     furnitureVerbs: { console: [{ id: 'use', label: 'Use', range: 1.2 }] },             // verbs.js defaultVerbs()
  *     colors: { tokens: { hull: '#8a8f99' }, palettes: { goods: [0x8a8f99] } },           // specs.js COLOR_TOKENS
  *     schema: { building: { 'roof.color': { default: 'hull' } } },                         // field patches per spec kind
- *     presets: { url },   // a folder of spec JSON files with an index.json: { building: [names], town: [names] }
+ *     presets: { url } | [{ url }],   // a folder of spec JSON files with an index.json: { building: [names], town: [names] }
  *     fields: { styles: { lined: { label, layout(spec, P, G) } } },                         // field_plan.js marking styles
  *     furniture: { recipes: { sofa: { kind, mount, footprint, height, colors, build(k, shape, color) } },  // furniture.js
  *                  textures: { art: { paint(T, size, arg) } } },                           // furniture_materials.js pictures
@@ -111,12 +111,15 @@ export function patchSchema(patches = {}) {
   changed();
 }
 
-/** A folder of preset specs for the studio: { url } (ends in '/', holds index.json and <name>.json files). */
+/** A folder of preset specs for the studio: { url } (ends in '/', holds index.json and <name>.json files), or a list of
+ * them (a kit merged from several items, kits/merge.js). */
 export function registerPresets(presets = {}) {
-  const url = String(presets.url || '');
-  if (!url) throw new Error('registerPresets needs { url } of a preset folder');
-  const u = url.endsWith('/') ? url : `${url}/`;
-  if (!CONTENT.presets.includes(u)) CONTENT.presets.push(u);
+  for (const p of Array.isArray(presets) ? presets : [presets]) {
+    const url = String(p?.url || '');
+    if (!url) throw new Error('registerPresets needs { url } of a preset folder');
+    const u = url.endsWith('/') ? url : `${url}/`;
+    if (!CONTENT.presets.includes(u)) CONTENT.presets.push(u);
+  }
   changed();
 }
 

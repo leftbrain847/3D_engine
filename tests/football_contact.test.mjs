@@ -13,7 +13,7 @@ import { loadFigureAssets } from '../src/figures.js';
 import { footballClipDefs } from '../tools/football/motions.mjs';
 import { footballKit, FOOTBALL_ACTIONS, FOOTBALL_BALL_HAND, CONTACT, CONTACT_PAIRS, pairedContact, hitAngle, hitSide, fallAction, alignedRoot, placeAt, skidAt, restAt, pairAction, travelAt } from '../kits/football/index.js';
 
-const meta = JSON.parse(await readFile(new URL('../kits/football/assets/players/motions.json', import.meta.url), 'utf8'));
+const meta = JSON.parse(await readFile(new URL('../kits/motions/football/assets/motions.json', import.meta.url), 'utf8'));
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const poserP = loadFigureAssets({ body: footballKit.figures.body, read, textures: false }).then((a) => createPoser(a.skeleton));
 const defs = Object.fromEntries(footballClipDefs().map((d) => [d.name, d]));

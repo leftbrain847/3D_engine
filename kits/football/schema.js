@@ -1,4 +1,2 @@
-// Schema patches for the football kit: a new field is a gridiron.
-export const schema = {
-  field: { 'markings.style': { default: 'gridiron' } },
-};
+// Old path, kept so games keep working: this now lives at kits/schema/football/index.js.
+export * from '../schema/football/index.js';

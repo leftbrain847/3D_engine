@@ -1,0 +1,32 @@
+{
+  "about": "Every kit item, stored by what it is (kits/<type>/<name>/) and tagged by what it belongs to. A tag is any word in tags, or the type itself. scripts/kit_tags.mjs makes kits/tags/<tag>.js from this list; scripts/vendor.mjs copies items by tag, item id or old kit name. needs: items an item imports.",
+  "items": {
+    "bodies/football": { "tags": ["football", "people"], "what": "Player bodies: the body mesh, skins, morph sets and body types" },
+    "cameras/football": { "tags": ["football"], "what": "The broadcast framing rule (playFraming)" },
+    "colors/1924": { "tags": ["1924"], "what": "The 1924 palette and colour tokens" },
+    "colors/modern": { "tags": ["modern"], "what": "The modern palette" },
+    "contact/football": { "tags": ["football"], "needs": ["motions/football"], "what": "Paired contact: tackles, blocks and hits" },
+    "fields/football": { "tags": ["football", "sports"], "what": "Gridiron markings" },
+    "fields/soccer": { "tags": ["soccer", "sports"], "what": "Association football markings" },
+    "finishes/modern": { "tags": ["modern"], "what": "Wall and floor finishes for lots" },
+    "furniture/modern": { "tags": ["modern"], "what": "A hundred home furniture recipes and their picture textures" },
+    "gear/football": { "tags": ["football"], "what": "Uniforms, outfits and the helmet" },
+    "interiors/1924": { "tags": ["1924"], "what": "1924 room layouts" },
+    "motions/football": { "tags": ["football", "people"], "what": "The motion library and its authored clips" },
+    "presets/1924": { "tags": ["1924"], "what": "1924 building and town presets" },
+    "presets/football": { "tags": ["football", "sports"], "what": "Field and stadium presets" },
+    "presets/soccer": { "tags": ["soccer", "sports"], "what": "Pitch presets" },
+    "schema/1924": { "tags": ["1924"], "what": "1924 spec fields" },
+    "schema/football": { "tags": ["football"], "what": "Football spec fields" },
+    "vehicles/1924": { "tags": ["1924"], "what": "A 1924 car, truck and cart" },
+    "vehicles/street": { "tags": ["modern", "street"], "what": "Today's coupe, sedan and hatchback with a builder (civ, racer, police)" },
+    "verbs/1924": { "tags": ["1924"], "what": "1924 furniture verbs" },
+    "verbs/modern": { "tags": ["modern"], "what": "Modern furniture verbs" }
+  },
+  "legacy": {
+    "1924": { "export": "kit1924", "tag": "1924" },
+    "modern": { "export": "modernKit", "tag": "modern" },
+    "football": { "export": "footballKit", "tag": "football" },
+    "soccer": { "export": "soccerKit", "tag": "soccer" }
+  }
+}

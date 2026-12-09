@@ -5,12 +5,12 @@ Run: <venv>/bin/python -I tools/football/build_player.py -- <spec.json>     (pla
 Adapted from world_builder tools/street/build_human.py (same author, same inputs): a MakeHuman base mesh (CC0, read as
 data by mhlib.py) shaped by MakeHuman targets, on MakeHuman's standard rig (an MPFB rig file: the bone layout,
 not motion data) with its weights, hands relaxed, arms reposed down from the A-pose. What differs here:
-  - no garments: the whole body ships and the game's gear (src/gear.js, kits/football/gear.js) is built over it;
+  - no garments: the whole body ships and the game's gear (src/gear.js, kits/gear/football/) is built over it;
   - eyes come from the base mesh's own eye helpers, with a front-facing UV so a shader can paint the iris;
   - LODs: `lods` adds decimated copies of the body skinned to the same rig (body_lod1, ...);
   - a morph set: `morphs` lists targets (MakeHuman's, or composites, optionally masked to some bones' skin) written as dense deltas in the final rest space,
     with each target's joint moves, to <out>.morphs.npz; players.py packs them sparse against the shipped vertices.
-Motion is not built here: the clips are authored in kits/football/motion/ and baked by tools/football/motions.mjs.
+Motion is not built here: the clips are authored in kits/motions/football/motion/ and baked by tools/football/motions.mjs.
 Inputs: MPFB2 data (github makehumancommunity/mpfb2, assets CC0) and a few CC0 community targets (players.py COMMUNITY).
 """
 import sys, os, json, math

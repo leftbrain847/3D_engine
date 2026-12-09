@@ -3,7 +3,7 @@
 # site's mask, weighted by the mask, sampled at the body's vertices. The shader multiplies the tone by this, so the
 # site's rendered albedo is tone x this x the site's tint.
 #   node tools/skin_site_shade.mjs > /tmp/body.json   (the body's rest positions, uvs and skin regions)
-#   python3 -I tools/skin_site_shade.py kits/football/assets/players/skin_medium.webp /tmp/body.json
+#   python3 -I tools/skin_site_shade.py kits/bodies/football/assets/skin_medium.webp /tmp/body.json
 # Needs numpy and Pillow. Prints JSON for FACE_RENDER.siteShade.
 import json, sys
 import numpy as np

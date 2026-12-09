@@ -1,6 +1,6 @@
 // Figures: rigged people dressed by a kit's outfit, shaped by character specs, in detail levels, for crowds.
 //
-//   const assets = await loadFigureAssets({ body: 'kits/football/assets/players/body.gltf', skins: { light: url, ... } });
+//   const assets = await loadFigureAssets({ body: 'kits/bodies/football/assets/body.gltf', skins: { light: url, ... } });
 //   const assets = await readFigureAssets({ body: 'players/body.gltf', read, skins: { light: bytes } });   // no request code
 //   const team = teamCache();                                       // shared per team: atlas, outfit material, pieces
 //   const fig = makeFigure(assets, { spec, skin: 'dark', outfit, team, names, device: 'phone' });
@@ -8,7 +8,7 @@
 //
 // The body asset is one skinned glTF (players.py): meshes `body` (full), `body_lod1`, `body_lod2`, `eyes`, on one
 // skeleton, plus `<name>.morphs.json/.bin` (a sparse morph set for the character controls it supports). An outfit (a
-// kit's recipe; kits/football/outfit.js) gives garments for gear.js, a material recipe, atlas items, prints and rigid
+// kit's recipe; kits/gear/football/outfit.js) gives garments for gear.js, a material recipe, atlas items, prints and rigid
 // pieces (a helmet). Geometry is shared by every figure with the same body spec and outfit shape; materials by every
 // figure on a team (a figure's own prints ride a cheap clone).
 import * as THREE from 'three';

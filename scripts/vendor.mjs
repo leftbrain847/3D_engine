@@ -1,7 +1,7 @@
 // Copy the engine (src/ and kits/) into a game repo, pinned:
 //   node scripts/vendor.mjs <game repo path> [folder=vendor/3d_engine] [--kits=a,b] [--allow-branch] [--allow-dirty]
-// Kits: --kits=1924,soccer (or "3d_engine": { "kits": [...] } in the game's package.json; the flag wins) copies only
-// those kits; with neither, every kit is copied (the behaviour before the filter, so existing games re-vendor unchanged).
+// Kits: --kits=1924,vehicles/street (or "3d_engine": { "kits": [...] } in the game's package.json; the flag wins) copies
+// only the items those names mean (kits/catalog.json: a tag, an item id or an old kit name); with neither, every item.
 // src/ loads no kit itself (the game calls useKit), so only the kits asked for are copied. A kit left out gets stub
 // modules with the same exports that throw a plain error naming the kit, so an import of it fails clearly instead of
 // as a missing file.
@@ -19,7 +19,7 @@ import { VENDOR, sha256, listFiles } from './check_vendor.mjs';
 const VENDOR_FROM = {
   branch: 'main', src: 'src', checker: 'scripts/check_vendor.mjs',
   kits: 'kits', // copied to <folder>/kits/, beside the src files
-  kitsFlag: '--kits=', // --kits=1924,soccer | --kits=all
+  kitsFlag: '--kits=', // --kits=1924,street | --kits=vehicles/street | --kits=all
   kitsKey: '3d_engine', // the game's package.json: { "3d_engine": { "kits": ["1924", "soccer"] } }
   stubbed: /\.m?js$/, // files of a left-out kit that get a throwing stub (everything else is left out)
 };
@@ -36,25 +36,37 @@ try { commit = git('rev-parse', 'HEAD'); branch = git('rev-parse', '--abbrev-ref
 if (branch !== VENDOR_FROM.branch && !flags.has('--allow-branch')) { console.error(`refusing to vendor from branch '${branch}' (not ${VENDOR_FROM.branch}); pass --allow-branch to do it anyway`); process.exit(1); }
 if (dirty && !flags.has('--allow-dirty')) { console.error('refusing to vendor from a tree with uncommitted changes; commit them, or pass --allow-dirty'); process.exit(1); }
 
-// Which kits: the flag, else the game's package.json, else all.
-const kitsDir = join(here, VENDOR_FROM.kits);
-const allKits = existsSync(kitsDir) ? readdirSync(kitsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
+// Which kits: the flag, else the game's package.json, else all. With kits/catalog.json (0.47.0+) a name is a tag
+// (1924, football, vehicles ...), an item id (vehicles/street) or an old kit name, and brings what its items need;
+// without it (older engines in the tests) a name is a kits/ folder.
+const kitsDir = join(here, VENDOR_FROM.kits), catFile = join(kitsDir, 'catalog.json');
+const cat = existsSync(catFile) ? JSON.parse(readFileSync(catFile, 'utf8')) : null;
+const lib = cat ? await import(pathToFileURL(join(kitsDir, 'catalog.js')).href) : null;
+const allKits = cat ? Object.keys(cat.items).sort() : existsSync(kitsDir) ? readdirSync(kitsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
 let asked = kitsArg !== undefined ? kitsArg.slice(VENDOR_FROM.kitsFlag.length).split(',') : null, from = 'the --kits flag';
 if (!asked) { try { const k = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'))[VENDOR_FROM.kitsKey]?.kits; if (k !== undefined) { asked = k; from = `"${VENDOR_FROM.kitsKey}".kits in the game's package.json`; } } catch {} }
 if (asked && (!Array.isArray(asked) || asked.some((k) => typeof k !== 'string'))) { console.error(`${from} must be a list of kit names`); process.exit(1); }
 asked = asked?.map((k) => k.trim()).filter(Boolean);
-if (!asked || asked.includes('all')) asked = allKits;
-const unknownKits = asked.filter((k) => !allKits.includes(k));
-if (unknownKits.length) { console.error(`unknown kit${unknownKits.length > 1 ? 's' : ''} in ${from}: ${unknownKits.join(', ')} (kits: ${allKits.join(', ')})`); process.exit(1); }
-const kits = allKits.filter((k) => asked.includes(k)), leftOut = allKits.filter((k) => !kits.includes(k));
+if (!asked) asked = ['all'];
+const resolved = cat ? lib.resolveNames(cat, asked) : { items: asked.includes('all') ? allKits : allKits.filter((k) => asked.includes(k)), unknown: asked.filter((k) => k !== 'all' && !allKits.includes(k)) };
+if (resolved.unknown.length) {
+  const names = cat ? `tags: ${lib.tagsOf(cat).join(', ')}; or an item id such as ${allKits[0]}; old kit names: ${Object.keys(cat.legacy || {}).join(', ')}` : `kits: ${allKits.join(', ')}`;
+  console.error(`unknown kit${resolved.unknown.length > 1 ? 's' : ''} in ${from}: ${resolved.unknown.join(', ')} (${names})`); process.exit(1);
+}
+const kits = resolved.items, leftOut = allKits.filter((k) => !kits.includes(k));
 
 const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
 const out = join(resolve(target), folder);
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 cpSync(join(here, VENDOR_FROM.src), out, { recursive: true });
 for (const k of kits) cpSync(join(kitsDir, k), join(out, 'kits', k), { recursive: true });
+// with a catalog, everything under kits/ outside an item folder is shared and always copied: the catalog, merge.js, the
+// tag bundles (kits/tags/) and the old kit names' re-exports (kits/1924/ ...). A bundle or old name whose items were
+// left out loads the stubs below, so it throws naming the item.
+if (cat) for (const f of listFiles(kitsDir).filter((f) => !allKits.some((id) => f.startsWith(`${id}/`)))) { const d = join(out, 'kits', f); mkdirSync(dirname(d), { recursive: true }); cpSync(join(kitsDir, f), d); }
+const asAsked = asked.includes('all') ? kits : asked;
 for (const k of leftOut) {
-  const msg = `3d_engine: kit '${k}' was not vendored into this game (vendored kits: ${kits.join(', ')}). Add it to "${VENDOR_FROM.kitsKey}".kits in the game's package.json (or pass ${VENDOR_FROM.kitsFlag}${[...kits, k].join(',')}) and re-run node scripts/vendor.mjs from the engine.`;
+  const msg = `3d_engine: kit${cat ? ' item' : ''} '${k}' was not vendored into this game (vendored: ${asAsked.join(', ')}). Add ${cat ? `a tag it has (${lib.tagsOf({ items: { [k]: cat.items[k] } }).join(', ')}) or the item` : 'it'} to "${VENDOR_FROM.kitsKey}".kits in the game's package.json (or pass ${VENDOR_FROM.kitsFlag}${[...asAsked, k].join(',')}) and re-run node scripts/vendor.mjs from the engine.`;
   for (const f of listFiles(join(kitsDir, k)).filter((f) => VENDOR_FROM.stubbed.test(f))) {
     let names = []; try { names = Object.keys(await import(pathToFileURL(join(kitsDir, k, f)).href)); } catch {}
     const named = names.filter((n) => n !== 'default' && /^[A-Za-z_$][\w$]*$/.test(n));
@@ -68,5 +80,5 @@ const kitNote = leftOut.length ? ` Kits: ${kits.join(', ')} (left out, as stubs 
 const note = dirty || branch !== VENDOR_FROM.branch ? ` (${[branch !== VENDOR_FROM.branch && `branch ${branch}`, dirty && 'with local changes'].filter(Boolean).join(', ')})` : '';
 writeFileSync(join(out, 'README.md'), `# 3d_engine (vendored)\n\nGenerated copy of github.com/leftbrain847/3D_engine ${pkg.version} at ${commit.slice(0, 7)}${note}. Do not edit here: change the engine and re-run \`node scripts/vendor.mjs\` from it. \`node check_vendor.mjs .\` (or \`checkVendor()\` from it) verifies this folder against VERSION.json.${kitNote}\n`);
 const files = {}; for (const f of listFiles(out)) files[f] = sha256(readFileSync(join(out, f)));
-writeFileSync(join(out, VENDOR.manifest), JSON.stringify({ engine: '3d_engine', version: pkg.version, commit, branch, dirty, kits, kitsLeftOut: leftOut, files }, null, 2) + '\n');
+writeFileSync(join(out, VENDOR.manifest), JSON.stringify({ engine: '3d_engine', version: pkg.version, commit, branch, dirty, ...(cat ? { asked: asAsked } : {}), kits, kitsLeftOut: leftOut, files }, null, 2) + '\n');
 console.log(`vendored 3d_engine ${pkg.version} @ ${commit.slice(0, 7)}${note} -> ${out} (${Object.keys(files).length} files; kits: ${kits.join(', ') || 'none'}${leftOut.length ? `; left out: ${leftOut.join(', ')}` : ''})`);

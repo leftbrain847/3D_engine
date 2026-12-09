@@ -1,6 +1,6 @@
-// Bake the football motion set on the player rig (kits/football/assets/players/body.gltf) ->
-// kits/football/assets/players/motions.gltf + .bin + .json: the captured clips staged in tools/football/capture/
-// (CMU takes retargeted by tools/football/capture.py) and the clips written in kits/football/motion/ (poses and gaits,
+// Bake the football motion set on the player rig (kits/bodies/football/assets/body.gltf) ->
+// kits/motions/football/assets/motions.gltf + .bin + .json: the captured clips staged in tools/football/capture/
+// (CMU takes retargeted by tools/football/capture.py) and the clips written in kits/motions/football/motion/ (poses and gaits,
 // posed with IK by src/motion_author.js); the run blend's loops stepped in phase (ALIGN) and each clip's foot contact
 // windows measured into motions.json (footContacts).
 //
@@ -15,7 +15,7 @@ import { loadFigureAssets } from '../../src/figures.js';
 import { clearedClip } from '../../src/motion_contact_check.js';
 import { createPoser, bakeClips, motionGltf, keyedClip, frameClips, pairedClip, mirrorKeyed, mirrorClip, alignLoops, footContacts } from '../../src/motion_author.js';
 import { footballKit } from '../../kits/football/index.js';
-import { GAIT_CLIPS, KEYED_CLIPS, CAPTURED, MIRRORED_CLIPS, BASE_POSE, OVERLAP, CONTACT_PAIRS, ALIGN, NO_CONTACT } from '../../kits/football/motion/index.js';
+import { GAIT_CLIPS, KEYED_CLIPS, CAPTURED, MIRRORED_CLIPS, BASE_POSE, OVERLAP, CONTACT_PAIRS, ALIGN, NO_CONTACT } from '../../kits/motions/football/motion/index.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const STAGE = new URL('./capture/', import.meta.url);
@@ -65,7 +65,7 @@ export async function bakeFootballMotions(o = {}) {
     const r = (v) => Math.round(v * 1000) / 1000;
     meta.clips[d.name].end = { hips: [r(J.Hips[0]), r(J.Hips[2])], lying: J.Hips[1] > 0.6 ? null : front.y > 0.4 ? 'back' : front.y < -0.4 ? 'front' : 'side' };
   }
-  meta.source = 'kits/football/motion (authored in this repo) and CMU motion capture (tools/football/capture; mocap.cs.cmu.edu); baked by tools/football/motions.mjs';
+  meta.source = 'kits/motions/football/motion (authored in this repo) and CMU motion capture (tools/football/capture; mocap.cs.cmu.edu); baked by tools/football/motions.mjs';
   return { json, bin, meta, poser, clips };
 }
 

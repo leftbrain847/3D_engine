@@ -1,7 +1,7 @@
 """The football player body: fetch its source data, build it in headless Blender, pack it for the web.
 
   python3 tools/football/players.py fetch            # MPFB2 data and the community targets into $FOOTBALL_WORK (default ./.football_work)
-  python3 tools/football/players.py body             # build/body.glb -> kits/football/assets/players/body.gltf + .bin + the morph sets
+  python3 tools/football/players.py body             # build/body.glb -> kits/bodies/football/assets/body.gltf + .bin + the morph sets
   python3 tools/football/players.py morphs           # only the morph sets (morph_sets()), against the shipped body.gltf
   python3 tools/football/players.py skins <dir>      # skin textures from world_builder's packed people (CC0 MakeHuman skins)
   python3 tools/football/players.py fetch-motions    # the CMU takes tools/football/capture.py CLIPS uses, into $FOOTBALL_WORK/cmu
@@ -9,7 +9,7 @@
 
 The motion set: captured clips are retargeted by capture.py (numpy and scipy; the rig is read from the shipped
 body.gltf) and staged in tools/football/capture/; node tools/football/motions.mjs bakes them with the clips authored in
-kits/football/motion/ into the assets.
+kits/motions/football/motion/ into the assets.
 
 The morph sets: body.morphs.* is the game's (the body types' and the faces' targets: football_game vendors it, so it
 stays small); body.morphs_full.* is every other target a character control names (src/character_controls.js), for
@@ -17,14 +17,14 @@ the close-up lab and any designer (readFigureAssets merges it: morphs.extra).
 
 Needs: a venv with bpy, numpy, scipy, pillow ($BLENDER_PY, default $FOOTBALL_WORK/blv/bin/python; bpy 4.5 on Python 3.11
 reproduces the shipped files) and node (npx @gltf-transform/cli for quantizing). Run the packing steps with that venv's
-python too (they need scipy). Nothing here runs in CI; commit the packed folder. Sources and licences: kits/football/CREDITS.md.
+python too (they need scipy). Nothing here runs in CI; commit the packed folder. Sources and licences: kits/bodies/football/CREDITS.md (motion: kits/motions/football/CREDITS.md).
 """
 import hashlib, json, os, subprocess, sys, shutil, urllib.request
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 WORK = os.path.abspath(os.environ.get('FOOTBALL_WORK', os.path.join(REPO, '.football_work')))
-OUT = os.path.join(REPO, 'kits', 'football', 'assets', 'players')
+OUT = os.path.join(REPO, 'kits', 'bodies', 'football', 'assets')
 MPFB = os.path.join(WORK, 'mpfb2', 'src', 'mpfb', 'data')
 MPFB_REV = 'd9648f3257a0b9712281d466245f30d656250154'   # github.com/makehumancommunity/mpfb2 (assets CC0)
 GLTF_TRANSFORM = os.environ.get('GLTF_TRANSFORM', 'npx -y @gltf-transform/cli@4.1.1')
@@ -32,7 +32,7 @@ PY = os.environ.get('BLENDER_PY', os.path.join(WORK, 'blv', 'bin', 'python'))
 
 M = 'macrodetails/'
 # the base body: a young, athletic man of no one ethnicity (MakeHuman's three ethnic targets in equal parts), muscular
-# and a little heavier than average, about 1.85 m. Body types (kits/football/players.js) shape it with the morph set.
+# and a little heavier than average, about 1.85 m. Body types (kits/bodies/football/bodies.js) shape it with the morph set.
 BASE = [[M + 'universal-male-young-maxmuscle-averageweight.target.gz', 0.55], [M + 'universal-male-young-averagemuscle-averageweight.target.gz', 0.25],
         [M + 'universal-male-young-maxmuscle-maxweight.target.gz', 0.2],
         [M + 'african-male-young.target.gz', 1 / 3], [M + 'caucasian-male-young.target.gz', 1 / 3], [M + 'asian-male-young.target.gz', 1 / 3],

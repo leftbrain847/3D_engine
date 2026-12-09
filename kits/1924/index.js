@@ -1,12 +1,12 @@
-// The 1924 kit: Boomtown 1924's content for the engine, as plain data plus small builder functions.
-// It imports nothing from src/: layouts get the engine's toolkit as an argument. Register it with useKit(kit1924)
-// (the engine starts empty: a game that wants this content registers it).
-import { vehicles } from './vehicles.js';
-import { interiors } from './interiors.js';
-import { furnitureVerbs } from './verbs.js';
-import { colors } from './colors.js';
-import { schema } from './schema.js';
-import { presets } from './presets.js';
+// Old name, kept so games keep working: the 1924 kit as one object. Its content now lives by type (kits/vehicles/1924,
+// kits/interiors/1924 ...); kits/tags/1924.js is the same content merged from kits/catalog.json. Register it with
+// useKit(kit1924). Imports nothing from src/.
+import { vehicles } from '../vehicles/1924/index.js';
+import { interiors } from '../interiors/1924/index.js';
+import { furnitureVerbs } from '../verbs/1924/index.js';
+import { colors } from '../colors/1924/index.js';
+import { schema } from '../schema/1924/index.js';
+import { presets } from '../presets/1924/index.js';
 
 export const kit1924 = {
   name: '1924',

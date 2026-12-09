@@ -76,7 +76,7 @@ test('mergeMorphSets: earlier sets win, joints follow, sets packed on other mesh
 
 test('every community target the build fetches is credited with its licence', async () => {
   const py = await readFile(new URL('../tools/football/players.py', import.meta.url), 'utf8');
-  const credits = await readFile(new URL('../kits/football/CREDITS.md', import.meta.url), 'utf8');
+  const credits = await readFile(new URL('../kits/bodies/football/CREDITS.md', import.meta.url), 'utf8');
   const files = [...py.slice(py.indexOf('COMMUNITY = {')).matchAll(/'((?:animal|ears)\/[a-z0-9_]+)': '[0-9a-f]{64}'/g)].map((m) => m[1]);
   assert.ok(files.length >= 6, files.join(', '));
   for (const f of files) assert.ok(credits.includes(f.split('/')[1]), `${f} in CREDITS.md`);

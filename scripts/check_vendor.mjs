@@ -25,7 +25,8 @@ export function listFiles(dir) {
 }
 
 /** Check a vendored folder (path or file URL). Returns {ok, problems: [string], version, commit, kits, kitsLeftOut}.
- * kits / kitsLeftOut (0.11.0+) must account for every kits/<name>/ folder in the manifest; left-out kits are stubs. */
+ * kits / kitsLeftOut (0.11.0+) must account for every kit in the manifest (0.47.0+: every item of kits/catalog.json,
+ * before: every kits/<name>/ folder); left-out kits are stubs. */
 export function checkVendor(dir) {
   dir = typeof dir === 'string' ? dir : fileURLToPath(dir);
   const mf = join(dir, VENDOR.manifest);
@@ -41,7 +42,10 @@ export function checkVendor(dir) {
   for (const f of have) problems.push(`not in the manifest: ${f}`);
   if (v.kits !== undefined) {
     const listed = [...(v.kits || []), ...(v.kitsLeftOut || [])];
-    const folders = new Set(Object.keys(v.files).filter((f) => f.startsWith('kits/')).map((f) => f.split('/')[1]));
+    // 0.47.0+: kits are items kits/<type>/<name>/ listed in kits/catalog.json (the rest of kits/ is shared); before, folders
+    let ids = null; try { if (v.files['kits/catalog.json']) ids = Object.keys(JSON.parse(readFileSync(join(dir, 'kits/catalog.json'), 'utf8')).items); } catch {}
+    const unitOf = (f) => ids ? ids.find((id) => f.startsWith(`kits/${id}/`)) : f.split('/')[1];
+    const folders = new Set(Object.keys(v.files).filter((f) => f.startsWith('kits/')).map(unitOf).filter(Boolean));
     for (const k of folders) if (!listed.includes(k)) problems.push(`kit not in ${VENDOR.manifest} kits: ${k}`);
     for (const k of listed) if (!folders.has(k)) problems.push(`kit has no files: ${k}`);
   }

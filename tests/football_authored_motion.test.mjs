@@ -35,7 +35,7 @@ test('every football action has its authored clip: gaits, stances, the throw, ha
 });
 
 test('captured clips: each staged from its CMU take, credited with its trial and time range, loops measured and phased', async () => {
-  const { meta, poser } = await bakeP; const credits = await readFile(new URL('../kits/football/CREDITS.md', import.meta.url), 'utf8');
+  const { meta, poser } = await bakeP; const credits = await readFile(new URL('../kits/motions/football/CREDITS.md', import.meta.url), 'utf8');
   assert.ok(credits.includes('The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.'), 'CMU credit line');
   for (const n of CAPTURED) {
     const c = meta.clips[n]; assert.ok(c?.captured && /^\d+_\d+$/.test(c.src), `${n}: captured from a CMU trial`);

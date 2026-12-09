@@ -7,8 +7,8 @@ import { footballKit } from '../kits/football/index.js';
 import { soccerKit } from '../kits/soccer/index.js';
 
 useKit(footballKit); useKit(soccerKit);
-const load = (kit, n) => JSON.parse(readFileSync(new URL(`../kits/${kit}/presets/${n}.json`, import.meta.url)));
-const index = (kit) => JSON.parse(readFileSync(new URL(`../kits/${kit}/presets/index.json`, import.meta.url)));
+const load = (kit, n) => JSON.parse(readFileSync(new URL(`../kits/presets/${kit}/${n}.json`, import.meta.url)));
+const index = (kit) => JSON.parse(readFileSync(new URL(`../kits/presets/${kit}/index.json`, import.meta.url)));
 const YD = 0.9144, near = (a, b, e = 1e-4) => Math.abs(a - b) < e;
 const msgs = (s, path) => validate(s).errors.filter((e) => !path || e.path === path).map((e) => e.message).join('\n');
 const pro = () => load('football', 'pro_field');
