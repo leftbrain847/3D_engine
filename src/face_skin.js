@@ -49,7 +49,7 @@ export function skinAlbedoAt(face, q, shade, tint = {}, regionTint = {}, R = FAC
   const v = face.values || {}, Z = R.zones, M = skinMasksAt(q, R);
   const tone = shiftTone(face.colors?.skin || '#c68e65', v.skin_hue || 0, v.skin_sat ?? 1, v.skin_light ?? 1).toArray();
   const dark = 1 - smooth(0.02, 0.3, tone[0] * 0.3 + tone[1] * 0.55 + tone[2] * 0.15), vis = M.head * (1 - dark * Z.dark);
-  const blood = Math.min(1, Math.max(0, M.cheek * 0.85 + M.nose * 0.8)) * vis;
+  const blood = Math.max(Z.base, Math.min(1, Math.max(0, M.cheek * 0.85 + M.nose * 0.8))) * vis;
   const mixT = (t, m) => (t ? t.map((x) => 1 + (x - 1) * m) : [1, 1, 1]);
   const steps = [Z.blood.map((x) => 1 + (x - 1) * blood),
     mixT(tint.forehead, M.forehead), mixT(tint.nose, M.nose), mixT(tint.chin, M.chin), mixT(tint.neck, M.neck),
@@ -75,12 +75,13 @@ export function skinSites(face, R = FACE_RENDER) {
   const v = face.values || {}, Z = R.zones, SH = R.siteShade, k = R.measuredSpecular;
   const tone = shiftTone(face.colors?.skin || '#c68e65', v.skin_hue || 0, v.skin_sat ?? 1, v.skin_light ?? 1).toArray();
   const dark = 1 - smooth(0.02, 0.3, tone[0] * 0.3 + tone[1] * 0.55 + tone[2] * 0.15), vis = 1 - dark * Z.dark;
-  const blood = (b) => Z.blood.map((x) => 1 + (x - 1) * b * vis); // the shader's blood zones at full patch: cheeks 0.85, nose 0.8
-  const zone = { cheek: blood(0.85), nose: blood(0.8) };
+  const blood = (b) => Z.blood.map((x) => 1 + (x - 1) * b * vis); // the shader's blood zones at full patch: cheeks 0.85, nose 0.8, elsewhere on the head zones.base
+  const zone = { cheek: blood(0.85), nose: blood(0.8), forehead: blood(Z.base), chin: blood(Z.base) }; // the head's sites: the face's base blood (the neck's and hand's middles are off the head)
   const base = (s) => tone.map((t, i) => t * SH[s] * (zone[s]?.[i] ?? 1));
   const cheek = base('cheek'), cheekLab = linToLab(cheek.map((x) => x + k)), tint = {}, albedo = { cheek }, offset = {}, u = skinSiteDraws(face.seed, SITE_ORDER);
   for (const s of SITE_ORDER) { // the offsets are between readings (specular included): the diffuse target is the reading less it
-    const d = offset[s] = skinSiteOffset(s, cheekLab[0], u[s]), want = labToLin(cheekLab.map((x, i) => x + d[i])).map((x) => x - k), b = base(s);
+    const d = offset[s] = skinSiteOffset(s, cheekLab[0], u[s]); if (s === 'nose') d[1] = Math.min(d[1], FACES.skin.sites.noseRedMax);
+    const want = labToLin(cheekLab.map((x, i) => x + d[i])).map((x) => x - k), b = base(s);
     tint[s] = want.map((w, i) => Math.max(0, w) / Math.max(1e-4, b[i]));
     albedo[s] = b.map((x, i) => x * tint[s][i]);
   }
@@ -267,7 +268,7 @@ ${microGLSL()}`)
     float earZ = smoothstep(0.06, 0.072, X) * smoothstep(1.69, 1.71, q.y) * (1.0 - smoothstep(1.77, 1.8, q.y)) * (1.0 - smoothstep(${Z.earFront[0].toFixed(4)}, ${Z.earFront[1].toFixed(4)}, q.z)); // the ear, not the jaw in front of it
     float foreZ = smoothstep(${ST.forehead.y[0].toFixed(4)}, ${ST.forehead.y[1].toFixed(4)}, q.y) * (1.0 - smoothstep(${ST.forehead.x[0].toFixed(4)}, ${ST.forehead.x[1].toFixed(4)}, X)) * step(${ST.forehead.z.toFixed(3)}, q.z);
     float vis = head * (1.0 - dark * ${Z.dark.toFixed(2)});
-    float blood = clamp(fCheek * 0.85 + noseZ * 0.8 + earZ * ${Z.ear.toFixed(3)}, 0.0, 1.0) * vis;
+    float blood = max(${Z.base.toFixed(3)}, clamp(fCheek * 0.85 + noseZ * 0.8 + earZ * ${Z.ear.toFixed(3)}, 0.0, 1.0)) * vis; // the whole face at zones.base, the cheeks and nose above it
     c *= mix(vec3(1.0), vec3(${Z.blood.map((x) => x.toFixed(3)).join(', ')}), blood);
     c *= mix(vec3(1.0), vec3(${Z.earTint.map((x) => x.toFixed(3)).join(', ')}), earZ * vis); // the ears pinker still (thin skin over cartilage, the blood near the surface)
     { // the measured sites (FACES.skin.sites, ISSA): forehead, nose, chin, neck and hands tinted off the cheek by the measured amounts (skinSites)
@@ -651,7 +652,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-41${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-42${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }

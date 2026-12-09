@@ -45,7 +45,20 @@ export const COLOUR_CARD = {
    * the key's specular, so at the grey card's exposure it reads about 3.5 L* over its albedo; LAB.exposure.bias holds
    * the lab's exposure under the card for that (tools/lab_state.js).
    */
-  check: { judged: ['neutral', 'studio', 'portrait'], rig: 'studio', looks: ['m_office_34'], group: 'caucasian', range: ['p25', 'p75'] },
+  check: { judged: ['neutral', 'studio', 'portrait'], rig: 'studio', looks: ['m_office_34'], group: 'caucasian', range: ['p25', 'p75'],
+    /**
+     * Every stock look under `rig` (data/colour_check.json `looks`): the lit cheek's and the shadow side's hue angle h_ab
+     * within its ISSA groups' range (`groups`: a profile's matching groups, as tools/fit_skin_spread.mjs SKIN_MATCH; a
+     * profile with none takes every group). The archive gives a* and b* percentiles apart, not hue's, so a group's range
+     * is the hue of its corners: from atan2(b* p10, a* p90) to atan2(b* p90, a* p10) (an approximation), the top held
+     * to `hueMax`, the highest p25/p75 corner of any group (thai, 66.3°): past it skin reads olive. The nose tip and
+     * the ears at most `redMax` a* over the lit cheek: ISSA's nose tip − cheek a* p90 (caucasian +4.3, african +4.6,
+     * data/skin_measured.json site_offsets); the ears have no measurement, the same cap is a guess. The nose's drawn albedo
+     * is held to that p90 (FACES.skin.sites.noseRedMax); rendered, the tip facing the key reads up to `noseLift` a* more
+     * than its albedo's offset (measured up to +2.4 over the ten looks; the cap a guess just over it): a rendered nose is
+     * held to redMax, or to its drawn offset + noseLift when the draw is near p90 (m_office_34 +5.9, m_fade_45 +6.2, m_crew_55 +5.1).
+     */
+    hue: { groups: { european: ['caucasian'], east_asian: ['chinese', 'japanese'], mediterranean: ['arabian', 'iraqi'], south_asian: ['south_asian'], west_african: ['african'] }, hueMax: 66.3, redMax: 4.6, noseLift: 2.5 } },
 };
 
 // ---- colour maths ----------------------------------------------------------------------------------------------------

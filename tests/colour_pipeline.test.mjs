@@ -9,8 +9,8 @@ import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TONE, neutralTone, neutralToneGLSL, installNeutralTone, customToneOutput } from '../src/tone.js';
 import { COLOUR_CARD, cardPatches, scoreCard, deltaE2000 } from '../src/colour_card.js';
-import { linToLab } from '../src/faces.js';
-import { skinSites } from '../src/face_skin.js';
+import { linToLab, FACES } from '../src/faces.js';
+import { skinSites, skinAlbedoAt } from '../src/face_skin.js';
 import { FACE_RENDER } from '../src/face_config.js';
 import { LAB } from '../tools/lab_state.js';
 import { LOOKS } from '../src/looks.js';
@@ -76,4 +76,56 @@ test('the rendered card and cheek (tools/colour_check.mjs, recorded in data/colo
   for (const [id, lab] of Object.entries(CHECK.cheeks)) {
     for (let i = 0; i < 3; i++) assert.ok(lab[i] >= lo[i] && lab[i] <= hi[i], `${id} cheek ${lab} outside ${lo} .. ${hi}`);
   }
+});
+
+/** A profile's hue range h_ab (°) from its ISSA groups' cheek corners (COLOUR_CARD.check.hue). */
+const hueRange = (profile) => {
+  const H = COLOUR_CARD.check.hue, gs = H.groups[profile] || Object.keys(ISSA.groups), h = (a, b) => Math.atan2(b, a) * 180 / Math.PI;
+  const lo = Math.min(...gs.map((g) => { const l = ISSA.groups[g].cheek.lab; return h(l.p90[1], l.p10[2]); }));
+  const hi = Math.max(...gs.map((g) => { const l = ISSA.groups[g].cheek.lab; return h(l.p10[1], l.p90[2]); }));
+  return [lo, Math.min(hi, H.hueMax)];
+};
+const hab = (l) => Math.atan2(l[2], l[1]) * 180 / Math.PI;
+
+test('no look reads olive: every look\'s lit cheek and shadow side in the studio rig keep a hue within its ISSA groups\' range', () => {
+  assert.deepEqual(Object.keys(CHECK.looks).sort(), LOOKS.map((l) => l.id).sort(), 'every stock look recorded');
+  const [clo, chi] = hueRange('european'); assert.ok(clo > 30 && clo < 40 && chi > 60 && chi < 66, `caucasian ${clo.toFixed(1)}-${chi.toFixed(1)}`);
+  for (const L of LOOKS) {
+    const spec = JSON.parse(readFileSync(new URL(`../designs/looks/${L.id}.json`, import.meta.url), 'utf8')).spec;
+    const profile = Object.keys(spec.profile || {})[0], [lo, hi] = hueRange(profile), r = CHECK.looks[L.id];
+    for (const k of ['cheek', 'shadow']) {
+      assert.ok(r[k], `${L.id}: ${k} measured`);
+      const h = hab(r[k]); assert.ok(h >= lo && h <= hi, `${L.id} ${k} h_ab ${h.toFixed(1)} outside ${lo.toFixed(1)}-${hi.toFixed(1)} (${profile})`);
+    }
+    assert.ok(r.shadow[0] < r.cheek[0] - 5, `${L.id}: the shadow side is in shadow (L* ${r.shadow[0]} vs ${r.cheek[0]})`);
+  }
+});
+
+test('noses and ears are no redder than the measured nose tip: a* at most redMax over the lit cheek (studio rig)', () => {
+  const H = COLOUR_CARD.check.hue; let ears = 0;
+  for (const [id, r] of Object.entries(CHECK.looks)) {
+    // the nose: its drawn albedo is held to ISSA's p90 over the cheek; the render (the tip facing the key, its glow) adds at most noseLift
+    const spec = JSON.parse(readFileSync(new URL(`../designs/looks/${id}.json`, import.meta.url), 'utf8')).spec, s = skinSites(spec), drawn = s.lab.nose[1] - s.lab.cheek[1];
+    assert.ok(drawn <= FACES.skin.sites.noseRedMax + 0.3, `${id} nose drawn a* +${drawn.toFixed(1)}`);
+    if (r.nose) assert.ok(r.nose[1] - r.cheek[1] <= Math.max(H.redMax, drawn + H.noseLift), `${id} nose a* ${r.nose[1]} vs cheek ${r.cheek[1]} (drawn +${drawn.toFixed(1)})`);
+    for (const e of r.ears) { ears++; assert.ok(e[1] - r.cheek[1] <= H.redMax, `${id} ear a* ${e[1]} vs cheek ${r.cheek[1]}`); }
+  }
+  assert.ok(ears >= 5, `ears read on ${ears} looks`);
+  // the thin-tissue glow is bounded (skin_thickness.test.mjs checks the settings); the nose's drawn a* is held to ISSA's p90
+  assert.ok(FACES.skin.sites.noseRedMax <= ISSA.site_offsets.african.nose_tip.dlab.p90[1] && FACES.skin.sites.noseRedMax >= ISSA.site_offsets.caucasian.nose_tip.dlab.p90[1]);
+});
+
+test('the unmeasured skin (temples, the nose\'s bridge, the sides) is no less red nor yellower than the cheek (before aged colour): the face\'s base blood (zones.base)', () => {
+  for (const L of LOOKS) {
+    const spec = JSON.parse(readFileSync(new URL(`../designs/looks/${L.id}.json`, import.meta.url), 'utf8')).spec, s = skinSites(spec);
+    const t = linToLab(skinAlbedoAt(spec, [0.062, 1.745, 0.2], 1, s.tint, s.tint).map((x) => x + FACE_RENDER.measuredSpecular)), c = s.lab.cheek;
+    assert.ok(t[1] > c[1] - 1.5, `${L.id}: temple a* ${t[1].toFixed(1)} vs cheek ${c[1].toFixed(1)}`);
+    assert.ok(hab(t) < hab(c) + 3, `${L.id}: temple h_ab ${hab(t).toFixed(1)} vs cheek ${hab(c).toFixed(1)}`);
+  }
+});
+
+test('the lab white-balances the environment map with the rig\'s lights', () => {
+  assert.equal(LAB.balanceEnv, true);
+  const src = readFileSync(new URL('../tools/closeup_lab.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('scene.environment = envFor(L.wb)') && /o\.isLight\) o\.color\.multiply\(g\)/.test(src));
 });

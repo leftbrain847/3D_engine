@@ -146,7 +146,7 @@ test('the face shader takes the region tints and the blotch from skinSites and s
   REGION_ORDER.forEach((k, j) => assert.ok(U.fRegT.value[j].toArray().every((x, i) => Math.abs(x - s.tint[k][i]) < 1e-6), k));
   assert.ok(Math.abs(U.fBlotch.value.x - b.gain) < 1e-9 && U.fRed.value.toArray().every((x, i) => Math.abs(x - b.red[i]) < 1e-9));
   for (let j = 0; j < 4; j++) assert.match(sh.fragmentShader, new RegExp(`mix\\(vec3\\(1\\.0\\), fRegT\\[${j}\\], \\(1\\.0 - smoothstep`));
-  assert.match(m.customProgramCacheKey(), /face-41/);
+  assert.match(m.customProgramCacheKey(), /face-42/);
 });
 
 // ---- blotchiness --------------------------------------------------------------------------------------------------------

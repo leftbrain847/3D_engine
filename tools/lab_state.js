@@ -36,11 +36,14 @@ export const LAB = {
   // rig's lights, luminance kept) is a custom white balance on the strobes, so the studio rigs' key and fill keep their
   // warm/cool contrast but the card's greys read grey. Daylight rigs (window, overcast, sun, night) keep their colour.
   // Night is left unmetered: a dark stadium is meant to read dark.
+  // the rig's white balance (wb) applies to the environment map too, not only to the lights (closeup_lab.js envFor): a
+  // camera's white balance scales everything it sees (studio and portrait wb re-metered with it: tools/colour_check.mjs)
+  balanceEnv: true,
   lights: {
     // colour check: white lights only (the key at about 45° to the card, a soft fill), so the card reads the pipeline, not the rig's tint
     neutral: { label: 'Neutral (colour check)', exp: 1.04, env: 0.35, hemi: 0.2, dirs: [[2.6, '#ffffff', 1.2, 1.4, 1.6], [0.7, '#ffffff', -1.6, 0.6, 1.2]] },
-    studio: { label: 'Studio 3-point', exp: 1.1, wb: [0.93, 1.011, 1.103], env: 0.35, hemi: 0.2, dirs: [[2.6, '#fff4e8', 1.2, 1.4, 1.6], [0.7, '#e8f0ff', -1.6, 0.6, 1.2], [1.8, '#ffffff', -0.8, 1.4, -1.8]] },
-    portrait: { label: 'Portrait (high key, soft fill)', exp: 1.04, wb: [0.945, 1.01, 1.063], env: 0.55, hemi: 0.3, keySoft: 0.25, dirs: [[3.0, '#fff4ea', 1.0, 2.4, 1.5], [0.8, '#dde6ff', -1.6, 0.2, 1.2], [1.0, '#ffffff', -0.6, 1.6, -1.8]] },
+    studio: { label: 'Studio 3-point', exp: 1.1, wb: [0.944, 1.009, 1.08], env: 0.35, hemi: 0.2, dirs: [[2.6, '#fff4e8', 1.2, 1.4, 1.6], [0.7, '#e8f0ff', -1.6, 0.6, 1.2], [1.8, '#ffffff', -0.8, 1.4, -1.8]] },
+    portrait: { label: 'Portrait (high key, soft fill)', exp: 1.04, wb: [0.96, 1.007, 1.046], env: 0.55, hemi: 0.3, keySoft: 0.25, dirs: [[3.0, '#fff4ea', 1.0, 2.4, 1.5], [0.8, '#dde6ff', -1.6, 0.2, 1.2], [1.0, '#ffffff', -0.6, 1.6, -1.8]] },
     window: { label: 'Window (soft side)', exp: 1.32, env: 0.25, hemi: 0.15, dirs: [[3.0, '#f4f7ff', 2.0, 0.6, 0.6]], soft: true },
     overcast: { label: 'Overcast', exp: 1.2, env: 1.0, hemi: 0.6, dirs: [[0.6, '#eef2f8', 0, 3, 1]] },
     sun: { label: 'Hard sun', exp: 1.13, env: 0.45, hemi: 0.25, dirs: [[4.0, '#fff1dc', 1.5, 2.5, 1.0]] },

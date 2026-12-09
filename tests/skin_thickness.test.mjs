@@ -52,7 +52,15 @@ test('the real head: the ears let light through, the cheeks, forehead, lips and 
 
 test('the skin shader: light through thin tissue, tinted red, and the key light\'s specular widened only when asked', () => {
   const T = FACE_RENDER.translucency;
-  assert.ok(T.mfp[0] > T.mfp[1] && T.mfp[1] > T.mfp[2], 'red goes furthest'); assert.ok(T.tint[0] > T.tint[1] && T.tint[1] > T.tint[2], 'a red-orange tint');
+  assert.ok(T.mfp[0] > T.mfp[1] && T.mfp[1] > T.mfp[2], 'red goes furthest');
+  // physical bounds: skin's diffusion lengths (Jensen et al. 2001, skin1: 1/sqrt(3 σa σt')), their σa already the blood's
+  // (no extra tint), and no term passes on more light than reaches the tissue (gains at most 1)
+  const jensen = [[0.74, 0.032], [0.88, 0.17], [1.01, 0.48]].map(([s, a]) => 1e-3 / Math.sqrt(3 * a * (a + s)));
+  T.mfp.forEach((x, i) => assert.ok(Math.abs(x / jensen[i] - 1) < 0.05, `mfp ${i}: ${x} vs ${jensen[i].toExponential(2)}`));
+  assert.deepEqual(T.tint, [1, 1, 1]);
+  for (const k of ['back', 'fwd', 'ambient']) assert.ok(T[k] > 0 && T[k] <= 1, `${k} ${T[k]}`);
+  const thru = T.mfp.map((m) => Math.exp(-0.003 / m)); // 3 mm of ear: red through, blue nearly stopped
+  assert.ok(thru[0] > 0.4 && thru[0] > 3 * thru[1] && thru[2] < 0.02, `${thru.map((x) => x.toFixed(3))}`);
   const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, age: 70, choices: {}, values: {}, colors: {} }, (map, n, S, o) => skinMaterial(new THREE.Texture(), null, undefined, o), { device: 'desktop' });
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader }; m.onBeforeCompile(sh, null);
   const f = sh.fragmentShader;

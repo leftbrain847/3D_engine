@@ -78,7 +78,19 @@ installNeutralTone(); // tone 'neutral' (src/tone.js), before any program is bui
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const envTex = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = envTex;
+// the environment (three's RoomEnvironment, neutral) once per white balance: a camera's white balance is a gain on all
+// the light it sees, the environment's as well as the rig's lights (LAB.balanceEnv; off: the neutral room under every rig)
+const pmrem = new THREE.PMREMGenerator(renderer), envs = new Map();
+function envFor(wb) {
+  const key = (LAB.balanceEnv && wb ? wb : [1, 1, 1]).join(','); let t = envs.get(key);
+  if (!t) {
+    const room = new RoomEnvironment(), g = new THREE.Color().setRGB(...key.split(',').map(Number), THREE.LinearSRGBColorSpace);
+    room.traverse((o) => { if (o.isLight) o.color.multiply(g); else if (o.isMesh && o.material.isMeshBasicMaterial) o.material.color.multiply(g); }); // the emitters
+    envs.set(key, t = pmrem.fromScene(room, 0.04).texture);
+  }
+  return t;
+}
+scene.environment = envFor();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);
 const orbit = new OrbitControls(camera, canvas); orbit.enableDamping = false;
 let free = false; orbit.addEventListener('start', () => { free = true; });
@@ -101,7 +113,7 @@ function setLights() {
   const L = LAB.lights[S.light], at = focusPoint();
   // the camera's white balance for this rig (LAB.lights wb: linear gains), applied to the lights it balances
   const wb = new THREE.Color().setRGB(...(L.wb || [1, 1, 1]), THREE.LinearSRGBColorSpace);
-  hemi.color.set(0xffffff).multiply(wb); hemi.groundColor.set(0x3a3a3a).multiply(wb);
+  hemi.color.set(0xffffff).multiply(wb); hemi.groundColor.set(0x3a3a3a).multiply(wb); scene.environment = envFor(L.wb);
   L.dirs.forEach(([i, c, x, y, z], k) => {
     const d = new THREE.DirectionalLight(c, i); d.color.multiply(wb); d.position.set(x * 3, y * 3, z * 3); d.target.position.set(0, 0, 0);
     if (k === 0) { d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.bias = -0.0002; d.shadow.normalBias = 0.02; d.shadow.radius = L.soft ? 8 : 2; const sc = d.shadow.camera; sc.left = sc.bottom = -1.4; sc.right = sc.top = 1.4; sc.near = 0.1; sc.far = 12; }
@@ -144,6 +156,12 @@ function probe() {
   const cheeks = [], cardN = new THREE.Vector3(0, 0, 1).transformDirection(CARD.g.matrixWorld);
   const site = FACE_RENDER.sites.cheek; let mesh = null;
   fig?.root.traverseVisible((m) => { if (!mesh && m.isMesh && m.geometry.attributes.frest && m.material?.userData?.faceUniforms) mesh = m; });
+  // rest normals to world: through the head bone's skinning matrix when the mesh is skinned (the head turns in a pose)
+  const nWorld = (() => {
+    const M = new THREE.Matrix4().copy(mesh?.matrixWorld ?? new THREE.Matrix4()), sk = mesh?.skeleton, hb = sk?.bones.findIndex((b) => b.name === UI.bones.head);
+    if (sk && hb >= 0) M.multiply(mesh.bindMatrixInverse).multiply(sk.bones[hb].matrixWorld).multiply(sk.boneInverses[hb]).multiply(mesh.bindMatrix);
+    return (n) => n.transformDirection(M);
+  })();
   if (mesh) {
     const R = mesh.geometry.attributes.frest, eye = camera.getWorldPosition(new THREE.Vector3());
     for (const side of [1, -1]) {
@@ -155,10 +173,31 @@ function probe() {
       if (!pts.length) continue;
       const c = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(pts.length), s = px(c);
       const r = Math.max(...pts.map((p) => { const q = px(p); return Math.hypot(q[0] - s[0], q[1] - s[1]); }));
-      cheeks.push({ side: side > 0 ? 'left' : 'right', x: s[0], y: s[1], r, dist: c.distanceTo(eye), direct: direct(nrm.transformDirection(mesh.matrixWorld)) });
+      cheeks.push({ side: side > 0 ? 'left' : 'right', x: s[0], y: s[1], r, dist: c.distanceTo(eye), direct: direct(nWorld(nrm)) });
     }
   }
-  return { W, H, patches, cheeks, cardDirect: direct(cardN) };
+  // the nose tip and the ears (FACE_RENDER.probeSites: rest-space boxes), each as the screen disc of its vertices that face the camera
+  const spots = [];
+  if (mesh) {
+    const R = mesh.geometry.attributes.frest, N = mesh.geometry.attributes.normal, eye = camera.getWorldPosition(new THREE.Vector3());
+    for (const [name, box] of Object.entries(FACE_RENDER.probeSites)) {
+      const pts = [];
+      for (let i = 0; i < R.count; i++) {
+        const p = [R.getX(i), R.getY(i), R.getZ(i)];
+        if (!box.every(([a, b], k) => p[k] >= a && p[k] <= b)) continue;
+        const w = mesh.localToWorld(mesh.getVertexPosition(i, new THREE.Vector3())), n = nWorld(new THREE.Vector3().fromBufferAttribute(N, i));
+        if (n.dot(eye.clone().sub(w).normalize()) > 0.35) pts.push(w);
+      }
+      if (pts.length < 3) continue;
+      const c = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(pts.length), s = px(c);
+      // hidden behind the face (the far ear): the head's first surface on the way to the spot is nearer than it
+      const ray = new THREE.Raycaster(eye, c.clone().sub(eye).normalize()), hit = ray.intersectObject(mesh, false)[0];
+      if (hit && hit.distance < c.distanceTo(eye) - 0.01) continue;
+      const d = pts.map((p) => { const q = px(p); return Math.hypot(q[0] - s[0], q[1] - s[1]); }).sort((a, b) => a - b);
+      spots.push({ name, x: s[0], y: s[1], r: Math.max(1, d[Math.floor(d.length / 2)] * 0.6), n: pts.length });
+    }
+  }
+  return { W, H, patches, cheeks, spots, cardDirect: direct(cardN) };
 }
 
 // ---------------------------------------------------------------- assets and the subject

@@ -86,7 +86,7 @@ export const FACE_RENDER = {
   shade: [0.5, 1.25], meanL: 0.38, sheen: 0.3, cheekRough: 0.14, cheekSpec: 0.35,
   /**
    * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
-   * share of it (`ear`) and their own extra pink (`earTint`), the eye sockets' darkening (rgb), round the mouth (fair,
+   * share of it (`ear`: the face's `base`, as their redness is unmeasured; the glow through them adds the rest) and their own extra pink (`earTint`: none, a guess: with the glow they read +5 a* or more over the cheek), the eye sockets' darkening (rgb), round the mouth (fair,
    * deep), and a melanin `mottle` (× noise, ±0.5; a guess; the blood's mottle is `blotch`, measured). `earFront`: the ears' zone ends over this rest z (m; the baked head's ears lie at z
    * 0.03-0.065, the jaw in front at 0.07 and more), so the jaw by the ear isn't pink.
    */
@@ -188,6 +188,19 @@ export const FACE_RENDER = {
     chin: { at: [0, 1.632], scale: [1, 1.1], r: [0.006, 0.02], z: 0.12 },
     neck: { y: [1.5, 1.53, 1.58, 1.61], x: [0.05, 0.065] }, hand: { share: [0.4, 0.8] },
   },
+  /**
+   * Where tools/colour_check.mjs reads the nose tip and the ears off a render (the lab's probe): rest-space boxes
+   * [[x0, x1], [y0, y1], [z0, z1]] (m), of which only the vertices facing the camera are read. Bounds by eye on the
+   * stock head (a guess); the ears' boxes keep to the helix and lobe in front of the hair line.
+   */
+  probeSites: {
+    nose: [[-0.008, 0.008], [1.688, 1.72], [0.128, 1]],
+    earL: [[0.068, 0.12], [1.68, 1.76], [-0.03, 0.05]],
+    earR: [[-0.12, -0.068], [1.68, 1.76], [-0.03, 0.05]],
+    // the cheeks' outer sides, toward the ears: the side away from the key is the face's shadow (fill and ambient light)
+    sideL: [[0.048, 0.068], [1.685, 1.72], [0.03, 0.11]],
+    sideR: [[-0.068, -0.048], [1.685, 1.72], [0.03, 0.11]],
+  },
   siteShade: { cheek: 1.033, nose: 0.835, chin: 1.071, forehead: 0.988, neck: 1.162, hand: 0.989, under_eye: 0.862, upper_lip: 0.962, nasolabial: 0.894, jaw: 1.128 },
   /**
    * The specular the archive's readings include (ISSA: spectrophotometer readings, specular included), as a neutral
@@ -197,8 +210,14 @@ export const FACE_RENDER = {
    * renders grey.
    */
   measuredSpecular: 0.028,
-  /** blood: the blood zones' tint at full strength (cheeks × 0.85, nose × 0.8): a little redder than the unmeasured temples and jaw (a guess; ISSA's cheek is within about 1 a* of the forehead). */
-  zones: { dark: 0.2, blood: [1.08, 0.97, 0.96], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: 0.14, earFront: [0.064, 0.074] },
+  /**
+   * blood: the blood zones' tint at full strength (cheeks × 0.85, nose × 0.8, the ears × `ear`); `base`: its share over
+   * the rest of the face (temples, the nose's bridge, the sides, the jaw), so that skin is within about 1 a* of the
+   * cheek, as ISSA's forehead is (data/skin_measured.json site_offsets, forehead − cheek a* p50: +0.4 light groups, +0.2
+   * african). At 0 the unmeasured skin was the bare tone, 2.5 a* less red and 4-5° yellower than the cheek: the olive
+   * of the medium looks (h_ab 65-67 on f_bun_47 and m_textured_29). The share is fitted to that, not measured.
+   */
+  zones: { dark: 0.2, blood: [1.08, 0.97, 0.96], base: 0.5, ear: 0.5, earTint: [1.0, 1.0, 1.0], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: 0.14, earFront: [0.064, 0.074] },
   /**
    * The blood's blotchiness (FACES.skin.regions.blotch, measured on the cheek: MCD-rPPG, data/face_colour_regions.json):
    * one octave of value noise (face_shared.js NOISE_EVEN) `cell` per metre (5 mm cells), redder and a little yellower
@@ -234,8 +253,14 @@ export const FACE_RENDER = {
    * (N.L behind) and `fwd` × the light seen straight through (V against L bent `distort` toward the normal, ^`power`).
    * `ambient`: thin tissue's share of the ambient light, glowing the same tint; `wrap`: its diffuse wraps further (× its
    * thinness, per channel: light through it softens its shading). Deep skin hides it all by its own colour.
+   * Physical bounds (the glow had gains of 3-4 with 2-5× the measured path lengths: ears +22-26 a* over the cheek):
+   * `mfp` is skin's diffusion length 1/σtr = 1/sqrt(3 σa σt') from Jensen et al. 2001 ("A Practical Model for
+   * Subsurface Light Transport", SIGGRAPH, measured skin1: σs' 0.74, 0.88, 1.01 /mm, σa 0.032, 0.17, 0.48 /mm), whose
+   * σa already holds the blood, so `tint` is 1; `back`, `fwd` and `ambient` are at most 1 (tissue passes on no more light
+   * than reaches it: energy conservation). Ears and the nose's wings then sit within about +4 a* of the cheek
+   * (tools/colour_check.mjs; ISSA's nose tip − cheek a* p90 is +4.3, data/skin_measured.json; the ears' cap is a guess).
    */
-  translucency: { mfp: [0.008, 0.0025, 0.0016], tint: [1.0, 0.42, 0.28], back: 3.0, fwd: 4.0, distort: 0.35, power: 2.0, ambient: 2.0, wrap: [0.6, 0.3, 0.2] },
+  translucency: { mfp: [0.0037, 0.0014, 0.0007], tint: [1.0, 1.0, 1.0], back: 1.0, fwd: 1.0, distort: 0.35, power: 2.0, ambient: 1.0, wrap: [0.6, 0.3, 0.2] },
   /**
    * The key light read as an area light in the skin's specular: the first directional light's lobes (base and oily coat)
    * widen by `keySoft` (added to GGX alpha: about the light's angular half size); 0 keeps a point light. The lab's
