@@ -85,7 +85,7 @@ test('no dark band under the lower lip: the closed mouth\'s lining paints none o
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
   m.onBeforeCompile(sh, null);
   assert.ok(sh.fragmentShader.includes('fMouth = fMouthLining(q, fNrm, fLineD, fShut);'), 'the face shader takes its lining from fMouthLining');
-  assert.match(m.customProgramCacheKey(), /face-43/);
+  assert.match(m.customProgramCacheKey(), /face-44/);
 });
 
 test('not pursed: the lips meet behind the lower lip\'s front, and the white-norm looks\' lips sit behind the E-line', async () => {

@@ -57,7 +57,7 @@ test('the shader draws the lips from the same outline, with their relief, colour
   for (const s of ['float fLipU(float X, float bk)', 'float fLipMask(', 'vec3 fLipCol(', 'vec4 fLipRelief(', 'fLipRelief(X, dyl, fLipBk)', 'fHairH += lr.x', 'fLipK * (1.0 - fSag)); // young lips']) assert.ok(f.includes(s), s);
   for (const x of [L.bow.x, L.philtrum.top[1], L.sulcus.gap, L.corners.r * L.corners.r]) assert.ok(f.includes(x.toFixed(5)) || f.includes(x.toExponential(3)), `${x} in the shader`);
   assert.ok(Math.abs(U.fLipBk.value - (1 + L.bow.k * 0.5)) < 1e-9, 'the bow follows the slider');
-  assert.match(m.customProgramCacheKey(), /face-43/);
+  assert.match(m.customProgramCacheKey(), /face-44/);
 });
 
 test('expression lines are shallow on young faces and full by old age', () => {
@@ -142,4 +142,12 @@ test('aged lips: the upper lip lengthens and drapes onto the lower (no open V at
   assert.ok(back < -0.8 * A.retrude.depth, `the lips sit back ${(-back * 1000).toFixed(2)} mm`);
   assert.equal(nose, 0, 'the nose stays'); assert.ok(up < 1e-9, 'nothing moves up');
   fig.dispose?.();
+});
+
+test('no oily coat on the lips\' red (the vermilion has no sebaceous glands): the coat is × (1 - (1 - lobes.lips) × the lip mask)', () => {
+  const LB = FACE_RENDER.lobes; assert.ok(LB.lips >= 0 && LB.lips < 0.2);
+  const { f } = shader({ age: 25 });
+  const i = f.indexOf('fCoatK = mix('), j = f.indexOf(';', i);
+  assert.ok(i > 0 && f.slice(i, j).includes(`(1.0 - ${(1 - LB.lips).toFixed(3)} * fLipK * head)`), 'the coat leaves the lips');
+  assert.ok(f.indexOf('fLipK = la;') < i, 'the lip mask is set before the coat reads it');
 });

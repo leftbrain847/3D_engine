@@ -115,10 +115,12 @@ export const FACE_RENDER = {
    * `fuzz`: vellus hair as a velvet sheen (sheen strength, roughness, colour), seen only at grazing angles; `fuzzNose`
    * of it on the nose and `fuzzBody` off the head. Both lose a hair cover's and the mouth's share. `speck`: the oily
    * lobe breaks into glints (oil beads, pore rims) [cells per m, from, full, share, the pattern's mean]; under a pixel they blend to their mean.
-   * `coat` 0.2 and `coatRough` 0.5 (GGX alpha 0.25, the T-zone's m: a thin sebum film follows the skin's own relief) were
-   * 0.32 and 0.4 (alpha 0.16), whose sharp lobe at up to ~0.5 strength on the T-zone read as a wet face; both are guesses.
+   * `coat` 0.32 and `coatRough` 0.4: the oily sheen kept on by default (J, 2026-12-09).
+   * `lips`: the oily coat's share on the lips' red (× the lip mask): the vermilion has no sebaceous glands (histology
+   * texts, recalled; Fordyce spots aside), so no sebum film; its moist sheen is the base lobe's (lips.rough). At 1 the
+   * T-zone's oil lay over the lips too: a lacquered highlight along both lips.
    */
-  lobes: { devices: ['desktop'], coat: 0.32, coatRough: 0.4, coatBump: 0.5, tzone: [0.65, 1.0], oil: [0.35, 1.3], coatBody: 0.4, cheekRough: 0.08,
+  lobes: { devices: ['desktop'], coat: 0.32, coatRough: 0.4, coatBump: 0.5, tzone: [0.65, 1.0], oil: [0.35, 1.3], coatBody: 0.4, cheekRough: 0.08, lips: 0,
     fuzz: 0.3, fuzzRough: 0.5, fuzzColor: '#e2c8b8', fuzzNose: 0.4, fuzzBody: 0.35, speck: [2000, 0.5, 0.8, 0.2, 0.24] },
   /**
    * No face is a mirror: one side (picked by the seed) has its creases and folds × (1 + k) and the other × (1 - k), and

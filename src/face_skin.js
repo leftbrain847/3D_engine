@@ -620,7 +620,7 @@ ${microGLSL()}`)
     // soft skin; neither under hair, inside the mouth or on polish
     float lobeOff = (1.0 - fHairCov) * (1.0 - fMouth) * (1.0 - fNailK);
     fCoatK = mix(${LB.coatBody.toFixed(3)}, 1.0, head) * mix(${LB.tzone[0].toFixed(3)}, ${LB.tzone[1].toFixed(3)}, clamp(fShine, 0.0, 1.0)) * mix(${LB.oil[0].toFixed(3)}, ${LB.oil[1].toFixed(3)}, fOil)
-      * (0.5 + fAge.z) * (1.0 - fCav * ${AG.lines.specOcc.toFixed(3)}) * lobeOff;
+      * (0.5 + fAge.z) * (1.0 - fCav * ${AG.lines.specOcc.toFixed(3)}) * lobeOff * (1.0 - ${(1 - LB.lips).toFixed(3)} * fLipK * head); // no sebum on the lips' red
     { float sf = 1.0 - smoothstep(0.5, 1.0, fPix * ${LB.speck[0].toFixed(1)}), sp = smoothstep(${LB.speck[1].toFixed(3)}, ${LB.speck[2].toFixed(3)}, fN(q * ${LB.speck[0].toFixed(1)} + 13.0));
       fCoatK *= mix(1.0, sp / ${LB.speck[4].toFixed(3)}, ${LB.speck[3].toFixed(3)} * sf); } // glints, kept to the same mean
     fCoatR = fCheek * ${LB.cheekRough.toFixed(3)};
@@ -655,7 +655,7 @@ material.sheenColor *= fFuzzK;
 #endif`);
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => `${key ? key() : ''}|face-43${lobes ? '-lobes' : ''}`;
+  m.customProgramCacheKey = () => `${key ? key() : ''}|face-44${lobes ? '-lobes' : ''}`;
   m.userData.faceUniforms = U;
   return m;
 }
