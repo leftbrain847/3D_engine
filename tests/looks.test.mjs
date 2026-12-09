@@ -42,3 +42,19 @@ test('the lab offers only the ten looks, not the early measured heads (kept as t
   assert.ok(!src.includes('LAB.heads.list') && !src.includes('Measured heads'), 'no measured-heads cards');
   assert.ok(src.includes('Ten looks') && src.includes('loadLook'));
 });
+
+test('each look\'s nose stands out from the face as far as its norm says: tip protrusion (sn-prn) within ±2 SD', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { loadFigureAssets, makeFigure } = await import('../src/figures.js');
+  const { footballKit } = await import('../kits/football/index.js');
+  const { measureHead, posedPositions, HEAD_NORMS } = await import('../tools/head_measure.js');
+  const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+  const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false, morphs: { extra: [footballKit.morphSets.full] } });
+  for (const L of LOOKS) {
+    const [mean, sd] = HEAD_NORMS[L.norm].snprn; // every look's norm has one (tools/head_measure.js cites each)
+    const d = JSON.parse(await readFile(new URL(`../designs/looks/${L.id}.json`, import.meta.url), 'utf8'));
+    const F = makeFigure(assets, { spec: d.spec, face: d.spec }); F.root.updateMatrixWorld(true);
+    const m = measureHead(posedPositions(F.meshes.body, F.root), assets.morphs); F.dispose(); assets.cache.clear();
+    assert.ok(Math.abs(m.snprn - mean) <= 2 * sd, `${L.id} sn-prn ${m.snprn} mm vs ${mean} ± ${sd}`);
+  }
+});

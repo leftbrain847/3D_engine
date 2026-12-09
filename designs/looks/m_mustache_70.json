@@ -69,7 +69,7 @@
       "asym_eyes": 0.03,
       "nose_length": 0.57,
       "nose_width": -0.84,
-      "nose_depth": -0.075,
+      "nose_depth": 0.175,
       "nose_height": 0.63,
       "nose_forward": -0.027,
       "nose_bridge": 0.024,
@@ -163,10 +163,11 @@
     "zyzy": 139,
     "gogo": 111.1,
     "stosl": 18.5,
-    "nla": 98,
+    "snprn": 19.3,
+    "nla": 101.6,
     "lma": 100.4,
-    "ulp": 2.1,
-    "llp": 3.8,
+    "ulp": 1.5,
+    "llp": 3.5,
     "ear": 61.3,
     "earW": 30.8
   },
@@ -181,18 +182,19 @@
       "exex": 0.4,
       "alal": 0,
       "chch": -0.03,
+      "snprn": -0.59,
       "zyzy": -0.02,
       "gogo": 0.93,
-      "nla": -0.15,
-      "ulp": -0.9,
-      "llp": 1.8,
+      "nla": 0.15,
+      "ulp": -1.5,
+      "llp": 1.5,
       "lma": -0.63,
       "ear": 0.16,
       "earW": 0.06
     },
-    "rms": 0.65
+    "rms": 0.67
   },
   "norm": "North American White, male",
   "normId": "naw_m",
-  "made": "node tools/fit_looks.mjs m_mustache_70"
+  "made": "node tools/fit_looks.mjs m_mustache_70, then --only=nose_depth m_mustache_70"
 }

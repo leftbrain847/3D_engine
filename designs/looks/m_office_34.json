@@ -70,7 +70,7 @@
       "asym_eyes": -0.048,
       "nose_length": 0.12,
       "nose_width": -0.53,
-      "nose_depth": 0.204,
+      "nose_depth": 0.164,
       "nose_height": 0.06,
       "nose_forward": -0.126,
       "nose_bridge": 0.03,
@@ -164,10 +164,11 @@
     "zyzy": 140.8,
     "gogo": 105.7,
     "stosl": 21.8,
-    "nla": 98.2,
+    "snprn": 21.8,
+    "nla": 100.6,
     "lma": 136.1,
-    "ulp": 3.2,
-    "llp": 2,
+    "ulp": 3.3,
+    "llp": 2.1,
     "ear": 60.5,
     "earW": 30.6
   },
@@ -182,18 +183,19 @@
       "exex": 0.33,
       "alal": -0.05,
       "chch": -0.07,
+      "snprn": 0.55,
       "zyzy": 0.37,
       "gogo": 0.02,
-      "nla": -0.14,
-      "ulp": 0.2,
-      "llp": 0,
+      "nla": 0.07,
+      "ulp": 0.3,
+      "llp": 0.1,
       "lma": 1.09,
       "ear": 0,
       "earW": 0.02
     },
-    "rms": 0.43
+    "rms": 0.44
   },
   "norm": "North American White, male",
   "normId": "naw_m",
-  "made": "node tools/fit_looks.mjs m_office_34"
+  "made": "node tools/fit_looks.mjs m_office_34, then --only=nose_depth m_office_34"
 }

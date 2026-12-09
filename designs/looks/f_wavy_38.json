@@ -77,7 +77,7 @@
       "asym_eyes": 0.018,
       "nose_length": -0.58,
       "nose_width": -0.43,
-      "nose_depth": -0.09,
+      "nose_depth": 0.06,
       "nose_height": -0.11,
       "nose_forward": 0.108,
       "nose_bridge": -0.088,
@@ -171,10 +171,11 @@
     "zyzy": 130,
     "gogo": 94.6,
     "stosl": 19.1,
+    "snprn": 19.6,
     "nla": 102.1,
     "lma": 120.1,
-    "ulp": 3.2,
-    "llp": 2.4,
+    "ulp": 2.9,
+    "llp": 2.2,
     "ear": 56.7,
     "earW": 29.2
   },
@@ -189,18 +190,19 @@
       "exex": 0.69,
       "alal": -0.05,
       "chch": 0.06,
+      "snprn": 0.16,
       "zyzy": 0,
       "gogo": 0.03,
       "nla": -0.21,
-      "ulp": 0.2,
-      "llp": 0.4,
+      "ulp": -0.1,
+      "llp": 0.2,
       "lma": -0.09,
       "ear": -0.06,
       "earW": 0.04
     },
-    "rms": 0.35
+    "rms": 0.33
   },
   "norm": "North American White, female",
   "normId": "naw_f",
-  "made": "node tools/fit_looks.mjs f_wavy_38"
+  "made": "node tools/fit_looks.mjs f_wavy_38, then --only=nose_depth f_wavy_38"
 }
