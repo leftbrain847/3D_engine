@@ -4,11 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { faceSpec } from '../src/faces.js';
+import { faceSpec, FACES } from '../src/faces.js';
 import { loadFigureAssets, makeFigure } from '../src/figures.js';
 import { bakeFace, hairMeshes } from '../src/face_render.js';
 import { HAIR_STRANDS, buildGroom, strandLod, prefixCoverage, strandVertices, strandEdgeY, scalpDensity, babyDensity } from '../src/hair_strands.js';
-import { BEARD_STRANDS, buildBeardGroom, beardStyle, beardDensity, beardCurl, beardGrowth, beardEdge, edgeLength, beardClump, beardColor } from '../src/beard_strands.js';
+import { BEARD_STRANDS, buildBeardGroom, beardStyle, beardDensity, beardCurl, beardGrowth, beardEdge, edgeLength, beardClump, beardColor, beardOutline, beardSide } from '../src/beard_strands.js';
 import { FACE_RENDER } from '../src/face_config.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
 
@@ -155,4 +155,75 @@ test('moustache hairs are grown (BEARD_STRANDS.styleMin), the beard tint is less
   const tint = (hex) => { const c = beardColor({ colors: { hair_color: hex } }), h = c.clone().setStyle(hex); return Math.hypot(c.r - h.r, c.g - h.g, c.b - h.b); };
   assert.ok(tint('#141010') < tint('#a0703c') * 0.3, 'black hair grows a black beard');
   assert.equal(g.look.rough, 'beard'); assert.ok(g.look.hits > 0 && g.look.hits < 1);
+});
+
+// Finishing the beards (BEARD_STRANDS.outline, tufts, side): the full beard's outline reads as soft hair (strands lie down
+// and back along the jaw, none standing out of the silhouette); the coily goatee's wisps gather round blue-noise tuft
+// centres, not the mesh's vertex columns (vertical streaks), and its sides fade over a noisy band.
+const lookFace = async (id) => {
+  const spec = JSON.parse(await readFile(new URL(`../designs/looks/${id}.json`, import.meta.url))).spec;
+  assets ||= await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+  return { spec, body: bakeFace(assets, spec, spec).body };
+};
+const quant = (a, f) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(f * (s.length - 1))]; };
+
+test('beard outline: guides on the jaw\'s outline lie flat, down and back along the jaw, not standing out (full beard, goatee)', async () => {
+  const OL = BEARD_STRANDS.outline, back = [0, -0.8, -0.6], mouthY = 1.672;
+  for (const id of ['m_office_34', 'm_fade_45']) {
+    const { spec, body } = await lookFace(id), g = buildBeardGroom(body, spec), W = g.P + 1, ang = [], along = [];
+    g.roots.forEach((r, i) => {
+      // the outline from the front: skin turned away from the camera (not the mouth's inside, which faces back), under the lips, in the beard
+      if (beardOutline(r.n) < 0.8 || r.n[2] < -0.4 || r.q[1] > mouthY || beardDensity(r.q[0], r.q[1], r.q[2], spec) < 0.2) return;
+      const o = i * W * 4, d = [0, 1, 2].map((k) => g.tex[o + (W - 1) * 4 + k] - g.tex[o + 4 + k]), L = Math.hypot(...d);
+      ang.push(Math.asin(Math.min(1, Math.max(-1, d.reduce((s, x, k) => s + x * r.n[k], 0) / L))) * 180 / Math.PI);
+      along.push(d.reduce((s, x, k) => s + x * back[k], 0) / L);
+    });
+    assert.ok(ang.length > 30, `${id}: ${ang.length} outline guides`);
+    // before: m_office_34 median 15°, p95 18-50°; m_fade_45 median 24°, p95 28°
+    assert.ok(quant(ang, 0.5) < OL.maxAngle / 2 && quant(ang, 0.95) <= OL.maxAngle, `${id}: outline hairs stand ${quant(ang, 0.5).toFixed(1)}° (median), ${quant(ang, 0.95).toFixed(1)}° (p95) off the skin`);
+    assert.ok(along.filter((x) => x > 0).length >= 0.95 * along.length, `${id}: outline hairs grow down and back`);
+  }
+  assert.ok(beardOutline([0, 0, 1]) === 0 && beardOutline([1, 0, 0]) === 1, 'the front of the chin is not outline; the jaw\'s side is');
+});
+
+test('beard tufts: wisps gather round blue-noise centres, not the mesh\'s vertices: no grid, no vertical streaks (goatee, full beard)', async () => {
+  for (const id of ['m_fade_45', 'm_office_34']) {
+    const { spec, body } = await lookFace(id), g = buildBeardGroom(body, spec), { aG, aB, aC, tufts, count } = g.strands;
+    assert.ok(aC && tufts.length > 100, `${id}: tufts`);
+    // each gathered child's target is its tuft centre (the shader adds aC.xyz × the clump pull), never a guide's root
+    let gathered = 0;
+    for (let i = 0; i < count; i++) {
+      const c = aC[i * 4 + 3]; if (!(c > 0)) continue; gathered++;
+      const bw = [aB[i * 4], aB[i * 4 + 1], 1 - aB[i * 4] - aB[i * 4 + 1]], p = [0, 1, 2].map((k) => bw.reduce((s, w, j) => s + w * g.roots[aG[i * 3 + j]].p[k], 0));
+      const t = tufts[c - 1]; assert.ok([0, 1, 2].every((k) => Math.abs(p[k] + aC[i * 4 + k] - t[k]) < 1e-5));
+    }
+    assert.ok(gathered > 0.95 * count, `${id}: ${gathered} of ${count} hairs in a tuft`);
+    // centres sit between the vertices (median distance to the nearest a good share of an edge), not on them
+    const R = g.roots.map((r) => r.p), near = tufts.map((c) => Math.min(...R.map((r) => Math.hypot(c[0] - r[0], c[1] - r[1], c[2] - r[2]))));
+    const edges = g.tris.map(([a, b]) => Math.hypot(R[a][0] - R[b][0], R[a][1] - R[b][1], R[a][2] - R[b][2]));
+    assert.ok(quant(near, 0.5) > 0.25 * quant(edges, 0.5), `${id}: tuft centres ${(quant(near, 0.5) * 1000).toFixed(1)} mm from a vertex (edges ${(quant(edges, 0.5) * 1000).toFixed(1)} mm)`);
+    // streaks: across the chin, the centres' x spreads evenly (count per 1 mm column: variance/mean ~1 or less, as
+    // blue noise), where the vertices stand in columns (variance/mean ~5.5: what the old nearest-guide wisps followed)
+    const chinQ = (q) => Math.abs(q[0]) < 0.02 && q[1] < 1.664 && q[1] > 1.62 && q[2] > 0.12, cr = g.roots.filter((r) => chinQ(r.q));
+    const bb = [0, 1, 2].map((k) => [Math.min(...cr.map((r) => r.p[k])), Math.max(...cr.map((r) => r.p[k]))]);
+    const disp = (xs) => { const h = new Map(); for (const x of xs) { const k = Math.floor(x / 0.001); h.set(k, (h.get(k) || 0) + 1); } const ks = [...h.keys()], c = []; for (let k = Math.min(...ks); k <= Math.max(...ks); k++) c.push(h.get(k) || 0); const m = c.reduce((a, b) => a + b, 0) / c.length; return c.reduce((a, b) => a + (b - m) ** 2, 0) / c.length / m; };
+    const cx = tufts.filter((p) => p.every((x, k) => x >= bb[k][0] && x <= bb[k][1])).map((p) => p[0]), vx = cr.map((r) => r.p[0]);
+    assert.ok(cx.length > 100, `${id}: ${cx.length} chin tufts`);
+    assert.ok(disp(cx) < 1.6 && disp(cx) < disp(vx) / 3, `${id}: tuft columns ${disp(cx).toFixed(2)} (vertices ${disp(vx).toFixed(2)})`);
+  }
+});
+
+test('beard sides: a goatee\'s and moustache\'s sides fade softly over an uneven band, not a straight cut; full beards keep theirs', () => {
+  const S = BEARD_STRANDS.side, goatee = FACES.beardStyles.goatee, z = 0.15;
+  // the half-density width along the chin's height wanders (not one vertical line) and the fade is several mm wide
+  const xs = []; let widest = 0;
+  for (let y = 1.63; y <= 1.66; y += 0.001) {
+    let x5 = null, x9 = null, x1 = null;
+    for (let x = 0; x < 0.04; x += 0.0002) { const s = beardSide(x, y, z, goatee); if (x9 == null && s < 0.9) x9 = x; if (x5 == null && s < 0.5) x5 = x; if (x1 == null && s < 0.1) x1 = x; }
+    xs.push(x5); widest = Math.max(widest, x1 - x9);
+  }
+  assert.ok(Math.max(...xs) - Math.min(...xs) > S.amp / 2, `the side's edge wanders ${((Math.max(...xs) - Math.min(...xs)) * 1000).toFixed(1)} mm`);
+  assert.ok(widest > 0.006, 'the side fades over more than 6 mm');
+  assert.equal(beardSide(0.05, 1.65, 0.1, FACES.beardStyles.full), 1, 'a full beard has no side cut');
+  assert.ok(beardEdge(0.04, 1.65, z, goatee) === 0 && beardEdge(0, 1.645, 0.16, goatee) > 0.5);
 });

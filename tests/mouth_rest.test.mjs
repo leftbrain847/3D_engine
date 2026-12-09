@@ -3,7 +3,9 @@
 //   the camera sees past the closed lips' line (it painted the lower lip's down-facing underside and the mentolabial
 //   fold near black, triangle by triangle: a jagged stripe);
 // - not pursed: in profile the line where the lips meet sits behind the lower lip's front (the aged upper lip's drape
-//   hung its edge over the lower lip: a beak), and the white-norm looks' lips sit behind Ricketts' E-line.
+//   hung its edge over the lower lip: a beak), and the white-norm looks' lips sit behind Ricketts' E-line;
+// - not pursed in profile either: the upper lip leads the lower by ~2 mm, not 6-8 (the aged looks' chins sat ~16 mm
+//   behind the lips, so the mouth stood out in a snout), and the white-norm looks' soft chins stand out of the profile.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -21,8 +23,19 @@ import { footballKit } from '../kits/football/index.js';
  * lower lip's front stands ahead of the lips' meeting at the middle. eline: Ricketts' adult norms, lips to the nose-tip
  * to chin line (mm, + ahead): upper -4 ± 2, lower -2 ± 2 (Ricketts 1968, Am J Orthod 54:272; they retrude with age),
  * for the looks fitted to a white norm (the only population those numbers are for); allowed up to the mean + `sd` sds.
+ * Looks `old` years or more use the same line's norms at ~61 (Garib et al. 2021, J Appl Oral Sci 29:e20210199: 21
+ * white Brazilians with normal occlusion followed from 17.6 to 61.3 years; upper -7.4 ± 3.3, lower -4.8 ± 2.8 mm).
+ * lead: how far (mm, rest z) the upper lip's front stands ahead of the lower's, on all ten looks: [least, most]. Both
+ * norms put the upper lip ~2 mm further behind the E-line than the lower (Ricketts 2; Garib 2.6 at 61), and Legan and
+ * Burstone's ~1 mm ahead of the subnasale-to-chin line (3 ± 1 against 2 ± 1, tools/head_measure.js), so in a near
+ * vertical profile the upper lip leads by ~1-3 mm; the band's width is a judgment (the lower-lip-forward black and
+ * East Asian norms included), not a published sd.
+ * chin: the soft chin (the most forward point 25-70 mm under the lips' line) stands out of the profile: it lies at least
+ * `chin` m inside that window (a chin that only recedes from the lower lip has its "most forward point" at the
+ * window's top), for the white-norm looks.
  */
-const MOUTH_REST = { width: 0.021, band: 0.05, from: FACE_RENDER.mouthClosed.shelf[3], recess: 0.0002, eline: { upper: [-4, 2], lower: [-2, 2], sd: 2, norms: ['naw_m', 'naw_f'] } };
+const MOUTH_REST = { width: 0.021, band: 0.05, from: FACE_RENDER.mouthClosed.shelf[3], recess: 0.0002, lead: [-1, 4], chin: 0.002,
+  eline: { upper: [-4, 2], lower: [-2, 2], old: 55, aged: { upper: [-7.4, 3.3], lower: [-4.8, 2.8] }, sd: 2, norms: ['naw_m', 'naw_f'] } };
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const lookSpec = async (id) => JSON.parse(await readFile(new URL(`../designs/looks/${id}.json`, import.meta.url))).spec;
@@ -89,14 +102,17 @@ test('not pursed: the lips meet behind the lower lip\'s front, and the white-nor
     const prof = []; for (let k = -280; k <= 280; k++) { const y = st + k * 0.00025, z = frontZ(P, tris, 0, y); if (z > -1) prof.push([y - st, z]); }
     const top = (a, b) => prof.filter(([d]) => d > a && d < b).reduce((m, p) => (p[1] > m[1] ? p : m), [0, -Infinity]);
     const zS = frontZ(P, tris, 0, st), ls = top(0.0005, 0.0105), li = top(-0.0125, -0.0005), nose = top(0.02, 0.06), chin = top(-0.07, -0.025);
-    const recess = li[1] - zS;
+    const recess = li[1] - zS, lead = (ls[1] - li[1]) * 1000;
     // how far (mm) a profile point stands ahead of the nose-tip to chin line, across the line
     const ahead = (p) => { const dy = chin[0] - nose[0], dz = chin[1] - nose[1], zLine = nose[1] + dz * (p[0] - nose[0]) / dy; return (p[1] - zLine) * Math.abs(dy) / Math.hypot(dy, dz) * 1000; };
-    rows.push(`${L.id} recess ${(recess * 1000).toFixed(1)} mm, E-line ${ahead(ls).toFixed(1)}/${ahead(li).toFixed(1)} mm`);
+    rows.push(`${L.id} recess ${(recess * 1000).toFixed(1)} mm, lead ${lead.toFixed(1)} mm, E-line ${ahead(ls).toFixed(1)}/${ahead(li).toFixed(1)} mm, chin at ${(chin[0] * 1000).toFixed(1)} mm`);
+    assert.ok(lead >= MOUTH_REST.lead[0] && lead <= MOUTH_REST.lead[1], `${L.id}: the upper lip leads the lower by ${lead.toFixed(1)} mm (pursed past ${MOUTH_REST.lead[1]})`);
     assert.ok(recess >= MOUTH_REST.recess, `${L.id}: the lower lip's front ${(recess * 1000).toFixed(2)} mm ahead of where the lips meet (a beak: pursed)`);
     if (E.norms.includes(L.norm)) {
-      assert.ok(ahead(ls) <= E.upper[0] + E.sd * E.upper[1], `${L.id}: upper lip ${ahead(ls).toFixed(1)} mm against the E-line`);
-      assert.ok(ahead(li) <= E.lower[0] + E.sd * E.lower[1], `${L.id}: lower lip ${ahead(li).toFixed(1)} mm against the E-line`);
+      const N = L.age >= E.old ? E.aged : E;
+      assert.ok(chin[0] < -0.025 - MOUTH_REST.chin, `${L.id}: no soft chin stands out (the profile only recedes under the lower lip)`);
+      assert.ok(ahead(ls) <= N.upper[0] + E.sd * N.upper[1], `${L.id}: upper lip ${ahead(ls).toFixed(1)} mm against the E-line`);
+      assert.ok(ahead(li) <= N.lower[0] + E.sd * N.lower[1], `${L.id}: lower lip ${ahead(li).toFixed(1)} mm against the E-line`);
     }
   }
   console.log(rows.join('\n'));

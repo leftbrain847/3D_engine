@@ -13,12 +13,16 @@
 //   - read as hair, not dots or a block (the scalp's own tools): children gather into wisps round their guide (coils
 //     turning together, so they read as coils), hairs shorten and thin over the edge into the painted stubble, no
 //     shell sheet under coils, the beard's own fibre density and roughness in the fibre light, and phones never draw a
-//     strand wider than BEARD_STRANDS.maxRepresent hairs.
+//     strand wider than BEARD_STRANDS.maxRepresent hairs;
+//   - the outline reads as soft hair: where the skin turns away from the front (jaw, under the jaw, the chin's sides)
+//     hairs lie nearly flat, down and back along the jaw (BEARD_STRANDS.outline), so none stand out of the silhouette;
+//   - wisps gather round tuft centres scattered over the skin by blue noise (BEARD_STRANDS.tufts), not round the mesh's
+//     vertices (whose columns read as vertical streaks); a moustache's or goatee's sides fade over a noisy band (`side`).
 import * as THREE from 'three';
 import { FACES } from './faces.js';
 import { FACE_RENDER } from './face_config.js';
 import { beardReach } from './face_hair.js';
-import { HAIR_STRANDS, rng, headProxy, tangentOf, strandGeometry, strandMaterial, strandLodHook, strandsLazy, strandVertices } from './hair_strands.js';
+import { HAIR_STRANDS, rng, vnoise3, headProxy, tangentOf, strandGeometry, strandMaterial, strandLodHook, strandsLazy, strandVertices } from './hair_strands.js';
 
 export const BEARD_STRANDS = {
   /** Beard strands where scalp strands draw (o.strands); off: the beard shell only. */
@@ -51,6 +55,31 @@ export const BEARD_STRANDS = {
    * Lengths over `longFrom` m clump by `long` at the tip instead (a full beard's wisps).
    */
   clump: { straight: [0.32, 1.3, 0.0012, 1], coily: [0.5, 1.0, 0.0016, 0.3], coilFrom: 0.6, long: 0.5, longFrom: 0.012 },
+  /**
+   * The outline (the silhouette from the front: the jaw's sides, under the jaw and chin): where the skin's rest normal z
+   * falls from `nz`[0] to [1] (turned away from the front) hairs leave the skin at `rise` (not BEARD_STRANDS.rise ×
+   * curl), stay within `layer` × the beard's height, and grow toward `dir` (rest: down and back along the jaw), mixed
+   * in by `mix`. Beard hair lies with its grain at the jaw line (barbers' growth charts; a guess from them and from
+   * photos), so a hair standing out there reads as bristle (a hedgehog), not as a beard's soft edge. `maxAngle`
+   * (deg): the most a guide there may stand off the skin (tests/beard_strands.test.mjs).
+   */
+  outline: { nz: [0.55, 0.15], rise: 0.03, coilRise: 0.25, layer: 0.55, dir: [0, -1, -0.75], mix: 0.6, maxAngle: 14 },
+  /**
+   * Tufts: each child strand gathers (beardClump's pull) toward the nearest tuft centre, not its nearest guide (the
+   * mesh's vertices: on the chin they stand in columns, so coily wisps read as vertical streaks). Centres are blue
+   * noise (dart throwing, deterministic from the seed) over the beard's skin, `spacing` m apart (coily: `coily`), wisps of
+   * a few dozen hairs (a guess from photos); a child further than `reach` × spacing from every centre stays loose. The
+   * shader takes the child's offset to its centre (shaped, m) and the centre's index (the coil's phase, so a wisp's
+   * coils turn together). The layer's spread (clump[2]) grows over the whole hair, not its first 40% (`spreadAlong`):
+   * it lifted every child off the skin at ~20° near the root, bristle on the outline.
+   */
+  tufts: { on: true, spacing: 0.0024, coily: 0.0032, reach: 2.5, tries: 30 },
+  /**
+   * A moustache's or goatee's sides (styles without the cheeks): the hair thins out over a band from `inner` to `outer`
+   * m off the midline, its edge wandering by ± `amp` m (value noise, `period` m) along the height, so the side is a soft,
+   * uneven fade, not a straight vertical cut (beardReach's chin and lip bands end at fixed widths).
+   */
+  side: { inner: 0.014, outer: 0.03, amp: 0.004, period: 0.007 },
   /** Segments per strand: metres per segment, [min, max], extra per curl turn. */
   segments: { length: 0.0009, range: [4, 18], perTurn: 5 },
   /**
@@ -96,12 +125,22 @@ export function beardHeight(x, y, z, face, bd = beardStyle(face)) {
 
 /** Beard hair density (0..1, of BEARD_STRANDS.perM2) at a rest point: the shell's edge thinning × the face's beard_density. */
 export function beardDensity(x, y, z, face, bd = beardStyle(face), B = BEARD_STRANDS) {
-  if (!bd) return 0; const r = beardReach(x, y, z, bd); if (!(r > B.edge[0])) return 0;
-  return smooth(B.edge[0], B.edge[1], r) ** (B.edge[2] ?? 1) * (B.densityFloor + (1 - B.densityFloor) * clamp(face.values?.beard_density ?? 1, 0, 1));
+  if (!bd) return 0; const e = beardEdge(x, y, z, bd, B); if (!(e > 0)) return 0;
+  return e ** (B.edge[2] ?? 1) * (B.densityFloor + (1 - B.densityFloor) * clamp(face.values?.beard_density ?? 1, 0, 1));
 }
 
-/** The beard's edge (0 outside .. 1 inside its outer band, BEARD_STRANDS.edge): the density's fall without the face's beard_density. */
-export function beardEdge(x, y, z, bd, B = BEARD_STRANDS) { return bd ? smooth(B.edge[0], B.edge[1], beardReach(x, y, z, bd)) : 0; }
+/** A moustache's or goatee's side fade at a rest point (BEARD_STRANDS.side; 1 for styles with cheeks): a noisy band off the midline. */
+export function beardSide(x, y, z, bd, B = BEARD_STRANDS) {
+  if (!bd || bd.area >= 1 || bd.cheek || bd.jaw) return 1; const S = B.side;
+  const w = (vnoise3(y / S.period, z / S.period, x > 0 ? 3.7 : 7.3) * 2 - 1) * S.amp; // each side its own wander
+  return 1 - smooth(S.inner, S.outer, Math.abs(x) + w);
+}
+
+/** The beard's edge (0 outside .. 1 inside its outer band, BEARD_STRANDS.edge, × beardSide): the density's fall without the face's beard_density. */
+export function beardEdge(x, y, z, bd, B = BEARD_STRANDS) {
+  if (!bd) return 0; const r = beardReach(x, y, z, bd); if (!(r > B.edge[0])) return 0;
+  return smooth(B.edge[0], B.edge[1], r) * beardSide(x, y, z, bd, B);
+}
 
 /** A hair's length share at a point of the edge band (BEARD_STRANDS.edgeLen): short at the outline, full inside. */
 export function edgeLength(e, B = BEARD_STRANDS) { const E = B.edgeLen; return E[0] + (1 - E[0]) * smooth(E[1], E[2], e); }
@@ -112,12 +151,16 @@ export function beardCurl(face, B = BEARD_STRANDS) {
   return { radius: lerpKeys(C.keys, C.radius, c), period: lerpKeys(C.keys, C.period, c), frizz: lerpKeys(C.keys, C.frizz, c) };
 }
 
-/** The growth direction at a rest point q with normal n (unit, on the skin): down; the moustache down and out; under the jaw toward the neck. */
+/** How much a rest point (normal n) is on the beard's outline (0..1, BEARD_STRANDS.outline): the skin turned away from the front. */
+export function beardOutline(n, B = BEARD_STRANDS) { return smooth(B.outline.nz[0], B.outline.nz[1], n[2]); }
+
+/** The growth direction at a rest point q with normal n (unit, on the skin): down; the moustache down and out; under the jaw toward the neck; on the outline down and back along the jaw. */
 export function beardGrowth(q, n, B = BEARD_STRANDS) {
   const F = B.field, A = FACE_RENDER.at, sx = Math.sign(q[0]) || 1;
   const lipK = smooth(A.mouth[1] + 0.003, A.mouth[1] + 0.008, q[1]) * (q[2] > 0.12 ? 1 : 0), underK = smooth(F.underN + 0.15, F.underN - 0.15, n[1]);
   const d = [0, 1, 2].map((i) => F.down[i] * (1 - lipK) + (i === 0 ? sx * F.lip[0] : F.lip[i]) * lipK);
-  const want = d.map((x, i) => x * (1 - underK) + F.under[i] * underK);
+  const oK = beardOutline(n, B) * B.outline.mix * (1 - lipK) * (1 - underK), od = norm(B.outline.dir);
+  const want = d.map((x, i) => (x * (1 - oK) + od[i] * oK) * (1 - underK) + F.under[i] * underK);
   let t = tangentOf(want, n); if (Math.hypot(...t) < 0.2) t = tangentOf([0, -0.3, -1], n);
   return norm(t);
 }
@@ -141,6 +184,34 @@ export function beardColor(face, B = BEARD_STRANDS) {
   const k = T[2] + (1 - T[2]) * smooth(T[0], T[1], hair.r * 0.2126 + hair.g * 0.7152 + hair.b * 0.0722);
   for (const [c, w] of B.tint) hair.lerp(new THREE.Color(c), w * k);
   return hair;
+}
+
+/**
+ * Tuft centres (BEARD_STRANDS.tufts) and each child's pull toward its nearest: blue noise over the beard's guide
+ * triangles (dart throwing, area-weighted, from rnd), so wisps sit where the noise puts them, not on the mesh's vertices.
+ * -> { data: Float32Array n × 4 (the shaped offset root → centre in m, the centre's index + 1; 0: loose), centres: [[x, y, z]] (shaped) }.
+ */
+export function beardTufts(roots, tris, tArea, tTot, aG, aB, n, curl, rnd, B = BEARD_STRANDS) {
+  const T = B.tufts, sp = curl >= B.clump.coilFrom ? T.coily : T.spacing, cell = sp, grid = new Map(), centres = [];
+  const key = (p) => `${Math.floor(p[0] / cell)},${Math.floor(p[1] / cell)},${Math.floor(p[2] / cell)}`;
+  const near = (p, r, f) => { const i0 = Math.floor(p[0] / cell), j0 = Math.floor(p[1] / cell), k0 = Math.floor(p[2] / cell), R = Math.ceil(r / cell);
+    for (let i = i0 - R; i <= i0 + R; i++) for (let j = j0 - R; j <= j0 + R; j++) for (let k = k0 - R; k <= k0 + R; k++) for (const c of grid.get(`${i},${j},${k}`) || []) f(c); };
+  const at = (t, z, u, w) => { const [a, b, c] = tris[t]; return [0, 1, 2].map((i) => roots[a].p[i] * z + roots[b].p[i] * u + roots[c].p[i] * w); };
+  const want = Math.ceil(tTot / (sp * sp * 0.8)), sp2 = sp * sp;
+  for (let k = 0; k < want * T.tries && centres.length < want; k++) {
+    const x = rnd() * tTot; let lo = 0, hi = tArea.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (tArea[m] < x) lo = m + 1; else hi = m; }
+    let u = rnd(), w = rnd(); if (u + w > 1) { u = 1 - u; w = 1 - w; } const p = at(lo, 1 - u - w, u, w);
+    let ok = true; near(p, sp, (c) => { if (ok && (centres[c][0] - p[0]) ** 2 + (centres[c][1] - p[1]) ** 2 + (centres[c][2] - p[2]) ** 2 < sp2) ok = false; });
+    if (!ok) continue; const K = key(p); let b = grid.get(K); if (!b) grid.set(K, b = []); b.push(centres.length); centres.push(p);
+  }
+  const data = new Float32Array(n * 4), r2 = (T.reach * sp) ** 2;
+  for (let i = 0; i < n; i++) {
+    const bw = [aB[i * 4], aB[i * 4 + 1], 1 - aB[i * 4] - aB[i * 4 + 1]], g = [aG[i * 3], aG[i * 3 + 1], aG[i * 3 + 2]];
+    const p = [0, 1, 2].map((c) => bw[0] * roots[g[0]].p[c] + bw[1] * roots[g[1]].p[c] + bw[2] * roots[g[2]].p[c]);
+    let best = -1, bd = r2; near(p, T.reach * sp, (c) => { const d = (centres[c][0] - p[0]) ** 2 + (centres[c][1] - p[1]) ** 2 + (centres[c][2] - p[2]) ** 2; if (d < bd) { bd = d; best = c; } });
+    if (best >= 0) data.set([centres[best][0] - p[0], centres[best][1] - p[1], centres[best][2] - p[2], best + 1], i * 4);
+  }
+  return { data, centres };
 }
 
 /**
@@ -175,15 +246,18 @@ export function buildBeardGroom(geo, face, o = {}) {
   const lens = heights.map((h, i) => Math.max(B.minLen, h * B.lengthK, styleMin(roots[i].q, bd, B))), maxLen = Math.max(...lens);
   const NP = clamp(Math.round(maxLen / G.perPoint) + 2, G.points[0], G.points[1]), W = NP + 1, tex = new Float32Array(W * roots.length * 4);
   roots.forEach((r, gi) => {
-    const L = lens[gi], ds = L / (NP - 1), layer = heights[gi] * B.layer * (0.6 + 0.4 * rnd()) * (1 + curl * 0.5), jit = (rnd() * 2 - 1) * B.jitter;
+    const oK = beardOutline(r.n, B), OL = B.outline, gRise = rise + (clamp(OL.rise * (1 + curl * OL.coilRise), 0, 0.9) - rise) * oK;
+    const L = lens[gi], ds = L / (NP - 1), layer = heights[gi] * B.layer * (0.6 + 0.4 * rnd()) * (1 + curl * 0.5) * (1 + (OL.layer - 1) * oK), jit = (rnd() * 2 - 1) * B.jitter;
     let f0 = beardGrowth(r.q, r.n, B); const bn = cross(r.n, f0), cj = Math.cos(jit), sj = Math.sin(jit);
     f0 = norm([f0[0] * cj + bn[0] * sj, f0[1] * cj + bn[1] * sj, f0[2] * cj + bn[2] * sj]);
-    let p = [r.p[0] + r.n[0] * 0.0002, r.p[1] + r.n[1] * 0.0002, r.p[2] + r.n[2] * 0.0002], dir = norm(r.n.map((x, i) => x * rise + f0[i] * (1 - rise)));
+    let p = [r.p[0] + r.n[0] * 0.0002, r.p[1] + r.n[1] * 0.0002, r.p[2] + r.n[2] * 0.0002], dir = norm(r.n.map((x, i) => x * gRise + f0[i] * (1 - gRise)));
     const o4 = gi * W * 4; tex[o4] = r.n[0]; tex[o4 + 1] = r.n[1]; tex[o4 + 2] = r.n[2]; tex[o4 + 3] = L;
     for (let k = 0; k < NP; k++) {
       if (k > 0) {
         const hit = proxy(p), n = hit ? hit.n : r.n, g = B.gravity * (1 - B.coilGravity * curl) * (k / (NP - 1)), f = norm(tangentOf(f0, n));
-        const want = norm([f[0], f[1] - g, f[2]]), b = Math.min(1, ds / B.bend);
+        let want = [f[0], f[1] - g, f[2]]; const off = dot(want, n); // gravity off the skin (under the jaw): not on the outline, where it stood hairs out
+        if (off > 0) want = want.map((x, i) => x - n[i] * off * oK);
+        want = norm(want); const b = Math.min(1, ds / B.bend);
         dir = norm(dir.map((x, i) => x + (want[i] - x) * b));
         p = p.map((x, i) => x + dir[i] * ds);
         const h = proxy(p);
@@ -213,6 +287,7 @@ export function buildBeardGroom(geo, face, o = {}) {
     aG.set([a, b, c], n * 3); aB.set([z, u, ws, ls], n * 4); aR.set(rr, n * 4); n++;
   }
   if (!n) return null;
+  const aC = B.tufts.on ? beardTufts(roots, tris, tArea, tTot, aG, aB, n, curl, rnd, B) : null;
   const cover = new Float64Array(n); let cs = 0;
   for (let i = 0; i < n; i++) { cs += aB[i * 4 + 2] * aB[i * 4 + 3] * (aB[i * 4] * lens[aG[i * 3]] + aB[i * 4 + 1] * lens[aG[i * 3 + 1]] + (1 - aB[i * 4] - aB[i * 4 + 1]) * lens[aG[i * 3 + 2]]); cover[i] = cs; }
   const box = new THREE.Box3(); for (const r of roots) box.expandByPoint(new THREE.Vector3(...r.p));
@@ -222,7 +297,7 @@ export function buildBeardGroom(geo, face, o = {}) {
   const look = { curl: cu, wave: [B.wave.amp * (0.4 + (v.hair_wave || 0)) * (1 - curl), B.wave.period], clump: beardClump(curl, maxLen, B), layer: Math.max(...heights),
     width: B.fibre.width * (1 + B.fibre.coilWidth * curl) * widthK, tip: B.fibre.tip, pigHex: `#${hair.getHexString()}`, hits: B.hits, rough: B.rough };
   return { kind: 'beard', style, look, beard: bd, maxLen, represent, natural, P: NP, guides: roots.length, tex, roots, tris, segments: segs, device, budget: BU, cover,
-    strands: { count: n, aG: aG.subarray(0, n * 3), aB: aB.subarray(0, n * 4), aR: aR.subarray(0, n * 4) }, centre: box.getCenter(new THREE.Vector3()).toArray() };
+    strands: { count: n, aG: aG.subarray(0, n * 3), aB: aB.subarray(0, n * 4), aR: aR.subarray(0, n * 4), ...(aC ? { aC: aC.data, tufts: aC.centres } : {}) }, centre: box.getCenter(new THREE.Vector3()).toArray() };
 }
 
 /**
