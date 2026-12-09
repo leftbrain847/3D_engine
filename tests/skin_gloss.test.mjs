@@ -25,12 +25,12 @@ test('the oily coat is only somewhat stronger on the T-zone, as sebum is', () =>
   assert.ok(LB.coatRough ** 2 >= G.tzone * 0.6, 'the coat lobe is not a mirror-sharp wet film');
 });
 
-test('the face shader floors roughness at sqrt(m) by region (face-44)', () => {
+test('the face shader floors roughness at sqrt(m) by region (face-45)', () => {
   const m = faceSkinMaterial({ skins: {}, normal: null, materials: new Map() }, { seed: 3, choices: {}, values: {}, colors: {} }, () => skinMaterial(new THREE.Texture(), null));
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
   m.onBeforeCompile(sh, null);
   const f = sh.fragmentShader;
   assert.ok(f.includes('sqrt(gm), fHeadK'), 'the face takes the measured floor');
   for (const v of [G.m, G.tzone, G.cheek, G.shine]) assert.ok(f.includes(v.toFixed(3)), `config value ${v} in the shader`);
-  assert.match(m.customProgramCacheKey(), /face-44/);
+  assert.match(m.customProgramCacheKey(), /face-45/);
 });
