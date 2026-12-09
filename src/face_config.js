@@ -85,6 +85,20 @@ export const FACE_RENDER = {
    */
   shade: [0.5, 1.25], meanL: 0.38, sheen: 0.3, cheekRough: 0.14, cheekSpec: 0.35,
   /**
+   * Skin gloss by region as measured, so the face reads as a soft sheen, not oily. Weyrich et al. 2006 fit skin's
+   * specular with a Torrance-Sparrow (Beckmann) lobe; the face's average roughness m is about 0.3 (d'Eon & Luebke, "Advanced
+   * Techniques for Realistic Real-Time Skin Rendering", GPU Gems 3 ch. 14 and their GDC 2007 "Advanced Skin" talk, citing
+   * Weyrich 2006: "0.3 is a good average value"). The T-zone's sharper and the cheeks' broader m are guesses around that
+   * average (the paper's per-region table was not reachable here); the T-zone stays sharper as its sebum is higher:
+   * forehead / cheek casual sebum 127.8 / 84.2 µg/cm² in men, 105.5 / 48.7 in women (Luebberding et al. 2013, Int J Cosmet
+   * Sci 35:477-483, n = 300), a 1.5-2.2× ratio that `lobes.tzone` keeps the oily coat within. three.js's GGX alpha is
+   * roughness², and a GGX alpha about equals a Beckmann m (Walter et al. 2007, EGSR), so the face's roughness floor is
+   * sqrt(m). `shine`: the skin_shine control (0..1, 0.5 neutral) scales the T-zone's m by 1 - shine × (value - 0.5).
+   * `body`: the floor off the face (unchanged). Was a floor of 0.34 (m about 0.12) everywhere, with a base of 0.27 (m
+   * about 0.07) the T-zone sheen pulled down to it: a highlight 2.5-4× too sharp, which read as oil.
+   */
+  gloss: { m: 0.3, tzone: 0.25, cheek: 0.36, shine: 0.6, body: 0.34 },
+  /**
    * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
    * share of it (`ear`: the face's `base`, as their redness is unmeasured; the glow through them adds the rest) and their own extra pink (`earTint`: none, a guess: with the glow they read +5 a* or more over the cheek), the eye sockets' darkening (rgb), round the mouth (fair,
    * deep), and a melanin `mottle` (× noise, ±0.5; a guess; the blood's mottle is `blotch`, measured). `earFront`: the ears' zone ends over this rest z (m; the baked head's ears lie at z
@@ -98,8 +112,10 @@ export const FACE_RENDER = {
    * `fuzz`: vellus hair as a velvet sheen (sheen strength, roughness, colour), seen only at grazing angles; `fuzzNose`
    * of it on the nose and `fuzzBody` off the head. Both lose a hair cover's and the mouth's share. `speck`: the oily
    * lobe breaks into glints (oil beads, pore rims) [cells per m, from, full, share, the pattern's mean]; under a pixel they blend to their mean.
+   * `coat` 0.2 and `coatRough` 0.5 (GGX alpha 0.25, the T-zone's m: a thin sebum film follows the skin's own relief) were
+   * 0.32 and 0.4 (alpha 0.16), whose sharp lobe at up to ~0.5 strength on the T-zone read as a wet face; both are guesses.
    */
-  lobes: { devices: ['desktop'], coat: 0.32, coatRough: 0.4, coatBump: 0.5, tzone: [0.65, 1.0], oil: [0.35, 1.3], coatBody: 0.4, cheekRough: 0.08,
+  lobes: { devices: ['desktop'], coat: 0.2, coatRough: 0.5, coatBump: 0.5, tzone: [0.65, 1.0], oil: [0.35, 1.3], coatBody: 0.4, cheekRough: 0.08,
     fuzz: 0.3, fuzzRough: 0.5, fuzzColor: '#e2c8b8', fuzzNose: 0.4, fuzzBody: 0.35, speck: [2000, 0.5, 0.8, 0.2, 0.24] },
   /**
    * No face is a mirror: one side (picked by the seed) has its creases and folds × (1 + k) and the other × (1 - k), and
