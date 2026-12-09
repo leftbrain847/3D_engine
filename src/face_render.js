@@ -17,9 +17,9 @@ import * as THREE from 'three';
 import { sagAmount } from './skin_sag.js';
 import { ageFace } from './skin_age.js';
 import { subdivideFace } from './face_subdiv.js';
-import { thinAttribute } from './skin_thickness.js';
+import { thinAttribute, curvAttribute } from './skin_thickness.js';
 import { sealLips } from './expressions.js';
-import { swellLips, ageLips } from './face_lips.js';
+import { swellLips, ageLips, tuckLips } from './face_lips.js';
 import { eyeFits, aimEyes, socketAttributes, openLids, EYE_SOCKET } from './eye_socket.js';
 import { morphWeights } from './character_spec.js';
 import { bakeGeometry } from './characters.js';
@@ -167,6 +167,7 @@ export function bakeFace(assets, bodySpec, face, o = {}) {
   // the chin and face fat (body_fat.js fatMorphs) sit on the head, so they follow the capped macros too
   const w = withFatMorphs(morphWeights({ values }), { values: capped, age });
   if (Object.keys(HM.cap).some((k) => capped[k] !== values[k])) blend = { weights: withFatMorphs(morphWeights({ values: capped }), { values: capped, age }), mask: (x, y) => smooth(HM.from, HM.to, y) };
+  const t0 = performance.now();
   for (const n of ['body', 'eyes']) {
     const src = assets.meshes[n]?.geometry; if (!src) { out[n] = null; continue; }
     const g = new THREE.BufferGeometry();
@@ -176,13 +177,22 @@ export function bakeFace(assets, bodySpec, face, o = {}) {
     if (n === 'body' && o.arms && (o.arms.Left || o.arms.Right)) abductArms(g, o.armJoints || assets.joints, assets.skeleton, o.arms); // the arms as the body holds them (arm_pose.js)
     delete g.userData.sparseMorphs; out[n] = g;
   }
+  if (o.timings) o.timings.morphs = performance.now() - t0;
   // the near body's face split finer (face_subdiv.js) so the sag's folds live in the shape, then the sag (skin_sag.js)
   // o.detail (default on): the close-up bake, the face split finer (face_subdiv.js) and the tissue's thickness (light
   // through the ears, skin_thickness.js); off, the head mesh's own triangles (~0.5 s less per face). o.lids: open the
   // lids to their resting height (default: on the close-up bake only, EYE_SOCKET.open.far)
-  const detail = o.detail ?? true;
-  if (out.body && face) { if (detail) { subdivideFace(out.body); thinAttribute(out.body); } ageFace(out.body, face, { detail }); swellLips(out.body, face, sagAmount(face)); sealLips(out.body); if (detail || FACE_RENDER.lips.aged?.far) ageLips(out.body, sagAmount(face)); } // the aged lips lengthen, sit back and press together (face_lips.js; close-up only) // thickness is read before ageing: an aged fold's overhang is still full-thickness tissue, not a thin edge // the lips' volume (face_lips.js) // closed lips meet (expressions.js)
-  if (out.body && out.eyes && face && (o.lids ?? (detail || EYE_SOCKET.open.far))) openLids(out.body, out.eyes); // the lids at their resting height (eye_socket.js)
-  if (out.body && out.eyes) { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); } // the eyes in the lids' opening (eye_socket.js)
+  const detail = o.detail ?? true, T = o.timings, step = T ? (k, f) => { const t0 = performance.now(), r = f(); T[k] = (T[k] || 0) + performance.now() - t0; return r; } : (k, f) => f(); // o.timings: ms per step (tools/bench_bake.mjs)
+  if (out.body && face) {
+    if (detail) { step('subdivide', () => subdivideFace(out.body, undefined, T)); step('thin', () => thinAttribute(out.body)); } // thickness is read before ageing: an aged fold's overhang is still full-thickness tissue, not a thin edge
+    step('ageFace', () => ageFace(out.body, face, { detail }));
+    step('swellLips', () => swellLips(out.body, face, sagAmount(face))); // the lips' volume (face_lips.js)
+    step('sealLips', () => sealLips(out.body)); // closed lips meet (expressions.js)
+    if (detail || FACE_RENDER.lips.aged?.far) step('ageLips', () => ageLips(out.body, sagAmount(face))); // the aged lips lengthen, sit back and press together (face_lips.js; close-up only)
+    if (detail || FACE_RENDER.lips.aged?.far) step('tuckLips', () => tuckLips(out.body, sagAmount(face))); // aged: where they meet sits behind both lips' fronts (face_lips.js)
+  }
+  if (out.body && out.eyes && face && (o.lids ?? (detail || EYE_SOCKET.open.far))) step('openLids', () => openLids(out.body, out.eyes)); // the lids at their resting height (eye_socket.js)
+  if (out.body && out.eyes) step('eyes', () => { const fits = eyeFits(out.body, out.eyes); aimEyes(out.eyes, fits); socketAttributes(out.eyes, fits); out.body.userData.lids = fits.map(({ side, c, r, up, lo, half }) => ({ side, c, r, up, lo, half })); }); // the eyes in the lids' opening (eye_socket.js); the lids' edges kept for the lower lashes (face_hair.js)
+  if (out.body && face && detail) step('curv', () => curvAttribute(out.body)); // the curvature per vertex, for the skin's light-under-the-skin wrap (skin_thickness.js; the far bodies measure it per triangle in the shader)
   return out;
 }

@@ -1,0 +1,611 @@
+{
+ "about": "Published measurements of the face skin's microrelief (pores, the fine crease network, fine wrinkles), read by src/skin_micro.js. Facts and numbers only: no text, images or figures copied. Ranges: median and IQR (or p10-p90) where a paper gives them, otherwise mean ± SD turned into an approximate IQR (mean ± 0.6745 SD, labelled iqr_kind). Anything inferred sits in a field named guess or says \"guess\".",
+ "units": {
+  "pore_density": "per cm2",
+  "area": "mm2",
+  "diameter": "um",
+  "polygon_density": "per mm2",
+  "depth": "um",
+  "angle": "degrees"
+ },
+ "made": "typed in by hand from the sources below (tables where the full text was open, abstracts otherwise)",
+ "sources": {
+  "flament2015": "Flament F, Francois G, Qiu H, et al. Facial skin pores: a multiethnic study. Clin Cosmet Investig Dermatol 2015;8:85-93. doi:10.2147/CCID.S74401 (PMC4337418, CC BY-NC 3.0: numbers used, no text or figures copied)",
+  "pagnoni1994": "Pagnoni A, Kligman AM, el Gammal S, Stoudemayer T. Determination of density of follicles on various regions of the face by cyanoacrylate biopsy: correlation with sebum output. Br J Dermatol 1994;131:862-865. Abstract only; the per-site numbers via a secondary review (Adv Clin Exp Med 2018;27(7):929, doi:10.17219/acem/74429), not checked against the original",
+  "otberg2004": "Otberg N, Richter H, Schaefer H, Blume-Peytavi U, Sterry W, Lademann J. Variations of hair follicle size and distribution in different body sites. J Invest Dermatol 2004;122:14-19. Abstract only; the 292/cm2 value via a secondary citation, not checked against the original",
+  "plewig": "Plewig G, Kligman AM. Acne and Rosacea, 3rd ed. Springer 2000, as cited by Flament et al. 2015 (ostia sizes)",
+  "jung2018": "Jung HJ, Ahn JY, Lee JI, et al. Analysis of the number of enlarged pores according to site, age, and sex. Skin Res Technol 2018;24(3):367-370. doi:10.1111/srt.12438. Abstract only (via search results; the PubMed host is blocked in this session)",
+  "roh2006": "Roh M, Han M, Kim D, Chung K. Sebum output as a factor contributing to the size of facial pores. Br J Dermatol 2006;155:890-894. Abstract only",
+  "zhou2024": "Zhou H, et al. An artificial intelligence powered study of enlarged facial pore prevalence on one million Chinese from different age groups and its correlation with environmental factors. Skin Res Technol 2024;30:e70025 (PMC11411701)",
+  "lee2022": "Lee S, Cherel M, Gougeon S, Jeong E, Lim J-M, Park SG. Identifying patterns behind the changes in skin pores using 3-dimensional measurements and K-means clustering. Skin Res Technol 2022;28(1):3-9. doi:10.1111/srt.13082 (PMC9292708, CC BY-NC-ND 4.0: numbers used, no text or figures copied)",
+  "voros1990": "Voros E, Robert C, Robert AM. Age-related changes of the human skin surface microrelief. Gerontology 1990;36:276-285, as cited by Bachy et al. 2022 (site not stated in that citation)",
+  "bachy2022": "Bachy M, Bosser C, Villain B, Auregan JC. Quantification of microstructural changes in the dermis of elderly women using morphometric indices of the skin surface. Materials 2022;15(22):8258. doi:10.3390/ma15228258 (PMC9697656, CC BY 4.0)",
+  "diosa2021": "Diosa JG, Moreno R, Chica EL, Villarraga JA, Tepole AB. Changes in the three-dimensional microscale topography of human skin with aging impact its mechanical and tribological behavior. PLoS One 2021;16(7):e0241533 (PMC8270165, CC BY 4.0): primary-line orientations of forearm skin by age group, from Zahouani et al. topography data",
+  "li2006": "Li L, Mac-Mary S, Sainthillier JM, et al. Age-related changes in skin topography and microcirculation. Arch Dermatol Res 2006;297:412-416, as cited by Bachy et al. 2022 (site not checked)",
+  "gougeon2022": "Gougeon S, Hernandez E, Chevrot N, et al. Evaluation of a new connected portable camera for the analysis of skin microrelief. Skin Res Technol 2023;29:e13190 (PMC9838641): furrow depth ranges stated in its introduction without a citation; age correlations on the forearm",
+  "corcuff1987": "Corcuff P, Leveque JL, Grove GL, Kligman AM. The impact of aging on the microrelief of peri-orbital and leg skin. J Soc Cosmet Chem 1987;38:145-152. Summary via search results only (the publisher host is blocked in this session)",
+  "akazaki2002": "Akazaki S, Nakagawa H, Kazama H, et al. Age-related changes in skin wrinkles assessed by a novel three-dimensional morphometric analysis. Br J Dermatol 2002;147:689-695. Abstract only",
+  "luebberding2014": "Luebberding S, Krueger N, Kerscher M. Quantification of age-related facial wrinkles in men and women using a three-dimensional fringe projection method and validated assessment scales. Dermatol Surg 2014;40:22-32. Abstract only",
+  "cheek_relief_jp": "Objective and quantitative measurement of skin micro-relief by image analysis and application in age-dependent changes. Skin Res Technol (PMC9291164): cheek images of 163 Japanese females aged 0-70; directions only, the values are in figures"
+ },
+ "pores": {
+  "visible_cheek": {
+   "source": "flament2015",
+   "site": "cheek",
+   "sex": "female",
+   "method": "polarized dermatoscope (Dermascore), 250 um detection threshold; visible pores 250-500 um across, 0.05-0.2 mm2 and above",
+   "subgroup": "SP+: the 30% of each age class with the largest pores (plus Brazilian women reporting large pores), n=960. Tables 3-4, mean ± SD.",
+   "density": {
+    "brazilian": {
+     "18-29": {
+      "mean": 91.26,
+      "sd": 14.37,
+      "iqr": [81.5674,100.9526],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 81.75,
+      "sd": 16.79,
+      "iqr": [70.4251,93.0749],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 68.7,
+      "sd": 12.04,
+      "iqr": [60.579,76.821],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 61.73,
+      "sd": 7.95,
+      "iqr": [56.3677,67.0923],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    },
+    "caucasian": {
+     "18-29": {
+      "mean": 63.96,
+      "sd": 11.72,
+      "iqr": [56.0549,71.8651],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 62.22,
+      "sd": 11.8,
+      "iqr": [54.2609,70.1791],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 64.49,
+      "sd": 8.53,
+      "iqr": [58.7365,70.2435],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 59.93,
+      "sd": 7.76,
+      "iqr": [54.6959,65.1641],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "60-69": {
+      "mean": 61.13,
+      "sd": 8.04,
+      "iqr": [55.707,66.553],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    },
+    "chinese": {
+     "18-29": {
+      "mean": 21.13,
+      "sd": 9.49,
+      "iqr": [14.729,27.531],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 23.24,
+      "sd": 7.48,
+      "iqr": [18.1947,28.2853],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 20.77,
+      "sd": 6.55,
+      "iqr": [16.352,25.188],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 24.51,
+      "sd": 6.67,
+      "iqr": [20.0111,29.0089],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "60-69": {
+      "mean": 20.2,
+      "sd": 6.82,
+      "iqr": [15.5999,24.8001],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "70+": {
+      "mean": 21.66,
+      "sd": 8.59,
+      "iqr": [15.866,27.454],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    },
+    "indian": {
+     "18-29": {
+      "mean": 82.68,
+      "sd": 15.42,
+      "iqr": [72.2792,93.0808],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 79.91,
+      "sd": 12.24,
+      "iqr": [71.6541,88.1659],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 77.12,
+      "sd": 9.89,
+      "iqr": [70.4492,83.7908],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 77.53,
+      "sd": 10.88,
+      "iqr": [70.1914,84.8686],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "60-69": {
+      "mean": 73.56,
+      "sd": 7.51,
+      "iqr": [68.4945,78.6255],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "70+": {
+      "mean": 71.19,
+      "sd": 9.88,
+      "iqr": [64.5259,77.8541],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    },
+    "japanese": {
+     "18-29": {
+      "mean": 67.41,
+      "sd": 13.95,
+      "iqr": [58.0007,76.8193],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 69.64,
+      "sd": 12.1,
+      "iqr": [61.4786,77.8015],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 69.78,
+      "sd": 12.71,
+      "iqr": [61.2071,78.3529],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 72.44,
+      "sd": 12.89,
+      "iqr": [63.7457,81.1343],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "60-69": {
+      "mean": 69.75,
+      "sd": 10.22,
+      "iqr": [62.8566,76.6434],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "70+": {
+      "mean": 68.83,
+      "sd": 9.01,
+      "iqr": [62.7528,74.9072],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    }
+   },
+   "mean_area": {
+    "brazilian": {
+     "18-29": {
+      "mean": 0.23,
+      "sd": 0.06,
+      "iqr": [0.1895,0.2705],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 0.29,
+      "sd": 0.08,
+      "iqr": [0.236,0.344],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 0.33,
+      "sd": 0.07,
+      "iqr": [0.2828,0.3772],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 0.37,
+      "sd": 0,
+      "iqr": [0.37,0.37],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    },
+    "caucasian": {
+     "18-29": {
+      "mean": 0.16,
+      "sd": 0.02,
+      "iqr": [0.1465,0.1735],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 0.2,
+      "sd": 0.03,
+      "iqr": [0.1798,0.2202],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 0.21,
+      "sd": 0.03,
+      "iqr": [0.1898,0.2302],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 0.22,
+      "sd": 0.06,
+      "iqr": [0.1795,0.2605],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "60-69": {
+      "mean": 0.21,
+      "sd": 0.03,
+      "iqr": [0.1898,0.2302],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    },
+    "chinese": {
+     "18-29": {
+      "mean": 0.06,
+      "sd": 0.01,
+      "iqr": [0.0533,0.0667],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 0.06,
+      "sd": 0.01,
+      "iqr": [0.0533,0.0667],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 0.06,
+      "sd": 0.01,
+      "iqr": [0.0533,0.0667],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 0.06,
+      "sd": 0.01,
+      "iqr": [0.0533,0.0667],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "60-69": {
+      "mean": 0.06,
+      "sd": 0.01,
+      "iqr": [0.0533,0.0667],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "70+": {
+      "mean": 0.06,
+      "sd": 0.01,
+      "iqr": [0.0533,0.0667],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    },
+    "indian": {
+     "18-29": {
+      "mean": 0.17,
+      "sd": 0.02,
+      "iqr": [0.1565,0.1835],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 0.21,
+      "sd": 0.02,
+      "iqr": [0.1965,0.2235],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 0.25,
+      "sd": 0.02,
+      "iqr": [0.2365,0.2635],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 0.25,
+      "sd": 0.03,
+      "iqr": [0.2298,0.2702],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "60-69": {
+      "mean": 0.28,
+      "sd": 0.03,
+      "iqr": [0.2598,0.3002],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "70+": {
+      "mean": 0.29,
+      "sd": 0.03,
+      "iqr": [0.2698,0.3102],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    },
+    "japanese": {
+     "18-29": {
+      "mean": 0.14,
+      "sd": 0.01,
+      "iqr": [0.1333,0.1467],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "30-39": {
+      "mean": 0.16,
+      "sd": 0.02,
+      "iqr": [0.1465,0.1735],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "40-49": {
+      "mean": 0.19,
+      "sd": 0.03,
+      "iqr": [0.1698,0.2102],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "50-59": {
+      "mean": 0.18,
+      "sd": 0.02,
+      "iqr": [0.1665,0.1935],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "60-69": {
+      "mean": 0.18,
+      "sd": 0.02,
+      "iqr": [0.1665,0.1935],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     },
+     "70+": {
+      "mean": 0.17,
+      "sd": 0.02,
+      "iqr": [0.1565,0.1835],
+      "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+     }
+    }
+   },
+   "population": {
+    "n": 2585,
+    "density_range": [10,80],
+    "mean_area_range": [0.03,0.22],
+    "range_kind": "ranges read from the results text (whole cohort, all groups); treated as about p5-p95 (guess)",
+    "age_effect": "density: no significant age effect within a group; mean area: rises to about 40 then plateaus (keeps rising in Indian women)"
+   },
+   "typical_vs_subgroup": {
+    "area_ratio_guess": 0.6,
+    "guess": "a typical face's mean pore area against the SP+ subgroup's: the cohort's top of range over the subgroup's (0.22 / 0.37)"
+   }
+  },
+  "cheek_3d": {
+   "source": "lee2022",
+   "site": "cheek (left or right)",
+   "sex": "female",
+   "n": 101,
+   "age": { "range": [3, 68], "mean": 36.6, "sd": 16.3 },
+   "method": "3D optical imaging (Primos), depth map; cavities under 0.02 mm2 excluded; resolution 20 um in plane, 5 um in depth",
+   "mean_area_by_cluster": [
+    { "age": 10.1, "n": 11, "mm2": 0.0478 },
+    { "age": 31.2, "n": 36, "mm2": 0.124 },
+    { "age": 35.8, "n": 16, "mm2": 0.148 },
+    { "age": 48.6, "n": 32, "mm2": 0.209 },
+    { "age": 55.8, "n": 6, "mm2": 0.277 }
+   ],
+   "mean_area_all": 0.156,
+   "kind": "Korean women; cluster means only (Table 2); no pore depth or volume values reported"
+  },
+  "depth_and_contrast": {
+   "guess": "no reachable source gives a facial pore's depth or its darkness against the skin round it (searched 2026-12-08: 3D profilometry and OCT studies report area, volume or a max-depth parameter without values in their abstracts); src/face_config.js keeps both as labelled guesses"
+  },
+  "follicles": {
+   "nose_wing": {
+    "density": 1220,
+    "source": "pagnoni1994",
+    "kind": "cyanoacrylate follicle count, 12 white women, mean only"
+   },
+   "forehead_lateral": {
+    "density": [292,455],
+    "source": [
+     "otberg2004",
+     "pagnoni1994"
+    ],
+    "kind": "two studies, means only (292: Otberg, 455: Pagnoni)"
+   },
+   "gradient": {
+    "source": "pagnoni1994",
+    "fact": "follicle density and sebum output fall from the centre of the face to the sides; nose highest"
+   },
+   "cheek": {
+    "density_guess": 420,
+    "guess": "not reachable (Pagnoni cheek value): set just above the lateral forehead by the centrolateral gradient"
+   },
+   "chin": {
+    "density_guess": 520,
+    "guess": "not reachable: set between the cheek and the nose by the gradient"
+   },
+   "ostium_diameter": {
+    "range": [40,80],
+    "source": "plewig",
+    "kind": "pilosebaceous ostia; eccrine ostia 5-10 um (not drawn)"
+   }
+  },
+  "by_site": {
+   "source": "jung2018",
+   "fact": "enlarged pores more prominent on the nose and forehead than on the cheeks (434 polarized images, Korean)",
+   "conflict": "zhou2024 (AI severity score, Chinese) ranks the cheek worst and the nose best; methods differ"
+  },
+  "site_factors_guess": {
+   "area": {
+    "nose": 1.3,
+    "cheek": 1,
+    "forehead": 0.75,
+    "chin": 0.95
+   },
+   "share": {
+    "nose": 1,
+    "cheek": 1,
+    "forehead": 0.7,
+    "chin": 0.85
+   },
+   "guess": "size and enlarged-share of each site against the cheek: not measured together anywhere reachable; nose largest (jung2018), forehead finer (the brief's target and Pagnoni's low lateral-forehead density; jung2018 conflicts)"
+  },
+  "by_age": [
+   {
+    "source": "jung2018",
+    "fact": "enlarged pore counts rise with age; the step is between the 30s and the 40s"
+   },
+   {
+    "source": "flament2015",
+    "fact": "mean area of visible pores grows from 18-29 to about 40, then plateaus; density flat with age"
+   },
+   {
+    "source": "zhou2024",
+    "fact": "women: worse to about 26, stable through the 30s, a rise at 40-44; men: rising from 22, plateau in the 40s"
+   }
+  ],
+  "by_sex": [
+   {
+    "source": "roh2006",
+    "fact": "pore size associated with sebum output, then male sex, then age"
+   },
+   {
+    "source": "zhou2024",
+    "fact": "men score worse in every area: most on the nose (+26%), least on the cheek (+4%)",
+    "male_factor": {
+     "cheek": 1.04,
+     "nose": 1.26
+    },
+    "kind": "severity-score ratio, used as a size factor (guess)"
+   },
+   {
+    "source": "jung2018",
+    "fact": "no significant sex difference in enlarged pore count"
+   }
+  ]
+ },
+ "creases": {
+  "polygon_density": {
+   "source": "voros1990",
+   "children": 11.1,
+   "young_adults": 5.8,
+   "older_adults": 3.7,
+   "kind": "means only; site not stated in the citing paper"
+  },
+  "elderly_forearm": {
+   "source": "bachy2022",
+   "n": 22,
+   "age": [61,96],
+   "polygon_density": {
+    "mean": 2.41,
+    "sd": 1.27,
+    "iqr": [1.5534,3.2666],
+    "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+   },
+   "polygon_area": {
+    "mean": 0.54,
+    "sd": 0.3,
+    "iqr": [0.3377,0.7424],
+    "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+   },
+   "aspect_ratio": {
+    "mean": 3.12,
+    "sd": 1.28,
+    "iqr": [2.2566,3.9834],
+    "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+   },
+   "ra": {
+    "mean": 38.4,
+    "sd": 20.2,
+    "iqr": [24.7751,52.0249],
+    "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+   },
+   "ranges": {
+    "polygon_density": [0.75,5.67],
+    "polygon_area": [0.17,1.31],
+    "aspect_ratio": [2,7.13]
+   }
+  },
+  "orientation": {
+   "source": "diosa2021",
+   "site": "forearm",
+   "note": "the two primary-line families (degrees from the limb axis) close up with age: the network turns directional",
+   "30-40": [43.3,136.5],
+   "50-60": [46.3,103.9],
+   "70-80": [81.4,100.4],
+   "feature_scale_um": 160
+  },
+  "anisotropy_trend": [
+   {
+    "source": "diosa2021",
+    "fact": "lines become more anisotropic and aligned with age"
+   },
+   {
+    "source": "corcuff1987",
+    "fact": "primary-line count rises to about 35 then plateaus"
+   },
+   {
+    "source": "cheek_relief_jp",
+    "fact": "cheek: closed polygons fewer and larger with age; furrows wider"
+   },
+   {
+    "source": "gougeon2022",
+    "fact": "forearm: furrow count falls with age (r = -0.66), plateau area rises (r = +0.71)"
+   }
+  ],
+  "roughness": {
+   "source": "li2006",
+   "ra_20_29": {
+    "mean": 16.9,
+    "sd": 3.4,
+    "iqr": [14.6067,19.1933],
+    "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+   },
+   "ra_60_74": {
+    "mean": 28.5,
+    "sd": 6.8,
+    "iqr": [23.9134,33.0866],
+    "iqr_kind": "approx: mean ± 0.6745 SD (normal assumed)"
+   }
+  },
+  "furrow_depth": {
+   "source": "gougeon2022",
+   "primary": [30,100],
+   "secondary": [5,40],
+   "kind": "ranges, uncited statement"
+  }
+ },
+ "wrinkles": {
+  "crows_feet_depth": {
+   "source": "corcuff1987",
+   "young": 25,
+   "sixties": 200,
+   "kind": "about 25 um young, deepening about 8x to about 200 um in the sixties (replicas); line count plateaus by 30-40"
+  },
+  "crows_feet_age": {
+   "source": "akazaki2002",
+   "fact": "depth rises fast from 40 and plateaus about 60 (women)"
+  },
+  "sex": {
+   "source": "luebberding2014",
+   "fact": "wrinkles appear earlier and are more severe in men than in women at every site"
+  }
+ }
+}

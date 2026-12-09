@@ -387,6 +387,38 @@ export function scalpRoots(geo, face, n, pickArea, rnd) {
  * Hair and facial hair meshes for a face over a shaped head (geo: the baked full body). o: { helmet (true: only what
  * shows under a helmet: the beard, locs and long hair below the shell), layers, device ('phone' | 'desktop': phones get the cheaper fibre light, FACE_RENDER.hairShade.lite) }. -> [THREE.Mesh] in model rest space.
  */
+/**
+ * The lower lashes' cards (FACE_RENDER.lashes.lower): rooted on the lower lid's margin where the bake measured it
+ * (geo.userData.lids, eye_socket.js eyeFits: the edge seen from the front, a parabola over x round each eyeball's
+ * centre), each on the edge itself, following the skin vertex nearest it within `find` in front of the eyeball (`ri`), pointing down
+ * and forward. No measured lids (a body not baked by bakeFace): none. -> [{ p, d, len, w, ri, curl, lower: true }]
+ */
+export function lowerLashCards(geo, Lc, ag = 0, rnd = Math.random) {
+  const W = Lc.lower, fits = geo.userData?.lids; if (!W || !fits?.length) return [];
+  const P = geo.attributes.position, A = W.aged || {}, n = Math.round(Lc.count * W.count * (1 - (A.count || 0) * ag)), out = [];
+  for (const F of fits) {
+    if (!F.lo || !F.half) continue;
+    const [cx, cy, cz] = F.c, near = [];
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i) - cx, y = P.getY(i) - cy, z = P.getZ(i) - cz; if (z > 0 && Math.abs(x) < 0.02 && y < 0.002 && y > -0.012) near.push(i); }
+    // along the opening from its inner corner (toward the face's middle) to its outer: x = cx + sx·u
+    const sx = Math.sign(cx) || 1, inner = sx > 0 ? F.half[1] : F.half[0], outer = sx > 0 ? F.half[0] : F.half[1];
+    for (let k = 0; k < n; k++) {
+      const t = W.span[0] + (W.span[1] - W.span[0]) * (k + rnd()) / n, u = -inner + (inner + outer) * t, dx = sx * u;
+      const ey = cy + F.lo[0] + F.lo[1] * dx + F.lo[2] * dx * dx, ex = cx + dx;
+      // the skin nearest the edge (seen from the front) that lies in front of the eyeball's surface there: the margin, not the lid's lining
+      const q = 1 - (dx / F.r[0]) ** 2 - ((ey - cy) / F.r[1]) ** 2, zs = cz + F.r[2] * Math.sqrt(Math.max(0, q));
+      let best = -1, bs = Infinity;
+      for (const i of near) { const dz = P.getZ(i) - zs; if (dz < -W.lining) continue; const d = Math.hypot(P.getX(i) - ex, P.getY(i) - ey, dz); if (d < bs && d <= W.find) { bs = d; best = i; } }
+      if (best < 0) continue;
+      const p = [ex, ey, Math.max(zs, P.getZ(best)) + W.forward], tilt = sx * u / 0.012 * W.splay + (rnd() - 0.5) * 2 * W.jitter, d = [tilt, -W.down * (1 + (rnd() - 0.5) * 2 * W.jitter), 1], dl = Math.hypot(...d);
+      const mid = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - W.span[0]) / (W.span[1] - W.span[0]) * 0.9 + 0.1)));
+      const len = Lc.length * W.length * (1 - (A.length || 0) * ag) * (0.5 + 0.5 * mid) * (0.75 + 0.5 * rnd());
+      out.push({ p, d: d.map((c) => c / dl), len, w: W.width * (0.7 + 0.6 * rnd()), ri: best, curl: W.curl, lower: true });
+    }
+  }
+  return out;
+}
+
 export function hairMeshes(geo, face, o = {}) {
   const v = face.values || {}, st = FACES.hairStyles[face.choices?.hair] || {}, bd = FACES.beardStyles[face.choices?.beard] || FACES.beardStyles.clean;
   const L = o.layers || FACE_RENDER.shells, out = [], rnd = rng(face.seed || 1), A = FACE_RENDER.at;
@@ -528,13 +560,14 @@ export function hairMeshes(geo, face, o = {}) {
         cards.push({ p, d: d.map((c) => c / dl), len, w: Lc.width * (0.7 + 0.6 * rnd()), ri: (u < 0.5 ? m[j] : m[j + 1]).i });
       }
     }
+    cards.push(...lowerLashCards(geo, L0, ag, rnd)); // the lower lid's, aged by its own shares
     if (cards.length) {
       // each lash: a tapering ribbon curving up (a quarter circle of `curl` × its length), facing the camera's usual side
       const pos = [], idx = [], follow = [], S = 4; // follow: the body vertex each lash vertex moves with (expressions)
       for (const c of cards) {
         const b = pos.length / 3, side = [c.d[2], 0, -c.d[0]], sl = Math.hypot(...side) || 1;
         for (let k = 0; k <= S; k++) {
-          const t = k / S, s2 = c.len * t, up = c.len * Lc.curl * t * t, hw = c.w * (1 - 0.8 * t) / 2;
+          const t = k / S, s2 = c.len * t, up = c.len * (c.curl ?? Lc.curl) * t * t, hw = c.w * (1 - 0.8 * t) / 2;
           const q = [c.p[0] + c.d[0] * s2, c.p[1] + c.d[1] * s2 + up, c.p[2] + c.d[2] * s2];
           for (const sd of [-1, 1]) { pos.push(q[0] + side[0] / sl * hw * sd, q[1] + side[1] / sl * hw * sd, q[2] + side[2] / sl * hw * sd); follow.push(c.ri); }
         }

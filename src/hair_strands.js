@@ -136,7 +136,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const lerpKeys = (keys, vals, x) => { if (x <= keys[0]) return vals[0]; for (let i = 1; i < keys.length; i++) if (x <= keys[i]) { const t = (x - keys[i - 1]) / (keys[i] - keys[i - 1]); return vals[i - 1] + (vals[i] - vals[i - 1]) * t; } return vals[vals.length - 1]; };
 export function rng(seed) { let a = (seed >>> 0) ^ 0x9e3779b9; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
-const vnoise3 = (x, y, z) => {
+export const vnoise3 = (x, y, z) => {
   const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
   const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), sz = fz * fz * (3 - 2 * fz); let r = 0;
   for (let c = 0; c < 8; c++) { const dx = c & 1, dy = (c >> 1) & 1, dz = (c >> 2) & 1; r += hash3(ix + dx, iy + dy, iz + dz) * (dx ? sx : 1 - sx) * (dy ? sy : 1 - sy) * (dz ? sz : 1 - sz); }
@@ -587,6 +587,9 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
 // the child strand in the vertex shader: sets sP (position), sT (tangent), sN (normal off the strand), sAlong, sCol
 const STRAND_VERT_PARS = `
 attribute vec2 fseg; attribute vec3 aG; attribute vec4 aB; attribute vec4 aR;
+#ifdef STRAND_TUFTS
+attribute vec4 aC; // beard tufts (beard_strands.js beardTufts): the offset to the strand's tuft centre (m), its index + 1 (0: loose)
+#endif
 uniform sampler2D tGuide; uniform float uP; uniform float uViewH; uniform float uWiden; uniform float uMinPx;
 uniform vec4 uCurl; uniform vec4 uClump; uniform vec4 uFly; uniform mat4 uBody; uniform vec2 uBodyY; uniform vec4 uCentre; uniform vec4 uFibre; uniform vec3 uPig; uniform vec3 uGreyC; uniform vec3 uWhiteC; uniform vec4 uColK;
 varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; varying float vHi;
@@ -609,14 +612,22 @@ void strandEval() {
   float fly = step( sHash( aR.z * 13.0 + 1.0 ), uFly.x );
   float cg = uClump.x * pow( t, uClump.y ) * ( 0.55 + 0.45 * aR.z ) * ( 1.0 - fly ); vec3 pc = p2, dc = d2; float gi = aG.z;
   if ( bw.x >= bw.y && bw.x >= bw.z ) { pc = p0; dc = d0; gi = aG.x; } else if ( bw.y >= bw.z ) { pc = p1; dc = d1; gi = aG.y; }
+#ifdef STRAND_TUFTS
+  P += aC.xyz * cg; if ( aC.w > 0.5 ) gi = aC.w + 4096.0; // gather to the tuft (blue noise), not the nearest guide; its coils turn as one
+#else
   P = mix( P, pc, cg ); D = mix( D, dc, cg );
+#endif
   // the strand's frame: across it (B1) and off the hair's surface (B2), from the root's normal; long hair (uFly.w > 0)
   // hanging along that normal (from the crown) turns to the way out from the head's axis instead, so the frame never spins
   vec3 T = normalize( D ), Rf = Nr;
   if ( uFly.w > 0.0 ) { vec3 Ho = vec3( P.x - uCentre.x, 0.0, P.z - uCentre.z ); Ho = dot( Ho, Ho ) > 1e-8 ? normalize( Ho ) : vec3( 0.0, 0.0, -1.0 ); Rf = normalize( mix( Nr, Ho, smoothstep( 0.4, 0.85, abs( dot( T, Nr ) ) ) ) ); }
   vec3 B1 = cross( T, Rf ); B1 = dot( B1, B1 ) > 1e-6 ? normalize( B1 ) : normalize( cross( T, vec3( 0.0, 0.0, 1.0 ) ) ); vec3 B2 = cross( B1, T );
   // the strand's place in the layer: some ride higher (fills the volume), growing in from the root
+#ifdef STRAND_TUFTS
+  P += B2 * ( aR.w - 0.4 ) * uClump.z * t; // spread over the whole hair: lifting it in over the first 40% stood short hairs off the skin
+#else
   P += B2 * ( aR.w - 0.4 ) * uClump.z * smoothstep( 0.0, 0.4, t );
+#endif
   // waves (across the scalp, a lock's phase: its guide's) and a coil (helix about the strand: straight .. coily)
   // the phase: the nearest guide's, or (uFly.w > 0, long hair) a smooth field over the scalp, so a lock waves as one
   float lockPh = uFly.w > 0.0 ? 2.1 * ( sin( dot( Nr, vec3( 0.67, 0.38, 0.61 ) ) * uFly.w * 6.2832 ) + sin( dot( Nr, vec3( -0.52, 0.79, 0.34 ) ) * uFly.w * 6.2832 + 1.3 ) + sin( dot( Nr, vec3( 0.29, -0.54, 0.79 ) ) * uFly.w * 6.2832 + 2.6 ) ) : sHash( gi ) * 6.2832;
@@ -658,11 +669,13 @@ void strandExpand( inout vec4 mvPosition ) {
 export function strandMaterial(groom, face, o = {}) {
   const H = HAIR_STRANDS, S = groom.style, C = H.curl, v = face.values || {}, HSh = FACE_RENDER.hairShade;
   // groom.look: another groom's own values (beard_strands.js): curl { radius, period, frizz }, wave [amp, period],
-  // clump (uClump), layer (m), width (m, before represent), tip, pigment colour; each defaults to the scalp's
+  // clump (uClump), layer (m), width (m, before represent), tip, pigment colour, hits (× the fibres per metre), rough
+  // (FACE_RENDER.hairShade.rough kind); each defaults to the scalp's
   const LK = groom.look || {};
   const shading = o.shading || (HSh.lite.includes(o.device || 'desktop') ? HAIR_STRAND_SHADING_LITE : HAIR_STRAND_SHADING);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.35 });
   m.alphaToCoverage = true;
+  const tufts = !!groom.strands?.aC; if (tufts) m.defines = { STRAND_TUFTS: '' };
   const tex = new THREE.DataTexture(groom.tex, groom.P + 1, groom.guides, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
   const pigHex = LK.pigHex || (S.grey > 0.5 && face.colors?.brow_color ? face.colors.brow_color : face.colors?.hair_color || '#2a1e16');
   const curly = S.kind === 'curly', cu = LK.curl || curlOf(S), ringlets = cu.radius > H.curl.ringlets, layer = LK.layer ?? layerAt(0, 1.84, 0.02, S);
@@ -683,10 +696,10 @@ export function strandMaterial(groom, face, o = {}) {
     uPig: { value: rgb(mixed[0]).multiplyScalar(H.color.albedo) }, uGreyC: { value: rgb(mixed[1]) }, uWhiteC: { value: rgb(mixed[2]) },
     uColK: { value: new THREE.Vector4(S.grey, H.color.vary, 0, 0) },
     // the fibre light's depth into the hair at the root (m), how far along it fades, fibres per metre (thin hair: fewer)
-    uDepth: { value: new THREE.Vector3(H.color.depth, H.color.depthAlong, HSh.hits * (1 - HSh.thinHits * S.thin)) },
+    uDepth: { value: new THREE.Vector3(H.color.depth, H.color.depthAlong, HSh.hits * (LK.hits ?? 1) * (1 - HSh.thinHits * S.thin)) },
     // the hair layer's thickness (m: what light from behind crosses), from the style's layer height
     uThick: { value: Math.max(H.color.depth, layer) }, uAO: { value: new THREE.Vector2(...H.color.ao) }, uTipFade: { value: new THREE.Vector2(...H.fibre.tipFade) },
-    ...shading.uniforms(),
+    ...shading.uniforms(), ...(LK.rough ? hairFibreUniforms(LK.rough) : {}),
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -706,10 +719,10 @@ varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; va
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   reflectedLight.indirectDiffuse *= mix( uAO.x, uAO.y, smoothstep( 0.0, 0.8, vAlong ) ); reflectedLight.indirectSpecular *= uAO.x * mix( uAO.x, uAO.y, vAlong ); // the environment's sheen on many fibres, mostly shaded by the others`);
   };
-  m.customProgramCacheKey = () => `hair-strands-4-${shading.key}`;
+  m.customProgramCacheKey = () => `hair-strands-4${tufts ? '-tufts' : ''}-${shading.key}`;
   m.userData.strandUniforms = U;
   // the shadow pass: the same strands, widened to a shadow texel, their coverage as alpha hash
-  const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); dm.alphaHash = true;
+  const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); dm.alphaHash = true; if (tufts) dm.defines = { STRAND_TUFTS: '' };
   const DU = { ...U, uViewH: { value: H.shadow.size }, uMinPx: { value: H.shadow.minPx } };
   dm.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, DU);
@@ -719,7 +732,7 @@ varying vec3 vT; varying float vCov; varying float vAlong; varying vec3 vCol; va
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCov; varying float vAlong;')
       .replace('#include <alphatest_fragment>', 'diffuseColor.a = clamp( vCov, 0.0, 1.0 );\n#include <alphatest_fragment>');
   };
-  dm.customProgramCacheKey = () => 'hair-strands-depth-3';
+  dm.customProgramCacheKey = () => `hair-strands-depth-3${tufts ? '-tufts' : ''}`;
   m.userData.depthMaterial = dm; m.userData.depthUniforms = DU;
   m.addEventListener('dispose', () => { tex.dispose(); dm.dispose(); });
   return m;
@@ -735,6 +748,7 @@ export function strandGeometry(groom) {
   g.setAttribute('fseg', new THREE.BufferAttribute(seg, 2)); g.setIndex(idx);
   const st = groom.strands;
   g.setAttribute('aG', new THREE.InstancedBufferAttribute(st.aG, 3)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(st.aB, 4)); g.setAttribute('aR', new THREE.InstancedBufferAttribute(st.aR, 4));
+  if (st.aC) g.setAttribute('aC', new THREE.InstancedBufferAttribute(st.aC, 4));
   g.instanceCount = st.count;
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...groom.centre), 0.4);
   return g;

@@ -1,6 +1,6 @@
 // Skin that reads as a photo at face distance: light under the skin as a curvature-scaled wrap with a red shadow edge
-// (FACE_RENDER.sss), matte cheeks against a shiny T-zone (cheekSpec), blood blotches pooling in the blood zones and a
-// capillary mottle (zones.bloodBlotch, zones.capillary), and a hairline that thins over several millimetres (hairline.floor).
+// (FACE_RENDER.sss), matte cheeks against a shiny T-zone (cheekSpec), the blood's measured blotchiness (FACE_RENDER.blotch;
+// tests/face_regions.test.mjs measures it), and a hairline that thins over several millimetres (hairline.floor).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -28,7 +28,7 @@ test('light under the skin: the wrap grows with curvature, red furthest, and a f
   const { m, f } = shader();
   assert.ok(f.includes('fSssW() + fCurvW()'), 'the lights use the curvature wrap');
   assert.ok(f.includes(S.dist[0].toExponential(3)) && f.includes(S.curvMax.toFixed(1)));
-  assert.match(m.customProgramCacheKey(), /face-35/);
+  assert.match(m.customProgramCacheKey(), /face-42/);
 });
 
 test('a cast shadow\'s penumbra keeps more red; full light and full shade are unchanged', () => {
@@ -51,12 +51,10 @@ test('specular breaks up: matte cheeks, shiny T-zone, wider oil patches', () => 
   assert.ok(f.includes(`fOil = mix(fOil, smoothstep(${R.oil.edge[0].toFixed(2)}, ${R.oil.edge[1].toFixed(2)}, fOil), head)`), 'crisper on the face only');
 });
 
-test('colour: blood blotches pool in the blood zones, a capillary mottle a few millimetres across', () => {
-  const Z = FACE_RENDER.zones, cell = 1 / Z.capillary[0];
-  assert.ok(Z.bloodBlotch > 0 && Z.capillary[1] > 0);
-  assert.ok(cell > 0.001 && cell < 0.005, `capillary cells ${(cell * 1000).toFixed(1)} mm`);
-  const f = shader().f;
-  assert.ok(f.includes(`(1.0 + ${Z.bloodBlotch.toFixed(3)} * blood)`) && f.includes(`q * ${Z.capillary[0].toFixed(1)} + 11.0`));
+test('colour: the blood mottles by the measured blotchiness (FACE_RENDER.blotch), the melanin mottle leaves a* to it', () => {
+  const B = FACE_RENDER.blotch, f = shader().f;
+  assert.ok(1 / B.cell > 0.003 && 1 / B.cell < 0.008, `blotch cells ${(1000 / B.cell).toFixed(1)} mm`);
+  assert.ok(f.includes(`fRed * (fBlotch.x * (fNe(q * ${B.cell.toFixed(1)} + fBlotch.yzw) - 0.5))`) && f.includes('fMel * (mm'));
 });
 
 test('the hairline thins into the skin over several millimetres, not on a line', () => {

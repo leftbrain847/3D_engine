@@ -19,6 +19,27 @@
   so game figures keep their cost. The close-up lab turns it on.
 - Close-up lab: a 'portrait' light rig (high key, cool fill, soft key specular) and an optional photo camera (grain,
   vignette, fringe, film curve; off by default).
+- The close-up face bake is about 2.5-3.3x faster warm and ~1.9x cold, with the same output to the bit (tests compare
+  three looks against the frozen old modules in tests/ref/bake_v0; `node tools/bench_bake.mjs` times each step). The
+  face's split passes work on typed arrays (welded edges by id, no Maps or Sets); the tissue-thickness rays test
+  precomputed triangles from a flat grid, and its blur walks flat cell-sorted arrays and skips vertices no glow reaches;
+  the lips, sealing and ageing take the normals' change only round the triangles that moved (src/mesh_ops.js); welds hash
+  the rounded positions instead of sorting them. `bakeFace(..., { timings })` reports ms per step.
+- The resting mouth: no jagged dark band under the lower lip at any age (the face shader painted the lower lip's
+  down-facing underside and the mentolabial fold as the mouth's lining, triangle by triangle; `mouthLining`,
+  `FACE_RENDER.mouthClosed.face`), and aged lips meet behind both their fronts instead of the upper lip's edge hanging
+  over the lower lip (`tuckLips`, `FACE_RENDER.lips.tuck`), which read as pursed. tests/mouth_rest.test.mjs checks
+  all ten looks, with Ricketts' E-line for the white-norm ones.
+- Under the eyes of older looks: a crescent bag and tear trough, no rhombus. The tear-trough and orbicularis ligaments are
+  one curved arc (`ANATOMY` arc ligaments, skin_age.js `pathOf`), the bag and cheek fat bend up at their ends (`bend`),
+  the drawn bag folds curve (`bend` in FACE_RENDER.folds / SAG.folds), the crease shade ignores the hollow's gentle
+  concavity (`crease.floor`) and the nose's held wall fades out within 9 mm (`stillW`).
+- Pores at their measured median size (~0.125 mm², Flament et al.; Lee 2022's 0.156 mm² added to
+  data/skin_microrelief.json), shallower and paler (`micro.pores` depth 0.1, shade 0.1, fade [2, 5] px; guesses): fine
+  texture at the mouth, barely there at face framing. Freckles are soft brown spots of ~2 and ~1 mm with no relief
+  (`FACE_RENDER.freckles`); the aged telangiectasia is half as red.
+- Lower lashes (`lowerLashCards`, `FACE_RENDER.lashes.lower`): rooted on the lower lid's edge (`body.userData.lids`) and
+  following its skin, so they move with openLids and expressions. tests/face_lashes.test.mjs. Shader cache key face-41.
 
 ## 0.45.0 (2026-12-07)
 

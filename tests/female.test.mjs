@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { loadFigureAssets, makeFigure } from '../src/figures.js';
 import { faceSpec, FACES } from '../src/faces.js';
 import { femininity, FACE_RENDER } from '../src/face_render.js';
-import { sealLips } from '../src/expressions.js';
+import { sealLips, EXPRESSIONS } from '../src/expressions.js';
 import { eyeFits } from '../src/eye_socket.js';
 import { FACE_SUBDIV } from '../src/face_subdiv.js';
 import { denoiseTarget, weldedAdjacency } from '../src/morph_denoise.js';
@@ -130,7 +130,9 @@ test('rest-space placements land on a female head: landmarks within 3 mm of the 
     for (const k of ['chL', 'exL', 'enL', 'sto', 'alL', 'me']) { const i = restOf(m.at[k]); at[sex][k] = [R.getX(i), R.getY(i), R.getZ(i)];
       const [[x0, x1], [y0, y1], [z0]] = FACE_SUBDIV.passes[0].box, r = at[sex][k]; assert.ok(Math.abs(r[0]) >= x0 && Math.abs(r[0]) <= x1 && r[1] >= y0 && r[1] <= y1 && r[2] >= z0, `${k} in the finer face's region`); }
     if (sex === 'female') {
-      assert.ok(sealLips(g) < 0.0003, 'the lips already meet: a second seal moves them under 0.3 mm');
+      // heights only: at 70 tuckLips (face_lips.js) sets the upper lip's edge back behind the lower's front on purpose,
+      // which a second seal's front term would undo
+      assert.ok(sealLips(g, undefined, { ...EXPRESSIONS.seal, front: null }) < 0.0003, 'the lips already meet: a second seal moves them under 0.3 mm');
       const fits = eyeFits(g, F.meshes.eyes.geometry);
       for (const e of fits) {
         assert.ok(e.up && e.lo, 'each eye has both lids');

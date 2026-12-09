@@ -83,14 +83,12 @@ export const FACE_RENDER = {
    * a measurement-based skin reflectance model") fit the most specular reflectance on the forehead and nose and the
    * least, and broadest, on the cheeks and chin (recalled, the shares here are guesses).
    */
-  shade: [0.5, 1.25], sheen: 0.3, cheekRough: 0.14, cheekSpec: 0.35,
+  shade: [0.5, 1.25], meanL: 0.38, sheen: 0.3, cheekRough: 0.14, cheekSpec: 0.35,
   /**
    * Skin colour zones: how much deep skin hides them (`dark`), the blood zones' tint (cheeks, nose, ears), the ears'
-   * share of it (`ear`) and their own extra pink (`earTint`), the eye sockets' darkening (rgb), round the mouth (fair,
-   * deep), and blotches [blood, melanin] (× noise, ±0.5); `bloodBlotch`: the blood blotches × (1 + this) in the blood
-   * zones (redness pools on the cheeks and nose, not evenly), and `capillary`: a finer blood mottle [cells per m, ±]
-   * (a few millimetres across). `earFront`: the ears' zone ends over this rest z (m; the baked head's ears lie at z
-   * 0.03-0.065, the jaw in front at 0.07 and more), so the jaw by the ear isn't pink. Mottle sizes and strengths are guesses tuned to a* spread on a render.
+   * share of it (`ear`: the face's `base`, as their redness is unmeasured; the glow through them adds the rest) and their own extra pink (`earTint`: none, a guess: with the glow they read +5 a* or more over the cheek), the eye sockets' darkening (rgb), round the mouth (fair,
+   * deep), and a melanin `mottle` (× noise, ±0.5; a guess; the blood's mottle is `blotch`, measured). `earFront`: the ears' zone ends over this rest z (m; the baked head's ears lie at z
+   * 0.03-0.065, the jaw in front at 0.07 and more), so the jaw by the ear isn't pink.
    */
   /**
    * Skin's two specular lobes and its peach fuzz (MeshPhysicalMaterial; on for `devices`, or makeFigure's skinLobes).
@@ -108,6 +106,14 @@ export const FACE_RENDER = {
    * its skin a little redder (`tone`: share, the sun-facing side of a life spent driving or walking one way).
    */
   asym: { creases: 0.15, folds: 0.1, tone: 0.025 },
+  /**
+   * Freckles (the freckles control, × its value): pigment only, soft brown spots in two sizes over the cheeks and nose
+   * (`zone`: full within r[0] of `at` [x mirrored, y], none past r[1], m): `cells` per m, spot radius `r` (share of a
+   * cell), `odds` a cell has one, `weight` of each size, the edge wavering by `wav`, darkening `dark` × `tint` (rgb:
+   * blue most, so brown). Ephelides are about 1-2 mm across, some up to ~5 (dermatology texts, recalled): spots of ~2
+   * and ~1 mm here. Was one size of 0.9 mm hard dots at 720 per m, which read as pits beside the pores.
+   */
+  freckles: { zone: { at: [0.03, 1.718], r: [0.02, 0.05] }, cells: [300, 560], r: [0.3, 0.26], odds: [0.4, 0.35], weight: [1, 0.7], wav: 0.35, dark: 0.3, tint: [0.55, 0.85, 1.15] },
   /** Oil and pore patches breaking up the sheen: noise scales (per m), roughness swing, specular × [low, high], reached
    * on the face at the noise's [edge0, edge1] (a narrower edge: crisper patches; real sheen breaks into patches, not a
    * sheet). */
@@ -146,13 +152,14 @@ export const FACE_RENDER = {
    * peaking `at` (m) out on the hanging side (spread `in` toward the line, `out` away), a shallow `groove` (m, spread
    * `gw`) where the skin folds under, and a broad soft shadow (`shade`, centred `so` m off the line, spread `sw` on the
    * side it is cast onto and `swOut` up the hanging side). Strength: `base` (a young face's share) + the sag amount +
-   * `smile` × the smile. `taper`: how much of the shade is gone by the line's end. `light`: how much the bulge's crest lightens (the roll catching the light).
+   * `smile` × the smile. `taper`: how much of the shade is gone by the line's end. `bend` (m): the line's middle sags this far off the
+   * hanging side, a crescent (the bag under the eye: a straight bar drew a diamond). `light`: how much the bulge's crest lightens (the roll catching the light).
    */
   folds: [
     { a: [0.017, 1.702], b: [0.035, 1.661], bulge: 0.0008, at: 0.004, in: 0.0025, out: 0.006, groove: 0.0012, gw: 0.0018, shade: 0.6, taper: 0.55, sw: 0.0036, swOut: 0.0014, so: -0.0010, light: 0.07, base: 0.2, smile: 0.3 },  // nose to mouth (a smile's fold is in the shape now: face_muscles.js)
     { a: [0.027, 1.666], b: [0.031, 1.622], bulge: 0.0006, at: 0.004, in: 0.0025, out: 0.005, groove: 0.0008, gw: 0.0018, shade: 0.30, sw: 0.0035, swOut: 0.0015, so: -0.0008, light: 0.05, base: 0.0 },   // the mouth's corner down (marionette)
     // the bag under the eye sits on the lid-cheek junction (+ up: the bag)
-    { a: [0.019, 1.729], b: [0.046, 1.7255], bulge: 0.0006, at: 0.0018, in: 0.0012, out: 0.003, groove: 0.0004, gw: 0.0010, shade: 0.22, sw: 0.0025, swOut: 0.0010, so: -0.0008, base: 0.1, up: true },
+    { a: [0.019, 1.7315], b: [0.046, 1.7285], bend: 0.003, bulge: 0.0006, at: 0.0018, in: 0.0012, out: 0.003, groove: 0.0004, gw: 0.0010, shade: 0.22, sw: 0.0025, swOut: 0.0010, so: -0.0008, base: 0.1, up: true },
     // the upper lid's hood: the skin under the brow hangs over the lid's crease
     { a: [0.0205, 1.7535], b: [0.034, 1.7545], bulge: 0.0006, at: 0.0015, in: 0.001, out: 0.003, groove: 0.0004, gw: 0.0008, shade: 0.22, sw: 0.0014, swOut: 0.0008, so: -0.0006, base: 0.2, up: true },
     { a: [0.034, 1.7545], b: [0.0505, 1.7495], bulge: 0.0008, at: 0.0015, in: 0.001, out: 0.0035, groove: 0.0005, gw: 0.0009, shade: 0.45, sw: 0.0024, swOut: 0.0010, so: -0.0007, base: 0.2, up: true },
@@ -165,7 +172,80 @@ export const FACE_RENDER = {
    * gained (attribute `ffold`) instead.
    */
   fineFolds: { crease: 0.2, shade: 0.7, at: 0.5, width: 1.3, smile: 0.15, anatomy: 0.35 },
-  zones: { dark: 0.2, blood: [1.22, 0.85, 0.83], ear: 1.0, earTint: [1.06, 0.92, 0.94], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: [0.3, 0.14], bloodBlotch: 1.0, capillary: [380, 0.12], earFront: [0.064, 0.074] },
+  /**
+   * The measured skin sites (FACES.skin.sites, ISSA) in rest space (m), for the shader's site tints and skinSites:
+   * cheek and nose are the blood zones' own patches, forehead a band (rises over `y`, ends across `x`), chin a patch
+   * round the chin point (patches fall off over distance `r`, x and y × `scale`, in front of rest z `z`); the neck a
+   * band under the jaw (rises over y[0..1], ends over y[2..3] and across x; the bounds are guesses); the hands by the
+   * skin regions' weights (figures.js SKIN_REGIONS: the hands' share).
+   * `siteShade`: the detail texture's own light and shade (the shader's shadeK) over each site's patch, measured from
+   * skin_medium.webp by tools/skin_site_shade.py; a site's rendered albedo is tone × this × its zones × its tint.
+   */
+  sites: {
+    cheek: { at: [0.042, 1.712], scale: [1, 0.9], r: [0.008, 0.034], z: 0.1 },
+    nose: { at: [0, 1.708], scale: [1, 0.8], r: [0.006, 0.026], z: 0.14 },
+    forehead: { y: [1.765, 1.795], x: [0.03, 0.06], z: 0.1 },
+    chin: { at: [0, 1.632], scale: [1, 1.1], r: [0.006, 0.02], z: 0.12 },
+    neck: { y: [1.5, 1.53, 1.58, 1.61], x: [0.05, 0.065] }, hand: { share: [0.4, 0.8] },
+  },
+  /**
+   * Where tools/colour_check.mjs reads the nose tip and the ears off a render (the lab's probe): rest-space boxes
+   * [[x0, x1], [y0, y1], [z0, z1]] (m), of which only the vertices facing the camera are read. Bounds by eye on the
+   * stock head (a guess); the ears' boxes keep to the helix and lobe in front of the hair line.
+   */
+  probeSites: {
+    nose: [[-0.008, 0.008], [1.688, 1.72], [0.128, 1]],
+    earL: [[0.068, 0.12], [1.68, 1.76], [-0.03, 0.05]],
+    earR: [[-0.12, -0.068], [1.68, 1.76], [-0.03, 0.05]],
+    // the cheeks' outer sides, toward the ears: the side away from the key is the face's shadow (fill and ambient light)
+    sideL: [[0.048, 0.068], [1.685, 1.72], [0.03, 0.11]],
+    sideR: [[-0.068, -0.048], [1.685, 1.72], [0.03, 0.11]],
+  },
+  siteShade: { cheek: 1.033, nose: 0.835, chin: 1.071, forehead: 0.988, neck: 1.162, hand: 0.989, under_eye: 0.862, upper_lip: 0.962, nasolabial: 0.894, jaw: 1.128 },
+  /**
+   * The specular the archive's readings include (ISSA: spectrophotometer readings, specular included), as a neutral
+   * reflectance added to the diffuse albedo before comparing with it: the skin's own F0 (0.04 × FIGURES.skin.spec,
+   * about 0.028), what a d/8 instrument with the specular included reads from a surface of index ~1.4 (the archive's
+   * instrument geometry is assumed here, a guess). Without it the diffuse albedo carries the specular twice: deep skin
+   * renders grey.
+   */
+  measuredSpecular: 0.028,
+  /**
+   * blood: the blood zones' tint at full strength (cheeks × 0.85, nose × 0.8, the ears × `ear`); `base`: its share over
+   * the rest of the face (temples, the nose's bridge, the sides, the jaw), so that skin is within about 1 a* of the
+   * cheek, as ISSA's forehead is (data/skin_measured.json site_offsets, forehead − cheek a* p50: +0.4 light groups, +0.2
+   * african). At 0 the unmeasured skin was the bare tone, 2.5 a* less red and 4-5° yellower than the cheek: the olive
+   * of the medium looks (h_ab 65-67 on f_bun_47 and m_textured_29). The share is fitted to that, not measured.
+   */
+  zones: { dark: 0.2, blood: [1.08, 0.97, 0.96], base: 0.5, ear: 0.5, earTint: [1.0, 1.0, 1.0], orb: [0.18, 0.22, 0.16], peri: [0.05, 0.16], mottle: 0.14, earFront: [0.064, 0.074] },
+  /**
+   * The blood's blotchiness (FACES.skin.regions.blotch, measured on the cheek: MCD-rPPG, data/face_colour_regions.json):
+   * one octave of value noise (face_shared.js NOISE_EVEN) `cell` per metre (5 mm cells), redder and a little yellower
+   * (`dir`, × linear rgb; scaled per face so one unit is one a*), its weight per face (face_skin.js skinBlotch) so that
+   * the a* map, measured as the analysis did (tools/skin_blotch.mjs), has the face's drawn SD at 6-12 and 12-24 mm.
+   * `var`: the noise's band variances (3-6, 6-12, 12-24 mm) per unit weight², and `texture`: the band SDs of the detail
+   * texture's own shade (relative; it scales the colour, so moves a* too), both from tools/skin_blotch.mjs. The
+   * melanin mottle (zones.mottle, `mottleCell` per m) moves L* and b* only. `z`: the map's depth (the cheek's rest z).
+   * Value noise can't make the 12-24 band as small against the 6-12 as measured (0.48: about white noise), and the
+   * texture alone gives 12-24 mm about the measured p35: the weight balances the two bands (6-12 about 15% under and
+   * 12-24 about 20% over at the median face; the least blotchy third sit at the texture's floor at 12-24 mm).
+   */
+  blotch: {
+    cell: 200, mottleCell: 90, dir: [1, -0.5, -0.5], z: 0.146,
+    var: [0.004512, 0.004627, 0.00146], texture: [0.0043, 0.0074, 0.0135],
+  },
+  /**
+   * The regions the webcam study measured against the cheek (FACES.skin.regions: under the eyes, the upper lip, the
+   * nasolabial area, the jaw), as soft patches in rest space like `sites` (the analysis's rectangles placed on our head
+   * by anatomy, between the landmarks in `at`: a guess). Each patch is 1 at its middle and falls to 0 before the cheek's
+   * middle and the other regions' (tested), so each middle's colour against the cheek is the face's draw.
+   */
+  regions: {
+    under_eye: { at: [0.031, 1.732], scale: [0.55, 1.4], r: [0.003, 0.011], z: 0.1 },
+    upper_lip: { at: [0, 1.6862], scale: [0.9, 1.5], r: [0.002, 0.013], z: 0.12 },
+    nasolabial: { at: [0.022, 1.682], scale: [1.2, 0.9], r: [0.003, 0.011], z: 0.1 },
+    jaw: { at: [0.046, 1.652], scale: [0.9, 0.9], r: [0.005, 0.016], z: 0.06 },
+  },
   /**
    * Light through thin tissue (ears, the nose's wings, the lids): skin_thickness.js gives each head vertex its tissue's
    * thickness (attribute `fthin`, up to its maxT). What gets through: exp(-thickness / `mfp`) per channel (mean free
@@ -173,8 +253,14 @@ export const FACE_RENDER = {
    * (N.L behind) and `fwd` × the light seen straight through (V against L bent `distort` toward the normal, ^`power`).
    * `ambient`: thin tissue's share of the ambient light, glowing the same tint; `wrap`: its diffuse wraps further (× its
    * thinness, per channel: light through it softens its shading). Deep skin hides it all by its own colour.
+   * Physical bounds (the glow had gains of 3-4 with 2-5× the measured path lengths: ears +22-26 a* over the cheek):
+   * `mfp` is skin's diffusion length 1/σtr = 1/sqrt(3 σa σt') from Jensen et al. 2001 ("A Practical Model for
+   * Subsurface Light Transport", SIGGRAPH, measured skin1: σs' 0.74, 0.88, 1.01 /mm, σa 0.032, 0.17, 0.48 /mm), whose
+   * σa already holds the blood, so `tint` is 1; `back`, `fwd` and `ambient` are at most 1 (tissue passes on no more light
+   * than reaches it: energy conservation). Ears and the nose's wings then sit within about +4 a* of the cheek
+   * (tools/colour_check.mjs; ISSA's nose tip − cheek a* p90 is +4.3, data/skin_measured.json; the ears' cap is a guess).
    */
-  translucency: { mfp: [0.008, 0.0025, 0.0016], tint: [1.0, 0.42, 0.28], back: 3.0, fwd: 4.0, distort: 0.35, power: 2.0, ambient: 2.0, wrap: [0.6, 0.3, 0.2] },
+  translucency: { mfp: [0.0037, 0.0014, 0.0007], tint: [1.0, 1.0, 1.0], back: 1.0, fwd: 1.0, distort: 0.35, power: 2.0, ambient: 1.0, wrap: [0.6, 0.3, 0.2] },
   /**
    * The key light read as an area light in the skin's specular: the first directional light's lobes (base and oily coat)
    * widen by `keySoft` (added to GGX alpha: about the light's angular half size); 0 keeps a point light. The lab's
@@ -190,14 +276,81 @@ export const FACE_RENDER = {
    * floor darkens by `cavity` and loses `specOcc` of its sheen. `pores`: the cheeks' and nose's coarser pores, stretched
    * down `stretch`× (cells per metre, pit threshold [from, full], depth m). `colour`: `desat` (toward grey), `yellow`
    * (blue cut), `blotch` [scale per m, red, light], lentigines [cells per m, radius share, odds, darkening], telangiectasia
-   * [cells per m, line width, redness]. `soft`: the share of the smooth (unbumped) normal the diffuse light uses per
+   * [cells per m, line width, redness: 0.45 with 0.06-wide lines added to a rash-like patch beside the nose on f_bun_61 (most of that patch is the lit glow, not this); halved, a guess]. `soft`: the share of the smooth (unbumped) normal the diffuse light uses per
    * channel, r g b (light scattered under the skin blurs its relief, red the most); `curv`: folds of high curvature
    * (1/m, [from, full]) wrap the light further by this much (a fold's shade goes soft and warm, not black).
    */
+  /**
+   * The skin's microrelief from published measurements (src/skin_micro.js draws each face's values; the numbers are
+   * copied from data/skin_microrelief.json, which credits every source, and tests/skin_micro.test.mjs checks the copy).
+   * Phone cost: each layer fades out once it is under a pixel or two (`fade`), so a small face pays nothing.
+   * pores: visible cheek pores by group and age class (`ages`: mid-points of 18-29 .. 70+): [mean, sd] density per cm²
+   * (`d`) and mean area mm² (`a`) (Flament et al. 2015, Clin Cosmet Investig Dermatol 8:85, SP+ subgroup, women);
+   * `typical`: a typical face's mean area against that subgroup's (guess: the cohort's top of range over the subgroup's,
+   * 0.22 / 0.37); `population`: the whole cohort's ranges, clamping the draws. `ancestry`: FACES profile -> groups (a
+   * profile not listed pools all groups: a guess). `follicles` per cm²: nose 1220 (Pagnoni et al. 1994, Br J Dermatol
+   * 131:862), forehead the mean of 292 (Otberg et al. 2004, J Invest Dermatol 122:14) and 455 (Pagnoni); cheek and chin
+   * guesses set by Pagnoni's centre-to-side gradient. `site`: each site's pore size and visible share against the cheek
+   * (guesses: nose largest after Jung et al. 2018, Skin Res Technol 24:367; forehead finer). `male`: × pore area for men
+   * (Zhou et al. 2024, Skin Res Technol 30:e70025: men worse by 26% on the nose, 4% on the cheek; forehead and chin
+   * guesses between). `siteJitter`: a site's spread round the face's own draw (guess); `maxShare`: visible pores at
+   * most this share of the follicles (guess); `ostium`: the follicle openings' diameter range µm (Plewig & Kligman, via
+   * Flament); `cv`: one pore's area round its site's mean (guess); `minArea` mm² (the cohort's smallest mean); `slab`,
+   * `maxR`: the lattice (skin_micro.js poreAt); `depth`: a pit's depth × its diameter (guess); `shade`: its floor's
+   * darkening (guess); `stretch`: pores lengthen down by this × the sag (guess); `fade`: [gone, full] at the pore's diameter in pixels.
+   * The size and count are the measured median face's (Flament's SP+ means × `typical`: pooled at 40-49, 0.21 × 0.6 =
+   * 0.125 mm², the middle of the whole cohort's 0.03-0.22 range, about 0.4 mm across; Korean cheeks by 3D imaging
+   * average 0.156 mm² at 37: 101 women by 3D imaging, PMC9292708, Table 2). No reachable source gives a pore's depth or its darkness
+   * against the skin round it, so those stay guesses, set low: a pore is the same skin, darker only by the light it
+   * traps (the bump and the cavity draw that); 0.45 and 0.2 × the diameter (a 32° wall) read as dark dots up close.
+   * A pore must span `fade` px to show at all: a median one (0.4 mm) spans about 1.7 px at the `face` framing (not drawn), 3.4 at `mouth`
+   * (faint), a large one (0.6 mm) 2.6 and 5 (skin_micro.js poreShade: the darkening a pixel sees).
+   * creases: polygons per mm² by age (Vörös et al. 1990, via Bachy et al. 2022 Materials 15:8258: children 11.1, young
+   * adults 5.8, older adults 3.7, their ages placed by guess; 82 y: 2.41, Bachy's elderly women) set the line spacing
+   * (1/√density) ± `spacingCv` (guess); `angle`: degrees between the two line families by age (Diosa et al. 2021, PLoS
+   * One 16:e0241533, forearm: 93.2 at 30-40, 57.6 at 50-60, 19 at 70-80) ± `angleSd` (guess), never under `angleMin`;
+   * `ra` [age, mean, sd] µm (Li et al. 2006, via Bachy), of which the lines carry `raShare` (guess: the rest is the
+   * pores and coarser relief). The lines are the edges of a jittered Voronoi tiling (the plateaus its cells), each a soft
+   * groove `width` × spacing half wide, its strength varying edge to edge by up to `edgeVar`; the cells are 1/tan(angle/2)
+   * longer along the tension lines than across (two families crossing at that angle cut such rhombi), at most `maxAspect`
+   * (Bachy: elderly polygons' aspect 3.12 ± 1.28, up to 7.1); width, edgeVar and maxAspect are guesses; `maleShift`: men's lines this many years ahead (Luebberding et
+   * al. 2014, Dermatol Surg 40:22: earlier and more severe in men; the years a guess); `shade` a line's darkening
+   * (guess); `fade` [full, gone] at the spacing in pixels⁻¹ (as aged.lines).
+   * crow: crow's-feet depth µm by age (Corcuff et al. 1987, J Soc Cosmet Chem 38:145: ~25 µm young, ~200 µm in the
+   * sixties; Akazaki et al. 2002, Br J Dermatol 147:689: fast from 40, plateau at 60), men `maleShift` years ahead, ± cv
+   * (guesses).
+   */
+  micro: {
+    pores: {
+      ages: [24, 35, 45, 55, 65, 75],
+      groups: {
+        brazilian: { d: [[91.26, 14.37], [81.75, 16.79], [68.7, 12.04], [61.73, 7.95], null, null], a: [[0.23, 0.06], [0.29, 0.08], [0.33, 0.07], [0.37, 0], null, null] },
+        caucasian: { d: [[63.96, 11.72], [62.22, 11.8], [64.49, 8.53], [59.93, 7.76], [61.13, 8.04], null], a: [[0.16, 0.02], [0.2, 0.03], [0.21, 0.03], [0.22, 0.06], [0.21, 0.03], null] },
+        chinese: { d: [[21.13, 9.49], [23.24, 7.48], [20.77, 6.55], [24.51, 6.67], [20.2, 6.82], [21.66, 8.59]], a: [[0.06, 0.01], [0.06, 0.01], [0.06, 0.01], [0.06, 0.01], [0.06, 0.01], [0.06, 0.01]] },
+        indian: { d: [[82.68, 15.42], [79.91, 12.24], [77.12, 9.89], [77.53, 10.88], [73.56, 7.51], [71.19, 9.88]], a: [[0.17, 0.02], [0.21, 0.02], [0.25, 0.02], [0.25, 0.03], [0.28, 0.03], [0.29, 0.03]] },
+        japanese: { d: [[67.41, 13.95], [69.64, 12.1], [69.78, 12.71], [72.44, 12.89], [69.75, 10.22], [68.83, 9.01]], a: [[0.14, 0.01], [0.16, 0.02], [0.19, 0.03], [0.18, 0.02], [0.18, 0.02], [0.17, 0.02]] },
+      },
+      typical: 0.6, population: { density: [10, 80], area: [0.03, 0.22] },
+      ancestry: { european: { caucasian: 1 }, mediterranean: { caucasian: 1 }, east_asian: { chinese: 0.5, japanese: 0.5 }, south_asian: { indian: 1 }, latino: { brazilian: 1 } },
+      follicles: { nose: 1220, cheek: 420, forehead: 373.5, chin: 520 },
+      site: { area: { nose: 1.3, cheek: 1, forehead: 0.75, chin: 0.95 }, share: { nose: 1, cheek: 1, forehead: 0.7, chin: 0.85 } },
+      male: { nose: 1.26, cheek: 1.04, forehead: 1.15, chin: 1.15 },
+      siteJitter: 0.08, maxShare: 0.6, ostium: [40, 80], cv: 0.45, minArea: 0.03, slab: 0.3, maxR: 0.4,
+      depth: 0.1, shade: 0.1, stretch: 0.25, fade: [2.0, 5.0],
+    },
+    creases: {
+      polygons: [[10, 11.1], [25, 5.8], [65, 3.7], [82, 2.41]], spacingCv: 0.12,
+      angle: [[35, 93.2], [55, 57.6], [75, 19]], angleSd: 6, angleMin: 10,
+      ra: [[25, 16.9, 3.4], [67, 28.5, 6.8]], raShare: 0.3,
+      width: 0.07, edgeVar: 0.7, maxAspect: 5,
+      maleShift: 5, shade: 0.03, fade: [0.25, 0.6],
+    },
+    crow: { depth: [[30, 25], [40, 50], [60, 200]], maleShift: 5, cv: 0.15 },
+  },
   aged: {
     lines: { fine: 0.00055, coarse: 0.0017, stretch: 7, width: 0.11, depth: [0.00006, 0.00002], cross: 0.45, fade: [0.35, 0.8], far: 0.1, cavity: 0.22, specOcc: 0.75 },
     pores: { cells: 950, stretch: 1.8, pit: [0.8, 0.9], depth: 0.00008, fade: [0.2, 0.5] },
-    colour: { desat: 0.28, yellow: 0.03, speckle: [260, 620, 1500, 0.18], pores: 0.35, blotch: [45, 0.12, 0.06], lentigo: [210, 0.38, 0.2, 0.3], telang: [330, 0.06, 0.45] },
+    colour: { desat: 0.28, yellow: 0.03, speckle: [260, 620, 1500, 0.18], pores: 0.35, blotch: [45, 0.12, 0.06], lentigo: [210, 0.38, 0.2, 0.3], telang: [330, 0.04, 0.22] },
     soft: [0.7, 0.4, 0.1], curv: [60, 300, 0.3],
     /**
      * The skin's texture between the pores and the blotches (a portrait sees it at ~0.5 mm a pixel): `dapple`, uneven
@@ -221,9 +374,20 @@ export const FACE_RENDER = {
    * far up and out they point), `curl` (upward curve, × length), `shade` (× the hair colour), roots moved `forward` and down by `drop` (m) to clear the lid.
    * `aged` (× the face's sag amount): fewer (count × 1 − count), shorter, less curled, and pointing less up (lift −), so
    * they stay under a hooded lid.
+   * `lower`: the lower lid's lashes, rooted on its margin as the bake measured it (eye_socket.js eyeFits: the lower lid's
+   * edge seen from the front, kept on the body as userData.lids) and following that skin (expressions, openLids). Along
+   * the opening from `span` [0] (the inner corner's share left bare: no lashes over the tear duct) to [1]; each root on
+   * the edge, riding the skin vertex nearest it (within `find`, m) that lies no more than `lining` (m) behind the eyeball's
+   * surface there (the margin, not the lid's lining), moved `forward` (m) along +z (they grow from the margin's front
+   * edge); pointing down by `down` (per unit forward) and out by `splay`, each turned by up to ± `jitter` (they cross
+   * and clump, not a comb), curling down by `curl` (× length). Count and length against the upper lashes': the textbook
+   * figures (recalled, not opened here: lower lid ~75-80 lashes of 6-8 mm, upper ~90-160 of 8-12 mm, in ophthalmology
+   * anatomy texts) give about × 0.6 and × 0.7; set lower (× 0.45, × 0.6, finer) as many lower lashes are fine and pale
+   * and at 0.6 they read as a dark fringe (by eye). `aged`: as the upper's (× sag).
    */
   lashes: { eyeball: [0.0308, 1.7465, 0.1329, 0.0166], gap: 0.0012, turn: 0.45, front: 0.004, below: -0.001, count: 100, length: 0.0065, width: 0.0003, lift: 0.05, splay: 0.35, curl: 0.3, shade: 0.5, forward: 0.0015, drop: 0.0009,
-    aged: { count: 0.45, length: 0.45, curl: 0.7, lift: 0.12 } },
+    aged: { count: 0.45, length: 0.45, curl: 0.7, lift: 0.12 },
+    lower: { count: 0.45, length: 0.6, width: 0.00016, span: [0.15, 0.97], find: 0.0015, lining: 0.0002, forward: 0.0002, down: 0.45, splay: 0.35, jitter: 0.25, curl: -0.2, aged: { count: 0.5, length: 0.35 } } },
   /**
    * Aged lips and the skin round them, all × the sag (fSag: 0 on a young face, which keeps its lips). `colour`: the lip
    * colour goes `toward` the skin's own (× `tint`: a little darker and rosier) and loses saturation (`desat`);
@@ -322,6 +486,17 @@ export const FACE_RENDER = {
       far: false, // a far, low-detail bake (bakeFace o.detail false) keeps the base lips: their few pixels show none of it
       retrude: { depth: 0.003, up: 0.009, down: 0.011, fade: [0.55, 1.1] },
       drape: { k: 2.5, reach: 0.0045, full: 0.4, gap: 0.0001, over: 0.001, most: 0.004, z: [0.14, 0.18], bins: 80, fade: [0.75, 1.0], smooth: 12 } },
+    /**
+     * Where closed aged lips meet sits behind both their fronts (face_lips.js tuckLips, x min(1, `k` x sag), as the
+     * drape: the young looks' lips already do, and moving them back kinked the upper lip): the upper lip's skin within `reach`
+     * (rest m) over the line, full to `full` x it, goes back to `ahead` (m) behind the lower lip's front (its most
+     * forward point within `below` m under the line), at most `most` (m), smoothed `smooth` passes; none by `fade` x the
+     * corner's X; `minZ`, `bin` as aged. In a relaxed closed mouth's profile the stomion lies behind labrale inferius as
+     * well as superius. Without it the aged looks' drape left the upper lip's edge 0.6-0.9 mm ahead of the lower lip's
+     * front (a beak at the line; pursed lips at 55-70), where the young looks' lower lips stand 1.9-4 mm ahead of it.
+     * `ahead` is a guess, by eye; the smoothing leaves the aged looks ~0.3-0.5 mm short of it.
+     */
+    tuck: { k: 2.5, ahead: 0.0015, reach: 0.005, full: 0.3, below: 0.012, most: 0.004, smooth: 8, fade: [0.75, 1.0], minZ: 0.14, bin: 0.001 },
     volume: { upper: 0.0011, upPeak: 0.6, upW: 0.5, lower: 0.0013, loPeak: 0.5, loW: 0.5, inner: 0.3, above: 0.6, below: 0.5, centre: [0.3, 0.012], fade: [0.6, 0.95], facing: [0.15, 0.45], aged: [0.9, 0.5] },
   },
   /** Inside the mouth: the lining is fully dark behind z [1] and fades out by [0] (rest, m; the lips' front is ~0.165), its colour (linear), the lip line's y. */
@@ -334,9 +509,11 @@ export const FACE_RENDER = {
    * mouth's lining (a fitted head's lower lip can stand a little ahead of the upper, its top in view). Opening the jaw
    * brings the lining back. That skin is in the other lip's shadow: up to `contact` (m) from the line, its up- or
    * down-facing part takes `shade` of the seam's darkening and gloss cut (a lit, glossy ledge there reads as teeth).
-   * Widths are guesses, by eye in the lab.
+   * Past shelf[3], closed, skin whose rest facet normal faces forward (z from `face`[0] to [1]) is face too: the lower
+   * lip's underside and the mentolabial fold face down, and were painted the lining's near black, a jagged band under the
+   * lower lip (face_lips.js mouthLining). Widths are guesses, by eye in the lab.
    */
-  mouthClosed: { curve: 0.9, line: [0.0004, 0.0009], shelf: [0.0005, 0.001, 0.0045, 0.006], contact: 0.003, shade: 0.6 },
+  mouthClosed: { curve: 0.9, line: [0.0004, 0.0009], shelf: [0.0005, 0.001, 0.0045, 0.006], face: [-0.2, 0.0], contact: 0.003, shade: 0.6 },
   /** Brows: opacity on the fairest and the deepest skin (the contrast a brow makes), how much fair skin lightens it, half height at full thickness (m), strands [cells/m, length, radius (m), share of the dense-hair gap fill]. */
   brow: { opacity: [0.85, 0.92], lighten: 0.05, shift: -0.0035, height: 0.0048, strands: [1600, 0.007, 0.00004, 1],
     /**

@@ -44,7 +44,8 @@ test('a split face stays watertight against the unsplit skin, with every attribu
   const g = ball(), before = edgeUse(g), A0 = area(g), T0 = g.index.count / 3, names = Object.keys(g.attributes);
   // the sphere is closed: every welded edge on two triangles (the uv seam's copies welded)
   assert.ok([...before.values()].every((u) => u === 2), 'the test ball is closed');
-  const S = { ...FACE_SUBDIV, keep: [], passes: [{ box: [[0, 0.05], [1.66, 1.76], [0.1]] }, { box: [[0, 0.05], [1.66, 1.76], [0.1]], bands: [{ a: [0.0, 1.71], b: [0.04, 1.71], w: 0.01 }] }] };
+  // the face's passes alone (the outline regions are tested in silhouette.test.mjs)
+  const S = { ...FACE_SUBDIV, outline: null, relax: null, keep: [], passes: [{ box: [[0, 0.05], [1.66, 1.76], [0.1]] }, { box: [[0, 0.05], [1.66, 1.76], [0.1]], bands: [{ a: [0.0, 1.71], b: [0.04, 1.71], w: 0.01 }] }] };
   subdivideFace(g, S);
   const T1 = g.index.count / 3, after = edgeUse(g);
   assert.ok(T1 > T0 * 1.3, `split: ${T0} -> ${T1}`);
@@ -70,7 +71,7 @@ test('a split face stays watertight against the unsplit skin, with every attribu
 });
 
 test('kept triangles are never split; a triangle beside one with two split edges is cut in three, still closed', () => {
-  const g = ball(), S = { ...FACE_SUBDIV, keep: [{ box: [[0, 0.02], [1.69, 1.71], [0.1]] }], passes: [{ box: [[0, 0.05], [1.66, 1.76], [0.1]] }] };
+  const g = ball(), S = { ...FACE_SUBDIV, outline: null, relax: null, keep: [{ box: [[0, 0.02], [1.69, 1.71], [0.1]] }], passes: [{ box: [[0, 0.05], [1.66, 1.76], [0.1]] }] };
   const R = g.attributes.frest, I0 = g.index.array.slice(), keptBefore = [];
   for (let f = 0; f < I0.length; f += 3) { const c = [0, 1, 2].map((k) => [R.getX(I0[f + k]), R.getY(I0[f + k]), R.getZ(I0[f + k])]); const m = [0, 1, 2].map((d) => (c[0][d] + c[1][d] + c[2][d]) / 3); if (Math.abs(m[0]) < 0.02 && m[1] > 1.69 && m[1] < 1.71 && m[2] > 0.1) keptBefore.push(f / 3); }
   assert.ok(keptBefore.length > 0);

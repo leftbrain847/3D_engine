@@ -147,11 +147,11 @@
       "lips_mix": 0.55
     },
     "colors": {
-      "skin": "#ce9370",
+      "skin": "#a78470",
       "hair_color": "#1c1613",
       "brow_color": "#1d1613",
       "iris": "#2c190d",
-      "lips": "#c5845f"
+      "lips": "#a47d6b"
     },
     "choices": {
       "hair": "long",

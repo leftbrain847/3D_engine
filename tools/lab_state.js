@@ -20,7 +20,9 @@ export const LAB = {
     face: { label: 'Face', bone: 'head', up: 0.04, fill: 0.3, mm: 85 },
     mouth: { label: 'Mouth and cheeks', bone: 'head', up: -0.002, fill: 0.15, mm: 100 },
     eye: { label: 'Eye macro', bone: 'head', up: 0.07, side: 0.032, fill: 0.075, mm: 100 },
-    skin: { label: 'Cheek macro', bone: 'head', up: 0.0, side: 0.05, fill: 0.06, mm: 100 },
+    skin: { label: 'Cheek macro', bone: 'head', up: -0.004, side: 0.012, fill: 0.06, mm: 100 },
+    nose: { label: 'Nose macro', bone: 'head', up: -0.006, side: -0.022, fill: 0.06, mm: 100 },
+    brow: { label: 'Forehead macro', bone: 'head', up: 0.07, side: -0.012, fill: 0.06, mm: 100 },
     profile: { label: 'Profile', bone: 'head', up: 0.04, fill: 0.32, mm: 85, yaw: 90 },
     chest: { label: 'Fabric (chest)', bone: 'spine2', up: 0.0, fill: 0.32, mm: 85 },
     hand: { label: 'Hand', bone: 'hand', up: -0.05, fill: 0.24, mm: 100, yaw: -60 },
@@ -29,17 +31,27 @@ export const LAB = {
   },
   // light rigs: directional lights as [intensity, colour, x, y, z from the subject: x right, y up, z toward camera]
   // keySoft: the key (first) light's size in the skin's specular, as GGX alpha added (face_render.js FACE_RENDER.keySoft; a softbox)
+  // the camera, metered on the colour card (tools/colour_check.mjs: the grey row, white excluded): `exp` × the exposure
+  // slider puts a Lambertian grey held at the face, facing the camera, on its published value; `wb` (linear gains on the
+  // rig's lights, luminance kept) is a custom white balance on the strobes, so the studio rigs' key and fill keep their
+  // warm/cool contrast but the card's greys read grey. Daylight rigs (window, overcast, sun, night) keep their colour.
+  // Night is left unmetered: a dark stadium is meant to read dark.
+  // the rig's white balance (wb) applies to the environment map too, not only to the lights (closeup_lab.js envFor): a
+  // camera's white balance scales everything it sees (studio and portrait wb re-metered with it: tools/colour_check.mjs)
+  balanceEnv: true,
   lights: {
-    studio: { label: 'Studio 3-point', env: 0.35, hemi: 0.2, dirs: [[2.6, '#fff4e8', 1.2, 1.4, 1.6], [0.7, '#e8f0ff', -1.6, 0.6, 1.2], [1.8, '#ffffff', -0.8, 1.4, -1.8]] },
-    portrait: { label: 'Portrait (high key, soft fill)', env: 0.55, hemi: 0.3, keySoft: 0.25, dirs: [[3.0, '#fff4ea', 1.0, 2.4, 1.5], [0.8, '#dde6ff', -1.6, 0.2, 1.2], [1.0, '#ffffff', -0.6, 1.6, -1.8]] },
-    window: { label: 'Window (soft side)', env: 0.25, hemi: 0.15, dirs: [[3.0, '#f4f7ff', 2.0, 0.6, 0.6]], soft: true },
-    overcast: { label: 'Overcast', env: 1.0, hemi: 0.6, dirs: [[0.6, '#eef2f8', 0, 3, 1]] },
-    sun: { label: 'Hard sun', env: 0.45, hemi: 0.25, dirs: [[4.0, '#fff1dc', 1.5, 2.5, 1.0]] },
+    // colour check: white lights only (the key at about 45° to the card, a soft fill), so the card reads the pipeline, not the rig's tint
+    neutral: { label: 'Neutral (colour check)', exp: 1.04, env: 0.35, hemi: 0.2, dirs: [[2.6, '#ffffff', 1.2, 1.4, 1.6], [0.7, '#ffffff', -1.6, 0.6, 1.2]] },
+    studio: { label: 'Studio 3-point', exp: 1.1, wb: [0.944, 1.009, 1.08], env: 0.35, hemi: 0.2, dirs: [[2.6, '#fff4e8', 1.2, 1.4, 1.6], [0.7, '#e8f0ff', -1.6, 0.6, 1.2], [1.8, '#ffffff', -0.8, 1.4, -1.8]] },
+    portrait: { label: 'Portrait (high key, soft fill)', exp: 1.04, wb: [0.96, 1.007, 1.046], env: 0.55, hemi: 0.3, keySoft: 0.25, dirs: [[3.0, '#fff4ea', 1.0, 2.4, 1.5], [0.8, '#dde6ff', -1.6, 0.2, 1.2], [1.0, '#ffffff', -0.6, 1.6, -1.8]] },
+    window: { label: 'Window (soft side)', exp: 1.32, env: 0.25, hemi: 0.15, dirs: [[3.0, '#f4f7ff', 2.0, 0.6, 0.6]], soft: true },
+    overcast: { label: 'Overcast', exp: 1.2, env: 1.0, hemi: 0.6, dirs: [[0.6, '#eef2f8', 0, 3, 1]] },
+    sun: { label: 'Hard sun', exp: 1.13, env: 0.45, hemi: 0.25, dirs: [[4.0, '#fff1dc', 1.5, 2.5, 1.0]] },
     night: { label: 'Stadium night', env: 0.15, hemi: 0.05, dirs: [[3.2, '#f2f6ff', 1.0, 3.0, 0.4], [3.2, '#f2f6ff', -1.0, 3.0, 0.4]] },
   },
   // techniques to compare: each is a switch the lab applies; experiments add entries here (skin, hair, cloth tracks)
   techniques: {
-    tone: { label: 'Tone mapping', choices: ['aces', 'agx', 'reinhard', 'linear'], def: 'agx' },
+    tone: { label: 'Tone mapping', choices: ['neutral', 'aces', 'agx', 'reinhard', 'linear'], def: 'neutral' },
     post: { label: 'Post (AO, bloom, grade, SMAA)', choices: ['off', 'on'], def: 'off' },
     ss: { label: 'Supersampling', choices: ['1', '2', '3'], def: '2' },
     shadows: { label: 'Shadows', choices: ['off', 'on'], def: 'on' },
@@ -53,6 +65,8 @@ export const LAB = {
     photo: { label: 'Photo camera (grain, vignette, fringe)', choices: ['off', 'on'], def: 'off' },
     // still-frame accumulation (src/scene_pass.js): this many sub-pixel-jittered frames averaged while paused; restarts on any change
     still: { label: 'Still-frame accumulation (paused)', choices: ['off', '8', '16', '32'], def: '16' },
+    // a colour card beside the face (src/colour_card.js): 24 ColorChecker patches and three measured skin patches, Lambertian
+    card: { label: 'Colour card', choices: ['0', '1'], def: '0' },
   },
   /** Expression demos (src/expressions.js expressionWeights; AU mixes in src/face_muscles.js): the near-level face's morphs; talking moves the jaw and lips. */
   expressions: ['none', 'smile', 'grin', 'angry', 'surprised', 'talking', 'sad', 'disgust', 'pucker', 'funnel'],
@@ -75,7 +89,10 @@ export const LAB = {
   ] },
   outfits: ['none', 'jersey', 'helmet', 'casual'],
   bg: { def: '#3a3d42' },
-  exposure: { min: 0.2, max: 3, def: 1 },
+  // bias: × every rig's metered exposure (−0.15 EV): a portrait is exposed a little under the grey card so a key-lit
+  // cheek (about 8% more direct light than the camera-facing card, plus the key's specular) stays near its measured
+  // lightness instead of past it; the card's greys then read about 1.5 L* dark (a choice, tools/colour_check.mjs)
+  exposure: { min: 0.2, max: 3, def: 1, bias: 0.9 },
   ages: { min: 18, max: 70 },
   facets: { maxPx: 3 }, // an outline segment longer than this many screen pixels shows as a polygon edge
   maxSs: 3, // the supersampling factor is capped by the device pixel ratio budget below

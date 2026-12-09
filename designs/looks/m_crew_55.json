@@ -142,11 +142,11 @@
       "lips_mix": 0.4
     },
     "colors": {
-      "skin": "#d39a72",
+      "skin": "#ba937d",
       "hair_color": "#1b1410",
       "brow_color": "#1c1510",
       "iris": "#2b1a0f",
-      "lips": "#cf8f6c"
+      "lips": "#af887b"
     },
     "choices": {
       "hair": "crew",

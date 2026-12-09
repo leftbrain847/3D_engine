@@ -8,6 +8,7 @@ import { FACES, faceSpec, faceKey, faceFeatures, faceDistance, skinTone, faceSee
 import { CHARACTER_CONTROLS } from '../src/character_controls.js';
 import { clampCharacter, morphWeights } from '../src/character_spec.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
+import { skinSites } from '../src/face_skin.js';
 import { bakeFace, hairMeshes, hairEdgeY, beardReach, FACE_RENDER } from '../src/face_render.js';
 import { footballKit, bodySpec, footballOutfit, withUniformDefaults, footballPortraitOutfit } from '../kits/football/index.js';
 import { portraitKey, PORTRAIT } from '../src/portrait.js';
@@ -15,6 +16,7 @@ import { portraitKey, PORTRAIT } from '../src/portrait.js';
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const N = 2000, faces = Array.from({ length: N }, (_, i) => faceSpec(i));
 const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255); };
+const cheekL = (f) => skinSites(f).lab.cheek[0];
 const ctl = new Map(CHARACTER_CONTROLS.map((c) => [c.id, c]));
 
 test('a seed gives the same face every time; numbers and strings both seed', () => {
@@ -52,17 +54,17 @@ test('the shipped morph set carries every target a face moves (and every face sl
 
 test('plausible, not random: skin, eyes, hair and freckles follow ancestry', () => {
   const by = (pred) => faces.filter(pred);
-  const meanL = (fs) => fs.reduce((s, f) => s + lum(f.colors.skin), 0) / fs.length;
+  const meanL = (fs) => fs.reduce((s, f) => s + cheekL(f), 0) / fs.length; // the rendered cheek's L* (face_skin.js skinSites)
   const wa = by((f) => f.ancestry.west_african === 1), eu = by((f) => f.ancestry.european === 1);
   assert.ok(wa.length > 500 && eu.length > 250, `${wa.length} ${eu.length}`);
-  assert.ok(meanL(wa) + 60 < meanL(eu), `${meanL(wa)} vs ${meanL(eu)}`);
+  assert.ok(meanL(wa) + 15 < meanL(eu), `${meanL(wa)} vs ${meanL(eu)}`); // ISSA's african and caucasian cheeks differ by about 22 L*
   // light eyes and red or blond hair only come with lighter skin
   for (const f of wa) assert.ok(lum(f.colors.iris) < 80, `dark eyes: ${f.colors.iris}`);
   assert.ok(eu.filter((f) => lum(f.colors.iris) > 90).length > eu.length * 0.25, 'light eyes are common in the European profile');
   assert.equal(wa.filter((f) => f.choices.hair === 'side_part' || f.choices.hair === 'slick').length, 0, 'coily hair: no side parts');
   assert.ok(eu.filter((f) => f.choices.hair === 'locs').length < eu.length * 0.03);
   const freckled = by((f) => f.values.freckles > 0);
-  assert.ok(freckled.length > 20 && meanL(freckled) > meanL(faces) + 25);
+  assert.ok(freckled.length > 20 && meanL(freckled) > meanL(faces) + 8); // cheek L*
   // stronger (and a little fuller) faces on linemen, leaner on receivers (same seeds); FACES.shapeCap keeps them from swelling
   const avgOf = (b, k) => Array.from({ length: 300 }, (_, i) => faceSpec(i, { build: b }).values[k] || 0).reduce((s, v) => s + v, 0) / 300;
   assert.ok(avgOf('lineman', 'cheek_fullness') > avgOf('skill', 'cheek_fullness') + 0.1);
@@ -81,8 +83,8 @@ test("the league's mix: every profile appears near its share; styles and beards 
   assert.equal(styles.size, Object.keys(FACES.hairStyles).length);
   assert.equal(beards.size, Object.keys(FACES.beardStyles).length);
   // the full skin range is used
-  const L = faces.map((f) => lum(f.colors.skin)).sort((a, b) => a - b);
-  assert.ok(L[0] < 70 && L[L.length - 1] > 175, `${L[0]} ${L[L.length - 1]}`); // the fairest stays warm, not paper-white
+  const L = faces.map((f) => cheekL(f)).sort((a, b) => a - b); // the rendered cheek's L*
+  assert.ok(L[0] < 33 && L[L.length - 1] > 64, `${L[0]} ${L[L.length - 1]}`); // deeper than ISSA's darkest p10 (L* 33), fair near caucasian p90 (66), not paper-white
   assert.ok(lum(skinTone(0)) > lum(skinTone(0.5)) && lum(skinTone(0.5)) > lum(skinTone(1)));
 });
 
