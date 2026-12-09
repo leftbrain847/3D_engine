@@ -84,7 +84,7 @@
       "nose_mid": -0.003,
       "nose_base": 0.072,
       "nose_hump": 0.054,
-      "nose_greek": 0.075,
+      "nose_greek": -0.625,
       "nose_curve": -0.003,
       "nose_tip": -0.28,
       "nose_tip_width": -0.066,
@@ -160,7 +160,7 @@
     }
   },
   "measures": {
-    "ns": 46.2,
+    "ns": 46.1,
     "sme": 63.6,
     "ssto": 25.8,
     "enen": 34.4,
@@ -181,7 +181,7 @@
   },
   "score": {
     "z": {
-      "ns": -0.7,
+      "ns": -0.73,
       "sme": -1.52,
       "ssto": 0.43,
       "stosl": -0.37,

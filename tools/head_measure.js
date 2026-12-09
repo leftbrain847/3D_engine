@@ -153,3 +153,22 @@ export function normScore(m, norm) {
   for (const k of Object.keys(MEASURES)) if (norm[k] && m[k] != null) { z[k] = +((m[k] - norm[k][0]) / norm[k][1]).toFixed(2); s += z[k] ** 2; n++; }
   return { z, rms: +Math.sqrt(s / Math.max(1, n)).toFixed(2) };
 }
+
+/**
+ * How far the brow stands ahead of the nose's root in profile (mm): the soft glabella (the midline's most forward point
+ * up to 25 mm above the soft nasion) minus the soft nasion (the midline's deepest point from 10 mm over the nose tip to
+ * 20 mm over the nose's top). P: posedPositions; m: measureHead(P, ...). Midline = within 4 mm of x 0, at most 25 mm
+ * behind the nose's top (so not the eyes or the inside of the head).
+ */
+export function browDepth(P, m) {
+  const n = P.length / 3, prof = new Map();
+  for (let i = 0; i < n; i++) {
+    const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2];
+    if (Math.abs(x) > 0.004 || y < m.at.prn[1] || y > m.at.nasion[1] + 0.05 || z < m.at.nasion[2] - 0.025) continue;
+    const k = Math.round(y * 1000); if (!prof.has(k) || prof.get(k)[2] < z) prof.set(k, [x, y, z]);
+  }
+  const line = [...prof.values()];
+  const nas = line.filter((q) => q[1] > m.at.prn[1] + 0.01 && q[1] < m.at.nasion[1] + 0.02).reduce((a, q) => (q[2] < a[2] ? q : a));
+  const gl = line.filter((q) => q[1] > nas[1] && q[1] < nas[1] + 0.025).reduce((a, q) => (q[2] > a[2] ? q : a));
+  return +((gl[2] - nas[2]) * 1000).toFixed(1);
+}
