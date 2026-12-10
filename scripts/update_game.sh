@@ -36,12 +36,12 @@ Area notes: unchanged (vendored engine code only)
 BODY
 open="$(GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls?state=open&head=$owner:$branch" -q '.[0].number // empty')"
 if [ -n "$open" ]; then
-  echo "$repo: PR #$open updated"
+  echo "$repo: PR #$open already open"
 else
   GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls" -f title="Update 3d_engine to v$VERSION" -f head="$branch" -f base=main -F body=@"$body" -q .html_url
 fi
 # Older engine update PRs (lower versions only) are superseded by this one; close them and delete their branches.
-old="$(GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls?state=open&per_page=100" -q '.[] | select(.head.ref | startswith("engine_v")) | select(.head.ref != "'"$branch"'") | "\(.number) \(.head.ref)"')"
+old="$(GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls?state=open&per_page=100" -q '.[] | select(.head.repo.full_name == "'"$repo"'") | select(.head.ref | startswith("engine_v")) | select(.head.ref != "'"$branch"'") | "\(.number) \(.head.ref)"')"
 while read -r n ref; do
   [ -n "$n" ] || continue
   v="${ref#engine_v}"

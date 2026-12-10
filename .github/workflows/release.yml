@@ -34,12 +34,13 @@ jobs:
         run: |
           set -euo pipefail
           notes="$RUNNER_TEMP/notes.md"
+          tip="$(gh api "repos/$REPO/git/ref/heads/main" -q .object.sha)" # its own line, so a failed call fails the job
           if existing="$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null)"; then
             # A re-run after a partial failure: keep the tag, make sure the Release exists, carry on.
             version="${existing#v}"
             echo "this commit is already tagged $existing"
             if prev="$(git describe --tags --abbrev=0 --match 'v*' HEAD~1 2>/dev/null)"; then range="$prev..HEAD"; else range="HEAD~1..HEAD"; fi
-          elif [ "$(gh api "repos/$REPO/git/ref/heads/main" -q .object.sha)" != "$GITHUB_SHA" ]; then
+          elif [ "$tip" != "$GITHUB_SHA" ]; then
             # Not main's live tip (an old run re-run after newer merges): a newer release covers it. Tagging it now
             # would give old code a newer number and send it to the games. Asks GitHub, because checkout resets
             # origin/main to the triggering commit.
@@ -98,7 +99,7 @@ jobs:
           # Read consumers.json in their own steps so a broken file fails here, not as a green run with no games.
           FOLDER="$(jq -er '.folder | select(type == "string" and length > 0)' consumers.json)"
           export FOLDER
-          games="$(jq -er '.games | map(select(.follow == "latest") | .repo) | join(" ")' consumers.json)"
+          games="$(jq -er '.games | map(select(.follow == "latest") | if (.repo | type) == "string" and (.repo | length) > 0 then .repo else error("a game has no repo") end) | join(" ")' consumers.json)"
           failed=""
           for repo in $games; do
             # Its own process, so set -e holds inside it (it doesn't inside an `if ! ( ... )` subshell).
