@@ -43,7 +43,7 @@ const allKits = existsSync(kitsDir) ? readdirSync(kitsDir, { withFileTypes: true
 let asked = kitsArg !== undefined ? kitsArg.slice(VENDOR_FROM.kitsFlag.length).split(',') : null, from = 'the --kits flag';
 if (!asked) { try { const k = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'))[VENDOR_FROM.kitsKey]?.kits; if (k !== undefined) { asked = k; from = `"${VENDOR_FROM.kitsKey}".kits in the game's package.json`; } } catch {} }
 // Else the kits the game already has (its VERSION.json), so a re-vendor (by hand or by CI) never changes a game's kits.
-if (!asked) { try { const k = JSON.parse(readFileSync(join(target, folder, VENDOR.manifest), 'utf8')).kits; if (Array.isArray(k) && k.length) { asked = k; from = `the kits already vendored (${folder}/${VENDOR.manifest})`; } } catch {} }
+if (!asked) { try { const k = JSON.parse(readFileSync(join(target, folder, VENDOR.manifest), 'utf8')).kits; if (Array.isArray(k)) { asked = k; from = `the kits already vendored (${folder}/${VENDOR.manifest})`; } } catch {} }
 if (asked && (!Array.isArray(asked) || asked.some((k) => typeof k !== 'string'))) { console.error(`${from} must be a list of kit names`); process.exit(1); }
 asked = asked?.map((k) => k.trim()).filter(Boolean);
 if (!asked || asked.includes('all')) asked = allKits;
