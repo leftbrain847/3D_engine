@@ -7,6 +7,8 @@ on:
     branches: [main]
 permissions:
   contents: read
+# One release at a time. A newer queued run replaces an older queued one; its notes (previous tag..HEAD) still cover
+# the skipped merge, so no notes are lost, but that merge gets no tag of its own.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -31,20 +33,26 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if git describe --tags --exact-match --match 'v*' HEAD >/dev/null 2>&1; then
-            echo "this commit is already tagged: $(git describe --tags --exact-match --match 'v*' HEAD)"; exit 0
-          fi
-          if prev="$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null)"; then :; else prev=""; fi
-          version="$(node scripts/version.mjs next)"
           notes="$RUNNER_TEMP/notes.md"
-          if [ -n "$prev" ]; then range="$prev..HEAD"; else range="HEAD~1..HEAD"; fi
-          : > "$notes"
-          git diff --diff-filter=A --name-only "$range" -- 'changes/*.md' | grep -v '^changes/README.md$' | while read -r f; do
-            cat "$f" >> "$notes"; echo >> "$notes"
-          done
-          [ -s "$notes" ] || git log --format='- %s' "$range" > "$notes"
-          gh api "repos/$REPO/git/refs" -f ref="refs/tags/v$version" -f sha="$GITHUB_SHA" >/dev/null
-          gh api "repos/$REPO/releases" -f tag_name="v$version" -f name="v$version" -F body=@"$notes" >/dev/null
+          if existing="$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null)"; then
+            # A re-run after a partial failure: keep the tag, make sure the Release exists, carry on.
+            version="${existing#v}"
+            echo "this commit is already tagged $existing"
+            if prev="$(git describe --tags --abbrev=0 --match 'v*' HEAD~1 2>/dev/null)"; then range="$prev..HEAD"; else range="HEAD~1..HEAD"; fi
+          else
+            if prev="$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null)"; then range="$prev..HEAD"; else range="HEAD~1..HEAD"; fi
+            version="$(node scripts/version.mjs next)"
+            gh api "repos/$REPO/git/refs" -f ref="refs/tags/v$version" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          if ! gh api "repos/$REPO/releases/tags/v$version" >/dev/null 2>&1; then
+            : > "$notes"
+            # Change files this merge added; the pathspec leaves out changes/README.md (no grep, so no empty-match exit).
+            for f in $(git diff --diff-filter=A --name-only "$range" -- 'changes/*.md' ':!changes/README.md'); do
+              cat "$f" >> "$notes"; echo >> "$notes"
+            done
+            [ -s "$notes" ] || git log --format='- %s' "$range" > "$notes"
+            gh api "repos/$REPO/releases" -f tag_name="v$version" -f name="v$version" -F body=@"$notes" >/dev/null
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "released v$version" >> "$GITHUB_STEP_SUMMARY"
 
@@ -56,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }} # the released commit, not whatever main is by now
           fetch-depth: 0
           persist-credentials: false
       - name: Open an update PR in each game that follows the latest engine
@@ -69,32 +77,49 @@ jobs:
           if [ -z "${BOT_TOKEN:-}" ]; then
             echo "::notice::ENGINE_BOT_TOKEN is not set, so no game update PRs were opened for v$VERSION."; exit 0
           fi
+          git switch -q -C main   # vendor.mjs only vendors from main; this is the released commit
           git fetch -q --tags
+          # The token reaches git as a header per command, never a clone's .git/config, and never vendor.mjs.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$BOT_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
           folder="$(jq -r '.folder' consumers.json)"
-          jq -r '.games[] | select(.follow == "latest") | .repo' consumers.json | while read -r repo; do
-            dir="$RUNNER_TEMP/$(basename "$repo")"
-            git clone -q --depth 1 "https://x-access-token:${BOT_TOKEN}@github.com/${repo}.git" "$dir"
-            node scripts/vendor.mjs "$dir" "$folder"
-            if [ -z "$(git -C "$dir" status --porcelain)" ]; then echo "$repo: already on v$VERSION"; continue; fi
-            branch="engine_v$VERSION"
-            git -C "$dir" checkout -q -b "$branch"
-            git -C "$dir" add -A "$folder"
-            git -C "$dir" -c user.name="3d-engine-bot" -c user.email="noreply@github.com" commit -q -m "Update 3d_engine to v$VERSION"
-            git -C "$dir" push -q origin "$branch"
-            body="$RUNNER_TEMP/body_$(basename "$repo").md"
-            {
-              echo "Risk: medium (vendored engine code; the game's own CI is the check)"
-              echo
-              echo "**Why:** 3d_engine released v$VERSION. This game follows the latest engine (3D_engine's consumers.json)."
-              echo
-              echo "**Changes:** \`$folder/\` regenerated by \`scripts/vendor.mjs\` (same kits as before, from this game's package.json). Release notes: https://github.com/leftbrain847/3D_engine/releases/tag/v$VERSION"
-              echo
-              echo "**What could break:** anything the new engine version changed; CI runs this game's tests and build."
-              echo
-              echo "**Area notes: unchanged** (vendored code only)"
-            } > "$body"
-            GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls" -f title="Update 3d_engine to v$VERSION" -f head="$branch" -f base=main -F body=@"$body" -q .html_url
-            # Close older engine update PRs: this one supersedes them.
-            GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls?state=open&per_page=100" -q '.[] | select(.head.ref | startswith("engine_v")) | select(.head.ref != "'"$branch"'") | .number' \
-              | while read -r n; do GH_TOKEN="$BOT_TOKEN" gh api -X PATCH "repos/$repo/pulls/$n" -f state=closed >/dev/null; echo "$repo: closed older update PR #$n"; done
+          failed=""
+          for repo in $(jq -r '.games[] | select(.follow == "latest") | .repo' consumers.json); do
+            if ! (
+              set -euo pipefail
+              dir="$RUNNER_TEMP/$(basename "$repo")"
+              git -c http.extraheader="$auth" clone -q --depth 1 "https://github.com/${repo}.git" "$dir"
+              env -u BOT_TOKEN node scripts/vendor.mjs "$dir" "$folder"
+              if [ -z "$(git -C "$dir" status --porcelain)" ]; then echo "$repo: already on v$VERSION"; exit 0; fi
+              branch="engine_v$VERSION"
+              git -C "$dir" checkout -q -b "$branch"
+              git -C "$dir" add -A "$folder"
+              git -C "$dir" -c user.name="3d-engine-bot" -c user.email="noreply@github.com" commit -q -m "Update 3d_engine to v$VERSION"
+              git -C "$dir" -c http.extraheader="$auth" push -q --force origin "$branch"
+              body="$RUNNER_TEMP/body_$(basename "$repo").md"
+              {
+                echo "Risk: medium (vendored engine code; the game's own CI is the check)"
+                echo
+                echo "**Why:** 3d_engine released v$VERSION. This game follows the latest engine (3D_engine's consumers.json)."
+                echo
+                echo "**Changes:** \`$folder/\` regenerated by \`scripts/vendor.mjs\` with the kits this game already had. Release notes: https://github.com/leftbrain847/3D_engine/releases/tag/v$VERSION"
+                echo
+                echo "**What could break:** anything the new engine version changed; CI runs this game's tests and build."
+                echo
+                echo "Area notes: unchanged (vendored engine code only)"
+              } > "$body"
+              open="$(GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls?state=open&head=leftbrain847:$branch" -q '.[0].number // empty')"
+              if [ -n "$open" ]; then
+                echo "$repo: PR #$open updated"
+              else
+                GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls" -f title="Update 3d_engine to v$VERSION" -f head="$branch" -f base=main -F body=@"$body" -q .html_url
+              fi
+              # Older engine update PRs are superseded by this one.
+              for n in $(GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls?state=open&per_page=100" -q '.[] | select(.head.ref | startswith("engine_v")) | select(.head.ref != "'"$branch"'") | .number'); do
+                GH_TOKEN="$BOT_TOKEN" gh api -X PATCH "repos/$repo/pulls/$n" -f state=closed >/dev/null; echo "$repo: closed older update PR #$n"
+              done
+            ); then
+              echo "::error::$repo: update failed (see above)"; failed="$failed $repo"
+            fi
           done
+          if [ -n "$failed" ]; then echo "update failed for:$failed"; exit 1; fi

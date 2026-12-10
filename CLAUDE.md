@@ -24,7 +24,7 @@ GitHub copies files, not settings, so J sets these by hand once per repo. At the
 - Update README Run/Test/Deployed when they change.
 - Keep `project.yml` (theme, tags, what, next, active) current; the index reads it nightly.
 - **Versions are made by CI, not by PRs.** Never edit `package.json`'s version or `CHANGELOG.md`. Each PR adds `changes/<branch>.md` (a few bullets); every merge to main is tagged as the next version with a GitHub Release built from those notes (`release.yml`, `scripts/version.mjs`).
-- **How games use the engine.** A game gets a vendored copy (`node scripts/vendor.mjs <game> [--kits=a,b]`), never a hand copy; its kits come from the game's package.json (`"3d_engine": { "kits": [...] }`), so a light game takes only the kits it needs. Every game that uses the engine is listed in `consumers.json`; `follow: latest` games get an update PR from CI after each release, `pinned` ones are updated on purpose. A new game: add it to `consumers.json`.
+- **How games use the engine.** A game gets a vendored copy (`node scripts/vendor.mjs <game> [--kits=a,b]`), never a hand copy; its kits come from the game's package.json (`"3d_engine": { "kits": [...] }`), else the kits it already has (its `VERSION.json`), so a light game keeps only the kits it needs. Every game that uses the engine is listed in `consumers.json`; `follow: latest` games get an update PR from CI after each release, `pinned` ones are updated on purpose. A new game: add it to `consumers.json`.
 
 ## Working rules for agents (shared across J's repos)
 

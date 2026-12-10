@@ -1,7 +1,7 @@
 // Copy the engine (src/ and kits/) into a game repo, pinned:
 //   node scripts/vendor.mjs <game repo path> [folder=vendor/3d_engine] [--kits=a,b] [--allow-branch] [--allow-dirty]
-// Kits: --kits=1924,soccer (or "3d_engine": { "kits": [...] } in the game's package.json; the flag wins) copies only
-// those kits; with neither, every kit is copied (the behaviour before the filter, so existing games re-vendor unchanged).
+// Kits: --kits=1924,soccer, else "3d_engine": { "kits": [...] } in the game's package.json, else the kits the game
+// already has (its VERSION.json), copies only those kits; with none of these, every kit is copied (the behaviour before the filter, so existing games re-vendor unchanged).
 // src/ loads no kit itself (the game calls useKit), so only the kits asked for are copied. A kit left out gets stub
 // modules with the same exports that throw a plain error naming the kit, so an import of it fails clearly instead of
 // as a missing file.
@@ -42,6 +42,8 @@ const kitsDir = join(here, VENDOR_FROM.kits);
 const allKits = existsSync(kitsDir) ? readdirSync(kitsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
 let asked = kitsArg !== undefined ? kitsArg.slice(VENDOR_FROM.kitsFlag.length).split(',') : null, from = 'the --kits flag';
 if (!asked) { try { const k = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'))[VENDOR_FROM.kitsKey]?.kits; if (k !== undefined) { asked = k; from = `"${VENDOR_FROM.kitsKey}".kits in the game's package.json`; } } catch {} }
+// Else the kits the game already has (its VERSION.json), so a re-vendor (by hand or by CI) never changes a game's kits.
+if (!asked) { try { const k = JSON.parse(readFileSync(join(target, folder, VENDOR.manifest), 'utf8')).kits; if (Array.isArray(k) && k.length) { asked = k; from = `the kits already vendored (${folder}/${VENDOR.manifest})`; } } catch {} }
 if (asked && (!Array.isArray(asked) || asked.some((k) => typeof k !== 'string'))) { console.error(`${from} must be a list of kit names`); process.exit(1); }
 asked = asked?.map((k) => k.trim()).filter(Boolean);
 if (!asked || asked.includes('all')) asked = allKits;

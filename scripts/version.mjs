@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const VERSION = { tagPrefix: 'v', bump: 'minor' }; // every merge is a minor release, as before
 
@@ -35,10 +35,10 @@ export function current() {
   if (exact) return exact.slice(VERSION.tagPrefix.length);
   const last = git('describe', '--tags', '--abbrev=0', '--match', `${VERSION.tagPrefix}*`, 'HEAD');
   const sha = git('rev-parse', '--short', 'HEAD');
-  return last ? `${last.slice(VERSION.tagPrefix.length)}+${sha}` : pkgVersion();
+  return last ? `${last.slice(VERSION.tagPrefix.length)}+${sha}` : `${pkgVersion()}+${sha || 'untagged'}`; // no tags here (a clone without them): say so
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const cmd = process.argv[2];
   if (cmd === 'next') console.log(next(git('tag', '--list', `${VERSION.tagPrefix}*`).split('\n').filter(Boolean), pkgVersion()));
   else if (cmd === 'current') console.log(current());

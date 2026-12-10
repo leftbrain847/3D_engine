@@ -27,7 +27,8 @@ test('vendor writes a sha256 manifest and the copy checks clean', () => {
   try {
     const r = s.vendor(); assert.equal(r.status, 0, r.stderr);
     const v = JSON.parse(readFileSync(join(s.out, 'VERSION.json'), 'utf8'));
-    assert.equal(v.version, JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version);
+    // no tags in this engine repo: package.json's version plus the commit, so an untagged copy is never mistaken for a release
+    assert.equal(v.version, `${JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version}+${s.git('rev-parse', '--short', 'HEAD').trim()}`);
     assert.equal(v.branch, 'main'); assert.equal(v.dirty, false); assert.match(v.commit, /^[0-9a-f]{40}$/);
     assert.ok(v.files['index.js'] && v.files['nav.js'] && v.files['check_vendor.mjs'] && v.files['README.md']);
     assert.ok(Object.values(v.files).every((h) => /^[0-9a-f]{64}$/.test(h)));
@@ -123,5 +124,24 @@ test('vendor copies only the kits a game names, records them, and a left-out kit
     // check_vendor catches a kit folder the kit lists don't account for
     const m = manifest(); m.kits = ['1924', 'football']; writeFileSync(join(s.out, 'VERSION.json'), JSON.stringify(m));
     assert.deepEqual(checkVendor(s.out).problems, ['kit not in VERSION.json kits: modern', 'kit not in VERSION.json kits: soccer']);
+  } finally { rmSync(s.base, { recursive: true, force: true }); }
+});
+
+test('vendor records the release tag as the version when the commit is tagged', () => {
+  const s = setup();
+  try {
+    s.git('tag', 'v0.99.0');
+    const r = s.vendor(); assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(readFileSync(join(s.out, 'VERSION.json'), 'utf8')).version, '0.99.0');
+  } finally { rmSync(s.base, { recursive: true, force: true }); }
+});
+
+test('a re-vendor keeps the kits the game already has', () => {
+  const s = setup();
+  try {
+    cpSync(join(root, 'kits'), join(s.engine, 'kits'), { recursive: true }); s.git('add', '-A'); s.git('commit', '-q', '-m', 'kits');
+    let r = s.vendor('--kits=1924'); assert.equal(r.status, 0, r.stderr);
+    r = s.vendor(); assert.equal(r.status, 0, r.stderr);   // no flag, no package.json key: keeps 1924 only
+    assert.deepEqual(JSON.parse(readFileSync(join(s.out, 'VERSION.json'), 'utf8')).kits, ['1924']);
   } finally { rmSync(s.base, { recursive: true, force: true }); }
 });
