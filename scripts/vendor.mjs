@@ -15,6 +15,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { VENDOR, sha256, listFiles } from './check_vendor.mjs';
+import { current as currentVersion } from './version.mjs';
 
 const VENDOR_FROM = {
   branch: 'main', src: 'src', checker: 'scripts/check_vendor.mjs',
@@ -49,6 +50,7 @@ if (unknownKits.length) { console.error(`unknown kit${unknownKits.length > 1 ? '
 const kits = allKits.filter((k) => asked.includes(k)), leftOut = allKits.filter((k) => !kits.includes(k));
 
 const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
+pkg.version = currentVersion(); // the release tag (CI tags every merge), not package.json's frozen number
 const out = join(resolve(target), folder);
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 cpSync(join(here, VENDOR_FROM.src), out, { recursive: true });
