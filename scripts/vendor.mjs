@@ -37,7 +37,7 @@ try { commit = git('rev-parse', 'HEAD'); branch = git('rev-parse', '--abbrev-ref
 if (branch !== VENDOR_FROM.branch && !flags.has('--allow-branch')) { console.error(`refusing to vendor from branch '${branch}' (not ${VENDOR_FROM.branch}); pass --allow-branch to do it anyway`); process.exit(1); }
 if (dirty && !flags.has('--allow-dirty')) { console.error('refusing to vendor from a tree with uncommitted changes; commit them, or pass --allow-dirty'); process.exit(1); }
 
-// Which kits: the flag, else the game's package.json, else all.
+// Which kits: the flag, else the game's package.json, else the kits it already has (VERSION.json), else all.
 const kitsDir = join(here, VENDOR_FROM.kits);
 const allKits = existsSync(kitsDir) ? readdirSync(kitsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
 let asked = kitsArg !== undefined ? kitsArg.slice(VENDOR_FROM.kitsFlag.length).split(',') : null, from = 'the --kits flag';

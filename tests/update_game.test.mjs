@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,6 +12,7 @@ test('a failed clone fails the game update', () => {
     encoding: 'utf8',
     env: { ...process.env, GIT_HOST: `file://${tmp}`, VERSION: '9.9.9', FOLDER: 'vendor/3d_engine', BOT_TOKEN: 'x', GIT_AUTH_HEADER: 'X-None: 1', RUNNER_TEMP: tmp },
   });
+  rmSync(tmp, { recursive: true, force: true });
   assert.notEqual(r.status, 0);
   assert.doesNotMatch(r.stdout, /already on/);
 });

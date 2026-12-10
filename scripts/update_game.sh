@@ -16,7 +16,12 @@ branch="engine_v$VERSION"
 git -C "$dir" checkout -q -b "$branch"
 git -C "$dir" add -A "$FOLDER"
 git -C "$dir" -c user.name="3d-engine-bot" -c user.email="noreply@github.com" commit -q -m "Update 3d_engine to v$VERSION"
-git -C "$dir" -c http.extraheader="$GIT_AUTH_HEADER" push -q --force origin "$branch"
+# A re-run never overwrites the branch: someone may have pushed fixes to it.
+if [ -n "$(git -C "$dir" -c http.extraheader="$GIT_AUTH_HEADER" ls-remote --heads origin "$branch")" ]; then
+  echo "$repo: branch $branch already exists, leaving it as it is"
+else
+  git -C "$dir" -c http.extraheader="$GIT_AUTH_HEADER" push -q origin "$branch"
+fi
 body="$RUNNER_TEMP/body_$(basename "$repo").md"
 cat > "$body" <<BODY
 Risk: medium (vendored engine code; the game's own CI is the check)
@@ -35,10 +40,13 @@ if [ -n "$open" ]; then
 else
   GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls" -f title="Update 3d_engine to v$VERSION" -f head="$branch" -f base=main -F body=@"$body" -q .html_url
 fi
-# Older engine update PRs are superseded by this one; close them and delete their branches.
+# Older engine update PRs (lower versions only) are superseded by this one; close them and delete their branches.
 old="$(GH_TOKEN="$BOT_TOKEN" gh api "repos/$repo/pulls?state=open&per_page=100" -q '.[] | select(.head.ref | startswith("engine_v")) | select(.head.ref != "'"$branch"'") | "\(.number) \(.head.ref)"')"
 while read -r n ref; do
   [ -n "$n" ] || continue
+  v="${ref#engine_v}"
+  # Skip anything not lower than this version (sort -V puts the lower one first).
+  [ "$v" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$v" "$VERSION" | sort -V | head -n 1)" = "$v" ] || continue
   GH_TOKEN="$BOT_TOKEN" gh api -X PATCH "repos/$repo/pulls/$n" -f state=closed >/dev/null
   GH_TOKEN="$BOT_TOKEN" gh api -X DELETE "repos/$repo/git/refs/heads/$ref" >/dev/null
   echo "$repo: closed older update PR #$n"

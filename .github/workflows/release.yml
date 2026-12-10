@@ -39,9 +39,10 @@ jobs:
             version="${existing#v}"
             echo "this commit is already tagged $existing"
             if prev="$(git describe --tags --abbrev=0 --match 'v*' HEAD~1 2>/dev/null)"; then range="$prev..HEAD"; else range="HEAD~1..HEAD"; fi
-          elif [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
-            # Not the tip of main (an old run re-run after newer merges): a newer release covers it. Tagging it now
-            # would give old code a newer number and send it to the games.
+          elif [ "$(gh api "repos/$REPO/git/ref/heads/main" -q .object.sha)" != "$GITHUB_SHA" ]; then
+            # Not main's live tip (an old run re-run after newer merges): a newer release covers it. Tagging it now
+            # would give old code a newer number and send it to the games. Asks GitHub, because checkout resets
+            # origin/main to the triggering commit.
             echo "::notice::$GITHUB_SHA is no longer the tip of main and has no tag; the newer release covers it."; exit 0
           else
             if prev="$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null)"; then range="$prev..HEAD"; else range="HEAD~1..HEAD"; fi
@@ -84,14 +85,22 @@ jobs:
           fi
           git switch -q -C main   # vendor.mjs only vendors from main; this is the released commit
           git fetch -q --tags
+          # Only the newest release updates games, so re-running an old run never downgrades them.
+          newest="$(git tag -l 'v*' --sort=-v:refname | head -n 1)"
+          if [ "$newest" != "v$VERSION" ]; then
+            echo "::notice::v$VERSION is not the newest release ($newest), so no game update PRs were opened."; exit 0
+          fi
           # The token reaches git as a header per command, never a clone's .git/config, and never vendor.mjs.
           b64="$(printf 'x-access-token:%s' "$BOT_TOKEN" | base64 -w0)"
           echo "::add-mask::$b64"
           export GIT_AUTH_HEADER="AUTHORIZATION: basic $b64"
           echo "::add-mask::$GIT_AUTH_HEADER"
-          export FOLDER="$(jq -r '.folder' consumers.json)"
+          # Read consumers.json in their own steps so a broken file fails here, not as a green run with no games.
+          FOLDER="$(jq -er '.folder | select(type == "string" and length > 0)' consumers.json)"
+          export FOLDER
+          games="$(jq -er '.games | map(select(.follow == "latest") | .repo) | join(" ")' consumers.json)"
           failed=""
-          for repo in $(jq -r '.games[] | select(.follow == "latest") | .repo' consumers.json); do
+          for repo in $games; do
             # Its own process, so set -e holds inside it (it doesn't inside an `if ! ( ... )` subshell).
             bash scripts/update_game.sh "$repo" || { echo "::error::$repo: update failed (see above)"; failed="$failed $repo"; }
           done
