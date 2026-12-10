@@ -1,5 +1,7 @@
 # Changelog
 
+> From 0.47.0 on, each version is a git tag with a GitHub Release (notes from `changes/`). This file stops at 0.46.0.
+
 ## 0.46.0 (2026-12-08)
 
 - Aged faces: loose skin and an older skin surface, for the close-up lab first.

@@ -1,0 +1,10 @@
+{
+  "$comment": "Games that vendor this engine. After each release, CI re-vendors every game with follow: latest and opens a PR there (release.yml). follow: pinned = leave it alone; a session updates it on purpose. Which kits each game gets comes from its own package.json (\"3d_engine\": { \"kits\": [...] }), as with a manual vendor.",
+  "folder": "vendor/3d_engine",
+  "games": [
+    { "repo": "leftbrain847/football_game", "follow": "latest" },
+    { "repo": "leftbrain847/world_builder", "follow": "latest" },
+    { "repo": "leftbrain847/life_simulator", "follow": "latest" },
+    { "repo": "leftbrain847/getaway", "follow": "latest" }
+  ]
+}
