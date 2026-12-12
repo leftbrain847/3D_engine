@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.46.1 (2026-12-12)
+
+- Gear for some bodies never finished: a 77 in / 320 lb guard's pants hung the build (memory grew to ~4.5 GB and the
+  tab crashed). `edgeDistance` (src/gear.js) kept its distances in a Float32Array; on a shell with a zero-length edge
+  (a clip cut landing exactly on a vertex) float32 rounded the stored distance up past the exact one, so the two ends
+  of that edge kept improving each other forever. It now searches in float64 (every update is a strict decrease, so
+  it ends) and still returns a Float32Array. tests/edge_distance.test.mjs builds that guard's gear and a three-point
+  case in a worker on a 60 s clock.
+
 ## 0.46.0 (2026-12-08)
 
 - Aged faces: loose skin and an older skin surface, for the close-up lab first.
