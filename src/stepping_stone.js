@@ -98,6 +98,7 @@ function texture(crumble) {
 }
 
 /** The shared material: one for plain stones, one for crumbling stones (all stones of a kind share it). */
+// Shared by every stone of its kind: clone it before changing it for one stone (tomb clones for timed slabs).
 export function steppingStoneMaterial(crumble = false) {
   const key = crumble ? 'crumble' : 'plain';
   if (!matCache.has(key)) {
@@ -113,8 +114,9 @@ export function steppingStoneMaterial(crumble = false) {
 export function steppingStoneGeometry(opts = {}) {
   const S = STEPPING_STONE;
   const w = opts.w ?? S.footprint, d = opts.d ?? S.footprint, crumble = !!opts.crumble;
+  if (!(w > 0 && d > 0)) throw new Error(`stepping stone footprint must be positive (got ${w} x ${d}): is the slab's x1 < x0 or z1 < z0?`);
   const variant = ((Math.floor(Math.abs(Number(opts.seed) || 0)) % S.variants) + S.variants) % S.variants;
-  const key = `${w.toFixed(5)}|${d.toFixed(5)}|${variant}|${crumble ? 1 : 0}`;
+  const key = `${w.toFixed(7)}|${d.toFixed(7)}|${variant}|${crumble ? 1 : 0}`;
   if (geoCache.has(key)) return geoCache.get(key);
   const g = buildGeometry(w, d, variant, crumble);
   geoCache.set(key, g);
@@ -135,12 +137,28 @@ function buildGeometry(w, d, variant, crumble) {
   const P = loop.length, cap = S.maxInsetFrac * Math.min(w, d), T = S.thickness;
   // per-point inward insets for each ring (ring 0 is the top: zero)
   const chip = loop.map(() => (r() < S.chip.chance ? S.chip.depth[0] + r() * (S.chip.depth[1] - S.chip.depth[0]) : 0));
-  const ringSpec = [{ drop: 0, inset: () => 0 }, { drop: S.bevel.depth, inset: (i) => S.bevel.inset + chip[i] }];
-  S.rings.forEach((R, ri) => ringSpec.push({ drop: R.at * T, inset: (i) => R.inset + R.jitter * r() + (ri === 0 ? chip[i] * S.chip.reach : 0) }));
-  const ringPts = ringSpec.map((R) => loop.map(([x, z], i) => {
-    const a = Math.min(cap, Math.max(0, R.inset(i)));
-    return [x * (1 - 2 * a / w), -R.drop, z * (1 - 2 * a / d)];
-  }));
+  // each ring: a base inset applied as one uniform shrink (keeps every point's order along its edge, so walls never fold)
+  // plus a per-point extra moved only along that point's edge normal (corners: both axes); both inward, capped
+  const ringSpec = [{ drop: 0, base: 0, extra: () => 0 }, { drop: S.bevel.depth, base: S.bevel.inset, extra: (i) => chip[i] }];
+  S.rings.forEach((R, ri) => ringSpec.push({ drop: R.at * T, base: R.inset, extra: (i) => R.jitter * r() + (ri === 0 ? chip[i] * S.chip.reach : 0) }));
+  const edgeOf = (i) => Math.floor(i / k), isCorner = (i) => i % k === 0; // loop: k points per edge, corner first
+  // how far a corner may move inward on each axis before it would cross the next point along either edge (half the gap)
+  const cornerRoom = loop.map(([x, z], i) => {
+    if (!isCorner(i)) return Infinity;
+    const [px, pz] = loop[(i + P - 1) % P], [nx, nz] = loop[(i + 1) % P];
+    return 0.5 * Math.min(Math.abs(x - nx) || Infinity, Math.abs(z - nz) || Infinity, Math.abs(x - px) || Infinity, Math.abs(z - pz) || Infinity);
+  });
+  const ringPts = ringSpec.map((R) => {
+    const b = Math.min(cap, Math.max(0, R.base)), sx = 1 - 2 * b / w, sz = 1 - 2 * b / d;
+    return loop.map(([x, z], i) => {
+      let e = Math.min(cap - b, Math.max(0, R.extra(i))); const ed = edgeOf(i);
+      if (isCorner(i)) e = Math.min(e, cornerRoom[i] * Math.min(sx, sz)); // a corner moving inward must not pass its neighbours
+      let X = x * sx, Z = z * sz;
+      const onX = ed === 1 || ed === 3 || (isCorner(i)), onZ = ed === 0 || ed === 2 || (isCorner(i)); // which axes face outward here
+      if (onX) X -= Math.sign(x) * e; if (onZ) Z -= Math.sign(z) * e;
+      return [X, -R.drop, Z];
+    });
+  });
   const nR = ringPts.length, pos = [], nor = [], uv = [], col = [], idx = [];
   const colourFor = (ring, top) => {
     const c = new THREE.Color(1, 1, 1), T2 = S.tint;
@@ -149,7 +167,7 @@ function buildGeometry(w, d, variant, crumble) {
     return c;
   };
   const tw = S.texture.scale, o = [r(), r()];
-  const uvOf = (x, y, z, per) => crumble ? [x / w + 0.5, z / d + 0.5 + (per ? y : 0)] : [(x + (per ? 0 : 0)) / tw + o[0], (z + y) / tw + o[1]];
+  const uvOf = (x, y, z, per) => crumble ? [x / w + 0.5, z / d + 0.5 + (per ? y : 0)] : [x / tw + o[0], (z + y) / tw + o[1]];
   // top: centre fan, flat normals
   const base = pos.length / 3;
   pos.push(0, 0, 0); nor.push(0, 1, 0); uv.push(...uvOf(0, 0, 0)); { const c = colourFor(0, true); col.push(c.r, c.g, c.b); }

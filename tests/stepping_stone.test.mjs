@@ -99,3 +99,24 @@ test('dispose frees everything and caches rebuild afterwards', () => {
   assert.deepEqual(steppingStoneCacheInfo(), { geometries: 0, materials: 0, textures: 0 });
   assert.notEqual(steppingStoneGeometry({ seed: 4 }), g);
 });
+
+test('no underside or side face turns inward on square or 1:3 slabs, any seed, crumbling or not (review fix)', () => {
+  for (const [w, d] of [[0.7, 0.7], [0.4, 1.2], [1.2, 0.4]]) for (const crumble of [false, true]) for (let seed = 0; seed < 16; seed++) {
+    const g = steppingStoneGeometry({ w, d, seed, crumble }), p = g.attributes.position, ix = g.index.array;
+    for (let t = 0; t < ix.length; t += 3) {
+      const [a, b, c] = [ix[t], ix[t + 1], ix[t + 2]];
+      const ys = [p.getY(a), p.getY(b), p.getY(c)], cy = (ys[0] + ys[1] + ys[2]) / 3;
+      if (cy > -1e-9) continue; // the flat top is checked elsewhere
+      const e1 = [p.getX(b) - p.getX(a), ys[1] - ys[0], p.getZ(b) - p.getZ(a)], e2 = [p.getX(c) - p.getX(a), ys[2] - ys[0], p.getZ(c) - p.getZ(a)];
+      const fn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      const flatBottom = Math.max(...ys) - Math.min(...ys) < 1e-9;
+      const out = flatBottom ? -fn[1] : fn[0] * (p.getX(a) + p.getX(b) + p.getX(c)) + fn[2] * (p.getZ(a) + p.getZ(b) + p.getZ(c));
+      assert.ok(out >= 0, `${w}x${d} seed ${seed} crumble ${crumble} tri ${t / 3} faces inward`);
+    }
+  }
+});
+
+test('a zero or flipped footprint is an error, not NaN geometry', () => {
+  assert.throws(() => steppingStoneGeometry({ w: 0, d: 0.7 }), /positive/);
+  assert.throws(() => steppingStone({ x0: 1, x1: 0.3, z0: 0, z1: 0.7, y: 0 }), /positive/);
+});
