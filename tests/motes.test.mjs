@@ -2,6 +2,7 @@
 // over 600 frames (through the CPU mirror of the shader), no per-frame allocation, the no-DOM path, and dispose.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertNoAlloc, floatWriteBaseline } from './no_alloc.mjs';
 import * as THREE from 'three';
 import { MOTES, motesEmitter, updateMotes, disposeMotes, disposeMotesEmitter, motesLiveCount, moteDerive, moteSample, moteEmberColour } from '../src/motes.js';
 
@@ -97,6 +98,11 @@ test('updateMotes allocates nothing: same uniform objects and attribute arrays b
   assert.equal(dust.material.uniforms.uTime.value, 119 / FPS);
   assert.equal(dust.material.uniforms.uHalfH.value, 1165 / 2);
   assert.equal(emb.material.uniforms.uTime.value, dust.material.uniforms.uTime.value, 'one shared time');
+});
+
+test('updateMotes triggers no garbage collection over 400k frames (see tests/no_alloc.mjs)', async () => {
+  motesEmitter('dust', { seed: 2 });
+  await assertNoAlloc((i) => updateMotes(i / FPS, 1165), 'updateMotes', { baseline: floatWriteBaseline() }); // time is a float uniform
 });
 
 test('point size in px stays readable on a phone at 8 m (analytic, dpr 1.25, 50 degree lens)', () => {

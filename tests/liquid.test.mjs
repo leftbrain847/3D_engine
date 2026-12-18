@@ -2,6 +2,7 @@
 // uniform, dispose, and the no-DOM path (node has no document: no env map, the noise texture still exists).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertNoAlloc, floatWriteBaseline } from './no_alloc.mjs';
 import * as THREE from 'three';
 import { LIQUID, liquidMaterial, liquidEdgeMaterial, liquidSurface, liquidEdgeGeometry, updateLiquids, disposeLiquids, liquidStats, liquidCells, liquidValueNoise } from '../src/liquid.js';
 
@@ -58,13 +59,13 @@ test('materials are cached per preset and shared by every surface; seeds shift t
   disposeLiquids();
 });
 
-test('updateLiquids writes one shared uniform and allocates nothing', () => {
+test('updateLiquids writes one shared uniform and allocates nothing (counts GCs)', async () => {
   const m = liquidMaterial('lava'), e = liquidEdgeMaterial('lava');
   assert.equal(m.userData.liquid.uniforms.uTime, e.uniforms.uTime); // one object shared by all
   const u = e.uniforms.uTime;
   updateLiquids(3.25); assert.equal(u.value, 3.25); assert.equal(liquidStats().time, 3.25);
   assert.doesNotMatch(updateLiquids.toString(), /new |\[|\{\s*\w+:/); // no objects or arrays made per frame
-  if (global.gc) { global.gc(); const h0 = process.memoryUsage().heapUsed; for (let i = 0; i < 1e5; i++) updateLiquids(i / 60); global.gc(); assert.ok(process.memoryUsage().heapUsed - h0 < 2e5); }
+  await assertNoAlloc((i) => updateLiquids(i / 60), 'updateLiquids', { baseline: floatWriteBaseline() }); // one float uniform write
   disposeLiquids();
 });
 
