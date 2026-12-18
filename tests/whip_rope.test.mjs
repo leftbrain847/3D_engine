@@ -1,4 +1,7 @@
 import { test } from 'node:test';
+import { PerformanceObserver } from 'node:perf_hooks';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { WHIP_ROPE, whipAnchor, setAnchorHighlight, whipRope, updateWhipRope, disposeWhipRopes, disposeWhipAnchor, disposeWhipRope, whipCacheSize } from '../src/index.js';
@@ -93,7 +96,7 @@ test('sag is downward and scales with length and multiplier', () => {
   const v = centre(r, S / 2); assert.ok(near(v.x, 0) && near(v.z, 0) && near(v.y, 3.5));
 });
 
-test('updateWhipRope reuses its buffers (no allocation) and stays finite', () => {
+test('updateWhipRope reuses its buffers and allocates nothing (no GC events over a long loop)', async () => {
   const r = whipRope(), g = r.geometry;
   const arrs = ['position', 'normal', 'uv'].map((n) => g.attributes[n].array), idx = g.index.array, arc = r.userData.arc;
   const f = { x: 0, y: 0, z: 0 }, t = { x: 0, y: 0, z: 0 };
@@ -103,10 +106,17 @@ test('updateWhipRope reuses its buffers (no allocation) and stays finite', () =>
   }
   ['position', 'normal', 'uv'].forEach((n, k) => assert.equal(g.attributes[n].array, arrs[k]));
   assert.equal(g.index.array, idx); assert.equal(r.userData.arc, arc);
-  for (let i = 0; i < 3000; i++) { f.x = i * 0.001; updateWhipRope(r, f, t); } // warm up the JIT so compiled code is not counted
-  const before = process.memoryUsage().heapUsed;
-  for (let i = 0; i < 20000; i++) { f.x = i * 0.001; updateWhipRope(r, f, t); }
-  assert.ok(process.memoryUsage().heapUsed - before < 4e6, 'heap growth during 20k updates');
+  const opts = { sag: 1.2 };
+  for (let i = 0; i < 5000; i++) { f.x = i * 0.001; updateWhipRope(r, f, t, opts); } // warm up the JIT so compiled code is not counted
+  v8.setFlagsFromString('--expose-gc'); vm.runInNewContext('gc')(); // start from an empty young generation so earlier tests' garbage is not counted
+  await new Promise((res) => setTimeout(res, 20));
+  let gcs = 0;
+  const obs = new PerformanceObserver((l) => { gcs += l.getEntries().length; });
+  obs.observe({ entryTypes: ['gc'] });
+  for (let i = 0; i < 400000; i++) { f.x = (i % 1000) * 0.001; updateWhipRope(r, f, t, opts); } // an injected Vector3 + array per call makes this collect
+  await new Promise((res) => setTimeout(res, 50));
+  gcs += obs.takeRecords().length; obs.disconnect();
+  assert.equal(gcs, 0, `${gcs} garbage collections during 400k updates`);
 });
 
 test('very short, long, zero and vertical spans give no NaN; normals unit; uv density constant', () => {
@@ -169,8 +179,8 @@ test('tomb-scale pendulum across vertical: no flips, no pinch, no vertex jumps',
         for (let i = 0; i <= S; i++) assert.ok(dot3(sides[i], prevSide[i]) > 0.9, `frame flip ${axis} ${k} ring ${i}`);
       }
       prev = Float32Array.from(p); prevSide = sides;
-      // no hourglass: ring radius stays constant
-      for (let i = 0; i <= S; i++) { const a = sideOf(r, i); assert.ok(a.every(Number.isFinite)); }
+      // no hourglass: every ring keeps the configured radius around its centre
+      for (let i = 0; i <= S; i++) { const c = centre(r, i); for (let j = 0; j < WHIP_ROPE.rope.sides; j++) { const o = (i * ring + j) * 3; assert.ok(near(Math.hypot(p[o] - c.x, p[o + 1] - c.y, p[o + 2] - c.z), WHIP_ROPE.rope.radius, 1e-4), `ring radius ${axis} ${k} ring ${i}`); } }
     }
   }
 });
@@ -206,6 +216,12 @@ test('rope from the catch point down the swing plane clears the bar beyond its f
         const q = new THREE.Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
         assert.ok(!barBox.containsPoint(q), `rope vertex inside the bar at ${ang}, ${L} m`);
       }
+      // the last segment (ring S-1 to the catch point) crosses the bar only for the bar's own thickness
+      const c0 = centre(r, S - 1), c1 = centre(r, S), q = new THREE.Vector3(); let inside = 0; const n = 200;
+      for (let m = 0; m <= n; m++) { q.set(c0.x + (c1.x - c0.x) * m / n, c0.y + (c1.y - c0.y) * m / n, c0.z + (c1.z - c0.z) * m / n); if (barBox.containsPoint(q)) inside++; }
+      const segLen = Math.hypot(c1.x - c0.x, c1.y - c0.y, c1.z - c0.z);
+      assert.ok(inside / n * segLen <= 2 * A.ringTube + 0.01, `rope runs ${inside / n * segLen} m inside the bar at ${ang}, ${L} m`);
+      assert.ok(inside > 0, 'the end does reach the bar');
     }
   }
 });
@@ -223,8 +239,40 @@ test('disposeWhipAnchor / disposeWhipRope return the per-instance caches to thei
 });
 
 test('glint colour and power are uniforms refreshed from config', () => {
-  const a = whipAnchor('post'), m = a.userData.ironMaterial, old = WHIP_ROPE.glint.power;
-  WHIP_ROPE.glint.power = 4; setAnchorHighlight(a, 1);
-  assert.equal(m.userData.glintPower.value, 4); WHIP_ROPE.glint.power = old;
-  assert.equal(WHIP_ROPE.glint.idle, 0.3);
+  const a = whipAnchor('post'), m = a.userData.ironMaterial, old = { ...WHIP_ROPE.glint };
+  try {
+    WHIP_ROPE.glint.power = 4; WHIP_ROPE.glint.color = 0x112233; setAnchorHighlight(a, 1);
+    assert.equal(m.userData.glintPower.value, 4);
+    assert.equal(m.userData.glintColor.value.getHex(), 0x112233);
+    WHIP_ROPE.glint.idle = 0.1; WHIP_ROPE.glint.active = 0.9; setAnchorHighlight(a, 0);
+    assert.ok(near(m.userData.glint.value, 0.1));
+  } finally { Object.assign(WHIP_ROPE.glint, old); }
+  assert.ok(WHIP_ROPE.glint.idle < WHIP_ROPE.glint.active);
+});
+
+test('off-centre swings (tomb: a straight line beside the anchor) do not roll the rope', () => {
+  const S = WHIP_ROPE.rope.segments, T = { x: 0, y: 3.2, z: 0 };
+  for (const off of [0.02, 0.1, 0.3]) {
+    const r = whipRope(); let prev = null, worst = 0;
+    for (let k = -90; k <= 90; k++) {
+      const th = k * 0.01, hand = { x: Math.sin(th) * 2.4, y: T.y - Math.cos(th) * 2.4, z: off };
+      updateWhipRope(r, hand, T);
+      const sd = sideOf(r, S >> 1);
+      if (prev) worst = Math.max(worst, Math.acos(Math.min(1, dot3(sd, prev))) * 180 / Math.PI);
+      prev = sd;
+    }
+    assert.ok(worst < 5, `roll ${worst} deg per frame at offset ${off}`);
+  }
+});
+
+test('zero-length chord right after a z swing keeps a round tube', () => {
+  const r = whipRope(), S = WHIP_ROPE.rope.segments, p = r.geometry.attributes.position.array;
+  updateWhipRope(r, { x: 0, y: 0, z: 3 }, { x: 0, y: 0, z: 0 });
+  updateWhipRope(r, { x: 1, y: 1, z: 1 }, { x: 1, y: 1, z: 1 });
+  for (let i = 0; i <= S; i++) {
+    const c = centre(r, i);
+    for (let j = 0; j < WHIP_ROPE.rope.sides; j++) { const o = (i * ring + j) * 3; assert.ok(near(Math.hypot(p[o] - c.x, p[o + 1] - c.y, p[o + 2] - c.z), WHIP_ROPE.rope.radius, 1e-4), `collapsed at ring ${i}`); }
+  }
+  updateWhipRope(r, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }); // and from the very first call
+  for (const v of p) assert.ok(Number.isFinite(v));
 });

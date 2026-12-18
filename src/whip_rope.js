@@ -39,7 +39,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const WHIP_ROPE = {
   iron: { color: 0x8a847a, roughness: 0.5, metalness: 0.45 }, // metalness kept modest: with no env map high values go black
   stone: { color: 0xa89c86, roughness: 0.95, metalness: 0,
-    texture: { size: 64, speckle: 90, cracks: 3, seed: 7, base: '#d8d0c0', dark: 'rgba(60,50,40,0.25)', light: 'rgba(255,250,235,0.3)', crack: 'rgba(50,40,30,0.5)', speckSize: [1, 2], crackSteps: 5, crackStep: [16, 12] } },
+    texture: { size: 64, speckle: 90, cracks: 3, seed: 7, base: '#d8d0c0', dark: 'rgba(60,50,40,0.25)', light: 'rgba(255,250,235,0.3)', crack: 'rgba(50,40,30,0.5)', speckSize: [1, 2], crackSteps: 5, crackStep: [16, 12], crackBias: 0.2, lineWidth: 1 } },
   glint: { color: 0xffa850, idle: 0.3, active: 2.2, power: 2.2, enabled: true }, // rim = color * k * (1 - N.V)^power, k lerps idle..active; color and power are uniforms refreshed by setAnchorHighlight
   chainLinks: 3, // links in the ring_corbel chain
   anchors: {
@@ -65,7 +65,9 @@ export const WHIP_ROPE = {
     color: 0xe6c690, emissive: 0x4a3418, roughness: 0.9, metalness: 0, // emissive keeps it readable in the dark
     texture: { size: 64, strands: 3, dark: '#50402a', light: '#ffffff', mid: '#c8c8c8', seed: 5, darkWidth: 5, lightWidth: 3.5, lightShift: 2.2, noise: [0.08, 0.1], noiseColor: '40,30,20' }, // widths in 1/(strands*n) of the size
     minLength: 1e-4, // below this the end rings coincide and the frame falls back to a fixed axis
-    verticalReuse: 0.02, // horizontal chord / length below this: keep the last side axis
+    verticalReuse: 0.02, // horizontal chord / length below this (when the stored side degenerates): use the x axis
+    sideKeep: 0.1, // the stored side projected off the chord must stay longer than this, else it is rebuilt from chord x down
+    boundPad: 2, // bounding sphere padding, in rope radii
   },
 };
 
@@ -100,8 +102,8 @@ function stoneTexture() {
     const g = c.getContext('2d'), r = rng(T.seed);
     g.fillStyle = T.base; g.fillRect(0, 0, T.size, T.size);
     for (let i = 0; i < T.speckle; i++) { g.fillStyle = r() < 0.5 ? T.dark : T.light; g.fillRect(r() * T.size, r() * T.size, T.speckSize[0] + r() * T.speckSize[1], T.speckSize[0] + r() * T.speckSize[1]); }
-    g.strokeStyle = T.crack; g.lineWidth = 1;
-    for (let i = 0; i < T.cracks; i++) { let x = r() * T.size, y = r() * T.size; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < T.crackSteps; k++) { x += (r() - 0.5) * T.crackStep[0]; y += (r() - 0.2) * T.crackStep[1]; g.lineTo(x, y); } g.stroke(); }
+    g.strokeStyle = T.crack; g.lineWidth = T.lineWidth;
+    for (let i = 0; i < T.cracks; i++) { let x = r() * T.size, y = r() * T.size; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < T.crackSteps; k++) { x += (r() - 0.5) * T.crackStep[0]; y += (r() - T.crackBias) * T.crackStep[1]; g.lineTo(x, y); } g.stroke(); }
   });
 }
 
@@ -245,12 +247,22 @@ export function updateWhipRope(rope, from, to, opts) {
   let wx = 0, wy = -1, wz = 0;
   if (len > R.minLength) { const dn = -dy / len; wx = -dn * dx / len; wy = -1 - dn * dy / len; wz = -dn * dz / len; }
   const sg = R.sagFrac * mult * len, ax = wx * sg, ay = wy * sg, az = wz * sg;
-  // one side axis for the whole rope: chord x down = (dz, 0, -dx); sign follows the last frame, near-vertical reuses it
+  // one side axis for the whole rope, parallel-transported: the stored axis is projected onto the plane perpendicular to the
+  // new chord and renormalised (no roll between frames). Only when that degenerates is it rebuilt from chord x down
+  // = (dz, 0, -dx), with its sign following the old axis.
   const sv = rope.userData.side, hl = Math.sqrt(dx * dx + dz * dz);
-  if (len > R.minLength && hl > R.verticalReuse * len) {
-    let nx = dz / hl, nz = -dx / hl;
-    if (nx * sv[0] + nz * sv[2] < 0) { nx = -nx; nz = -nz; }
-    sv[0] = nx; sv[1] = 0; sv[2] = nz;
+  if (len > R.minLength) {
+    const ix = dx / len, iy = dy / len, iz = dz / len, k = sv[0] * ix + sv[1] * iy + sv[2] * iz;
+    let nx = sv[0] - k * ix, ny = sv[1] - k * iy, nz = sv[2] - k * iz;
+    const nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (nl > R.sideKeep) { sv[0] = nx / nl; sv[1] = ny / nl; sv[2] = nz / nl; }
+    else if (hl > R.verticalReuse * len) {
+      nx = dz / hl; nz = -dx / hl;
+      if (nx * sv[0] + nz * sv[2] < 0) { nx = -nx; nz = -nz; }
+      sv[0] = nx; sv[1] = 0; sv[2] = nz;
+    } else { // chord vertical and the axis lies along it: any horizontal axis will do
+      sv[0] = 1; sv[1] = 0; sv[2] = 0;
+    }
   }
   const sx = sv[0], sy = sv[1], sz = sv[2];
   let px = from.x, py = from.y, pz = from.z, run = 0;
@@ -262,7 +274,10 @@ export function updateWhipRope(rope, from, to, opts) {
     // tangent
     let tx = dx + ax * dq, ty = dy + ay * dq, tz = dz + az * dq;
     let tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
-    if (tl < R.minLength) { tx = 1; ty = 0; tz = 0; tl = 1; }
+    if (tl < R.minLength) { // zero-length rope: a tangent orthogonal to the stored side (side x up, or x when the side is vertical)
+      tx = -sz; ty = 0; tz = sx; tl = Math.sqrt(tx * tx + tz * tz);
+      if (tl < R.minLength) { tx = 1; tz = 0; tl = 1; }
+    }
     tx /= tl; ty /= tl; tz /= tl;
     // frame: u = the shared side axis, made exactly perpendicular to this ring's tangent; v = t x u
     let ux = sx - (sx * tx + sy * ty + sz * tz) * tx, uy = sy - (sx * tx + sy * ty + sz * tz) * ty, uz = sz - (sx * tx + sy * ty + sz * tz) * tz;
@@ -280,7 +295,7 @@ export function updateWhipRope(rope, from, to, opts) {
   for (let i = 0; i <= S; i++) { const v = (total - arc[i]) * inv; for (let j = 0; j <= N; j++) uv[(i * ring + j) * 2 + 1] = v; }
   const bs = g.boundingSphere;
   bs.center.set(from.x + dx * 0.5 + ax * 0.5, from.y + dy * 0.5 + ay * 0.5, from.z + dz * 0.5 + az * 0.5);
-  bs.radius = len * 0.5 + Math.sqrt(ax * ax + ay * ay + az * az) + R.radius * 2;
+  bs.radius = len * 0.5 + Math.sqrt(ax * ax + ay * ay + az * az) + R.radius * R.boundPad;
   g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.uv.needsUpdate = true;
 }
 
