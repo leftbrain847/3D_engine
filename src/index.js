@@ -38,3 +38,4 @@ export * from './stepping_stone.js';
 export * from './liquid.js';
 export * from './boomerang.js';
 export * from './motes.js';
+export * from './whip_rope.js';
