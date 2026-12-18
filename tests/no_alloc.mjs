@@ -1,36 +1,47 @@
-// Shared no-allocation check for per-frame update functions. Heap deltas can't prove "no allocation" (a minor GC hides
-// the garbage, so a test passes with an allocation per call), so this counts garbage collections instead: warm the JIT,
-// force a full GC so earlier tests' garbage isn't counted, run fn `iters` times, and expect zero GC events. A Vector3 or
-// small array per call is enough to trigger young-generation collections within 400k calls. Not a test file itself.
-// Writing a float into an object property (every three.js uniform `{ value }`) makes V8 box a heap number, so an update
-// that sets a float uniform can't reach zero GCs. Pass `baseline`, a function doing that same unavoidable write, and the
-// check becomes "no more collections than the baseline": a Vector3 per call collects several times more.
-import { PerformanceObserver } from 'node:perf_hooks';
+// Shared no-allocation check for per-frame update functions. A heap-size delta can't prove "no allocation" (a minor GC
+// hides the garbage), and counting GCs only notices about one nursery fill (~8 MB) and picks up background GCs. So this
+// samples allocations with V8's heap profiler (through node:inspector, every SAMPLE bytes) while fn runs `iters` times,
+// subtracts an empty loop measured the same way, and expects under `maxBytesPerCall` per call. A per-call allocation as
+// small as one boxed float shows up as ~16 bytes/call. Measured on Node 22: writing a float into a three.js uniform
+// `{ value }` boxes one heap number (~16-18 bytes/call), so callers that do that pass `floatWrites: n`, which allows
+// n x BOXED_FLOAT bytes on top of the base limit; one more boxed float per call still fails. It also checks that the retained heap after a forced GC doesn't
+// grow (a slow leak of big arrays allocates rarely, so only the retained check catches it). Not a test file itself.
+import { Session } from 'node:inspector/promises';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
-export const NO_ALLOC = { warmup: 5000, iters: 400000, settleMs: 50 };
+export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, maxBytesPerCall: 6, boxedFloat: 18, maxRetainedBytes: 256 * 1024 };
 
-/** Garbage collections while calling fn(i) o.iters times, after a JIT warm-up and a forced full GC. */
-export async function countGcs(fn, o = NO_ALLOC) {
-  for (let i = 0; i < o.warmup; i++) fn(i);
-  v8.setFlagsFromString('--expose-gc'); vm.runInNewContext('gc')();
-  await new Promise((res) => setTimeout(res, o.settleMs));
-  let gcs = 0;
-  const obs = new PerformanceObserver((l) => { gcs += l.getEntries().length; });
-  obs.observe({ entryTypes: ['gc'] });
-  for (let i = 0; i < o.iters; i++) fn(i);
-  await new Promise((res) => setTimeout(res, o.settleMs));
-  gcs += obs.takeRecords().length; obs.disconnect();
-  return gcs;
+v8.setFlagsFromString('--expose-gc');
+const gc = vm.runInNewContext('gc');
+
+async function sampledBytes(session, fn, iters) {
+  gc();
+  await session.post('HeapProfiler.startSampling', { samplingInterval: NO_ALLOC.samplingInterval, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  for (let i = 0; i < iters; i++) fn(i);
+  const { profile } = await session.post('HeapProfiler.stopSampling');
+  return profile.samples.reduce((a, s) => a + s.size, 0);
 }
 
-/** A float written into a uniform-like object: the one boxing an update may not avoid. */
-export function floatWriteBaseline() { const u = { value: 0.5 }; return (i) => { u.value = i / 60; }; }
+/** Bytes allocated per call by fn(i), net of an empty loop, and bytes retained after a forced GC. */
+export async function measureAlloc(fn, o = NO_ALLOC) {
+  for (let i = 0; i < o.warmup; i++) fn(i);
+  const empty = (i) => i;
+  for (let i = 0; i < o.warmup; i++) empty(i);
+  const session = new Session(); session.connect();
+  try {
+    await session.post('HeapProfiler.enable');
+    gc(); const before = v8.getHeapStatistics().used_heap_size;
+    const bytes = await sampledBytes(session, fn, o.iters), base = await sampledBytes(session, empty, o.iters);
+    gc(); const retained = v8.getHeapStatistics().used_heap_size - before;
+    return { perCall: Math.max(0, bytes - base) / o.iters, retained };
+  } finally { session.disconnect(); }
+}
 
-/** Assert fn(i) allocates nothing, or with `baseline` no more than the baseline does (see the header). */
-export async function assertNoAlloc(fn, label = 'update', { baseline = null, o = NO_ALLOC } = {}) {
-  const gcs = await countGcs(fn, o), allowed = baseline ? await countGcs(baseline, o) : 0;
-  assert.ok(gcs <= allowed, `${label}: ${gcs} garbage collections during ${o.iters} calls, ${baseline ? `baseline ${allowed}` : 'expected 0'} (it allocates)`);
+/** Assert fn(i) allocates (next to) nothing per call and retains nothing. floatWrites: float uniform writes per call. */
+export async function assertNoAlloc(fn, label = 'update', { floatWrites = 0 } = {}, o = NO_ALLOC) {
+  const { perCall, retained } = await measureAlloc(fn, o), limit = o.maxBytesPerCall + floatWrites * o.boxedFloat;
+  assert.ok(perCall < limit, `${label}: allocates ${perCall.toFixed(2)} bytes per call (limit ${limit})`);
+  assert.ok(retained < o.maxRetainedBytes, `${label}: retained heap grew ${retained} bytes after GC`);
 }

@@ -50,7 +50,7 @@ test('blur is zero at rest and rises with spin; shown spin slows down', () => {
   assert.ok(Math.abs(l.userData.model.rotation.y - 2) < 1e-9);
 });
 
-test('spin update does not allocate (counts GCs: see tests/no_alloc.mjs)', async () => {
+test('spin update does not allocate (sampled heap: see tests/no_alloc.mjs)', async () => {
   const g = boomerangMesh();
   await assertNoAlloc((i) => updateBoomerangSpin(g, (i % 40), 1 / 60), 'updateBoomerangSpin');
 });
