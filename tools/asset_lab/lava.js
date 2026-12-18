@@ -20,7 +20,7 @@ function stoneTexture(THREE, F) {
     for (let n = 0; n < 40; n++) { const g = r() * 40 - 20 | 0; x.fillStyle = `rgba(${g > 0 ? 255 : 0},${g > 0 ? 255 : 0},${g > 0 ? 255 : 0},0.06)`; x.fillRect(i * k + 2 + r() * (k - 8), j * k + 2 + r() * (k - 8), 2 + r() * 6, 2 + r() * 6); }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(F.size / F.tile, F.size / F.tile);
-  'colorSpace' in t ? (t.colorSpace = THREE.SRGBColorSpace) : (t.encoding = THREE.sRGBEncoding);
+  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 

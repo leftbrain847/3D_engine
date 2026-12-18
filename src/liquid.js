@@ -1,6 +1,6 @@
 /**
  * One liquid system for game hazards and pools: lava now, water next, as presets of the same shader so they match.
- * Ported from tomb_run's port of world_builder web/town.js (Boomtown water: low-roughness standard material, tiny
+ * Ported from tomb_run's port of world_builder web/town.js (its water: low-roughness standard material, tiny
  * equirect env through PMREM with a fallback), with the lava rebuilt as dark cooling crust plates over molten flow.
  *
  *   liquidMaterial(preset, { renderer })      shared MeshStandardMaterial with a shader patch, cached per preset
@@ -42,7 +42,7 @@ export const LIQUID = {
       base: '#a02806', // the liquid's own colour (molten rock); lit diffuse under the emission
       pattern: {
         mode: 'plates', // 'plates': pattern colour fills the cells (crust); 'lines': it sits on the cell edges (foam)
-        color: '#463a34', // crust
+        color: '#2a201c', // crust
         grain: 0.5, // fine brightness grain on the pattern (0..1)
         variation: 0.6, // brightness spread between plates (0..1)
         width: 0.2, // crack half-width as a fraction of the edge field (0..1)
@@ -65,7 +65,7 @@ export const LIQUID = {
         detailSpeed: [-0.06, 0.04], // tiles/s of the molten detail (runs against the crust)
       },
       emissive: {
-        color: '#e83204', hot: '#ffa828', intensity: 1.5, // molten emission from deep orange to yellow-hot
+        color: '#d83204', hot: '#ffa020', intensity: 1.1, // molten emission from deep orange to yellow-hot
         hotAmount: 0.7, // how much of a crack's width (from its centre) runs yellow-hot
         pulseAmp: 0.18, pulseSpeed: 1.1, // the glow breathes (local phase from the flow noise)
       },
@@ -122,7 +122,7 @@ export function liquidCells(size, cells, seed) {
 
 // ---------- caches ----------
 const U = { uTime: { value: 0 } }; // the one shared uniform every liquid material reads
-const mats = new Map(), edgeMats = new Map(), envs = new Map(), geos = new Set();
+const mats = new Map(), edgeMats = new Map(), envs = new Map(), geos = new Set(), envTargets = []; // PMREM targets: freed with dispose()
 let noiseTex = null;
 
 function noiseTexture() {
@@ -150,8 +150,8 @@ function envFor(name, P, renderer) {
         rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.fillRect(gx * C.w - r, gy * C.h - r, 2 * r, 2 * r);
       }
       const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping;
-      'colorSpace' in t ? (t.colorSpace = THREE.SRGBColorSpace) : (t.encoding = THREE.sRGBEncoding);
-      if (renderer) { const pm = new THREE.PMREMGenerator(renderer); env = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose(); } else env = t;
+      t.colorSpace = THREE.SRGBColorSpace;
+      if (renderer) { const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromEquirectangular(t); env = rt.texture; envTargets.push(rt); pm.dispose(); t.dispose(); } else env = t;
     } catch (e) { console.warn('liquid env map skipped:', e && e.message); env = null; } // the liquid still reads through colour and emission
   }
   envs.set(name, env);
@@ -251,7 +251,6 @@ export function liquidMaterial(preset, opts = {}) {
   });
   const uniforms = surfaceUniforms(P);
   m.userData.liquid = { preset, uniforms };
-  m.extensions = { derivatives: true }; // r128 / WebGL1; WebGL2 has them built in
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERT_PARS + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvLiqUv = uv;');
@@ -343,6 +342,7 @@ export function disposeLiquids() {
   for (const m of mats.values()) m.dispose();
   for (const m of edgeMats.values()) m.dispose();
   for (const e of envs.values()) e?.dispose();
+  for (const rt of envTargets) rt.dispose(); envTargets.length = 0;
   for (const g of geos) g.dispose();
   noiseTex?.dispose(); noiseTex = null;
   mats.clear(); edgeMats.clear(); envs.clear(); geos.clear();
