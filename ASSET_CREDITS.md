@@ -5,3 +5,4 @@ licence. "Made here" means procedural geometry and textures written in this repo
 
 | Asset | Module | Source | Licence |
 |---|---|---|---|
+| Stepping stone | `src/stepping_stone.js` | Made here: procedural geometry and a seeded 128 px canvas texture | CC0 |
