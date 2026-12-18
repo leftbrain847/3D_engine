@@ -508,6 +508,11 @@ export function disposeRelic(group) {
   if (d.shaft) d.shaft.material.dispose();
   if (d.motes) disposeMotesEmitter(d.motes);
   if (d.light) d.light.dispose();
+  // the pedestal geometry is cached per seed: free it once no live relic still uses it, so a relic per level doesn't leak
+  const ped = group.getObjectByName('relic_pedestal')?.geometry;
+  if (ped && !live.some((g) => g.getObjectByName('relic_pedestal')?.geometry === ped)) {
+    for (const [k, g] of geos) if (g === ped) { geos.delete(k); g.dispose(); }
+  }
   return true;
 }
 

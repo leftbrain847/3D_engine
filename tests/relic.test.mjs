@@ -152,3 +152,15 @@ test('dispose: disposeRelic frees its own materials and motes; disposeRelics ret
   assert.deepEqual(relicCacheInfo(), start); assert.equal(motesLiveCount(), motes0);
   assert.equal(scene.children.length, 0); assert.equal(gemCacheInfo().owned, 0);
 });
+
+test('a relic per level with its own seed leaves no pedestal geometry behind (review fix)', () => {
+  const start = relicCacheInfo().geometries;
+  for (let seed = 0; seed < 100; seed++) disposeRelic(relic('ruby', { seed, shaft: false, light: false }));
+  assert.ok(relicCacheInfo().geometries <= start + 4, `cache grew to ${relicCacheInfo().geometries} from ${start}`);
+  const a = relic('ruby', { seed: 5 }), b = relic('ruby', { seed: 5 }), ped = b.getObjectByName('relic_pedestal').geometry;
+  let freed = false; ped.addEventListener('dispose', () => { freed = true; });
+  disposeRelic(a); // b still uses the seed-5 pedestal
+  assert.equal(freed, false, 'a pedestal still in use was freed');
+  disposeRelic(b);
+  assert.equal(freed, true, 'the last user did not free its pedestal');
+});
