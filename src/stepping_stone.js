@@ -38,7 +38,7 @@ export const STEPPING_STONE = {
   },
   texture: { size: 128, scale: 1.1, patches: 6, patchColor: '#3a3128', patchAlpha: 0.35, cracks: 4, crackColor: '#2a221a', speckle: 260, seed: 11 },
   crumble: {                 // the crumbling stone: its own texture with one bold crack decal across the top
-    emissive: 0x2a0c00, crackColor: '#2a1008', crackGlow: '#7a4a33', crackWidth: 3, branches: 3, color: 0xb89a82,
+    emissive: 0x120600, crackColor: '#2a1008', crackGlow: '#7a4a33', crackWidth: 3, branches: 3, color: 0xa89888,
   },
 };
 
