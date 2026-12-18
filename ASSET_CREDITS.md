@@ -11,3 +11,4 @@ licence. "Made here" means procedural geometry and textures written in this repo
 | Dust motes and embers | `src/motes.js` | Made here: procedural shader points (per-particle seeded attributes, soft falloff in the fragment shader, no textures or image files) | CC0 |
 | Whip anchor and rope | `src/whip_rope.js` | Made here: procedural iron ring, chain, stone corbel and lintel geometry, fresnel rim glint patch, braided rope tube with a tiny seeded canvas texture | CC0 |
 | Gems: topaz, emerald, sapphire, diamond, ruby shard, pearl (cuts, fake-refraction shader, star sparkle, halo) | `src/gems.js` | Made here: procedural cut geometry, shader, 64 x 32 env and sprite textures as generated data | CC0 |
+| Flame: burst jet, wall torch, brazier | `src/flame.js` | Made here: lathe teardrop geometry, shader flicker and 3D value noise, analytic glow (no textures or image files); sparks reuse `src/motes.js` embers; look lifted from tomb_run's jet and torch code | CC0 |
