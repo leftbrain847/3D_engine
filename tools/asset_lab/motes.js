@@ -33,15 +33,16 @@ export function build({ THREE, scene, renderer }) {
   const lava = add(new THREE.Mesh(new THREE.PlaneGeometry(L.lava.size, L.lava.size), new THREE.MeshBasicMaterial({ color: L.lava.colour })));
   lava.rotation.x = -Math.PI / 2; lava.position.set(L.lava.at[0], 0.01, L.lava.at[2]);
 
-  add(motesEmitter('dust', { seed: L.seeds.dust }));
-  const bowlEmbers = add(motesEmitter('embers', { seed: L.seeds.bowl, volume: L.emberVolume }));
-  bowlEmbers.position.set(L.bowl.at[0], L.bowl.height, L.bowl.at[2]);
-  const lavaEmbers = add(motesEmitter('embers', { seed: L.seeds.lava, volume: L.lavaVolume }));
-  lavaEmbers.position.set(L.lava.at[0], 0.02, L.lava.at[2]);
+  // emitters are the module's to free (disposeMotes below); the lab only frees its own meshes
+  scene.add(motesEmitter('dust', { seed: L.seeds.dust }));
+  const bowlEmbers = motesEmitter('embers', { seed: L.seeds.bowl, volume: L.emberVolume });
+  bowlEmbers.position.set(L.bowl.at[0], L.bowl.height, L.bowl.at[2]); scene.add(bowlEmbers);
+  const lavaEmbers = motesEmitter('embers', { seed: L.seeds.lava, volume: L.lavaVolume });
+  lavaEmbers.position.set(L.lava.at[0], 0.02, L.lava.at[2]); scene.add(lavaEmbers);
 
   const a = L.game.pitchDeg * Math.PI / 180, gd = L.game.dist;
   return {
-    update(t) { updateMotes(t, renderer.domElement.height); },
+    update(t) { updateMotes(t, renderer); },
     views: [
       { name: 'close 2m', pos: L.close.pos, target: L.close.target },
       { name: 'game 8m', pos: [0, Math.sin(a) * gd, Math.cos(a) * gd], target: [0, 0.9, 0] },
@@ -49,8 +50,8 @@ export function build({ THREE, scene, renderer }) {
       { name: 'close later', pos: L.close.pos, target: L.close.target, t: L.laterT },
     ],
     dispose() {
-      disposeMotes();
-      for (const o of made) { o.geometry?.dispose(); o.material?.dispose(); }
+      disposeMotes(); // the emitters, once
+      for (const o of made) { o.geometry?.dispose(); o.material?.dispose(); scene.remove(o); }
     },
   };
 }

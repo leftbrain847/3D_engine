@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { MOTES, motesEmitter, updateMotes, disposeMotes, moteDerive, moteSample } from '../src/motes.js';
+import { MOTES, motesEmitter, updateMotes, disposeMotes, disposeMotesEmitter, motesLiveCount, moteDerive, moteSample, moteEmberColour } from '../src/motes.js';
 
 const FRAMES = 600, FPS = 60;
 const TAU = 2 * Math.PI;
@@ -135,4 +135,59 @@ test('dispose frees each geometry and material and removes emitters from their p
   assert.equal(freed, 4);
   assert.equal(parent.children.length, 0);
   assert.equal(a.parent, null); assert.equal(b.parent, null);
+});
+
+test('updateMotes reads the height from a renderer (domElement.height) or a number', () => {
+  const p = motesEmitter('dust', { seed: 1 });
+  updateMotes(0.5, { domElement: { height: 1864 } });
+  assert.equal(p.material.uniforms.uHalfH.value, 932);
+  updateMotes(0.5, 1000);
+  assert.equal(p.material.uniforms.uHalfH.value, 500);
+  updateMotes(0.5, 0); // no usable height keeps the last one
+  assert.equal(p.material.uniforms.uHalfH.value, 500);
+  disposeMotesEmitter(p);
+});
+
+test('updateMotes with no renderer or height warns once and keeps the default', async () => {
+  const fresh = await import('../src/motes.js?no-height-warn');
+  const warns = []; const orig = console.warn; console.warn = (m) => warns.push(m);
+  try {
+    const p = fresh.motesEmitter('dust', { seed: 1 });
+    fresh.updateMotes(0); fresh.updateMotes(1); fresh.updateMotes(2);
+    assert.equal(warns.length, 1);
+    assert.equal(p.material.uniforms.uHalfH.value, MOTES.defaultHeightPx / 2);
+    fresh.disposeMotes();
+  } finally { console.warn = orig; }
+});
+
+test('disposeMotesEmitter frees one emitter; the live count returns to its start after dispose', () => {
+  disposeMotes();
+  const start = motesLiveCount();
+  const parent = new THREE.Group();
+  const a = motesEmitter('dust', { seed: 1 }), b = motesEmitter('embers', { seed: 2 });
+  parent.add(a, b);
+  assert.equal(motesLiveCount(), start + 2);
+  let freed = 0;
+  const g = a.geometry, m = a.material, gd = g.dispose.bind(g), md = m.dispose.bind(m);
+  g.dispose = () => { freed++; gd(); }; m.dispose = () => { freed++; md(); };
+  assert.equal(disposeMotesEmitter(a), true);
+  assert.equal(freed, 2); assert.equal(a.parent, null); assert.equal(b.parent, parent);
+  assert.equal(motesLiveCount(), start + 1);
+  assert.equal(disposeMotesEmitter(a), false, 'a second call is a no-op');
+  disposeMotes();
+  assert.equal(motesLiveCount(), start);
+  assert.equal(b.parent, null);
+});
+
+test('ember colour ramp: hot at birth, mid at cool, dark at death; cool at 0 or 1 gives no NaN', () => {
+  const D = moteDerive('embers', { radius: 0.25, height: 1.2 });
+  const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  assert.ok(close(moteEmberColour(D, 0), D.hot));
+  assert.ok(close(moteEmberColour(D, D.cool), D.mid));
+  assert.ok(close(moteEmberColour(D, 1), D.dark));
+  for (const cool of [0, 1]) {
+    const E = moteDerive('embers', { radius: 0.25, height: 1.2 }, { ...MOTES.presets.embers, cool });
+    assert.ok(E.cool > 0 && E.cool < 1, `cool ${cool} clamped to ${E.cool}`);
+    for (const p of [0, 0.25, 0.5, 0.999]) assert.ok(moteEmberColour(E, p).every(Number.isFinite), `cool ${cool} p ${p}`);
+  }
 });

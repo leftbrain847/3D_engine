@@ -5,9 +5,15 @@
  *   motesEmitter(preset, { seed, volume })  -> THREE.Points, origin at the bottom centre of its volume.
  *                                              dust: a box { w, h, d } (x and z centred, y from 0 up).
  *                                              embers: a cylinder { radius, height } above the source.
- *   updateMotes(t, heightPx)                  once per frame: writes the shared time uniform (and the drawing-buffer
- *                                              height, for point size). Every emitter reads it. No allocation.
- *   disposeMotes()                            detaches and frees every emitter this module made (geometry, material).
+ *   updateMotes(t, rendererOrHeightPx)        once per frame: writes the shared time uniform and the drawing-buffer
+ *                                              height (for point size) from a renderer (its domElement.height) or a
+ *                                              number. Without either it warns once and keeps MOTES.defaultHeightPx.
+ *                                              t must be session-relative seconds (e.g. (now - t0) / 1000), never
+ *                                              Date.now(): float precision in the shader breaks down after hours.
+ *                                              No allocation.
+ *   disposeMotesEmitter(points)               frees one emitter (geometry, material), removes it from its parent.
+ *   disposeMotes()                            global teardown: every emitter this module made.
+ *   material.clone() is unsupported: the shared time and height uniforms are module objects, so a clone would not follow updateMotes.
  *   moteDerive(kind, volume, P) / moteSample(D, data, i, t)
  *                                              the CPU mirror of the vertex shader's motion, so node tests can check
  *                                              the bounds the shader gets. Keep the two in step.
@@ -80,6 +86,11 @@ const TIME = { value: 0 }, HALF_H = { value: MOTES.defaultHeightPx / 2 };
 const SHARED = { uTime: TIME, uHalfH: HALF_H, uSoft: { value: MOTES.softness }, uMinPx: { value: MOTES.minPx }, uMaxPx: { value: MOTES.maxPx } };
 const BLEND = { normal: THREE.NormalBlending, additive: THREE.AdditiveBlending };
 const live = new Set();
+let warnedNoHeight = false;
+const COOL_EPS = 1e-4; // cool is kept inside (0, 1) so the colour ramp never divides by zero
+
+/** How many emitters are alive (tests check it returns to its start after dispose). */
+export function motesLiveCount() { return live.size; }
 
 // mulberry32: small seeded rng, the same numbers for the same seed
 function moteRng(seed) {
@@ -108,8 +119,23 @@ export function moteDerive(kind, volume, P = MOTES.presets[kind]) {
   return {
     kind, volume: V, spawn: V.radius * P.spawnFrac, wander: V.radius * P.wanderFrac, height: V.height,
     life: P.life, fade: P.fade, opacity: P.opacity, ampMin: P.ampMin, turns: P.turns, wobble: P.wobble,
-    flicker: P.flicker, cool: P.cool, size: P.size, sizeSpread: P.sizeSpread, reach: Math.hypot(V.radius, V.height / 2),
+    flicker: P.flicker, cool: Math.min(1 - COOL_EPS, Math.max(COOL_EPS, P.cool)), size: P.size, sizeSpread: P.sizeSpread,
+    reach: Math.hypot(V.radius, V.height / 2),
+    hot: hexRgb(P.hot), mid: hexRgb(P.mid), dark: hexRgb(P.dark),
   };
+}
+
+/** '#rrggbb' -> [r, g, b] in 0..1, raw (the tomb look, colour management off). */
+function hexRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
+}
+
+/** CPU mirror of the ember colour ramp in the vertex shader: hot -> mid by D.cool, then mid -> dark. */
+export function moteEmberColour(D, p) {
+  const k = p < D.cool ? p / D.cool : (p - D.cool) / (1 - D.cool);
+  const [a, b] = p < D.cool ? [D.hot, D.mid] : [D.mid, D.dark];
+  return a.map((v, i) => v + (b[i] - v) * k);
 }
 
 /** CPU mirror of the vertex shader for particle i: { x, y, z, alpha, p } at time t (x, z from the volume's origin). */
@@ -177,6 +203,7 @@ void main() {
   float fade = smoothstep(0.0, uFadeIO.x, p) * (1.0 - smoothstep(1.0 - uFadeIO.y, 1.0, p));
   float flick = 1.0 - uFlicker * 0.5 * (1.0 + sin(uTime * uFlickRate + aC.y * 6.283185307));
   vAlpha = uOpacity * fade * flick;
+  // uCool is clamped to (0, 1) on the CPU (COOL_EPS), so neither divide can hit zero
   vCol = p < uCool ? mix(uHot, uMid, p / uCool) : mix(uMid, uDark, (p - uCool) / (1.0 - uCool));
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -206,7 +233,7 @@ function uniformsFor(D, P) {
     Object.assign(u, {
       uLife: { value: new THREE.Vector2(...P.life) }, uFadeIO: { value: new THREE.Vector2(P.fade.in, P.fade.out) },
       uHeight: { value: D.height }, uSpawn: { value: D.spawn }, uWander: { value: D.wander }, uAmpMin: { value: P.ampMin },
-      uTurns: { value: P.turns }, uWobble: { value: new THREE.Vector2(P.wobble.ratio, P.wobble.freq) }, uCool: { value: P.cool },
+      uTurns: { value: P.turns }, uWobble: { value: new THREE.Vector2(P.wobble.ratio, P.wobble.freq) }, uCool: { value: D.cool },
       uFlicker: { value: P.flicker.depth }, uFlickRate: { value: P.flicker.rate },
       uHot: { value: new THREE.Color(P.hot) }, uMid: { value: new THREE.Color(P.mid) }, uDark: { value: new THREE.Color(P.dark) },
     });
@@ -247,18 +274,33 @@ export function motesEmitter(preset, { seed = 1, volume } = {}) {
   return points;
 }
 
-/** Once per frame: the shared time (and the drawing-buffer height, for point size) every emitter reads. No allocation. */
-export function updateMotes(t, heightPx) {
+/**
+ * Once per frame: the shared time (session-relative seconds) and the drawing-buffer height for point size, from a
+ * renderer (its domElement.height, which includes dpr) or a height in px. Neither: warn once, keep the default. No allocation.
+ */
+export function updateMotes(t, rendererOrHeightPx) {
   TIME.value = t;
-  if (heightPx > 0) HALF_H.value = heightPx / 2;
+  let h = 0;
+  if (typeof rendererOrHeightPx === 'number') h = rendererOrHeightPx;
+  else if (rendererOrHeightPx?.domElement) h = rendererOrHeightPx.domElement.height;
+  else if (!warnedNoHeight) {
+    warnedNoHeight = true;
+    console.warn(`motes: updateMotes got no renderer or height; using defaultHeightPx ${MOTES.defaultHeightPx}`);
+  }
+  if (h > 0) HALF_H.value = h / 2;
 }
 
-/** Detach and free every emitter this module made. The shared uniforms stay (they hold no GPU memory). */
+/** Free one emitter: detach it from its parent, free its geometry and material, forget it. Returns false if it was not live. */
+export function disposeMotesEmitter(points) {
+  if (!live.has(points)) return false;
+  points.removeFromParent();
+  points.geometry.dispose();
+  points.material.dispose();
+  live.delete(points);
+  return true;
+}
+
+/** Global teardown: every emitter this module made. The shared uniforms stay (they hold no GPU memory). */
 export function disposeMotes() {
-  for (const p of live) {
-    p.removeFromParent();
-    p.geometry.dispose();
-    p.material.dispose();
-  }
-  live.clear();
+  for (const p of [...live]) disposeMotesEmitter(p);
 }
