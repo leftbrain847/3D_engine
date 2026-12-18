@@ -41,3 +41,4 @@ export * from './motes.js';
 export * from './whip_rope.js';
 export * from './gems.js';
 export * from './flame.js';
+export * from './relic.js';
