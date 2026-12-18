@@ -74,7 +74,7 @@ test('disposeLiquids frees materials, the noise texture and geometries, and late
   let freed = 0; for (const o of [m, g.children[1].material, g.children[0].geometry, g.children[1].geometry, noise]) o.addEventListener('dispose', () => freed++);
   assert.deepEqual(liquidStats().materials, 2);
   disposeLiquids();
-  assert.equal(freed, 5); assert.deepEqual(liquidStats(), { materials: 0, geometries: 0, noise: false, time: liquidStats().time });
+  assert.equal(freed, 5); assert.deepEqual(liquidStats(), { materials: 0, geometries: 0, groups: 0, noise: false, time: liquidStats().time });
   assert.notEqual(liquidMaterial('lava'), m); disposeLiquids();
 });
 
@@ -91,5 +91,44 @@ test('no DOM: no env map, a real noise DataTexture, tileable cell and value nois
   // tiles: the wrap-around neighbours are as close as interior neighbours
   let wrap = 0, inner = 0; for (let y = 0; y < n; y++) { wrap = Math.max(wrap, Math.abs(c.edge[y * n] - c.edge[y * n + n - 1])); inner = Math.max(inner, Math.abs(c.edge[y * n + 1] - c.edge[y * n])); }
   assert.ok(wrap <= inner * 2.5 + 1e-6, `${wrap} vs ${inner}`);
+  disposeLiquids();
+});
+
+test('contract: the group goes at the floor y; the surface and ring add their own lifts above it', () => {
+  const P = LIQUID.presets.lava, floorY = 3.5, scene = new THREE.Scene(), g = liquidSurface('lava', { len: 2, wid: 1 });
+  g.position.y = floorY; scene.add(g); scene.updateMatrixWorld(true);
+  const [surf, edge] = g.children, w = new THREE.Vector3();
+  assert.ok(Math.abs(surf.getWorldPosition(w).y - (floorY + P.lift)) < 1e-9);
+  assert.ok(Math.abs(edge.getWorldPosition(w).y - (floorY + P.edge.lift)) < 1e-9);
+  assert.ok(P.edge.lift > 0 && P.edge.lift < P.lift); // ring above the floor, under the surface
+  disposeLiquids();
+});
+
+test('materials are keyed per renderer, so each renderer gets its own env map', () => {
+  const r1 = {}, r2 = {}; // stand-ins: without a DOM no PMREM runs, only the cache keying is under test
+  const a = liquidMaterial('lava', { renderer: r1 }), b = liquidMaterial('lava', { renderer: r2 });
+  assert.notEqual(a, b); assert.equal(liquidMaterial('lava', { renderer: r1 }), a);
+  assert.notEqual(liquidMaterial('lava'), a);
+  assert.equal(liquidSurface('lava', { len: 1, wid: 1, renderer: r2 }).children[0].material, b);
+  assert.equal(a.userData.liquid.uniforms.uTime, b.userData.liquid.uniforms.uTime); // one clock for all
+  disposeLiquids();
+});
+
+test('disposeLiquids detaches live groups from their parents', () => {
+  const scene = new THREE.Scene(), a = liquidSurface('lava', { len: 1, wid: 1 }), b = liquidSurface('lava', { len: 2, wid: 1 });
+  scene.add(a); const holder = new THREE.Group(); holder.add(b); scene.add(holder);
+  disposeLiquids();
+  assert.equal(a.parent, null); assert.equal(b.parent, null); assert.equal(holder.children.length, 0);
+});
+
+test('edge glow outputs its colour once (the blend applies alpha), shader tunables come from LIQUID', () => {
+  const e = liquidEdgeMaterial('lava');
+  assert.match(e.fragmentShader, /gl_FragColor = vec4\(uColor, a\)/);
+  assert.equal(e.blending, THREE.AdditiveBlending);
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  liquidMaterial('lava').onBeforeCompile(sh);
+  const S = LIQUID.shader;
+  assert.deepEqual(sh.uniforms.uShape.value.toArray(), [S.softness, S.hotBase, S.hotDetail, S.pulseDetail]);
+  assert.deepEqual(sh.uniforms.uFresnel.value.toArray(), [LIQUID.presets.lava.fresnel, S.fresnelPower]);
   disposeLiquids();
 });
