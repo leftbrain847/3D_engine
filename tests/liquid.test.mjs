@@ -1,11 +1,11 @@
-// src/liquid.js: preset shape (lava now, water next), exact footprint, shared cached materials, one shared time
+// src/liquid.js: preset shape (lava and water), exact footprint, shared cached materials, one shared time
 // uniform, dispose, and the no-DOM path (node has no document: no env map, the noise texture still exists).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { LIQUID, liquidMaterial, liquidEdgeMaterial, liquidSurface, liquidEdgeGeometry, updateLiquids, disposeLiquids, liquidStats, liquidCells, liquidValueNoise } from '../src/liquid.js';
 
-const KEYS = ['lift', 'repeat', 'opacity', 'fresnel', 'roughness', 'metalness', 'envIntensity', 'env', 'base', 'pattern', 'flow', 'emissive', 'normal', 'edge'];
+const KEYS = ['lift', 'renderOrder', 'repeat', 'opacity', 'fresnel', 'reflect', 'depth', 'roughness', 'metalness', 'envIntensity', 'env', 'base', 'pattern', 'flow', 'emissive', 'normal', 'ripple', 'edge'];
 
 test('every preset has the shared shape (so water fits the same shader)', () => {
   assert.ok(LIQUID.presets.lava);
@@ -131,4 +131,83 @@ test('edge glow outputs its colour once (the blend applies alpha), shader tunabl
   assert.deepEqual(sh.uniforms.uShape.value.toArray(), [S.softness, S.hotBase, S.hotDetail, S.pulseDetail]);
   assert.deepEqual(sh.uniforms.uFresnel.value.toArray(), [LIQUID.presets.lava.fresnel, S.fresnelPower]);
   disposeLiquids();
+});
+
+// ---------- water: a preset of the same system ----------
+const snap = (m) => Object.fromEntries(Object.entries(m.userData.liquid.uniforms).filter(([k]) => k !== 'uTime' && k !== 'uLiqNoise')
+  .map(([k, u]) => [k, typeof u.value === 'number' ? u.value : u.value.toArray()]));
+
+test('water preset: same shape as lava, foam lines, no crust or glow, a wet rim instead of a heat ring', () => {
+  const W = LIQUID.presets.water, Lv = LIQUID.presets.lava;
+  assert.deepEqual(Object.keys(W).sort(), Object.keys(Lv).sort());
+  for (const k of ['pattern', 'flow', 'emissive', 'normal', 'ripple', 'edge', 'depth', 'renderOrder', 'env']) assert.deepEqual(Object.keys(W[k]).sort(), Object.keys(Lv[k]).sort(), k);
+  assert.equal(W.pattern.mode, 'lines');
+  for (const v of [W.normal.plate, W.pattern.heatIntensity, W.pattern.breakMelt, W.pattern.channel, W.emissive.intensity]) assert.equal(v, 0);
+  assert.ok(W.opacity < 1 && W.fresnel > 0 && W.reflect > 0 && W.ripple.amount > 0 && W.depth.amount > 0);
+  assert.ok(W.pattern.amount < 1, 'foam stays subtle');
+  assert.equal(W.edge.blending, 'normal'); assert.ok(W.edge.width > 0 && W.edge.opacity > 0);
+  // lava keeps the no-op values of the water-side keys (so it renders as before they existed)
+  assert.deepEqual([Lv.reflect, Lv.ripple.amount, Lv.depth.amount, Lv.depth.alpha, Lv.pattern.amount, Lv.pattern.alpha, Lv.pattern.breakup], [0, 0, 0, 0, 1, 0, 0]);
+});
+
+test('water is transparent with depthWrite off and draws first among transparents; lava stays opaque', () => {
+  const w = liquidMaterial('water'), l = liquidMaterial('lava');
+  assert.equal(w.transparent, true); assert.equal(w.depthWrite, false); assert.equal(w.opacity, LIQUID.presets.water.opacity);
+  assert.equal(l.transparent, false); assert.equal(l.depthWrite, true);
+  assert.notEqual(w, l); assert.equal(w.customProgramCacheKey(), l.customProgramCacheKey()); // one shader program
+  const e = liquidEdgeMaterial('water');
+  assert.equal(e.blending, THREE.NormalBlending); assert.equal(e.depthWrite, false);
+  const g = liquidSurface('water', { len: 2.4, wid: 2.4 }), [surf, edge] = g.children;
+  assert.equal(surf.renderOrder, LIQUID.presets.water.renderOrder.surface); assert.equal(edge.renderOrder, LIQUID.presets.water.renderOrder.edge);
+  assert.ok(edge.renderOrder < surf.renderOrder && surf.renderOrder < 0); // rim, then water, then other transparent things
+  const lg = liquidSurface('lava', { len: 1, wid: 1 });
+  assert.deepEqual([lg.children[0].renderOrder, lg.children[1].renderOrder], [0, 1]);
+  disposeLiquids();
+});
+
+test("lava's material uniforms are unchanged by adding water (and by building water first)", () => {
+  const alone = snap(liquidMaterial('lava')); disposeLiquids();
+  liquidSurface('water', { len: 6, wid: 3 }); const after = snap(liquidMaterial('lava'));
+  assert.deepEqual(after, alone);
+  const P = LIQUID.presets.lava;
+  assert.deepEqual(after.uRipple, [0, P.ripple.scale, 0, 0]); assert.deepEqual(after.uPatAmt, [1, 0, 0, P.pattern.breakupAt]);
+  assert.equal(after.uDepth[0], 0); assert.equal(after.uReflect, 0);
+  const water = snap(liquidMaterial('water')); assert.notDeepEqual(water, after);
+  // the shader patch also lands the water-side parts on three's standard shader
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  liquidMaterial('water').onBeforeCompile(sh);
+  for (const s of ['vLiqEdge = vec4(position.xz, liqHalf)', 'lqRipG = vec2(', 'lqDepth = uDepth.x', 'indirectSpecular *= 1.0 + uReflect']) assert.ok((sh.vertexShader + sh.fragmentShader).includes(s), s);
+  disposeLiquids();
+});
+
+test('water: exact footprint, half-size attribute for the depth term, floor-y contract, 10 triangles', () => {
+  const P = LIQUID.presets.water;
+  for (const [len, wid] of [[2.4, 2.4], [6, 3]]) {
+    const g = liquidSurface('water', { len, wid, seed: 4 }), [surf, edge] = g.children;
+    surf.geometry.computeBoundingBox(); const b = surf.geometry.boundingBox;
+    assert.ok(Math.abs(b.max.x - b.min.x - len) < 1e-6 && Math.abs(b.max.z - b.min.z - wid) < 1e-6 && Math.abs(b.min.x + len / 2) < 1e-6);
+    const h = surf.geometry.attributes.liqHalf; assert.equal(h.count, surf.geometry.attributes.position.count);
+    for (let i = 0; i < h.count; i++) assert.ok(Math.abs(h.getX(i) - len / 2) < 1e-6 && Math.abs(h.getY(i) - wid / 2) < 1e-6); // float32
+    const p = edge.geometry.attributes.position; let mx = 0; for (let i = 0; i < p.count; i++) mx = Math.max(mx, Math.abs(p.getX(i)));
+    assert.ok(Math.abs(mx - (len / 2 + P.edge.width)) < 1e-6);
+    assert.equal(surf.geometry.index.count / 3 + edge.geometry.index.count / 3, 10);
+    const floorY = -1.25, scene = new THREE.Scene(); g.position.y = floorY; scene.add(g); scene.updateMatrixWorld(true);
+    const w = new THREE.Vector3();
+    assert.ok(Math.abs(surf.getWorldPosition(w).y - (floorY + P.lift)) < 1e-9 && Math.abs(edge.getWorldPosition(w).y - (floorY + P.edge.lift)) < 1e-9);
+    assert.ok(P.edge.lift > 0 && P.edge.lift < P.lift);
+  }
+  disposeLiquids();
+});
+
+test('dispose with both presets frees every material, geometry and the shared noise, and detaches both', () => {
+  const holder = new THREE.Group(), w = liquidSurface('water', { len: 2.4, wid: 2.4 }), l = liquidSurface('lava', { len: 2.4, wid: 2.4 });
+  holder.add(w, l);
+  const noise = w.children[0].material.userData.liquid.uniforms.uLiqNoise.value;
+  assert.equal(noise, l.children[0].material.userData.liquid.uniforms.uLiqNoise.value); // one noise texture for both
+  const objs = [noise, ...[w, l].flatMap((g) => g.children.flatMap((c) => [c.material, c.geometry]))];
+  let freed = 0; for (const o of objs) o.addEventListener('dispose', () => freed++);
+  assert.equal(liquidStats().materials, 4); assert.equal(liquidStats().geometries, 4);
+  disposeLiquids();
+  assert.equal(freed, objs.length); assert.equal(holder.children.length, 0);
+  assert.deepEqual(liquidStats(), { materials: 0, geometries: 0, groups: 0, noise: false, time: liquidStats().time });
 });
