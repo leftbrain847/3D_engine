@@ -287,7 +287,7 @@ export function updateMotes(t, rendererOrHeightPx) {
     warnedNoHeight = true;
     console.warn(`motes: updateMotes got no renderer or height; using defaultHeightPx ${MOTES.defaultHeightPx}`);
   }
-  if (h > 0) HALF_H.value = h / 2;
+  if (h > 0 && h / 2 !== HALF_H.value) HALF_H.value = h / 2; // only on change: a float written to a uniform is a new heap number
 }
 
 /** Free one emitter: detach it from its parent, free its geometry and material, forget it. Returns false if it was not live. */
