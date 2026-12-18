@@ -4,6 +4,9 @@
  * equirect env through PMREM with a fallback), with the lava rebuilt as dark cooling crust plates over molten flow.
  *
  *   liquidMaterial(preset, { renderer })      shared MeshStandardMaterial with a shader patch, cached per preset
+ *                                             Use it through liquidSurface: the shader reads a per-vertex `liqHalf` attribute that
+ *                                             liquidSurface adds. On your own geometry, add liqHalf (see liquidSurface) or the depth
+ *                                             term reads an undefined attribute.
  *                                             and renderer (each renderer gets its own PMREM env map)
  *   liquidSurface(preset, { len, wid, seed, renderer }) -> Group: the surface (len along x, wid along z, centred)
  *                                             and its edge glow ring around the footprint. Place the group at the
