@@ -34,3 +34,4 @@ export * from './lot.js';
 export * from './lot_view.js';
 export * from './lot_materials.js';
 export * from './dollhouse_camera.js';
+export * from './stepping_stone.js';
