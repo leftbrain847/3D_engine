@@ -14,7 +14,7 @@ export const LAB_BOOMERANG = {
 };
 
 export function build({ scene, camera }) {
-  const L = LAB_BOOMERANG, rest = boomerangMesh(), fly = boomerangMesh();
+  const L = LAB_BOOMERANG, rest = boomerangMesh(), fly = boomerangMesh({ scale: BOOMERANG.gameScale });
   rest.position.set(...L.restAt); fly.position.y = L.height;
   scene.add(rest, fly);
   const perim = 2 * Math.PI * Math.sqrt((L.arc.rx ** 2 + L.arc.rz ** 2) / 2); // good enough for pacing

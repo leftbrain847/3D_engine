@@ -3,21 +3,28 @@
  *
  *   boomerangMesh(opts)                         -> Group { model (spinner mesh), blur (smear disc) }
  *   updateBoomerangSpin(group, spinRadPerSec, dt)  drives the shown rotation and the blur (no allocation)
- *   disposeBoomerangs()                         frees the shared geometry, textures and materials
+ *   disposeBoomerang(group)                     frees one group's own smear material and removes it from its parent
+ *   disposeBoomerangs()                         frees every shared geometry, texture and material
+ *   boomerangCacheSize()                        { configs, blurMaterials } held by the caches (for tests)
+ *
+ * Lifetime: every boomerangMesh() makes one smear material of its own (so opacity is per instance). A game should pool
+ * one instance and reuse it, or call disposeBoomerang(group) when a throw ends (tomb makes one per throw). Shared
+ * geometry and textures stay until disposeBoomerangs(). The caches are keyed by config object, so a second config works.
  *
  * The boomerang lies flat (thickness along Y, flat underside down). The group's origin is the boomerang's centre of mass,
  * so the game moves the group and may tilt or turn the group itself; the spin is applied to the child mesh, never to
  * the group. At high spin a detailed model turns into flicker, so two devices keep it readable (all in BOOMERANG.blur):
  *  1. a smear disc: one alpha quad with a radial texture drawn from the same outline (coverage per radius, painted band
  *     colours at their radii), opacity rising with spin;
- *  2. a wagon-wheel-safe shown rotation: above blur.threshold the mesh turns at spin * blur.displayRatio (integrated,
- *     so it is smooth), blended in with the same smoothstep as the blur, so the eye sees a slowly turning solid
- *     boomerang inside a faint ring rather than aliased jumps.
+ *  2. a wagon-wheel-safe shown rotation: the mesh turns at the true spin up to blur.threshold, then only displayRatio
+ *     of any extra spin (shown rate is continuous and never falls as spin rises), so at 22 rad/s the eye sees a
+ *     slowly turning solid boomerang (~0.1 rad per frame) inside a faint ring rather than aliased jumps.
  * Works without a DOM (node tests): the grain texture and the smear texture are then skipped and plain colours remain.
  */
 import * as THREE from 'three';
 
 export const BOOMERANG = {
+  gameScale: 1.6, // pass as boomerangMesh({ scale }) in game: 0.6 m is real size but reads too small at tomb's 6-10 m camera
   span: 0.6, // m, tip to tip along the chord (tomb's two-box one spanned ~0.9 m; this is the carved size)
   armAngleDeg: 105, // angle between the two arms
   elbowRadius: 0.07, // m, centre-line radius of the bend
@@ -28,9 +35,11 @@ export const BOOMERANG = {
   profile: { peak: 0.36, sharp: 0.62, across: 7 }, // peak = chord fraction of max thickness; sharp = exponent (<1 rounder); across = points over the top
   curveSegments: 36, // slices along the whole centre line
   colors: { woodLight: '#e0b274', woodDark: '#b07a42', underside: '#b88a52', grain: '#6a4524' },
+  material: { roughness: 0.78, anisotropy: 4 },
   emissive: 0.35, // 0..1: self-lit share of the painted wood, so it stays visible in the dark tomb (the lab's key light is a torch)
   grainSize: 256, // px, texture is grainSize x grainSize (top painted half v 0.5..1, bare underside v 0..0.5)
   seed: 4417,
+  grain: { streaks: 1.4, alphaMin: 0.05, alphaSpan: 0.16, pores: 40, poreColor: '#e8c890', poreAlpha: 0.05, poreAlphaSpan: 0.09 }, // streaks per px of texture size
   // painted bands along the arm: at = 0..1 tip to tip (0.5 is the elbow), width = fraction of the whole length
   bands: [
     { at: 0.5, width: 0.075, color: '#c8892f' }, // ochre at the elbow
@@ -38,7 +47,8 @@ export const BOOMERANG = {
     { at: 0.13, width: 0.06, color: '#a3321f' }, { at: 0.87, width: 0.06, color: '#a3321f' }, // red near the tips
     { at: 0.215, width: 0.018, color: '#efe6d2' }, { at: 0.785, width: 0.018, color: '#efe6d2' },
   ],
-  wear: { amount: 0.5, scuffs: 70, edgeWear: 0.5, bandEdgeJitter: 0.004 }, // amount 0..1 scales the paint scuffs and the grime
+  wear: { amount: 0.5, scuffs: 70, edgeWear: 0.5, bandEdgeJitter: 0.004, brushStreaks: 0.9, brushAlpha: 0.04, brushAlphaSpan: 0.2, edgeStrength: 0.55 }, // amount 0..1 scales the paint scuffs and the grime
+  grime: { rgb: '30,18,8', topRim: 0.7, bellyRim: 0.5, rimWidth: 0.07, base: 0.2, perWear: 0.5 }, // dark rims and dirt over everything (rimWidth: fraction of the texture)
   // spin readability
   blur: {
     threshold: 4, // rad/s: no smear, true rotation below this
@@ -50,15 +60,17 @@ export const BOOMERANG = {
     rimFade: 0.12, // fraction of the radius over which the smear fades at the outside
     additive: false, // true: additive blend (glows on dark tombs); false: normal alpha
     blurRadius: 2, // texture bins of softening
+    height: -0.002, // m, disc plane relative to the underside (negative: just under the model so the arms stay clear on top)
+    renderOrder: 2,
   },
-  displayRatio: 0.11, // shown rotation / true spin once fully blurred (22 rad/s -> ~2.4 rad/s, 0.04 rad per frame at 60 fps)
+  displayRatio: 0.08, // above blur.threshold the shown rotation gains this fraction of the extra spin (22 rad/s shows ~5.4 rad/s, 0.09 rad per frame at 60 fps)
 };
 
 const HAS_DOM = typeof document !== 'undefined';
-const cache = { geo: null, blurGeo: null, tex: null, blurTex: null, mat: null, blurMats: new Set(), info: null };
+const caches = new Map(); // config object -> { geo, blurGeo, tex, blurTex, mat, blurMats, info }
 
 const rng = (seed) => { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const smooth = (a, b, x) => { if (b <= a) return x >= b ? 1 : 0; const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 const rgb = (hex) => { const c = new THREE.Color(hex); return [c.r * 255, c.g * 255, c.b * 255]; };
 
@@ -96,7 +108,7 @@ export function boomerangOutline(cfg = BOOMERANG) {
 }
 
 function paintWood(cfg) {
-  const S = cfg.grainSize, c = document.createElement('canvas'); c.width = c.height = S;
+  const G = cfg.grain, S = cfg.grainSize, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d'), r = rng(cfg.seed), col = cfg.colors, half = S / 2;
   const top = g.createLinearGradient(0, 0, S, 0); // lengthwise tone drift
   top.addColorStop(0, col.woodLight); top.addColorStop(0.5, col.woodDark); top.addColorStop(1, col.woodLight);
@@ -104,15 +116,15 @@ function paintWood(cfg) {
   g.fillStyle = col.underside; g.fillRect(0, half, S, half);
   // grain: long wavy streaks along u (x), thin and dense, two halves
   g.lineCap = 'round';
-  for (let i = 0; i < S * 1.4; i++) {
+  for (let i = 0; i < S * G.streaks; i++) {
     const y = r() * S, len = 40 + r() * S * 0.9, x0 = r() * S - 20, amp = 0.5 + r() * 2.2, ph = r() * 6.28, fr = 0.01 + r() * 0.03;
-    g.strokeStyle = col.grain; g.globalAlpha = 0.05 + r() * 0.16; g.lineWidth = 0.5 + r() * 1.5;
+    g.strokeStyle = col.grain; g.globalAlpha = G.alphaMin + r() * G.alphaSpan; g.lineWidth = 0.5 + r() * 1.5;
     g.beginPath();
     for (let k = 0; k <= 12; k++) { const px = x0 + (len * k) / 12; const py = y + Math.sin(px * fr + ph) * amp; if (k) g.lineTo(px, py); else g.moveTo(px, py); }
     g.stroke();
   }
-  for (let i = 0; i < 40; i++) { // pale pores / chatter
-    g.strokeStyle = '#e8c890'; g.globalAlpha = 0.05 + r() * 0.09; g.lineWidth = 0.5;
+  for (let i = 0; i < G.pores; i++) { // pale pores / chatter
+    g.strokeStyle = G.poreColor; g.globalAlpha = G.poreAlpha + r() * G.poreAlphaSpan; g.lineWidth = 0.5;
     const y = r() * S, x = r() * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 6 + r() * 30, y + (r() - 0.5) * 1.5); g.stroke();
   }
   g.globalAlpha = 1;
@@ -140,7 +152,7 @@ function paintTop(cfg) {
   }
   // the brush shows the grain through the paint: keep a little streak
   g.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < S * 0.9; i++) { g.strokeStyle = '#000'; g.globalAlpha = 0.04 + r() * 0.2 * W.amount; g.lineWidth = 0.5 + r(); const y = r() * half, x = r() * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 8 + r() * 40, y + (r() - 0.5)); g.stroke(); }
+  for (let i = 0; i < S * W.brushStreaks; i++) { g.strokeStyle = '#000'; g.globalAlpha = W.brushAlpha + r() * W.brushAlphaSpan * W.amount; g.lineWidth = 0.5 + r(); const y = r() * half, x = r() * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 8 + r() * 40, y + (r() - 0.5)); g.stroke(); }
   for (let i = 0; i < W.scuffs * W.amount; i++) { // scuffs and chips through to the wood
     g.globalAlpha = 0.5 + r() * 0.5; g.lineWidth = 0.6 + r() * 2.2; g.strokeStyle = '#000';
     const x = r() * S, y = r() * half, a = r() * 6.28, l = 3 + r() * 16;
@@ -149,15 +161,15 @@ function paintTop(cfg) {
   const edge = g.createLinearGradient(0, 0, 0, half); // worn along both rims (v edges): more paint loss at the edge
   const e = W.edgeWear;
   g.globalAlpha = 1; g.fillStyle = edge;
-  edge.addColorStop(0, `rgba(0,0,0,${0.55 * e})`); edge.addColorStop(0.12, 'rgba(0,0,0,0)'); edge.addColorStop(0.88, 'rgba(0,0,0,0)'); edge.addColorStop(1, `rgba(0,0,0,${0.55 * e})`);
+  edge.addColorStop(0, `rgba(0,0,0,${W.edgeStrength * e})`); edge.addColorStop(0.12, 'rgba(0,0,0,0)'); edge.addColorStop(0.88, 'rgba(0,0,0,0)'); edge.addColorStop(1, `rgba(0,0,0,${W.edgeStrength * e})`);
   g.fillRect(0, 0, S, half);
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   const out = wood.getContext('2d');
   out.drawImage(paint, 0, 0);
-  out.globalAlpha = 0.35 * W.amount; out.fillStyle = '#2a1a0e'; // grime and dark rims on everything
-  const rim = out.createLinearGradient(0, 0, 0, S);
-  rim.addColorStop(0, 'rgba(30,18,8,0.7)'); rim.addColorStop(0.07, 'rgba(30,18,8,0)'); rim.addColorStop(0.43, 'rgba(30,18,8,0)'); rim.addColorStop(0.5, 'rgba(30,18,8,0.5)'); rim.addColorStop(0.57, 'rgba(30,18,8,0)'); rim.addColorStop(0.93, 'rgba(30,18,8,0)'); rim.addColorStop(1, 'rgba(30,18,8,0.7)');
-  out.globalAlpha = 0.5 * W.amount + 0.2; out.fillStyle = rim; out.fillRect(0, 0, S, S); out.globalAlpha = 1;
+  const M = cfg.grime, w = M.rimWidth, h = 0.5, rim = out.createLinearGradient(0, 0, 0, S), c = (a) => `rgba(${M.rgb},${a})`;
+  rim.addColorStop(0, c(M.topRim)); rim.addColorStop(w, c(0)); rim.addColorStop(h - w, c(0)); rim.addColorStop(h, c(M.bellyRim));
+  rim.addColorStop(h + w, c(0)); rim.addColorStop(1 - w, c(0)); rim.addColorStop(1, c(M.topRim));
+  out.globalAlpha = M.perWear * W.amount + M.base; out.fillStyle = rim; out.fillRect(0, 0, S, S); out.globalAlpha = 1;
   return wood;
 }
 
@@ -229,58 +241,82 @@ function buildBlurTexture(cfg, outline) {
 }
 
 function ensure(cfg) {
-  if (cache.geo) return cache;
+  let c = caches.get(cfg);
+  if (c) return c;
   const outline = boomerangOutline(cfg);
-  cache.geo = buildGeometry(cfg, outline);
-  cache.tex = HAS_DOM ? (() => { const t = new THREE.CanvasTexture(paintTop(cfg)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })() : null;
-  cache.mat = new THREE.MeshStandardMaterial({ color: cache.tex ? 0xffffff : cfg.colors.woodLight, map: cache.tex, roughness: 0.78, metalness: 0, emissive: cache.tex ? new THREE.Color(cfg.emissive, cfg.emissive, cfg.emissive) : new THREE.Color(cfg.colors.woodLight).multiplyScalar(cfg.emissive), emissiveMap: cache.tex });
+  c = { geo: buildGeometry(cfg, outline), blurGeo: null, tex: null, blurTex: null, mat: null, blurMats: new Set(), info: null };
+  c.tex = HAS_DOM ? (() => { const t = new THREE.CanvasTexture(paintTop(cfg)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = cfg.material.anisotropy; return t; })() : null;
+  const e = cfg.emissive;
+  c.mat = new THREE.MeshStandardMaterial({ color: c.tex ? 0xffffff : cfg.colors.woodLight, map: c.tex, roughness: cfg.material.roughness, metalness: 0, emissive: c.tex ? new THREE.Color(e, e, e) : new THREE.Color(cfg.colors.woodLight).multiplyScalar(e), emissiveMap: c.tex });
   let radius = Math.max(...outline.stations.map((p) => p.r + p.w / 2));
-  if (HAS_DOM) { const b = buildBlurTexture(cfg, outline); cache.blurTex = b.tex; radius = b.radius; }
-  cache.blurGeo = new THREE.PlaneGeometry(radius * 2, radius * 2).rotateX(-Math.PI / 2);
-  cache.info = { radius, outline };
-  return cache;
+  if (HAS_DOM) { const b = buildBlurTexture(cfg, outline); c.blurTex = b.tex; radius = b.radius; }
+  c.blurGeo = new THREE.PlaneGeometry(radius * 2, radius * 2).rotateX(-Math.PI / 2);
+  c.info = { radius, outline };
+  caches.set(cfg, c);
+  return c;
 }
 
-function newBlurMaterial(cfg) {
+function newBlurMaterial(cfg, c) {
   const B = cfg.blur;
   return new THREE.MeshBasicMaterial({
-    map: cache.blurTex, color: cache.blurTex ? 0xffffff : B.tint, transparent: true, opacity: 0, depthWrite: false,
+    map: c.blurTex, color: c.blurTex ? 0xffffff : B.tint, transparent: true, opacity: 0, depthWrite: false,
     blending: B.additive ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide, fog: true,
   });
 }
 
 /** A boomerang Group (origin = centre of mass, flat). userData: spin (true angle), shown (shown angle), model, blur.
- *  opts: { config } to override BOOMERANG (the cache is built from the first config used). Geometry, grain texture,
- *  smear texture and model material are shared; each group owns a clone of the smear material (its own opacity). */
+ *  opts: { config } to override BOOMERANG (caches are kept per config object), { scale } to enlarge the model and smear
+ *  (the group's own scale stays free; BOOMERANG.gameScale is the value for tomb's camera). Geometry, grain texture,
+ *  smear texture and model material are shared; each group owns its smear material (its own opacity): see the header. */
 export function boomerangMesh(opts = {}) {
-  const cfg = opts.config || BOOMERANG, c = ensure(cfg);
+  const cfg = opts.config || BOOMERANG, c = ensure(cfg), B = cfg.blur, sc = opts.scale ?? 1;
   const group = new THREE.Group(); group.name = 'boomerang';
   const model = new THREE.Mesh(c.geo, c.mat); model.name = 'boomerang_model';
-  const bm = newBlurMaterial(cfg); c.blurMats.add(bm);
+  const bm = newBlurMaterial(cfg, c); c.blurMats.add(bm);
   const blur = new THREE.Mesh(c.blurGeo, bm); blur.name = 'boomerang_blur';
-  blur.position.y = cfg.thicknessElbow * 0.5; blur.renderOrder = 2; blur.visible = false; blur.frustumCulled = false;
+  blur.position.y = B.height * sc; blur.renderOrder = B.renderOrder; blur.visible = false; blur.frustumCulled = false;
+  model.scale.setScalar(sc); blur.scale.setScalar(sc);
   group.add(model, blur);
-  group.userData = { spin: 0, shown: 0, model, blur, blurMat: bm, cfg };
+  group.userData = { spin: 0, shown: 0, model, blur, blurMat: bm, cfg, cache: c };
   return group;
 }
 
-/** Advance the spin by dt at spinRadPerSec: sets the model's shown rotation and the smear opacity. No allocation. */
+/** Advance the spin by dt at spinRadPerSec: sets the model's shown rotation and the smear opacity. No allocation.
+ *  Shown rate: the true spin up to blur.threshold, then displayRatio of the extra (continuous, never falls with spin). */
 export function updateBoomerangSpin(group, spinRadPerSec, dt) {
-  const u = group.userData, B = u.cfg.blur, k = smooth(B.threshold, B.fullAt, Math.abs(spinRadPerSec));
+  const u = group.userData, B = u.cfg.blur, a = Math.abs(spinRadPerSec), k = smooth(B.threshold, B.fullAt, a);
   u.spin += spinRadPerSec * dt;
-  u.shown += spinRadPerSec * lerp(1, u.cfg.displayRatio, k) * dt;
+  u.shown += boomerangShownRate(spinRadPerSec, u.cfg) * dt;
   u.model.rotation.y = u.shown;
   u.blurMat.opacity = B.maxOpacity * k;
   u.blur.visible = k > 0.001;
 }
 
-/** Free the shared geometry, textures and every smear material made so far. Groups made before must not be drawn after. */
-export function disposeBoomerangs() {
-  cache.geo?.dispose(); cache.blurGeo?.dispose(); cache.tex?.dispose(); cache.blurTex?.dispose(); cache.mat?.dispose();
-  for (const m of cache.blurMats) m.dispose();
-  cache.blurMats.clear();
-  cache.geo = cache.blurGeo = cache.tex = cache.blurTex = cache.mat = cache.info = null;
+/** The rotation rate (rad/s, signed) the mesh shows for a true spin. */
+export function boomerangShownRate(spin, cfg = BOOMERANG) {
+  const a = Math.abs(spin), T = cfg.blur.threshold, r = a <= T ? a : T + (a - T) * cfg.displayRatio;
+  return spin < 0 ? -r : r;
 }
+
+/** Free one group's own smear material and remove it from its parent. Shared geometry and textures stay. */
+export function disposeBoomerang(group) {
+  const u = group.userData;
+  if (u.blurMat) { u.blurMat.dispose(); u.cache.blurMats.delete(u.blurMat); u.blurMat = null; }
+  group.parent?.remove(group);
+}
+
+/** Free every shared geometry, texture and smear material made so far. Groups made before must not be drawn after. */
+export function disposeBoomerangs() {
+  for (const c of caches.values()) {
+    c.geo.dispose(); c.blurGeo.dispose(); c.tex?.dispose(); c.blurTex?.dispose(); c.mat.dispose();
+    for (const m of c.blurMats) m.dispose();
+    c.blurMats.clear();
+  }
+  caches.clear();
+}
+
+/** What the caches hold, for tests: number of configs built and live smear materials across them. */
+export function boomerangCacheSize() { let m = 0; for (const c of caches.values()) m += c.blurMats.size; return { configs: caches.size, blurMaterials: m }; }
 
 /** Size facts for tests and tools: triangle count of the model, disc radius, outline. */
 export function boomerangInfo(cfg = BOOMERANG) { const c = ensure(cfg); return { triangles: c.geo.index.count / 3, discRadius: c.info.radius, outline: c.info.outline }; }
