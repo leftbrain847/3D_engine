@@ -1,5 +1,5 @@
 /**
- * One liquid system for game hazards and pools: lava now, water next, as presets of the same shader so they match.
+ * One liquid system for game hazards and pools: lava and water, presets of the same shader program so they match.
  * Ported from tomb_run's port of world_builder web/town.js (its water: low-roughness standard material, tiny
  * equirect env through PMREM with a fallback), with the lava rebuilt as dark cooling crust plates over molten flow.
  *
@@ -18,7 +18,10 @@
  * plate. The fragment shader samples it twice: a slow warp field and the drifting plates. Cracks breathe in width,
  * plates whose random phase peaks melt into the flow and then reform, and the molten colour flows under them.
  * Water uses the same parts the other way round (pattern.mode 'lines': the pattern colour sits on the cell edges as
- * foam, the base colour is the open water). All tunables live in LIQUID; nothing per frame but one uniform write.
+ * foam, broken into drifting patches by pattern.breakup), plus water-side terms lava keeps at 0: a ripple layer whose
+ * normal comes from texture differences (smooth; a screen-derivative bump looks blocky on a mirror), a depth term that
+ * darkens the colour and raises opacity toward the middle (from a per-geometry liqHalf attribute: distance to the edge),
+ * and a grazing-angle reflection boost. All tunables live in LIQUID; nothing per frame but one uniform write.
  */
 import * as THREE from 'three';
 
@@ -38,17 +41,26 @@ export const LIQUID = {
     softness: 0.45, // a crack's soft inner edge starts at this fraction of its width
     hotBase: 0.55, hotDetail: 0.9, // yellow-hot share at a crack's core: hotBase + hotDetail * flow detail
     pulseDetail: 4.0, // how much the flow noise shifts the local phase of the glow's breathing
-    fresnelPower: 5.0, // Schlick exponent of the grazing-angle opacity
+    fresnelPower: 5.0, // Schlick exponent of the grazing-angle opacity (and of the reflection boost)
+    rippleStep: 1 / 128, // finite-difference step (in noise tiles) of the ripple layer's gradient
   },
-  cacheVersion: 2, // bump when the shader text changes (program cache key)
+  cacheVersion: 3, // bump when the shader text changes (program cache key)
   // A preset without crust or glow (water) sets these lava-only keys to 0: normal.plate, pattern.heatIntensity,
   // pattern.breakMelt, pattern.channel, emissive.intensity, edge.opacity (or edge.width 0: no ring at all).
+  // Water-side keys that lava sets to their no-op values: reflect 0, ripple.amount 0, depth.amount 0, depth.alpha 0,
+  // pattern.amount 1, pattern.alpha 0, pattern.breakup 0 (so lava renders exactly as before they existed).
+  // Draw order: a preset with opacity < 1 is transparent with depthWrite off. renderOrder.surface/.edge are three's
+  // renderOrder for the surface and the ring; water uses negative values so its rim and then its surface draw first in
+  // the transparent pass, and any transparent thing in front of it (motes, flames, sprites) blends over the water.
   presets: {
     lava: {
       lift: 0.02, // surface height above the floor (render only)
+      renderOrder: { surface: 0, edge: 1 }, // three's renderOrder (see the draw-order note above)
       repeat: 0.42, // noise tiles per metre (one tile = 6 plates across, so plates are ~0.3 m)
       opacity: 1, // < 1 makes it transparent (water)
       fresnel: 0, // extra opacity at grazing angles (0..1)
+      reflect: 0, // extra env reflection at grazing angles: reflection *= 1 + reflect * fresnel term (water)
+      depth: { amount: 0, ramp: 1, alpha: 0, color: '#000000' }, // toward the middle (ramp metres in from the edge) the base colour runs to color by amount and opacity rises by alpha (water)
       roughness: [0.92, 0.35], // [pattern (crust), base (molten)]
       metalness: 0,
       envIntensity: 0.35,
@@ -57,6 +69,9 @@ export const LIQUID = {
       pattern: {
         mode: 'plates', // 'plates': pattern colour fills the cells (crust); 'lines': it sits on the cell edges (foam)
         color: '#2a201c', // crust
+        amount: 1, // how strongly the pattern colour covers the base (1 = fully; foam keeps it subtle)
+        alpha: 0, // the pattern is this much more opaque than the liquid (foam on transparent water)
+        breakup: 0, breakupAt: 0, // the pattern fades out where the flow detail noise is below breakupAt (by breakup 0..1): broken foam streaks
         grain: 0.5, // fine brightness grain on the pattern (0..1)
         variation: 0.6, // brightness spread between plates (0..1)
         width: 0.2, // crack half-width as a fraction of the edge field (0..1)
@@ -84,12 +99,60 @@ export const LIQUID = {
         pulseAmp: 0.18, pulseSpeed: 1.1, // the glow breathes (local phase from the flow noise)
       },
       normal: { plate: 0.9, flow: 0.15, round: 0.45 }, // bump: plates raised over cracks (lava-only), flow ripples, plate rounding
+      ripple: { amount: 0, scale: 1, speed: [0, 0] }, // an extra ripple layer (3 noise samples, skipped at amount 0) with a smooth analytic normal: bump height (m per unit noise), frequency vs the plates, tiles/s
       edge: {
         width: 0.55, // metres the floor glows beyond the footprint
         color: '#ff5a14', opacity: 0.72, power: 4.4, // falloff: opacity * (1 - d/width)^power (lava-only: 0 = no glow)
         lift: 0.008, // above the floor, below the surface
         pulseAmp: 0.15, pulseSpeed: 1.1,
         blending: 'additive',
+      },
+    },
+    water: {
+      lift: 0.02,
+      renderOrder: { surface: -1, edge: -2 }, // wet rim, then the water, before other transparent things
+      repeat: 0.5, // noise tiles per metre (foam cells ~0.33 m)
+      opacity: 0.7, // see-through looking straight down at the shallow edge
+      fresnel: 0.75, // nearly opaque at grazing angles, where it is a mirror
+      reflect: 0.7,
+      depth: { amount: 0.75, ramp: 0.6, alpha: 0.35, color: '#06222a' }, // darker and less see-through toward the middle
+      roughness: [0.35, 0.05], // [foam, open water]
+      metalness: 0.1,
+      envIntensity: 1.1, // tomb_run's water value
+      env: { top: '#123642', mid: '#3a8a9a', low: '#08202a', glows: [[0.12, 0.28, 0.10, '#c8f4ff'], [0.37, 0.34, 0.08, '#90dcec'], [0.62, 0.26, 0.11, '#d8f8ff'], [0.86, 0.32, 0.09, '#80d0e4'], [0.5, 0.12, 0.14, '#6ab8c8']] }, // tomb_run's water env
+      base: '#2f8090', // cool blue-green open water
+      pattern: {
+        mode: 'lines', // foam on the cell edges
+        color: '#b8e2e4',
+        amount: 0.55, // subtle once broken up
+        alpha: 0.3,
+        breakup: 1, breakupAt: 0.35, // foam only in drifting patches
+        grain: 0,
+        variation: 0.5,
+        width: 0.085,
+        widthPulse: 0.35, widthSpeed: 0.5,
+        minPx: 0.9,
+        breakSpeed: 0, breakAt: 1, breakMelt: 0,
+        channel: 0, channelAt: 1,
+        heat: 0, heatColor: '#000000', heatIntensity: 0,
+      },
+      flow: {
+        speed: [0.014, 0.008], // slow drift of the foam
+        warpSpeed: [-0.009, 0.012],
+        warpScale: 0.35,
+        warp: 0.32,
+        detailScale: 2.2,
+        detailSpeed: [-0.035, 0.025],
+      },
+      emissive: { color: '#000000', hot: '#000000', intensity: 0, hotAmount: 0, pulseAmp: 0, pulseSpeed: 0 },
+      normal: { plate: 0, flow: 0, round: 0.45 }, // screen-derivative bump is blocky on a mirror: water uses the ripple layer
+      ripple: { amount: 0.05, scale: 2.2, speed: [0.03, -0.02] }, // a second ripple layer crossing the flow
+      edge: {
+        width: 0.2, // a wet, darkened stone rim
+        color: '#03080a', opacity: 0.7, power: 1.5,
+        lift: 0.008,
+        pulseAmp: 0, pulseSpeed: 0,
+        blending: 'normal',
       },
     },
   },
@@ -198,8 +261,16 @@ uniform vec3 uBaseCol, uPatCol, uHeatCol, uEmCol, uHotCol;
 uniform vec4 uEm;      // intensity, hotAmount, pulseAmp, pulseSpeed
 uniform float uHeatI, uGrain;
 uniform vec3 uBump;    // plate, flow, round
+uniform vec4 uRipple;  // amount, scale, speed u, speed v
+uniform float uRipStep; // finite-difference step of the ripple gradient (ripple uv)
+uniform vec4 uPatAmt;  // pattern amount, pattern extra alpha, breakup, breakup threshold
+uniform vec4 uDepth;   // amount, ramp (m), alpha, -
+uniform vec3 uDeepCol;
+uniform float uReflect;
 varying vec2 vLiqUv;
-float lqMask, lqMolten, lqHeat, lqH, lqDet, lqBreath, lqCore;
+varying vec4 vLiqEdge; // local x/z, half length/width (liqHalf; 0 on geometry without it: no depth term)
+float lqMask, lqMolten, lqHeat, lqH, lqDet, lqBreath, lqCore, lqFr, lqDepth;
+vec2 lqRipG; // the ripple's height gradient per vLiqUv unit (smooth: taken from the texture, not from screen derivatives)
 `;
 const FRAG_COLOR = /* glsl */`
 {
@@ -215,12 +286,22 @@ const FRAG_COLOR = /* glsl */`
   lqMolten = 1.0 - smoothstep(wid * uShape.x, wid, e);
   lqHeat = 1.0 - smoothstep(wid, wid + uBreak.z, e);
   lqCore = 1.0 - smoothstep(0.0, wid * uEm.y, e);
-  lqMask = mix(1.0 - lqMolten, lqMolten, uInvert);
   lqDet = f.a;
+  lqMask = mix(1.0 - lqMolten, lqMolten, uInvert) * uPatAmt.x * mix(1.0, smoothstep(uPatAmt.w, 1.0, lqDet), uPatAmt.z);
   lqBreath = 1.0 + uEm.z * sin(uTime * uEm.w + f.g * uShape.w);
   lqH = (1.0 - lqMolten) * smoothstep(0.0, uBump.z, e) * uBump.x + f.g * uBump.y;
+  lqRipG = vec2(0.0);
+  if (uRipple.x > 0.0) {
+    vec2 rp = lq * uRipple.y + uTime * uRipple.zw;
+    vec4 r0 = texture2D(uLiqNoise, rp), rx = texture2D(uLiqNoise, rp + vec2(uRipStep, 0.0)), ry = texture2D(uLiqNoise, rp + vec2(0.0, uRipStep));
+    float h0 = r0.g + r0.a;
+    lqRipG = vec2(rx.g + rx.a - h0, ry.g + ry.a - h0) * (uRipple.x * uRipple.y * uRepeat / uRipStep);
+  }
+  vec2 ed = vLiqEdge.zw - abs(vLiqEdge.xy);
+  lqDepth = uDepth.x * smoothstep(0.0, uDepth.y, min(ed.x, ed.y));
   vec3 pat = uPatCol * (1.0 - uVariation * 0.5 + uVariation * n.b) * (1.0 - uGrain + 2.0 * uGrain * n.g);
-  diffuseColor.rgb = mix(uBaseCol, pat, lqMask);
+  diffuseColor.rgb = mix(mix(uBaseCol, uDeepCol, lqDepth), pat, lqMask);
+  diffuseColor.a = mix(diffuseColor.a, 1.0, clamp(lqDepth * uDepth.z + lqMask * uPatAmt.y, 0.0, 1.0));
 }
 `;
 const FRAG_ROUGH = /* glsl */`
@@ -229,13 +310,13 @@ roughnessFactor = mix(uRough.y, uRough.x, lqMask);
 const FRAG_NORMAL = /* glsl */`
 {
   vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
-  float dhx = dFdx(lqH), dhy = dFdy(lqH);
+  float dhx = dFdx(lqH) + dot(lqRipG, dFdx(vLiqUv)), dhy = dFdy(lqH) + dot(lqRipG, dFdy(vLiqUv));
   vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
   float det = dot(dpx, r1);
   vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
   normal = normalize(abs(det) * normal - grad);
-  float fr = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), uFresnel.y);
-  diffuseColor.a = mix(diffuseColor.a, 1.0, uFresnel.x * fr);
+  lqFr = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), uFresnel.y);
+  diffuseColor.a = mix(diffuseColor.a, 1.0, uFresnel.x * lqFr);
 }
 `;
 const FRAG_EMIT = /* glsl */`
@@ -245,7 +326,10 @@ const FRAG_EMIT = /* glsl */`
   totalEmissiveRadiance = (hot * open * uEm.x + uHeatCol * uHeatI * lqHeat * lqMask) * lqBreath;
 }
 `;
-const VERT_PARS = 'varying vec2 vLiqUv;\n';
+const FRAG_REFLECT = /* glsl */`
+reflectedLight.indirectSpecular *= 1.0 + uReflect * lqFr;
+`;
+const VERT_PARS = 'attribute vec2 liqHalf;\nvarying vec2 vLiqUv;\nvarying vec4 vLiqEdge;\n';
 
 function surfaceUniforms(P) {
   const T = P.pattern, F = P.flow, E = P.emissive, B = P.normal;
@@ -262,6 +346,10 @@ function surfaceUniforms(P) {
     uEmCol: { value: col(E.color) }, uHotCol: { value: col(E.hot) },
     uEm: { value: new THREE.Vector4(E.intensity, E.hotAmount, E.pulseAmp, E.pulseSpeed) },
     uBump: { value: new THREE.Vector3(B.plate, B.flow, B.round) },
+    uRipple: { value: new THREE.Vector4(P.ripple.amount, P.ripple.scale, P.ripple.speed[0], P.ripple.speed[1]) }, uRipStep: { value: LIQUID.shader.rippleStep },
+    uPatAmt: { value: new THREE.Vector4(T.amount, T.alpha, T.breakup, T.breakupAt) },
+    uDepth: { value: new THREE.Vector4(P.depth.amount, P.depth.ramp, P.depth.alpha, 0) }, uDeepCol: { value: col(P.depth.color) },
+    uReflect: { value: P.reflect },
   };
 }
 
@@ -278,12 +366,13 @@ export function liquidMaterial(preset, opts = {}) {
   m.userData.liquid = { preset, uniforms };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = VERT_PARS + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvLiqUv = uv;');
+    sh.vertexShader = VERT_PARS + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvLiqUv = uv; vLiqEdge = vec4(position.xz, liqHalf);');
     sh.fragmentShader = FRAG_PARS + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOR}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMIT}`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMIT}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FRAG_REFLECT}`);
   };
   m.customProgramCacheKey = () => `liquid${LIQUID.cacheVersion}`; // one program for every preset: they differ by uniforms only
   mats.set(key, m);
@@ -347,13 +436,17 @@ export function liquidSurface(preset, { len, wid, seed = 0, renderer } = {}) {
   geo.rotateX(-Math.PI / 2); // plane in x/z facing +y; uv v then runs along -z, which the shader does not care about
   const tile = 1 / P.repeat, off = (seed * LIQUID.seedSpan) % tile, uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len + off, uv.getY(i) * wid + off * LIQUID.seedSkew);
-  uv.needsUpdate = true; geos.add(geo);
+  uv.needsUpdate = true;
+  const half = new Float32Array(uv.count * 2); for (let i = 0; i < uv.count; i++) { half[i * 2] = len / 2; half[i * 2 + 1] = wid / 2; }
+  geo.setAttribute('liqHalf', new THREE.BufferAttribute(half, 2)); // the shader's distance-to-edge (depth term)
+  geos.add(geo);
   const surf = new THREE.Mesh(geo, liquidMaterial(preset, { renderer })); surf.position.y = P.lift; surf.name = `liquid_${preset}`;
+  surf.renderOrder = P.renderOrder.surface;
   g.add(surf);
   if (P.edge && P.edge.width > 0) {
     const eg = liquidEdgeGeometry(len, wid, P.edge.width); geos.add(eg);
     const edge = new THREE.Mesh(eg, liquidEdgeMaterial(preset)); edge.position.y = P.edge.lift; edge.name = `liquid_${preset}_edge`;
-    edge.renderOrder = 1; g.add(edge);
+    edge.renderOrder = P.renderOrder.edge; g.add(edge);
   }
   g.userData.liquid = { preset, len, wid, seed };
   groups.add(g);

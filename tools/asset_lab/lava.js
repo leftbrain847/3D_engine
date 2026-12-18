@@ -9,7 +9,7 @@ export const LAVA_LAB = {
   laterT: 9, // the close view again this many seconds later, to show the movement
 };
 
-function stoneTexture(THREE, F) {
+export function stoneTexture(THREE, F) { // shared with the water lab
   const c = document.createElement('canvas'); c.width = c.height = F.tex; const x = c.getContext('2d');
   let s = F.seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   x.fillStyle = F.mortar; x.fillRect(0, 0, F.tex, F.tex);
