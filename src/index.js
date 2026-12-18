@@ -36,3 +36,4 @@ export * from './lot_materials.js';
 export * from './dollhouse_camera.js';
 export * from './stepping_stone.js';
 export * from './liquid.js';
+export * from './boomerang.js';
