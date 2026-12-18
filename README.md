@@ -555,7 +555,12 @@ python3 -m http.server 8000     # from the repo root (ES modules don't load from
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
 # open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
 # open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip|pair (&pair=tackle_front), &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind, view=path&path=circle|cut)
+# open http://localhost:8000/tools/asset_lab.html            (game assets: liquids, gems, flame, props; ?item=lava &view=0 &t=2.5 still &bench=1 &device=phone|desktop)
 ```
+Asset lab stills and a render-cost number, headless: `node scripts/asset_lab_shot.mjs --item lava [--out dir] [--cost]`. The
+cost is SwiftShader (software GL), good for comparing items, never a phone number; on a phone, open the lab and tap
+"measure frame time" (p50/p95 over 240 frames, against the 60 fps target and 30 fps floor). Every asset in the lab is
+made in this repo (procedural geometry and canvas textures) unless `ASSET_CREDITS.md` lists it.
 
 ## Deployed
 - Library only (no page). Used by world_builder: https://leftbrain847.github.io/world_builder/
