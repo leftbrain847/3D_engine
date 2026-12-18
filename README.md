@@ -557,8 +557,10 @@ python3 -m http.server 8000     # from the repo root (ES modules don't load from
 # open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip|pair (&pair=tackle_front), &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind, view=path&path=circle|cut)
 # open http://localhost:8000/tools/asset_lab.html            (game assets: liquids, gems, flame, props; ?item=lava &view=0 &t=2.5 still &bench=1 &device=phone|desktop)
 ```
-Asset lab stills and a render-cost number, headless: `node scripts/asset_lab_shot.mjs --item lava [--out dir] [--cost]`. The
-cost is SwiftShader (software GL), good for comparing items, never a phone number; on a phone, open the lab and tap
+Asset lab stills and a render-cost number, headless: `node scripts/asset_lab_shot.mjs --item lava [--out dir] [--look tomb|engine] [--cost]`
+(writes `<item>_<i>_<view>.png`). The lab's default look copies tomb_run's renderer (no tone mapping, linear output,
+legacy lights, its fog and torch light); `?look=engine` is this repo's look. The cost is SwiftShader (software GL), a
+rough guide between items and a regression catch, never a phone number; on a phone, open the lab and tap
 "measure frame time" (p50/p95 over 240 frames, against the 60 fps target and 30 fps floor). Every asset in the lab is
 made in this repo (procedural geometry and canvas textures) unless `ASSET_CREDITS.md` lists it.
 
