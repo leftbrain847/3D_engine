@@ -1,8 +1,12 @@
 /**
  * Whip anchor and whip rope for tomb_run (replaces the gold ball and the straight line).
  *
- *   whipAnchor(preset, { highlight, glint })  Group. THE CATCH POINT IS THE GROUP ORIGIN (the centre of the iron ring's
- *                                             hole, where the whip bites). Place the group at the anchor position {x,y,z};
+ *   whipAnchor(preset, { highlight, glint, yaw })  Group. THE CATCH POINT IS THE GROUP ORIGIN: the inside of the iron
+ *                                             ring's bottom bar (ring centre at y = ringRadius - ringTube above it), where the whip
+ *                                             bites. yaw (rad, default 0) turns the group about y: at 0 the ring lies in the XY plane,
+ *                                             so a rope swinging in the YZ plane passes through the hole; the game sets yaw from the
+ *                                             pit direction (ring axis along the swing). The rope's end ring sits on the bar; the
+ *                                             first 6 cm of a hanging rope overlap the 6 cm thick bar (it wraps it), clear beyond that. Place the group at the anchor position {x,y,z};
  *                                             the carved stone it hangs from sits ABOVE the origin (and a wall plate /
  *                                             lintel behind or over it), so it reads as attached with nothing under it.
  *                                             Presets (WHIP_ROPE.anchors): 'ring_corbel' (iron ring on a short chain from a
@@ -15,8 +19,14 @@
  *   updateWhipRope(rope, from, to, { sag })   Rewrites the rope's vertex buffers in place (no allocation) so its end
  *                                             rings are centred exactly on from and to ({x,y,z}); sag is a multiplier on
  *                                             WHIP_ROPE.rope.sagFrac (1 default; 0 taut; >1 slack when tension is low).
+ *   disposeWhipAnchor(group) / disposeWhipRope(mesh)   level reloads: remove from the parent and free that instance's
+ *                                             per-instance material / geometry (shared ones stay until disposeWhipRopes).
+ *   whipCacheSize()                           { geometries, materials, textures, ironMaterials, ropeGeometries } for tests.
  *   disposeWhipRopes()                        frees every geometry, material and texture this module made.
  *
+ * Rope frame: ONE side axis for all rings, side = normalize(chord x down) (the sag lies in the chord/down plane, so
+ * there is no twist); its sign follows the previous frame (no 180 degree flips through vertical) and a near-vertical
+ * chord reuses the last axis. Texture v is measured from the `to` end (the anchor), so it holds still there.
  * Rope shape: a parabola P(s) = lerp(from, to, s) + w * sagFrac * sag * 4 s (1 - s), where w is the world "down"
  * with its along-the-rope part removed (so the sag is always downward, scales with the span, and fades to zero when
  * the rope hangs straight down). Texture v runs along the arc length at a fixed world period, so braid density is the
@@ -28,13 +38,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const WHIP_ROPE = {
   iron: { color: 0x8a847a, roughness: 0.5, metalness: 0.45 }, // metalness kept modest: with no env map high values go black
-  stone: { color: 0xa89c86, roughness: 0.95, metalness: 0, texture: { size: 64, speckle: 90, cracks: 3, seed: 7 } },
-  glint: { color: 0xffa850, idle: 0.5, active: 2.2, power: 2.2, enabled: true }, // rim = color * k * (1 - N.V)^power, k lerps idle..active
+  stone: { color: 0xa89c86, roughness: 0.95, metalness: 0,
+    texture: { size: 64, speckle: 90, cracks: 3, seed: 7, base: '#d8d0c0', dark: 'rgba(60,50,40,0.25)', light: 'rgba(255,250,235,0.3)', crack: 'rgba(50,40,30,0.5)', speckSize: [1, 2], crackSteps: 5, crackStep: [16, 12] } },
+  glint: { color: 0xffa850, idle: 0.3, active: 2.2, power: 2.2, enabled: true }, // rim = color * k * (1 - N.V)^power, k lerps idle..active; color and power are uniforms refreshed by setAnchorHighlight
   chainLinks: 3, // links in the ring_corbel chain
   anchors: {
     ring_corbel: {
       ringRadius: 0.17, ringTube: 0.03, ringSegs: [8, 14], // torus radial / tubular segments
-      link: { radius: 0.045, tube: 0.011, pitch: 0.065, segs: [4, 8] }, // chain link: torus radius, tube, centre spacing
+      link: { radius: 0.045, tube: 0.011, pitch: 0.065, segs: [4, 8], hang: 0.6 }, // chain link: torus radius, tube, centre spacing; hang: first link centre above the ring top, in link radii
       staple: [0.07, 0.03, 0.07], // iron bracket under the corbel (w, h, d)
       corbel: { tiers: [[0.36, 0.13, 0.52], [0.46, 0.14, 0.42]], backPlate: [0.8, 0.5, 0.12], backRise: 0.1, backGap: 0.02 }, // tier boxes lower first (w, h, d); wall plate behind
     },
@@ -43,7 +54,7 @@ export const WHIP_ROPE = {
       lintel: [1.0, 0.24, 0.36], // w, h, d; its underside sits just over the ring (embed below)
       embed: 0.035, // how far the ring's top is set up into the stone
       collar: [0.2, 0.025, 0.2], // iron plate under the lintel around the post
-      post: { radius: 0.03, height: 0.06, segs: 6 }, // short iron eye post between the collar and the ring
+      post: { radius: 0.03, height: 0.06, segs: 6, lift: 0.01 }, // short iron eye post between the collar and the ring (lift: overlap into the collar)
     },
   },
   rope: {
@@ -52,9 +63,9 @@ export const WHIP_ROPE = {
     sidePhase: Math.PI / 4, // rotates the 4 sides so a flat faces the camera less often
     texPeriod: 0.09, // metres of rope per texture repeat along its length
     color: 0xe6c690, emissive: 0x4a3418, roughness: 0.9, metalness: 0, // emissive keeps it readable in the dark
-    texture: { size: 64, strands: 3, dark: '#50402a', light: '#ffffff', mid: '#c8c8c8', seed: 5 },
+    texture: { size: 64, strands: 3, dark: '#50402a', light: '#ffffff', mid: '#c8c8c8', seed: 5, darkWidth: 5, lightWidth: 3.5, lightShift: 2.2, noise: [0.08, 0.1], noiseColor: '40,30,20' }, // widths in 1/(strands*n) of the size
     minLength: 1e-4, // below this the end rings coincide and the frame falls back to a fixed axis
-    verticalBlend: 0.96, // |tangent.y| above this: use the x axis as the frame reference
+    verticalReuse: 0.02, // horizontal chord / length below this: keep the last side axis
   },
 };
 
@@ -87,10 +98,10 @@ function stoneTexture() {
   return texture('stone', (c) => {
     c.width = c.height = T.size;
     const g = c.getContext('2d'), r = rng(T.seed);
-    g.fillStyle = '#d8d0c0'; g.fillRect(0, 0, T.size, T.size);
-    for (let i = 0; i < T.speckle; i++) { g.fillStyle = r() < 0.5 ? 'rgba(60,50,40,0.25)' : 'rgba(255,250,235,0.3)'; g.fillRect(r() * T.size, r() * T.size, 1 + r() * 2, 1 + r() * 2); }
-    g.strokeStyle = 'rgba(50,40,30,0.5)'; g.lineWidth = 1;
-    for (let i = 0; i < T.cracks; i++) { let x = r() * T.size, y = r() * T.size; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 16; y += (r() - 0.2) * 12; g.lineTo(x, y); } g.stroke(); }
+    g.fillStyle = T.base; g.fillRect(0, 0, T.size, T.size);
+    for (let i = 0; i < T.speckle; i++) { g.fillStyle = r() < 0.5 ? T.dark : T.light; g.fillRect(r() * T.size, r() * T.size, T.speckSize[0] + r() * T.speckSize[1], T.speckSize[0] + r() * T.speckSize[1]); }
+    g.strokeStyle = T.crack; g.lineWidth = 1;
+    for (let i = 0; i < T.cracks; i++) { let x = r() * T.size, y = r() * T.size; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < T.crackSteps; k++) { x += (r() - 0.5) * T.crackStep[0]; y += (r() - 0.2) * T.crackStep[1]; g.lineTo(x, y); } g.stroke(); }
   });
 }
 
@@ -105,13 +116,13 @@ function ropeTexture() {
     for (let s = 0; s < k; s++) {
       for (const off of [-n, 0, n]) { // draw shifted copies so diagonals wrap seamlessly
         const x0 = (s / k) * n + off;
-        g.strokeStyle = T.dark; g.lineWidth = n / (k * 5);
+        g.strokeStyle = T.dark; g.lineWidth = n / (k * T.darkWidth);
         g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + n, n); g.stroke();
-        g.strokeStyle = T.light; g.lineWidth = n / (k * 3.5);
-        g.beginPath(); g.moveTo(x0 + n / (k * 2.2), 0); g.lineTo(x0 + n / (k * 2.2) + n, n); g.stroke();
+        g.strokeStyle = T.light; g.lineWidth = n / (k * T.lightWidth);
+        g.beginPath(); g.moveTo(x0 + n / (k * T.lightShift), 0); g.lineTo(x0 + n / (k * T.lightShift) + n, n); g.stroke();
       }
     }
-    for (let i = 0; i < n; i++) { g.fillStyle = `rgba(40,30,20,${0.08 + r() * 0.1})`; g.fillRect(r() * n, r() * n, 1, 1); }
+    for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${T.noiseColor},${T.noise[0] + r() * T.noise[1]})`; g.fillRect(r() * n, r() * n, 1, 1); }
   });
 }
 
@@ -122,15 +133,16 @@ function stoneMat() {
   matCache.set('stone', m); return m;
 }
 
-// per-anchor iron material: the glint strength is a per-material uniform (the program is shared by cache key)
+// per-anchor iron material: glint strength, colour and power are uniforms (refreshed from WHIP_ROPE.glint by
+// setAnchorHighlight); the program is shared by cache key
 function ironMat(glintOn) {
   const I = WHIP_ROPE.iron, G = WHIP_ROPE.glint;
   const m = new THREE.MeshStandardMaterial({ color: I.color, roughness: I.roughness, metalness: I.metalness });
-  const u = { value: 0 };
-  m.userData.glint = u; m.userData.glintOn = glintOn;
+  const u = { value: 0 }, uc = { value: new THREE.Color(G.color) }, up = { value: G.power };
+  m.userData.glint = u; m.userData.glintColor = uc; m.userData.glintPower = up; m.userData.glintOn = glintOn;
   if (glintOn) {
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uGlint = u; sh.uniforms.uGlintColor = { value: new THREE.Color(G.color) }; sh.uniforms.uGlintPow = { value: G.power };
+      sh.uniforms.uGlint = u; sh.uniforms.uGlintColor = uc; sh.uniforms.uGlintPow = up;
       sh.fragmentShader = 'uniform float uGlint;\nuniform vec3 uGlintColor;\nuniform float uGlintPow;\n' + sh.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlintColor * uGlint * pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), uGlintPow);');
@@ -153,8 +165,8 @@ function anchorGeos(preset) {
   iron.push(torus(P.ringRadius, P.ringTube, P.ringSegs)); // the catch ring, centre at the origin, in the XY plane
   if (preset === 'ring_corbel') {
     const L = P.link, n = WHIP_ROPE.chainLinks;
-    for (let i = 0; i < n; i++) iron.push(torus(L.radius, L.tube, L.segs, i % 2 ? Math.PI / 2 : 0, P.ringRadius + L.radius * 0.6 + i * L.pitch));
-    const topY = P.ringRadius + L.radius * 0.6 + (n - 1) * L.pitch + L.radius + L.tube;
+    for (let i = 0; i < n; i++) iron.push(torus(L.radius, L.tube, L.segs, i % 2 ? Math.PI / 2 : 0, P.ringRadius + L.radius * L.hang + i * L.pitch));
+    const topY = P.ringRadius + L.radius * L.hang + (n - 1) * L.pitch + L.radius + L.tube;
     const [sw, sh, sd] = P.staple; iron.push(box(sw, sh, sd, 0, topY + sh / 2 - L.tube, 0));
     let y = topY + sh - L.tube;
     for (const [w, h, d] of P.corbel.tiers) { stone.push(box(w, h, d, 0, y + h / 2, 0)); y += h; }
@@ -165,17 +177,18 @@ function anchorGeos(preset) {
     const pr = P.post;
     stone.push(box(lw, lh, ld, 0, under + lh / 2, 0));
     iron.push(box(P.collar[0], P.collar[1], P.collar[2], 0, under - P.collar[1] / 2, 0));
-    iron.push(new THREE.CylinderGeometry(pr.radius, pr.radius, pr.height, pr.segs).translate(0, under - P.collar[1] - pr.height / 2 + 0.01, 0));
+    iron.push(new THREE.CylinderGeometry(pr.radius, pr.radius, pr.height, pr.segs).translate(0, under - P.collar[1] - pr.height / 2 + pr.lift, 0));
   }
-  const out = { stone: mergeGeometries(stone.map((g) => g.toNonIndexed())), iron: mergeGeometries(iron.map((g) => g.toNonIndexed())) };
+  const drop = P.ringRadius - P.ringTube; // catch point = inside of the ring's bottom bar: lift everything so it sits at the origin
+  const out = { stone: mergeGeometries(stone.map((g) => g.toNonIndexed())).translate(0, drop, 0), iron: mergeGeometries(iron.map((g) => g.toNonIndexed())).translate(0, drop, 0) };
   for (const g of [...stone, ...iron]) g.dispose();
   geoCache.set(preset, out);
   return out;
 }
 
-export function whipAnchor(preset = 'ring_corbel', { highlight = 0, glint = WHIP_ROPE.glint.enabled } = {}) {
+export function whipAnchor(preset = 'ring_corbel', { highlight = 0, glint = WHIP_ROPE.glint.enabled, yaw = 0 } = {}) {
   const geo = anchorGeos(preset), grp = new THREE.Group();
-  grp.name = `whip_anchor_${preset}`;
+  grp.name = `whip_anchor_${preset}`; grp.rotation.y = yaw;
   const iron = new THREE.Mesh(geo.iron, ironMat(glint)), stone = new THREE.Mesh(geo.stone, stoneMat());
   grp.add(stone, iron);
   grp.userData = { preset, iron, stone, ironMaterial: iron.material };
@@ -187,6 +200,7 @@ export function setAnchorHighlight(group, k) {
   const G = WHIP_ROPE.glint, u = group.userData.ironMaterial.userData.glint;
   const c = k < 0 ? 0 : k > 1 ? 1 : k;
   u.value = G.idle + (G.active - G.idle) * c;
+  group.userData.ironMaterial.userData.glintPower.value = G.power; group.userData.ironMaterial.userData.glintColor.value.setHex(G.color);
   group.userData.highlight = c;
 }
 
@@ -216,6 +230,7 @@ export function whipRope() {
   // sin/cos of the side angles, so updates do no trig per side
   m.userData.sides = Float32Array.from({ length: (N + 1) * 2 }, (_, q) => { const a = R.sidePhase + ((q >> 1) / N) * Math.PI * 2; return q & 1 ? Math.sin(a) : Math.cos(a); });
   m.userData.arc = new Float32Array(S + 1);
+  m.userData.side = new Float32Array([0, 0, 1]); // last side axis (sign and near-vertical memory)
   return m;
 }
 
@@ -230,6 +245,14 @@ export function updateWhipRope(rope, from, to, opts) {
   let wx = 0, wy = -1, wz = 0;
   if (len > R.minLength) { const dn = -dy / len; wx = -dn * dx / len; wy = -1 - dn * dy / len; wz = -dn * dz / len; }
   const sg = R.sagFrac * mult * len, ax = wx * sg, ay = wy * sg, az = wz * sg;
+  // one side axis for the whole rope: chord x down = (dz, 0, -dx); sign follows the last frame, near-vertical reuses it
+  const sv = rope.userData.side, hl = Math.sqrt(dx * dx + dz * dz);
+  if (len > R.minLength && hl > R.verticalReuse * len) {
+    let nx = dz / hl, nz = -dx / hl;
+    if (nx * sv[0] + nz * sv[2] < 0) { nx = -nx; nz = -nz; }
+    sv[0] = nx; sv[1] = 0; sv[2] = nz;
+  }
+  const sx = sv[0], sy = sv[1], sz = sv[2];
   let px = from.x, py = from.y, pz = from.z, run = 0;
   for (let i = 0; i <= S; i++) {
     const s = i / S, q = 4 * s * (1 - s), dq = 4 * (1 - 2 * s);
@@ -241,10 +264,8 @@ export function updateWhipRope(rope, from, to, opts) {
     let tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
     if (tl < R.minLength) { tx = 1; ty = 0; tz = 0; tl = 1; }
     tx /= tl; ty /= tl; tz /= tl;
-    // frame: u = normalize(t x ref), v = t x u; ref = up, or x when the rope is near vertical
-    let rx = 0, ry = 1, rz = 0;
-    if (Math.abs(ty) > R.verticalBlend) { rx = 1; ry = 0; }
-    let ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
+    // frame: u = the shared side axis, made exactly perpendicular to this ring's tangent; v = t x u
+    let ux = sx - (sx * tx + sy * ty + sz * tz) * tx, uy = sy - (sx * tx + sy * ty + sz * tz) * ty, uz = sz - (sx * tx + sy * ty + sz * tz) * tz;
     const ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; ux /= ul; uy /= ul; uz /= ul;
     const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
     for (let j = 0; j <= N; j++) {
@@ -255,12 +276,27 @@ export function updateWhipRope(rope, from, to, opts) {
       nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz;
     }
   }
-  const inv = 1 / R.texPeriod;
-  for (let i = 0; i <= S; i++) { const v = arc[i] * inv; for (let j = 0; j <= N; j++) uv[(i * ring + j) * 2 + 1] = v; }
+  const inv = 1 / R.texPeriod, total = arc[S]; // v counts from the `to` end, so the braid holds still at the anchor
+  for (let i = 0; i <= S; i++) { const v = (total - arc[i]) * inv; for (let j = 0; j <= N; j++) uv[(i * ring + j) * 2 + 1] = v; }
   const bs = g.boundingSphere;
   bs.center.set(from.x + dx * 0.5 + ax * 0.5, from.y + dy * 0.5 + ay * 0.5, from.z + dz * 0.5 + az * 0.5);
   bs.radius = len * 0.5 + Math.sqrt(ax * ax + ay * ay + az * az) + R.radius * 2;
   g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.uv.needsUpdate = true;
+}
+
+export function disposeWhipAnchor(group) {
+  group.parent?.remove(group);
+  const m = group.userData.ironMaterial;
+  if (m) { m.dispose(); ironMats.delete(m); }
+}
+
+export function disposeWhipRope(rope) {
+  rope.parent?.remove(rope);
+  rope.geometry.dispose(); ropeGeos.delete(rope.geometry);
+}
+
+export function whipCacheSize() {
+  return { geometries: geoCache.size, materials: matCache.size, textures: texCache.size, ironMaterials: ironMats.size, ropeGeometries: ropeGeos.size };
 }
 
 export function disposeWhipRopes() {

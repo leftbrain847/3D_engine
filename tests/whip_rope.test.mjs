@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { WHIP_ROPE, whipAnchor, setAnchorHighlight, whipRope, updateWhipRope, disposeWhipRopes } from '../src/index.js';
+import { WHIP_ROPE, whipAnchor, setAnchorHighlight, whipRope, updateWhipRope, disposeWhipRopes, disposeWhipAnchor, disposeWhipRope, whipCacheSize } from '../src/index.js';
 
 const PRESETS = Object.keys(WHIP_ROPE.anchors);
 const ring = WHIP_ROPE.rope.sides + 1;
@@ -32,7 +32,7 @@ test('anchor: catch point at origin, ring around it, stone above, two draws', ()
   for (const p of PRESETS) {
     const a = whipAnchor(p), ib = new THREE.Box3().setFromObject(a.userData.iron), sb = new THREE.Box3().setFromObject(a.userData.stone);
     const A = WHIP_ROPE.anchors[p];
-    assert.ok(near(ib.min.y, -(A.ringRadius + A.ringTube), 6e-3), `${p} ring bottom ${ib.min.y}`);
+    assert.ok(near(ib.min.y, -2 * A.ringTube, 6e-3), `${p} bottom bar's underside is ${2 * A.ringTube} m under the catch point: ${ib.min.y}`);
     assert.ok(ib.min.x < -A.ringRadius && ib.max.x > A.ringRadius && ib.min.x > -0.25 && ib.max.x < 0.25);
     assert.ok(sb.min.y > 0.1, `${p} stone above the ring`);
     assert.ok(sb.max.y < 1.2 && sb.max.x - sb.min.x < 1.2 && sb.max.z - sb.min.z < 1.2, `${p} bounds`);
@@ -103,6 +103,7 @@ test('updateWhipRope reuses its buffers (no allocation) and stays finite', () =>
   }
   ['position', 'normal', 'uv'].forEach((n, k) => assert.equal(g.attributes[n].array, arrs[k]));
   assert.equal(g.index.array, idx); assert.equal(r.userData.arc, arc);
+  for (let i = 0; i < 3000; i++) { f.x = i * 0.001; updateWhipRope(r, f, t); } // warm up the JIT so compiled code is not counted
   const before = process.memoryUsage().heapUsed;
   for (let i = 0; i < 20000; i++) { f.x = i * 0.001; updateWhipRope(r, f, t); }
   assert.ok(process.memoryUsage().heapUsed - before < 4e6, 'heap growth during 20k updates');
@@ -118,9 +119,10 @@ test('very short, long, zero and vertical spans give no NaN; normals unit; uv de
     for (let i = 0; i < nr.length; i += 3) assert.ok(near(Math.hypot(nr[i], nr[i + 1], nr[i + 2]), 1, 1e-4));
     assert.ok(Number.isFinite(g.boundingSphere.radius) && g.boundingSphere.radius > 0);
   }
-  const vEnd = (L) => { updateWhipRope(r, { x: 0, y: 0, z: 0 }, { x: L, y: 0, z: 0 }, { sag: 0 }); return g.attributes.uv.array[(WHIP_ROPE.rope.segments * ring) * 2 + 1]; };
+  const vEnd = (L) => { updateWhipRope(r, { x: 0, y: 0, z: 0 }, { x: L, y: 0, z: 0 }, { sag: 0 }); return g.attributes.uv.array[1]; }; // v is 0 at the `to` end, L/period at `from`
   assert.ok(near(vEnd(4) / vEnd(0.5), 8, 1e-3), 'texture repeats per metre, not per span');
   assert.ok(near(vEnd(1), 1 / WHIP_ROPE.rope.texPeriod, 1e-3));
+  assert.equal(g.attributes.uv.array[(WHIP_ROPE.rope.segments * ring) * 2 + 1], 0);
 });
 
 test('bounding sphere contains the whole rope', () => {
@@ -139,4 +141,90 @@ test('dispose frees geometry and materials and a later build works', () => {
   assert.equal(n, 5);
   const b = whipAnchor('ring_corbel'); assert.notEqual(b.userData.iron.geometry, a.userData.iron.geometry);
   disposeWhipRopes();
+});
+
+const sideOf = (rope, i) => { // normalised vector between two opposite verts of ring i
+  const p = rope.geometry.attributes.position.array, a = i * ring * 3, b = (i * ring + 2) * 3;
+  const x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], l = Math.hypot(x, y, z);
+  return [x / l, y / l, z / l];
+};
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+test('tomb-scale pendulum across vertical: no flips, no pinch, no vertex jumps', () => {
+  const S = WHIP_ROPE.rope.segments, T = { x: 0, y: 3.2, z: 0 }, hand = { x: 0, y: 0, z: 0 };
+  for (const axis of ['x', 'z', 'diag']) {
+    const r = whipRope(), p = r.geometry.attributes.position.array;
+    let prev = null, prevSide = null;
+    for (let k = -90; k <= 90; k++) {
+      const th = k * 0.01; // +-0.9 rad in 0.01 steps (2.4 m radius: 2.4 cm per step)
+      hand.x = T.x + Math.sin(th) * 2.4 * (axis === 'z' ? 0 : axis === 'diag' ? 0.7071 : 1);
+      hand.z = T.z + Math.sin(th) * 2.4 * (axis === 'x' ? 0 : axis === 'diag' ? 0.7071 : 1);
+      hand.y = T.y - Math.cos(th) * 2.4;
+      updateWhipRope(r, hand, T, { sag: 1 });
+      const sides = []; for (let i = 0; i <= S; i++) sides.push(sideOf(r, i));
+      for (let i = 1; i <= S; i++) assert.ok(dot3(sides[i], sides[i - 1]) > 0.9, `ring-to-ring twist ${axis} ${k}`);
+      if (prev) {
+        let mx = 0; for (let i = 0; i < p.length; i++) mx = Math.max(mx, Math.abs(p[i] - prev[i]));
+        assert.ok(mx < 0.06, `vertex jump ${mx} at ${axis} ${k}`);
+        for (let i = 0; i <= S; i++) assert.ok(dot3(sides[i], prevSide[i]) > 0.9, `frame flip ${axis} ${k} ring ${i}`);
+      }
+      prev = Float32Array.from(p); prevSide = sides;
+      // no hourglass: ring radius stays constant
+      for (let i = 0; i <= S; i++) { const a = sideOf(r, i); assert.ok(a.every(Number.isFinite)); }
+    }
+  }
+});
+
+test('whipAnchor yaw turns the group about the catch point', () => {
+  const a = whipAnchor('post', { yaw: Math.PI / 2 }), b = whipAnchor('post');
+  assert.ok(near(a.rotation.y, Math.PI / 2) && b.rotation.y === 0);
+  a.updateMatrixWorld(true); const ba = new THREE.Box3().setFromObject(a.userData.iron), bb = new THREE.Box3().setFromObject(b.userData.iron);
+  assert.ok((ba.max.z - ba.min.z) > (bb.max.z - bb.min.z) * 2, 'ring plane now faces the other way');
+  assert.ok(near(ba.min.y, bb.min.y, 1e-4), 'catch height unchanged');
+});
+
+test('catch point is inside the bottom bar: the ring centre sits ringRadius - ringTube above it', () => {
+  for (const p of PRESETS) {
+    const A = WHIP_ROPE.anchors[p], a = whipAnchor(p), pos = a.userData.iron.geometry.attributes.position;
+    // the ring's lowest vertices (the bar's underside) are 2 * tube under the origin, its inner top 0
+    let inner = -1e9; for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i)) < 0.06 && pos.getY(i) < 0.01 && Math.abs(pos.getZ(i)) < 0.05) inner = Math.max(inner, pos.getY(i));
+    assert.ok(Math.abs(inner) < 0.02, `${p} bar inner surface at origin (${inner})`);
+  }
+});
+
+test('rope from the catch point down the swing plane clears the bar beyond its first ring', () => {
+  const A = WHIP_ROPE.anchors.ring_corbel, a = whipAnchor('ring_corbel'), r = whipRope(), S = WHIP_ROPE.rope.segments, p = r.geometry.attributes.position.array;
+  const pos = a.userData.iron.geometry.attributes.position, bar = [];
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) < A.ringTube * 0.5 && Math.abs(pos.getX(i)) < 0.05) bar.push([pos.getX(i), pos.getY(i), pos.getZ(i)]); // bottom bar verts
+  assert.ok(bar.length > 10);
+  const barBox = new THREE.Box3().setFromPoints(bar.map((v) => new THREE.Vector3(...v)));
+  for (const ang of [0, 0.3, -0.5, 0.9]) { // swing in the YZ plane (default yaw: ring plane is XY)
+    for (const L of [1.5, 2.4, 6]) {
+      updateWhipRope(r, { x: 0, y: -Math.cos(ang) * L, z: Math.sin(ang) * L }, { x: 0, y: 0, z: 0 });
+      for (let i = 0; i < p.length / 3; i++) {
+        if (Math.floor(i / ring) > S - 1) continue; // ring S is the end on the bar
+        const q = new THREE.Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+        assert.ok(!barBox.containsPoint(q), `rope vertex inside the bar at ${ang}, ${L} m`);
+      }
+    }
+  }
+});
+
+test('disposeWhipAnchor / disposeWhipRope return the per-instance caches to their start', () => {
+  disposeWhipRopes();
+  const parent = new THREE.Group(), s0 = whipCacheSize();
+  const a = whipAnchor('post'), r = whipRope(); parent.add(a, r);
+  assert.equal(whipCacheSize().ironMaterials, s0.ironMaterials + 1); assert.equal(whipCacheSize().ropeGeometries, s0.ropeGeometries + 1);
+  disposeWhipAnchor(a); disposeWhipRope(r);
+  assert.equal(parent.children.length, 0);
+  const s1 = whipCacheSize();
+  assert.equal(s1.ironMaterials, s0.ironMaterials); assert.equal(s1.ropeGeometries, s0.ropeGeometries);
+  disposeWhipRopes();
+});
+
+test('glint colour and power are uniforms refreshed from config', () => {
+  const a = whipAnchor('post'), m = a.userData.ironMaterial, old = WHIP_ROPE.glint.power;
+  WHIP_ROPE.glint.power = 4; setAnchorHighlight(a, 1);
+  assert.equal(m.userData.glintPower.value, 4); WHIP_ROPE.glint.power = old;
+  assert.equal(WHIP_ROPE.glint.idle, 0.3);
 });

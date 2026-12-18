@@ -9,8 +9,10 @@ export const LAB_ROPE = {
   swing: { anchor: 'ring_corbel', radius: 2.4, arc: 0.9, period: 2.2, handDrop: 0.0 }, // pendulum: hand hangs this far under the anchor
   times: [0.35, 1.1], // s, the two swing moments
   gameCam: [0.5, 4.6, 9.2], gameTarget: [0, 2.2, 0],
-  closeCam: [-0.9, 3.55, 1.5], closeTarget: [-1.6, 3.2, 0],
+  closeCam: [-2.5, 3.6, 1.4], closeTarget: [-1.6, 3.2, 0],
   tension: { slack: 2.2 }, // sag multiplier at the ends of the arc (1 at the low point)
+  anchorYaw: { ring_corbel: Math.PI / 4, post: 0 }, // the hand swings along x; pi/2 would put the ring axis exactly along it, pi/4 keeps the ring readable from the game camera
+  bothCam: [0, 3.4, 6.2], bothTarget: [0, 3.0, 0],
   handSize: 0.1, handColor: 0xd9a77a,
 };
 
@@ -20,7 +22,7 @@ export function build({ scene }) {
   const pit = add(new THREE.Mesh(new THREE.BoxGeometry(L.pit.w, 0.1, L.pit.d), new THREE.MeshBasicMaterial({ color: L.pit.color })));
   pit.position.y = -0.05;
   const anchors = {};
-  for (const k of Object.keys(L.anchorAt)) { anchors[k] = add(whipAnchor(k, { highlight: k === L.swing.anchor ? 1 : 0 })); anchors[k].position.set(...L.anchorAt[k]); }
+  for (const k of Object.keys(L.anchorAt)) { anchors[k] = add(whipAnchor(k, { highlight: k === L.swing.anchor ? 1 : 0, yaw: L.anchorYaw[k] })); anchors[k].position.set(...L.anchorAt[k]); }
   const rope = add(whipRope());
   const hand = add(new THREE.Mesh(new THREE.SphereGeometry(L.handSize, 10, 8), new THREE.MeshStandardMaterial({ color: L.handColor, roughness: 0.8 })));
   const A = L.anchorAt[L.swing.anchor], from = { x: 0, y: 0, z: 0 }, to = { x: A[0], y: A[1], z: A[2] };
@@ -35,7 +37,7 @@ export function build({ scene }) {
     },
     views: [
       { name: 'close on the anchor', pos: L.closeCam, target: L.closeTarget, t: L.times[0] },
-      { name: 'both anchors, 6 m', pos: [0, 3.4, 6.2], target: [0, 3.0, 0], t: L.times[0] },
+      { name: 'both anchors, 6 m', pos: L.bothCam, target: L.bothTarget, t: L.times[0] },
       { name: 'game distance 8 m mid-swing', pos: L.gameCam, target: L.gameTarget, t: L.times[0] },
       { name: 'game distance, second swing time', pos: L.gameCam, target: L.gameTarget, t: L.times[1] },
     ],
