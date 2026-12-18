@@ -1,15 +1,16 @@
 // Asset lab item: one flame module, three sizes. A back wall with two torches, a brazier on the floor, and a fire jet
 // in a stone block firing across a corridor on tomb's cycle (period 2.4 s, on 1.2 s, telegraph 0.5 s before).
 // Views: torch close (1.2 m), brazier close, the jet mid-fire at game distance (8 m, 35 degrees down), the jet during
-// its telegraph (just before it fires), and the torch close later (flicker).
-import { flame, setFlameState, updateFlames, disposeFlames, burstCycle, FLAME } from '../../src/flame.js';
+// its telegraph (just before it fires), and the torch close later (flicker). The torches share one roomLight.
+import { flame, setFlameState, updateFlames, disposeFlames, burstCycle, roomLight, FLAME } from '../../src/flame.js';
 
 export const LAB_FLAME = {
   room: { floor: 10, wallZ: -2.5, wallH: 4, floorColour: '#3a3026', wallColour: '#2e261f', blockColour: '#3b3128' },
   torches: [[-1.3, 2.1], [1.3, 2.1]], // x, y on the back wall
   torchOut: 0.12, // m out from the wall
+  roomLightOffset: [0, 0.15, 1.2], // the torches' shared light: flame height, 1.2 m into the room
   brazier: [2.1, -1.2], // x, z on the floor
-  jet: { at: [-1.5, 1.25, 1.0], block: [0.6, 2.5, 1.2], cycle: { period: 2.4, on: 1.2, lead: 0.5, phase: 0 } }, // nozzle at tomb's h.y + 1.25
+  jet: { at: [-1.5, 1.25, 1.0], block: [0.6, 2.5, 1.2], cycle: { period: 2.4, on: 1.2, lead: 0.5, phase: 0 } }, // nozzle at tomb's h.y + 1.25; tomb passes phase: hzPhase(h), t = SIM.ht
   seeds: { torches: [3, 8], brazier: 5, jet: 2 },
   game: { dist: 8, pitchDeg: 35 },
   torchClose: { dist: 1.2, side: 0.35, down: 0.15 },
@@ -30,6 +31,7 @@ export function build({ THREE, scene, renderer }) {
   block.position.set(J.at[0] - B[0] / 2, B[1] / 2, J.at[2]);
 
   const torches = L.torches.map(([x, y], i) => { const f = flame('torch', { seed: L.seeds.torches[i] }); f.position.set(x, y, R.wallZ + L.torchOut); scene.add(f); return f; });
+  scene.add(roomLight(torches, { offset: L.roomLightOffset })); // the wall's torches own no lights: one shared flickering light (tomb's recipe)
   const H = FLAME.sizes.brazier.holder;
   const braz = flame('brazier', { seed: L.seeds.brazier }); braz.position.set(L.brazier[0], H.height, L.brazier[1]); scene.add(braz);
   // tomb's jet group: jg at the nozzle, rotation.y = atan2(-dz, dx); the burst points along its +x

@@ -1,10 +1,13 @@
 // src/flame.js: config shape, all three sizes build within budget, the origin/dir contract, setFlameState (out, telegraph,
 // burn), burstCycle matches tomb's jetOn/warn, updateFlames allocates nothing, shared caches, dispose, no-DOM.
 import { test } from 'node:test';
+import { PerformanceObserver } from 'node:perf_hooks';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FLAME, flame, setFlameState, updateFlames, disposeFlame, disposeFlames, flameStats, flameProfile, burstCycle } from '../src/flame.js';
-import { motesLiveCount } from '../src/motes.js';
+import { FLAME, flame, setFlameState, updateFlames, disposeFlame, disposeFlames, flameStats, flameProfile, burstCycle, roomLight, disposeRoomLight } from '../src/flame.js';
+import { motesLiveCount, updateMotes } from '../src/motes.js';
 
 const SIZES = ['burst', 'torch', 'brazier'];
 const parts = (g) => { const o = {}; g.traverse((c) => { if (c.name) o[c.name] = c; }); return o; };
@@ -32,11 +35,14 @@ test('config: every size has the documented keys; colours are hex; no textures o
 test('all three sizes build: body, holder, puffs (burst) or sparks (torch, brazier), light', () => {
   for (const s of SIZES) {
     const g = flame(s), p = parts(g);
-    assert.ok(g.isGroup && p.flame_body && p.flame_holder && p.flame_light, s);
+    assert.ok(g.isGroup && p.flame_body && p.flame_holder, s);
+    assert.equal(!!p.flame_light, s !== 'torch', `${s} owns a light by default only if not a torch`);
     assert.equal(!!p.flame_puffs, s === 'burst', `${s} puffs`);
     assert.equal(!!p.flame_sparks, s !== 'burst', `${s} sparks`);
     disposeFlame(g);
   }
+  const lit = flame('torch', { light: true }); assert.ok(parts(lit).flame_light, 'torch light on request'); disposeFlame(lit);
+  assert.equal(FLAME.sizes.torch.light.enabled, false);
   assert.throws(() => flame('bonfire'));
 });
 
@@ -105,7 +111,7 @@ test('setFlameState: on 0 puts the burn and light out; warn 1 lights the telegra
   assert.ok(st.on > 0.99);
   assert.ok(p.flame_light.intensity >= S.light.intensity - S.light.flicker * 4 / 3 - 1e-9);
   // sparks follow the burn on a torch
-  const t = flame('torch'); setFlameState(t, { on: 0 }, { snap: true }); updateFlames(3, 1 / 60);
+  const t = flame('torch', { light: true }); setFlameState(t, { on: 0 }, { snap: true }); updateFlames(3, 1 / 60);
   assert.equal(parts(t).flame_sparks.visible, false);
   setFlameState(t, { on: 1 }, { snap: true }); updateFlames(3.1, 1 / 60);
   assert.equal(parts(t).flame_sparks.visible, true);
@@ -125,7 +131,7 @@ test("burstCycle matches tomb's jetOn and warn (period 2.4, on 1.2, lead 0.5)", 
 });
 
 test('updateFlames allocates nothing: same uniform objects, light colours and state objects', () => {
-  const fl = SIZES.map((s, i) => flame(s, { seed: i + 1 }));
+  const fl = SIZES.map((s, i) => flame(s, { seed: i + 1, light: true }));
   const before = fl.map((g) => { const p = parts(g); return { st: g.userData.flame, u: p.flame_body.material.uniforms, ut: p.flame_body.material.uniforms.uTime, col: p.flame_light.color }; });
   for (let f = 0; f < 300; f++) { const c = burstCycle(f / 60, { period: 2.4, on: 1.2 }); setFlameState(fl[0], c); updateFlames(f / 60, 1 / 60, 1165); }
   fl.forEach((g, k) => {
@@ -178,4 +184,86 @@ test('no-DOM path: builds and updates without document or window', () => {
   const g = flame('brazier'); updateFlames(0.5, 1 / 60);
   assert.ok(g.userData.flame);
   disposeFlames();
+});
+
+// count garbage collections while fn runs n times (after a JIT warm-up and a forced GC)
+async function gcsDuring(fn, n) {
+  for (let i = 0; i < 20000; i++) fn(i); // warm up the JIT so compiled code is not counted
+  v8.setFlagsFromString('--expose-gc'); vm.runInNewContext('gc')(); // start from an empty young generation
+  await new Promise((res) => setTimeout(res, 20));
+  let gcs = 0;
+  const obs = new PerformanceObserver((l) => { gcs += l.getEntries().length; });
+  obs.observe({ entryTypes: ['gc'] });
+  for (let i = 0; i < n; i++) fn(i);
+  await new Promise((res) => setTimeout(res, 50));
+  gcs += obs.takeRecords().length; obs.disconnect();
+  return gcs;
+}
+
+test('updateFlames allocates nothing: no more garbage collections over 200k frames than a bare float-write loop', async () => {
+  disposeFlames();
+  const fl = [flame('burst', { seed: 1 }), flame('burst', { seed: 2 }), flame('brazier'), ...[1, 2, 3, 4].map((seed) => flame('torch', { seed }))];
+  const room = roomLight(fl.slice(3));
+  const cyc = { period: 2.4, on: 1.2, lead: 0.5, phase: 0 };
+  // baseline: the same loop, the same per-frame float (t) handed to a function that stores it in a uniform-like object
+  const sink = { value: 0 }, bare = (t) => { sink.value = t; };
+  const base = await gcsDuring((i) => bare((i % 100000) / 60), 200000);
+  const step = (i) => { const t = (i % 100000) / 60, c = burstCycle(t, cyc); setFlameState(fl[0], c); setFlameState(fl[1], c); updateFlames(t, 1 / 60, 1165); };
+  // an injected [t, dt] per flame per call (fl[k].userData.flame.junk = [t, dt] in the loop) made this fail; removed
+  const gcs = await gcsDuring(step, 200000);
+  assert.ok(gcs <= base, `${gcs} garbage collections during 200k updates (bare float-write loop: ${base})`);
+  disposeRoomLight(room); disposeFlames();
+});
+
+test('two flames of one size in different states: each draw gets its own uniforms', () => {
+  const a = flame('burst', { seed: 3 }), b = flame('burst', { seed: 9 });
+  setFlameState(a, { on: 1, warn: 0 }, { snap: true }); setFlameState(b, { on: 0, warn: 1 }, { snap: true });
+  const ba = parts(a).flame_body, bb = parts(b).flame_body, pa = parts(a).flame_puffs, pb = parts(b).flame_puffs, m = ba.material;
+  assert.equal(m, bb.material, 'one shared material');
+  const seen = [];
+  for (const [mesh, want] of [[ba, a], [bb, b], [ba, a]]) {
+    m.uniformsNeedUpdate = false;
+    mesh.onBeforeRender(null, null, null, mesh.geometry, m);
+    seen.push([m.uniforms.uOn.value, m.uniforms.uWarn.value, m.uniforms.uSeed.value, m.uniformsNeedUpdate]);
+    assert.equal(m.uniforms.uSeed.value, want.userData.flame.seedPhase);
+  }
+  assert.deepEqual(seen[0].slice(0, 2), [1, 0]); assert.deepEqual(seen[1].slice(0, 2), [0, 1]); assert.deepEqual(seen[2], seen[0]);
+  assert.ok(seen.every((x) => x[3] === true), 'each draw re-uploads');
+  pb.onBeforeRender(null, null, null, pb.geometry, pb.material); const sb = pb.material.uniforms.uSeed.value;
+  pa.onBeforeRender(null, null, null, pa.geometry, pa.material);
+  assert.notEqual(pa.material.uniforms.uSeed.value, sb, 'puffs of two jets are phase-shifted by their seeds');
+  disposeFlames();
+});
+
+test('updateFlames forwards to updateMotes only when given a renderer or height', () => {
+  const t = flame('torch'), u = parts(t).flame_sparks.material.uniforms;
+  updateMotes(5, 800); // the game set motes' clock and height
+  updateFlames(7, 1 / 60); // no renderer: motes untouched
+  assert.equal(u.uTime.value, 5); assert.equal(u.uHalfH.value, 400);
+  updateFlames(8, 1 / 60, 600);
+  assert.equal(u.uTime.value, 8); assert.equal(u.uHalfH.value, 300);
+  updateFlames(9, 1 / 60, { domElement: { height: 1000 } });
+  assert.equal(u.uTime.value, 9); assert.equal(u.uHalfH.value, 500);
+  disposeFlames();
+});
+
+test('roomLight: one light at the torches centroid, flickered by updateFlames, dimmed by their burn, disposed', () => {
+  disposeFlames();
+  const s0 = flameStats();
+  const ts = [[-2, 2, 0], [2, 2, 0], [0, 2, 4]].map((p, i) => { const f = flame('torch', { seed: i + 1 }); f.position.set(...p); return f; });
+  const L = roomLight(ts), R = FLAME.roomLight;
+  assert.ok(L.isPointLight);
+  assert.ok(L.position.distanceTo(new THREE.Vector3(R.offset[0], 2 + R.offset[1], 4 / 3 + R.offset[2])) < 1e-9);
+  assert.equal(L.distance, R.distance); assert.equal(L.decay, R.decay);
+  assert.equal(flameStats().roomLights, s0.roomLights + 1);
+  assert.equal(flameStats().lights, s0.lights, 'torches own no lights');
+  const vals = new Set();
+  for (let f = 0; f < 30; f++) { updateFlames(f / 60, 1 / 60); vals.add(L.intensity.toFixed(4)); assert.ok(Math.abs(L.intensity - R.intensity) <= R.flicker * (1 + FLAME.lightFlicker.second) + 1e-9); }
+  assert.ok(vals.size > 10, 'it flickers');
+  for (const f of ts) setFlameState(f, { on: 0 }, { snap: true });
+  updateFlames(1, 1 / 60); assert.equal(L.intensity, 0, 'torches out: room light out');
+  const parent = new THREE.Group(); parent.add(L);
+  assert.equal(disposeRoomLight(L), true); assert.equal(L.parent, null);
+  disposeFlames();
+  assert.deepEqual(flameStats(), s0);
 });

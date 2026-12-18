@@ -18,13 +18,17 @@
  *       throat and a glow light up in the telegraph colour and a small pilot tongue sputters), on 1 = full burn.
  *       Booleans work (tomb: { on: jetOn(h, t), warn: OBSTACLES.jets.warn(h, t) }). snap: jump there now.
  *   burstCycle(t, { period, on, lead, phase }) -> { on, warn }   tomb's jetOn / warn timing (lead = FAIR.TELEGRAPH).
- *       Returns one reused object (no allocation): copy the two numbers out before the next call.
+ *       tomb passes its sim clock and the hazard's phase: burstCycle(SIM.ht, { period: h.period, on: h.on,
+ *       lead: FAIR.TELEGRAPH, phase: hzPhase(h) }). Returns one reused object: copy the numbers out before the next call.
  *   updateFlames(t, dt, rendererOrHeightPx)   once per frame: the shared time uniform, every flame's eased state,
- *       light flicker for flames that own a light, spark visibility, and motes' time (it calls updateMotes, so the
- *       sparks move without a second call). t: session-relative seconds. No allocation.
- *   disposeFlame(group) / disposeFlames()      free one flame / every flame. Shared geometries and materials are
- *       reference counted: they are freed when the last flame using them goes.
- *   flameStats() -> { geometries, materials, live, lights }      cache sizes, for tests and the lab.
+ *       light flicker for flames and room lights, spark visibility. t: session-relative seconds. No allocation.
+ *       With a renderer (or a drawing-buffer height in px) it also calls updateMotes(t, it), so the torch sparks
+ *       move: then the game should not call updateMotes itself, or must pass the same t and renderer. Without one it
+ *       leaves motes alone (the game drives updateMotes) and the puff point size keeps its last height.
+ *   roomLight(flames, opts) -> PointLight     one shared flickering light at the flames' centroid (see Lights).
+ *   disposeFlame(group) / disposeRoomLight(light) / disposeFlames()   free one flame / one room light / everything.
+ *       Shared geometries and materials are reference counted: freed when the last flame using them goes.
+ *   flameStats() -> { geometries, materials, live, lights, roomLights }   cache sizes, for tests and the lab.
  *
  * How it draws (per flame): ONE mesh for the body, the glow and the throat (one geometry and one ShaderMaterial per
  * size, shared by every flame of that size): the body is a lathe teardrop whose vertex shader flickers its length
@@ -34,13 +38,16 @@
  * disc at the base: the burst's nozzle hole (where the telegraph shows) and the brazier's coal bed.
  * Per-instance values (on, warn, seed) reach the shared material in onBeforeRender (uniformsNeedUpdate), so eight
  * torches are eight draws of one program and one material. Plus: sparks (torch, brazier) are a src/motes.js
- * `embers` emitter (drawRange trims it to size.sparks.count); the burst's flowing fire is one THREE.Points of puffs
- * moved entirely in the vertex shader; the holder is one vertex-coloured Lambert mesh.
- * Budget: torch = 3 draws (holder, flame, sparks), ~130 triangles; brazier 3 draws; burst 3 draws (nozzle, flame,
- * puffs). The real cost is LIGHTS: every PointLight is paid by every lit fragment of every lit material in view. Eight
- * lit torches = eight lights in each Lambert/Phong shader. For a room with many torches use light: false on the
- * torches and one shared PointLight per room (at the torches' mean position, intensity ~ tomb's LIGHT.torch, its
- * flicker driven like FLAME.sizes.torch.light.flicker): the flames still glow; only the wall lighting is shared.
+ * `embers` emitter (motesEmitter has no count option, so it builds the preset's 40 and drawRange trims the draw to
+ * size.sparks.count); the burst's flowing fire is one THREE.Points of puffs moved entirely in the vertex shader (each
+ * jet's seed shifts its puff phases); the holder is one vertex-coloured Lambert mesh.
+ * Budget: torch = 3 draws (holder, flame, sparks), ~140 triangles; brazier 3 draws; burst 3 draws (nozzle, flame,
+ * puffs). The real cost is LIGHTS: every PointLight is paid by every lit fragment of every lit material in view, and
+ * changing how many lights a scene has recompiles every lit program (a hitch). So torches default to light: false.
+ * Lights recipe (tomb): build each room's torches with flame('torch'), add them, then
+ *     scene.add(roomLight(roomTorches, { offset: [0, 0.15, 1] }));   // one light per room, 1 m off the wall, flickered by updateFlames
+ * Jets and braziers own one light each by default (FLAME.sizes.*.light.enabled; costs noted there). Decide the light
+ * count once per level and keep it fixed (switch lights off with intensity, never add or remove mid-level).
  * No DOM needed (no textures at all), no files, no network. All tunables in FLAME.
  */
 import * as THREE from 'three';
@@ -48,7 +55,7 @@ import { motesEmitter, updateMotes, disposeMotesEmitter } from './motes.js';
 
 /** Everything tunable. Sizes are entries in FLAME.sizes; J edits these objects. Lengths in metres, rates in 1/s. */
 export const FLAME = {
-  cacheVersion: 1, // bump when the shader text changes (program cache key)
+  cacheVersion: 2, // bump when the shader text changes (program cache key)
   // one look shared by every size: colours from cool edge to white-hot core (raw hex; the tomb look has colour management off)
   colours: { ember: '#5a1204', outer: '#d8360a', mid: '#ff7a1a', hot: '#ffc23a', core: '#fff4d0' },
   // heat 0..1 -> colour: ember below outerAt, then outer -> mid -> hot -> core between these stops
@@ -64,7 +71,21 @@ export const FLAME = {
     tongues: { amount: 0.14, lobes: 3, rate: 7.0, along: 7.0 }, // lobes rolling round the body, rising
     seedPhase: 6.2831853, // a seed shifts every phase by seed * this
   },
+  // shader shaping numbers (written into the GLSL as literals when a material is made; bump cacheVersion if you edit)
+  shader: {
+    lenMix: [0.6, 0.4], // length flicker: weights of its two sines
+    phase: { len2: 1.7, rad: 2.3, swayX2: 3.1, swayZ1: 1.9, swayZ2: 0.7, noise: 1.37 }, // seed-phase multipliers, so the terms do not move in step
+    swayHarm: 0.5, swayZRate: [0.83, 1.21], swayAlong: [3.0, 2.0], // second sway sine's weight, z's rate ratios, phase change along the length
+    octaves: [0.65, 0.35], octaveScale: 2.1, octaveShift: 3.7, // two noise octaves: weights, the second's scale and offset
+    facingSoft: 0.6, // facing at which the edge fade reaches full brightness
+    burnFade: 0.08, // the body fades in over this much burn (so on 0 draws nothing)
+    lowBurnHeat: 0.7, // heat multiplier at a low burn (a pilot or ember tongue is cooler)
+    throat: { noiseScale: 4.0, noiseRate: 0.6, rimStart: 0.55, ember: [0.12, 0.3], warn: [0.75, 0.25], burn: [0.75, 0.25] }, // throat/coal bed: noise, edge fade start, heat (base + noise share) when out / brightness when warning / heat when burning
+    puff: { seedShift: 0.1591549, curlFreq: [7.0, 6.0], curlSpread: 8.0, fadePow: 1.2, cool: 0.95 }, // phase shift per seed radian (1 / 2pi), curl rates along the jet, its spread per particle, fade-out power, how far a puff cools
+  },
+  lightFlicker: { second: 1 / 3, phase2: 1.7 }, // a light's second flicker sine: its share of light.flicker, its seed-phase multiplier (tomb: sin(10t + 1.7i) + sin(23t + i) / 3)
   ease: { up: 28, down: 10, warn: 14 }, // 1/s: how fast the eased state follows setFlameState (on rising, falling; warn)
+  roomLight: { colour: '#ff9a3c', intensity: 1.0, distance: 12, decay: 1.6, flicker: 0.12, rates: [10, 23], offset: [0, 0.15, 0], seed: 1 }, // roomLight() defaults: tomb's torch light, a bit further reach; offset (m, world) from the torches' centroid: lift it to the flame middle, and move it off the wall toward the room (a light at the wall hotspots it)
   sparkMinBurn: 0.3, // sparks show while the eased burn is above this
   glowPush: 0.15, // m: the glow quad is pulled this far toward the camera, so a wall behind does not clip it
   sizes: {
@@ -85,6 +106,8 @@ export const FLAME = {
       particles: 30, // flowing puffs along the jet (tomb had 44 sprites, each a draw)
       puffs: { speed: 1.3, speedSpread: 0.35, reach: 1.15, radius: [0.06, 0.42], size: [0.25, 1.0], curl: 0.16, intensity: 0.9, fadeIn: 0.08 }, // cycles per second, travel (fraction of length: past the tip, billowing), lateral spread (m) start/end, point size (m) start/end, curl (m), brightness, fade-in fraction
       sparks: null,
+      // on by default, as tomb's jet: 1 PointLight per jet (2-4 per level) in every lit shader; its intensity is 0 while
+      // out, but the light still counts (three keeps it in the shader). light: false if a room is already lit enough.
       light: { enabled: true, colour: '#ff7a2a', intensity: 1.4, distance: 5, decay: 1, at: 0.4, flicker: 0.5, rates: [33, 21] }, // tomb: PointLight(0xff7a2a, 1.4 + 0.5 sin(33 t), 5), r128 decay 1
       holder: { enabled: true, kind: 'nozzle', outer: 0.36, inner: 0.27, depth: 0.12, segments: 12, colour: '#1a1210', rim: '#3a2c22' },
     },
@@ -105,7 +128,10 @@ export const FLAME = {
       particles: 0,
       puffs: null,
       sparks: { count: 10, volume: { radius: 0.07, height: 0.7 } }, // a few motes embers (drawRange trims the preset's count)
-      light: { enabled: true, colour: '#ff9a3c', intensity: 1.0, distance: 9, decay: 1.6, at: 0.45, flicker: 0.12, rates: [10, 23] }, // tomb LIGHT.torch*, its flicker formula
+      // off by default: a level has ~8 torches, and each own light is one more PointLight in EVERY lit shader in view
+      // (tomb would run 13-15). Use roomLight(torches) for one shared light per room. Mixing true and false across a
+      // level is fine for draw cost but changes the scene's light count, which recompiles every lit program (a load hitch).
+      light: { enabled: false, colour: '#ff9a3c', intensity: 1.0, distance: 9, decay: 1.6, at: 0.45, flicker: 0.12, rates: [10, 23] }, // tomb LIGHT.torch*, its flicker formula
       holder: { enabled: true, kind: 'sconce', stick: { length: 0.42, top: 0.03, bottom: 0.022 }, cup: { height: 0.09, top: 0.055, bottom: 0.032, lift: 0.02 }, segments: 6, tiltDeg: 18, wood: '#4a2e18', iron: '#2a2420' },
     },
     brazier: {
@@ -125,6 +151,8 @@ export const FLAME = {
       particles: 0,
       puffs: null,
       sparks: { count: 22, volume: { radius: 0.18, height: 1.2 } },
+      // on by default: 1 PointLight per brazier in every lit shader (braziers are few: a room centrepiece). light: false
+      // and a roomLight when a room has several.
       light: { enabled: true, colour: '#ff8a34', intensity: 1.2, distance: 8, decay: 1.6, at: 0.4, flicker: 0.15, rates: [8, 19] },
       holder: { enabled: true, kind: 'bowl', bowl: [[0.03, -0.2], [0.15, -0.18], [0.24, -0.1], [0.28, 0.02], [0.3, 0.04]], segments: 8, legs: { count: 3, radius: 0.018, splay: 0.08, sides: 4 }, height: 0.62, iron: '#2b2420', rim: '#4a3a2c' },
     },
@@ -138,6 +166,7 @@ const TIME = { value: 0 }, HALF_H = { value: DEFAULT_HEIGHT_PX / 2 }; // shared 
 
 // shared caches, reference counted: key -> { obj, refs }
 const geos = new Map(), mats = new Map();
+const rooms = []; // room lights from roomLight()
 const live = []; // flame groups, an array so updateFlames can walk it with an index (no iterator allocation)
 let lights = 0;
 
@@ -152,8 +181,8 @@ function release(map, key) {
   if (--e.refs <= 0) { e.obj.dispose(); map.delete(key); }
 }
 
-/** Cache sizes: shared geometries and materials alive, live flames, lights owned. */
-export const flameStats = () => ({ geometries: geos.size, materials: mats.size, live: live.length, lights });
+/** Cache sizes: shared geometries and materials alive, live flames, lights owned by flames, room lights. */
+export const flameStats = () => ({ geometries: geos.size, materials: mats.size, live: live.length, lights, roomLights: rooms.length });
 
 /** The radius fraction of the flame profile at u (0 base .. 1 tip). */
 export function flameProfile(P, u) {
@@ -295,7 +324,10 @@ vec3 flameRamp(float h) {
   return mix(c, uCore, smoothstep(uRamp.z, uRamp.w, h));
 }`;
 
-const BODY_VERT = `
+// FLAME.shader numbers go into the GLSL as literals (g formats one), so the text is rebuilt per material from the config
+const g = (x) => (Number.isInteger(x) ? `${x}.0` : `${x}`);
+
+const bodyVert = (K) => `
 attribute float aKind; attribute vec3 aInfo;
 uniform float uTime; uniform float uSeed; uniform float uOn; uniform float uWarn; uniform float uPilot;
 uniform float uLen; uniform float uRad; uniform vec2 uOff; uniform float uSwayScale;
@@ -310,27 +342,29 @@ void main() {
   vec4 mv;
   if (aKind < 0.5) {
     float u = aInfo.x;
-    float lenK = mix(uOff.x, 1.0, burn) * (1.0 + uFlickLen.x * (0.6 * sin(t * uFlickLen.y + s) + 0.4 * sin(t * uFlickLen.z + s * 1.7)));
-    float radK = mix(uOff.y, 1.0, burn) * (1.0 + uFlickRad.x * sin(t * uFlickRad.y - u * uFlickRad.z + s * 2.3)
+    float lenK = mix(uOff.x, 1.0, burn) * (1.0 + uFlickLen.x * (${g(K.lenMix[0])} * sin(t * uFlickLen.y + s) + ${g(K.lenMix[1])} * sin(t * uFlickLen.z + s * ${g(K.phase.len2)})));
+    float radK = mix(uOff.y, 1.0, burn) * (1.0 + uFlickRad.x * sin(t * uFlickRad.y - u * uFlickRad.z + s * ${g(K.phase.rad)})
                + uTongue.x * u * sin(aInfo.y * uTongue.y + t * uTongue.z - u * uTongue.w + s));
     p.xz *= radK; p.y *= lenK;
     float sw = uSway.x * uSwayScale * u * u * uLen * burn;
-    p.x += sw * (sin(t * uSway.y + s) + 0.5 * sin(t * uSway.z + s * 3.1 + u * 3.0));
-    p.z += sw * (sin(t * uSway.y * 0.83 + s * 1.9) + 0.5 * sin(t * uSway.z * 1.21 + s * 0.7 + u * 2.0));
+    p.x += sw * (sin(t * uSway.y + s) + ${g(K.swayHarm)} * sin(t * uSway.z + s * ${g(K.phase.swayX2)} + u * ${g(K.swayAlong[0])}));
+    p.z += sw * (sin(t * uSway.y * ${g(K.swayZRate[0])} + s * ${g(K.phase.swayZ1)}) + ${g(K.swayHarm)} * sin(t * uSway.z * ${g(K.swayZRate[1])} + s * ${g(K.phase.swayZ2)} + u * ${g(K.swayAlong[1])}));
     vP = vec3(position.x / uRad, position.z / uRad, u);
     mv = modelViewMatrix * vec4(p, 1.0);
     vN = normalize(normalMatrix * normal);
   } else if (aKind < 1.5) {
-    // glow: centre slides from the base (out, warning) to glow.at along the flame (burning); stretched along the projected axis
+    // glow: centre slides from the base (out, warning) to glow.at along the flame (burning); stretched along the
+    // projected axis. The mesh's own scale (flame length / radius options) scales the burning glow with the flame.
     float centre = mix(0.0, uGlow.z, uOn) * uLen;
     mv = modelViewMatrix * vec4(0.0, centre, 0.0, 1.0);
     vec2 ax = (modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xy;
-    float al = length(ax) / max(1e-4, length(modelViewMatrix[1].xyz));
+    float sy = length(modelViewMatrix[1].xyz), sx = length(modelViewMatrix[0].xyz);
+    float al = length(ax) / max(1e-4, sy);
     vec2 dirA = length(ax) > 1e-5 ? normalize(ax) : vec2(0.0, 1.0);
     vec2 perp = vec2(-dirA.y, dirA.x);
     float warnOnly = uWarn * (1.0 - uOn);
-    float halfLen = 0.5 * max(mix(uGlowOff, mix(uGlow.y, uGlow.x, al), uOn), uGlowWarn.x * warnOnly);
-    float halfWid = 0.5 * max(mix(uGlowOff, uGlow.y, uOn), uGlowWarn.x * warnOnly);
+    float halfLen = 0.5 * max(mix(uGlowOff, mix(uGlow.y * sx, uGlow.x * sy, al), uOn), uGlowWarn.x * warnOnly);
+    float halfWid = 0.5 * max(mix(uGlowOff, uGlow.y * sx, uOn), uGlowWarn.x * warnOnly);
     mv.xy += dirA * aInfo.y * halfLen + perp * aInfo.x * halfWid;
     mv.xyz += normalize(-mv.xyz) * uGlowPush;
     vN = vec3(0.0, 0.0, 1.0); vP = vec3(0.0);
@@ -343,13 +377,14 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 
-const BODY_FRAG = `
+const bodyFrag = (K) => `
 uniform float uTime; uniform float uSeed; uniform float uOn; uniform float uWarn;
 uniform float uIntensity; uniform float uFacingPow; uniform float uTipHeat; uniform float uEdge;
 uniform vec4 uNoise; uniform vec2 uErode; uniform float uNoiseSpeed;
 uniform vec3 uGlowCol; uniform vec3 uTele; uniform vec2 uGlowI; uniform vec3 uGlowWarn; uniform vec2 uThroat;
 varying float vKind; varying vec3 vInfo; varying vec3 vN; varying vec3 vV; varying vec3 vP; varying float vBurn;
 ${RAMP}
+// iq's integer-free value-noise hash (its constants are part of the hash, not tunables)
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
   vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -362,12 +397,12 @@ void main() {
   if (vKind < 0.5) {
     float u = vP.z;
     float facing = abs(dot(normalize(vN), normalize(-vV)));
-    vec3 q = vec3(vP.x * uNoise.x, vP.y * uNoise.x, u * uNoise.y - uTime * uNoiseSpeed) + uSeed * 1.37;
-    float n = 0.65 * vnoise(q) + 0.35 * vnoise(q * 2.1 + 3.7);
+    vec3 q = vec3(vP.x * uNoise.x, vP.y * uNoise.x, u * uNoise.y - uTime * uNoiseSpeed) + uSeed * ${g(K.phase.noise)};
+    float n = ${g(K.octaves[0])} * vnoise(q) + ${g(K.octaves[1])} * vnoise(q * ${g(K.octaveScale)} + ${g(K.octaveShift)});
     float heat = pow(facing, uFacingPow) * mix(1.0, uTipHeat, u) * (1.0 - uNoise.z + 2.0 * uNoise.z * n);
     float lick = smoothstep(0.0, uErode.y, n + uErode.x - u);
-    float bright = uIntensity * lick * (1.0 - uNoise.w + 2.0 * uNoise.w * n * n) * mix(uEdge, 1.0, smoothstep(0.0, 0.6, facing)) * smoothstep(0.0, 0.08, vBurn);
-    col = flameRamp(clamp(heat * mix(0.7, 1.0, vBurn), 0.0, 1.0)) * bright;
+    float bright = uIntensity * lick * (1.0 - uNoise.w + 2.0 * uNoise.w * n * n) * mix(uEdge, 1.0, smoothstep(0.0, ${g(K.facingSoft)}, facing)) * smoothstep(0.0, ${g(K.burnFade)}, vBurn);
+    col = flameRamp(clamp(heat * mix(${g(K.lowBurnHeat)}, 1.0, vBurn), 0.0, 1.0)) * bright;
   } else if (vKind < 1.5) {
     float r = length(vInfo.xy);
     float g = max(0.0, 1.0 - r); g *= g;
@@ -375,32 +410,33 @@ void main() {
     col = (uGlowCol * (on + off) + uTele * w) * g;
   } else {
     float r = length(vP.xy);
-    float n = vnoise(vec3(vP.xy * 4.0, uTime * 0.6 + uSeed));
-    float rim = 1.0 - smoothstep(0.55, 1.0, r);
-    vec3 ember = flameRamp(0.12 + 0.3 * n) * uThroat.x * (1.0 - uOn) * (1.0 - warnOnly);
-    vec3 tele = uTele * uGlowWarn.z * warnOnly * (0.75 + 0.25 * n);
-    vec3 burn = flameRamp(0.75 + 0.25 * n) * uThroat.y * uOn;
+    float n = vnoise(vec3(vP.xy * ${g(K.throat.noiseScale)}, uTime * ${g(K.throat.noiseRate)} + uSeed));
+    float rim = 1.0 - smoothstep(${g(K.throat.rimStart)}, 1.0, r);
+    vec3 ember = flameRamp(${g(K.throat.ember[0])} + ${g(K.throat.ember[1])} * n) * uThroat.x * (1.0 - uOn) * (1.0 - warnOnly);
+    vec3 tele = uTele * uGlowWarn.z * warnOnly * (${g(K.throat.warn[0])} + ${g(K.throat.warn[1])} * n);
+    vec3 burn = flameRamp(${g(K.throat.burn[0])} + ${g(K.throat.burn[1])} * n) * uThroat.y * uOn;
     col = (ember + tele + burn) * rim;
   }
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
 
-const PUFF_VERT = `
+const puffVert = (K) => `
 attribute vec4 aR;
 uniform float uTime; uniform float uSeed; uniform float uOn; uniform float uLen; uniform float uHalfH; uniform float uOffLen;
 uniform float uReach; uniform vec2 uSpeed; uniform vec2 uSpread; uniform vec2 uSize; uniform float uCurl; uniform float uPuffI; uniform float uFadeIn;
 varying vec3 vCol; varying float vA;
 ${RAMP}
 void main() {
-  float p = fract(uTime * uSpeed.x * (1.0 - uSpeed.y + 2.0 * uSpeed.y * aR.z) + aR.w);
+  // uSeed (per jet) shifts every puff's phase, so two jets on the same cycle do not puff in lockstep
+  float p = fract(uTime * uSpeed.x * (1.0 - uSpeed.y + 2.0 * uSpeed.y * aR.z) + aR.w + uSeed * ${g(K.puff.seedShift)});
   float reach = mix(uOffLen, 1.0, uOn) * uLen * uReach;
   float along = p * uLen * uReach;
   float sp = mix(uSpread.x, uSpread.y, p);
-  vec2 lat = (aR.xy - 0.5) * 2.0 * sp + uCurl * p * vec2(sin(p * 7.0 + aR.x * 8.0 + uSeed), cos(p * 6.0 + aR.y * 8.0 + uSeed));
+  vec2 lat = (aR.xy - 0.5) * 2.0 * sp + uCurl * p * vec2(sin(p * ${g(K.puff.curlFreq[0])} + aR.x * ${g(K.puff.curlSpread)} + uSeed), cos(p * ${g(K.puff.curlFreq[1])} + aR.y * ${g(K.puff.curlSpread)} + uSeed));
   vec3 pos = vec3(lat.x, along, lat.y);
-  vA = uPuffI * uOn * smoothstep(0.0, uFadeIn, p) * pow(1.0 - p, 1.2) * step(along, reach);
-  vCol = flameRamp(1.0 - p * 0.95);
+  vA = uPuffI * uOn * smoothstep(0.0, uFadeIn, p) * pow(1.0 - p, ${g(K.puff.fadePow)}) * step(along, reach);
+  vCol = flameRamp(1.0 - p * ${g(K.puff.cool)});
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = max(1.0, mix(uSize.x, uSize.y, p) * uHalfH * projectionMatrix[1][1] / -mv.z);
@@ -428,7 +464,7 @@ const additive = (extra) => ({ transparent: true, depthWrite: false, blending: T
 function bodyMaterial(size) {
   const S = FLAME.sizes[size], F = FLAME.flicker, N = FLAME.noise;
   const m = new THREE.ShaderMaterial({
-    vertexShader: BODY_VERT, fragmentShader: BODY_FRAG, side: THREE.DoubleSide,
+    vertexShader: bodyVert(FLAME.shader), fragmentShader: bodyFrag(FLAME.shader), side: THREE.DoubleSide,
     uniforms: {
       ...lookUniforms(), uTime: TIME,
       uSeed: { value: 0 }, uOn: { value: 1 }, uWarn: { value: 0 }, // per instance (written in onBeforeRender)
@@ -457,7 +493,7 @@ function bodyMaterial(size) {
 function puffMaterial(size) {
   const S = FLAME.sizes[size], Pf = S.puffs;
   const m = new THREE.ShaderMaterial({
-    vertexShader: PUFF_VERT, fragmentShader: PUFF_FRAG,
+    vertexShader: puffVert(FLAME.shader), fragmentShader: PUFF_FRAG,
     uniforms: {
       ...lookUniforms(), uTime: TIME, uHalfH: HALF_H,
       uSeed: { value: 0 }, uOn: { value: 1 }, // per instance
@@ -476,9 +512,10 @@ const holderMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true,
 // per-instance uniforms: the shared material gets this flame's values right before its draw
 function instanceHook(st, withWarn) {
   return function onBeforeRender(_r, _s, _c, _g, material) {
-    const u = material.uniforms;
-    u.uOn.value = st.on; u.uSeed.value = st.seedPhase;
-    if (withWarn) u.uWarn.value = st.warn;
+    const u = material.uniforms; // write only changed values (see updateFlames: each new float written here is a heap number)
+    if (u.uOn.value !== st.on) u.uOn.value = st.on;
+    if (u.uSeed.value !== st.seedPhase) u.uSeed.value = st.seedPhase;
+    if (withWarn && u.uWarn.value !== st.warn) u.uWarn.value = st.warn;
     material.uniformsNeedUpdate = true;
   };
 }
@@ -530,11 +567,11 @@ export function flame(size, { seed = 1, dir, light, length, radius, holder } = {
 }
 
 /** Set the flame's targets: on 0..1 (burn), warn 0..1 (telegraph). Booleans work. snap: no easing. */
-export function setFlameState(group, { on, warn } = {}, { snap = false } = {}) {
-  const st = group?.userData?.flame; if (!st) return;
-  if (on !== undefined) st.tOn = +on;
-  if (warn !== undefined) st.tWarn = +warn;
-  if (snap) { st.on = st.tOn; st.warn = st.tWarn; }
+export function setFlameState(group, state, opts) { // no default objects: called every frame, it must not allocate
+  const st = group?.userData?.flame; if (!st || !state) return;
+  if (state.on !== undefined) st.tOn = +state.on;
+  if (state.warn !== undefined) st.tWarn = +state.warn;
+  if (opts?.snap) { st.on = st.tOn; st.warn = st.tWarn; }
 }
 
 const CYCLE = { on: 0, warn: 0 };
@@ -552,8 +589,11 @@ export function updateFlames(t, dt, rendererOrHeightPx) {
   let h = 0;
   if (typeof rendererOrHeightPx === 'number') h = rendererOrHeightPx;
   else if (rendererOrHeightPx?.domElement) h = rendererOrHeightPx.domElement.height;
-  if (h > 0) HALF_H.value = h / 2;
-  const E = FLAME.ease;
+  // uniform {value} objects share one hidden class whose field holds any type, so every new float written there is a
+  // fresh heap number: write the height only when it changes (t is the caller's own number, stored as is)
+  const half = h * 0.5;
+  if (half > 0 && half !== HALF_H.value) HALF_H.value = half;
+  const E = FLAME.ease, LF = FLAME.lightFlicker;
   let sparks = false;
   for (let i = 0; i < live.length; i++) {
     const st = live[i].userData.flame, S = FLAME.sizes[st.size];
@@ -564,12 +604,46 @@ export function updateFlames(t, dt, rendererOrHeightPx) {
     if (st.sparks) { st.sparks.visible = burn > FLAME.sparkMinBurn; sparks = true; }
     if (st.light) {
       const L = S.light, ph = st.phase, warnOnly = st.warn * (1 - st.on);
-      const flick = Math.sin(t * L.rates[0] + ph) * L.flicker + Math.sin(t * L.rates[1] + ph * 1.7) * L.flicker / 3;
+      const flick = Math.sin(t * L.rates[0] + ph) * L.flicker + Math.sin(t * L.rates[1] + ph * LF.phase2) * L.flicker * LF.second;
       st.light.intensity = Math.max(0, st.on * (L.intensity + flick) + warnOnly * L.intensity * S.telegraph.light);
       st.light.color.copy(st.lightOn).lerp(st.lightTele, warnOnly);
     }
   }
-  if (sparks) updateMotes(t, h > 0 ? h : HALF_H.value * 2);
+  // sparks: forward to motes only when the caller gave a renderer or height (then the game need not call updateMotes
+  // itself; if it does, it must pass the same t and renderer). Without one, motes keeps the time and height it has.
+  if (sparks && h > 0) updateMotes(t, h);
+  for (let i = 0; i < rooms.length; i++) {
+    const R = rooms[i], O = R.userData.flameRoom, fl = O.flames;
+    let on = 0;
+    for (let k = 0; k < fl.length; k++) on += fl[k].userData.flame ? fl[k].userData.flame.on : 0;
+    on /= Math.max(1, fl.length);
+    const flick = Math.sin(t * O.rates[0] + O.phase) * O.flicker + Math.sin(t * O.rates[1] + O.phase * LF.phase2) * O.flicker * LF.second;
+    R.intensity = Math.max(0, on * (O.intensity + flick));
+  }
+}
+
+/**
+ * ONE flickering PointLight for a set of torches (build them with light: false, the default for torch): placed at
+ * their world-space centroid plus opts.offset (lift it, and move it off the wall), flickered by updateFlames and dimmed by the torches' mean burn.
+ * Returns the light; add it to the scene (its position is world space, so give it a parent with no transform).
+ * opts override FLAME.roomLight (colour, intensity, distance, decay, flicker, rates, offset, seed).
+ */
+export function roomLight(flames, opts = {}) {
+  const O = { ...FLAME.roomLight, ...opts }, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (const f of flames) { f.updateWorldMatrix(true, false); c.add(v.setFromMatrixPosition(f.matrixWorld)); }
+  if (flames.length) c.divideScalar(flames.length);
+  const pl = new THREE.PointLight(O.colour, O.intensity, O.distance, O.decay);
+  pl.position.copy(c).add(v.fromArray(O.offset)); pl.name = 'flame_room_light';
+  pl.userData.flameRoom = { flames: [...flames], intensity: O.intensity, flicker: O.flicker, rates: O.rates, phase: rng(O.seed)() * TAU };
+  rooms.push(pl);
+  return pl;
+}
+
+/** Free one room light (detach and dispose). */
+export function disposeRoomLight(light) {
+  const i = rooms.indexOf(light); if (i < 0) return false;
+  rooms.splice(i, 1); light.removeFromParent(); light.dispose(); delete light.userData.flameRoom;
+  return true;
 }
 
 /** Free one flame: detach it, return its shared geometry and material references, free its sparks and light. */
@@ -589,5 +663,6 @@ export function disposeFlame(group) {
 /** Free every flame this module made. */
 export function disposeFlames() {
   while (live.length) disposeFlame(live[live.length - 1]);
+  while (rooms.length) disposeRoomLight(rooms[rooms.length - 1]);
 }
 
