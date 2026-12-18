@@ -11,14 +11,18 @@
  * Sparkle: one shared additive star sprite texture; every gem flashes it on its own seed-staggered period.
  * Halo: optional soft additive sprite (shared per kind), dim so the gem stays the read.
  *
- *   gemMaterial(kind, { flat, color })  cached ShaderMaterial; works on any geometry, Mesh or InstancedMesh
+ *   gemMaterial(kind, { flat, color, owned }) cached ShaderMaterial; works on any geometry, Mesh or InstancedMesh;
+ *                                       owned: true -> an uncached one the caller frees with disposeGemMaterial(m)
  *   gemGeometry(kind)                   cached, non-indexed, flat normals (pearl: smooth sphere); centred at the origin,
  *                                       bounding radius GEM.size * kind.scale
  *   gemMesh(kind, { seed, halo })       -> Group { gem mesh, sparkle sprite, halo sprite? }; geometry + material shared
  *   updateGems(t, camera?)              once per frame: one shared time uniform, sparkles twinkle; with a camera each
  *                                       sparkle sits on the camera side of its gem (from last frame's world matrices).
  *                                       No allocation.
- *   disposeGems()                       removes every group gemMesh made from its parent, frees all it made
+ *   disposeGem(group)                   removes one gem (shared per-kind resources stay cached)
+ *   disposeGems()                       removes every group gemMesh made from its parent, frees all it cached
+ *                                       (owned materials survive)
+ * WebGL1 works too: derivatives via the extension, the facet hash interpolates where WebGL2 uses a flat varying.
  *   GEM_KINDS                           the kind keys, in GEM.kinds order
  */
 import * as THREE from 'three';
@@ -68,6 +72,10 @@ export const GEM = {
     twinkle: 0.55, twinkleSpeed: 2.3, twinkleShare: 0.1, // slow per-facet twinkle: brightness, rad/s, share of facets lit
     diffuse: 0, wrap: 0, // lit-diffuse share and wrap (pearl)
     iridescence: 0, // rim colour shift (pearl's orient)
+    hash2Mul: 7.31, hash2Offset: 0.27, // second per-facet hash (brightness spread) from the first: fract(h * mul + offset)
+    iridescenceBands: 1.5, // rainbow bands across the rim (pearl's orient)
+    twinkleSpread: 61, // phase spread of the per-facet twinkle (radians per unit of facet hash)
+    glintTint: 0.25, // how much the gem colour tints glints and twinkles (0 = white)
     tir: 1, // 0..1: how much a downward refracted ray is turned back up (the pavilion's internal reflection lights the top)
     maxOut: 1.0, // clamp per channel (no tone mapping: keep highlights from clipping into flat blobs)
   },
@@ -84,7 +92,7 @@ export const GEM = {
     spin: 0.7, // rad/s the star turns while it flashes
     lift: 0.15, // share of the gem radius the star sits above the centre
     toCamera: 0.8, // with a camera: share of the gem radius the star moves towards the camera (so the gem never hides it)
-    minScale: 0.45, // star scale at the start and end of a flash (share of size)
+    kindTurn: 0.9, // rad: each kind's star starts at its own angle
     renderOrder: 2 },
   halo: { tex: 64, default: true, scale: 3.2, opacity: 0.22, // scale: share of the gem's bounding radius x2
     stops: [[0, 1], [0.3, 0.3], [1, 0]], renderOrder: 1 },
@@ -98,6 +106,8 @@ export const GEM_KINDS = Object.keys(GEM.kinds);
 // hold objects, so their 'value' field is tagged and every float written to it would allocate a heap number
 const U = { uTime: new THREE.Uniform(0.5) };
 const geos = new Map(), mats = new Map(), haloMats = new Map();
+const sparkMats = []; // { kind, mat, turn }: one star material per kind (an array: updateGems walks it without an iterator)
+const owned = new Set(); // materials callers own (gemMaterial opts.owned): they keep the env texture alive
 let envTex = null, starTex = null, haloTex = null;
 const live = []; // groups gemMesh made (array, so updateGems iterates without an iterator object)
 
@@ -231,14 +241,21 @@ export function gemGeometry(kind) {
 const VERT = /* glsl */`
 #include <common>
 #include <fog_pars_vertex>
-varying vec3 vGemW; varying vec3 vGemO; varying vec3 vGemN;
-flat varying vec3 vGemF; // object-space normal of the triangle's provoking vertex: a stable per-facet hash input
+varying vec3 vGemW; varying vec3 vGemN;
+// object-space normal of the triangle's provoking vertex: a stable per-facet hash input. WebGL1 (GLSL 100) has no
+// 'flat': there it interpolates, which is still exact on this module's own cuts (every vertex of a facet carries the
+// facet normal) and only gets noisy on foreign smooth geometry
+#if __VERSION__ >= 300
+flat varying vec3 vGemF;
+#else
+varying vec3 vGemF;
+#endif
 void main() {
   vec4 p = vec4(position, 1.0); vec3 nrm = normal;
 #ifdef USE_INSTANCING
   p = instanceMatrix * p; nrm = mat3(instanceMatrix) * nrm;
 #endif
-  vGemO = position; vGemF = normal;
+  vGemF = normal;
   vec4 w = modelMatrix * p; vGemW = w.xyz;
   vGemN = mat3(modelMatrix) * nrm;
   vec4 mvPosition = viewMatrix * w;
@@ -258,8 +275,14 @@ uniform vec4 uGlint;  // power, gain, twinkle, twinkleSpeed
 uniform vec4 uMisc;   // twinkleShare, diffuse, wrap, iridescence
 uniform vec2 uMaxOut; // max channel, tir
 uniform float uHashMul;
-varying vec3 vGemW; varying vec3 vGemO; varying vec3 vGemN;
+uniform vec4 uShape;  // second-hash multiplier, second-hash offset, iridescence bands, twinkle phase spread
+uniform float uGlintTint;
+varying vec3 vGemW; varying vec3 vGemN;
+#if __VERSION__ >= 300
 flat varying vec3 vGemF;
+#else
+varying vec3 vGemF;
+#endif
 vec3 gemEnv(vec3 d) {
   vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, 0.5 - asin(clamp(d.y, -1.0, 1.0)) * 0.31830989);
   return texture2D(uGemEnv, uv).rgb;
@@ -274,7 +297,7 @@ void main() {
   if (dot(N, V) < 0.0) N = -N;
   float ndv = clamp(dot(N, V), 0.0, 1.0);
   float h = fract(dot(vGemF, uHash) * uHashMul + 0.5);
-  float h2 = fract(h * 7.31 + 0.27);
+  float h2 = fract(h * uShape.x + uShape.y);
   // body: env along the refracted ray, tinted by the gem colour (saturated), darker where the facet faces the viewer
   vec3 rr = refract(-V, N, 1.0 / uBody.x);
   rr.y = mix(rr.y, abs(rr.y), uMaxOut.y); // fake total internal reflection: the pavilion sends a downward ray back up
@@ -293,11 +316,11 @@ void main() {
   float F = uFres.x + (1.0 - uFres.x) * pow(1.0 - ndv, uFres.y);
   vec3 refl = gemEnv(R) * mix(vec3(1.0), uColor, uFres.w) * uFres.z;
   vec3 col = mix(body, refl, F);
-  col += (0.5 + 0.5 * cos(6.2832 * (ndv * 1.5 + vec3(0.0, 0.33, 0.67)))) * uMisc.w * (1.0 - ndv);
+  col += (0.5 + 0.5 * cos(6.2832 * (ndv * uShape.z + vec3(0.0, 0.33, 0.67)))) * uMisc.w * (1.0 - ndv);
   // glints: facets flash as they swing through the torch reflection, plus a slow per-facet twinkle
   float g = pow(max(dot(R, uGlintDir), 0.0), uGlint.x) * uGlint.y;
-  float tw = smoothstep(1.0 - uMisc.x, 1.0, 0.5 + 0.5 * sin(uTime * uGlint.w + h * 61.0)) * uGlint.z;
-  col += (g + tw) * mix(vec3(1.0), uColor, 0.25);
+  float tw = smoothstep(1.0 - uMisc.x, 1.0, 0.5 + 0.5 * sin(uTime * uGlint.w + h * uShape.w)) * uGlint.z;
+  col += (g + tw) * mix(vec3(1.0), uColor, uGlintTint);
   gl_FragColor = vec4(min(col, vec3(uMaxOut.x)), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -307,12 +330,15 @@ void main() {
 
 const lookOf = (kind) => ({ ...GEM.look, ...(kindOf(kind).look || {}) });
 
-/** Cached gem material for a kind: any geometry, Mesh or InstancedMesh. opts.flat overrides the kind's facet mode,
- *  opts.color its colour (e.g. the relic's deeper ruby). Same kind + opts -> the same material. */
+/** Gem material for a kind: any geometry, Mesh or InstancedMesh. opts.flat overrides the kind's facet mode (the smooth
+ *  path, flat: false, transforms normals by mat3(modelMatrix), so it needs uniform scale), opts.color its colour.
+ *  Cached (same kind + opts -> the same material), and freed by disposeGems(). opts.owned: true returns a NEW uncached
+ *  material that the caller owns and frees with disposeGemMaterial(m); disposeGems() leaves it alone (use this for
+ *  anything that outlives a gem reset, such as the relic). */
 export function gemMaterial(kind, opts = {}) {
   const L = lookOf(kind), flat = opts.flat ?? L.flat, color = opts.color ?? kindOf(kind).color;
   const key = `${kind}|${flat ? 1 : 0}|${color}`;
-  if (mats.has(key)) return mats.get(key);
+  if (!opts.owned && mats.has(key)) return mats.get(key);
   const gd = new THREE.Vector3(...GEM.glintDir).normalize();
   const m = new THREE.ShaderMaterial({
     name: `gem_${kind}`,
@@ -325,15 +351,33 @@ export function gemMaterial(kind, opts = {}) {
       uGlint: { value: new THREE.Vector4(L.glintPower, L.glintGain, L.twinkle, L.twinkleSpeed) },
       uMisc: { value: new THREE.Vector4(L.twinkleShare, L.diffuse, L.wrap, L.iridescence) },
       uMaxOut: { value: new THREE.Vector2(L.maxOut, L.tir) },
+      uShape: { value: new THREE.Vector4(L.hash2Mul, L.hash2Offset, L.iridescenceBands, L.twinkleSpread) }, uGlintTint: { value: L.glintTint },
     }]),
     vertexShader: VERT, fragmentShader: FRAG, fog: true,
+    extensions: { derivatives: true }, // WebGL1: dFdx/dFdy for the facet normals (WebGL2 has them built in)
     defines: flat ? { GEM_FLAT: '' } : {},
   });
   m.uniforms.uTime = U.uTime; // shared, after merge (merge clones)
   m.uniforms.uGemEnv.value = envTexture();
   m.userData.gemKind = kind;
-  mats.set(key, m);
+  if (opts.owned) { m.userData.gemOwned = true; owned.add(m); } else mats.set(key, m);
   return m;
+}
+
+/** Free a material made with gemMaterial(kind, { owned: true }). The shared env texture goes once nothing uses it. */
+export function disposeGemMaterial(m) {
+  if (!owned.delete(m)) return;
+  m.dispose();
+  if (!owned.size && !mats.size && envTex) { envTex.dispose(); envTex = null; }
+}
+
+function sparkleMaterial(kind) {
+  let e = sparkMats.find((x) => x.kind === kind);
+  if (!e) {
+    e = { kind, mat: new THREE.SpriteMaterial({ map: starTexture(), color: 0xffffff, transparent: true, opacity: kindOf(kind).sparkle.opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: true }), turn: sparkMats.length * GEM.sparkle.kindTurn };
+    sparkMats.push(e);
+  }
+  return e.mat;
 }
 
 function haloMaterial(kind) {
@@ -343,14 +387,15 @@ function haloMaterial(kind) {
   return m;
 }
 
-/** One gem: Group { mesh (shared geometry + material), sparkle sprite (own material: own flash), halo sprite (optional) }. */
+/** One gem: Group { mesh (shared geometry + material), sparkle sprite (shared per-kind material; its own scale is the
+ *  flash), halo sprite (optional, shared per-kind material) }. */
 export function gemMesh(kind, { seed = 0, halo = GEM.halo.default } = {}) {
   const K = kindOf(kind), R = radiusOf(kind), group = new THREE.Group();
   const mesh = new THREE.Mesh(gemGeometry(kind), gemMaterial(kind));
   group.add(mesh);
   let sparkle = null, haloS = null;
   if (K.sparkle) {
-    sparkle = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTexture(), color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: true }));
+    sparkle = new THREE.Sprite(sparkleMaterial(kind));
     sparkle.renderOrder = GEM.sparkle.renderOrder; sparkle.visible = false; sparkle.position.y = R * GEM.sparkle.lift;
     group.add(sparkle);
   }
@@ -374,14 +419,13 @@ export function gemFlash(t, phase, S) {
 export function updateGems(t, camera) {
   U.uTime.value = t;
   const SP = GEM.sparkle;
+  for (let i = 0; i < sparkMats.length; i++) sparkMats[i].mat.rotation = sparkMats[i].turn + t * SP.spin;
   for (let i = 0; i < live.length; i++) {
     const g = live[i], d = g.userData, sp = d.sparkle; if (!sp) continue;
     const S = GEM.kinds[d.gemKind].sparkle, f = gemFlash(t, d.phase, S);
     sp.visible = f > 0;
     if (!sp.visible) continue;
-    sp.material.opacity = f * S.opacity;
-    sp.material.rotation = d.phase * Math.PI + t * SP.spin;
-    sp.scale.setScalar(S.size * (SP.minScale + (1 - SP.minScale) * f));
+    sp.scale.setScalar(S.size * f); // the flash grows and shrinks the star (its material is shared per kind)
     if (camera) {
       // the star's world offset (towards the camera, then up) mapped into the group's frame by hand, from the world
       // matrices the last render left (rotation + scale columns): three's own matrix helpers allocate under V8 here
@@ -397,16 +441,27 @@ export function updateGems(t, camera) {
   }
 }
 
-/** Remove every group gemMesh made from its parent and free every geometry, material and texture this module made. */
+/** Remove one gem: out of updateGems' list and off its parent. Its geometry and materials are shared per kind and stay
+ *  cached (disposeGems frees them); a gem owns nothing else. */
+export function disposeGem(group) {
+  const i = live.indexOf(group); if (i >= 0) live.splice(i, 1);
+  group.parent?.remove(group);
+}
+
+/** Remove every group gemMesh made from its parent and free every cached geometry, material and texture this module
+ *  made. Owned materials (gemMaterial opts.owned) survive, and so does the env texture they use. */
 export function disposeGems() {
-  for (const g of live) { g.parent?.remove(g); g.userData.sparkle?.material.dispose(); }
+  for (const g of live) g.parent?.remove(g);
   live.length = 0;
   for (const m of [geos, mats, haloMats]) { for (const v of m.values()) v.dispose(); m.clear(); }
-  for (const t of [envTex, starTex, haloTex]) t?.dispose();
-  envTex = starTex = haloTex = null;
+  for (const e of sparkMats) e.mat.dispose();
+  sparkMats.length = 0;
+  for (const t of [starTex, haloTex]) t?.dispose();
+  starTex = haloTex = null;
+  if (!owned.size) { envTex?.dispose(); envTex = null; }
 }
 
 /** Counts for tests and the lab: cached geometries, materials, textures, live gems. */
-export const gemCacheInfo = () => ({ geometries: geos.size, materials: mats.size + haloMats.size, textures: [envTex, starTex, haloTex].filter(Boolean).length, gems: live.length });
+export const gemCacheInfo = () => ({ geometries: geos.size, materials: mats.size + haloMats.size + sparkMats.length, owned: owned.size, textures: [envTex, starTex, haloTex].filter(Boolean).length, gems: live.length });
 /** Triangles of a kind's cut. */
 export const gemTriangles = (kind) => { const g = gemGeometry(kind); return (g.index ? g.index.count : g.attributes.position.count) / 3; };
