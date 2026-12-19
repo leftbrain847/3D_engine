@@ -35,7 +35,7 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `kits/soccer/` | The soccer kit: the `association` field style (circles, boxes, arcs), a `pitch` preset and an `arena` stadium: the same modules, other data. |
 | `tools/venue_preview.html` | Preview of fields from the kits' presets through look.js, from fixed broadcast-like cameras (see Fields below). |
 | `src/gear.js` | Gear over a rigged body: a garment is a field (inside >= 0), an offset and shader coordinates; `garmentShell` builds its skinned shell (hems clipped exactly, the body's bone weights), `coverBody` drops skin it hides, `garmentMaterial` paints a whole outfit in one draw (slot colours, stripes, prints from a `textAtlas`), `paintedShellMaterial` paints a rigid shell (stripes, decals), `attachToBone` hangs it on a bone. Budgets and detail distances in `GEAR`. |
-| `src/figures.js` | Crowds of dressed people: `loadFigureAssets` (a rigged body with detail levels and a sparse morph set), `makeFigure(assets, { spec, skin, outfit, team })` shapes it by a character spec, dresses it in a kit's outfit and switches detail by distance (`update(eye)`). Geometry is shared per body spec and outfit shape, materials per team. |
+| `src/figures.js` | Crowds of dressed people: `loadFigureAssets` (a rigged body with detail levels and a sparse morph set), `makeFigure(assets, { spec, skin, outfit, team })` shapes it by a character spec, dresses it in a kit's outfit and switches detail by distance (`update(eye)`). Geometry is shared per body spec and outfit shape, materials per team. `lazyLevels: true` builds a detail level only when it is first shown (`setLevel(k)`; `setLevel(k, { build: false })` won't build mid-play; `onGround` reports the ground changing); `gearLevel` builds one level's gear on its own. |
 | `src/gltf.js` | glTF from bytes with three's core classes only (`parseGltf(bytes, { read, base })`): the subset the engine's own assets use (nodes, skins, quantized meshes, animations). No request code: `readFigureAssets` and `readMotionLibrary` use it, so an offline build bundles no loader. `src/asset_urls.js` holds the only URL loading (FileLoader, TextureLoader, GLTFLoader), used by the `load...` defaults. |
 | `src/faces.js` | Faces from seeds (pure): `faceSpec(seed, { age, build })` gives a plausible, unique face as a character spec (editable with the same sliders), `faceKey`, `faceDistance`. See Faces below. |
 | `src/portrait.js` | Broadcast headshots to a canvas: `createPortraitStudio`, `renderPortrait`, `portraitKey`. |
@@ -555,7 +555,14 @@ python3 -m http.server 8000     # from the repo root (ES modules don't load from
 # open http://localhost:8000/tools/studio.html               (the design studio, see Studio above; ?kind=field&preset=pro_field, ?kind=stadium&preset=pro_bowl)
 # open http://localhost:8000/tools/venue_preview.html        (?stadium=pro_bowl|pro_canopy|college_u_shape|high_school|arena|none &time=day|golden|overcast|night &view=sideline|high|end|top|low &cheer=0..1 &bcast=auto|sideline|endzone|behind &play=run|pass &t=s)
 # open http://localhost:8000/tools/football_preview.html     (dressed football players; ?view=one|team|field|motions|strip|pair (&pair=tackle_front), &type=lineman, &uniform=away, &cam=back, &action=throw, view=field&bcast=behind, view=path&path=circle|cut)
+# open http://localhost:8000/tools/asset_lab.html            (game assets: liquids, gems, flame, props; ?item=lava &view=0 &t=2.5 still &bench=1 &device=phone|desktop)
 ```
+Asset lab stills and a render-cost number, headless: `node scripts/asset_lab_shot.mjs --item lava [--out dir] [--look tomb|engine] [--cost]`
+(writes `<item>_<i>_<view>.png`). The lab's default look copies tomb_run's renderer (no tone mapping, linear output,
+legacy lights, its fog and torch light); `?look=engine` is this repo's look. The cost is SwiftShader (software GL), a
+rough guide between items and a regression catch, never a phone number; on a phone, open the lab and tap
+"measure frame time" (p50/p95 over 240 frames, against the 60 fps target and 30 fps floor). Every asset in the lab is
+made in this repo (procedural geometry and canvas textures) unless `ASSET_CREDITS.md` lists it.
 
 ## Deployed
 - Library only (no page). Used by world_builder: https://leftbrain847.github.io/world_builder/

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.47.0 (2026-12-18)
+
+- Lazy detail levels for figures (src/figures.js), so a game builds only the level a figure is drawn at:
+  - `gearLevel(assets, spec, outfit, level)`: one level's `{ gear, bodyIndex, pins? }`, cached under its own key.
+    `gearFor` now fills every level from it, so the two caches never disagree (tested value for value).
+  - `fitFor(assets, spec)`: the head box rigid pieces are fitted to, cached per spec (`gearFor(...).fit` is it).
+  - `makeFigure(assets, { lazyLevels: true, onGround })`: builds no gear or pieces at creation. `setLevel(k)` builds
+    level k's gear, the body index under it and its pieces the first time k is shown. `ground` covers the levels built
+    so far: read it once makeFigure returns; `onGround(ground)` reports later changes (a level built later can lower
+    the soles ~1 mm). `update(eye, { build: false })` passes the same option.
+    `setLevel(k, { build: false })` returns false and keeps the current level if k isn't built; `hasLevel(k)` says
+    which levels are built. Loose cloth works once level 0 is built.
+  - Without `lazyLevels` nothing changes: eager figures are byte-identical to 0.46.1 (geometry, indices, bind
+    matrices, pieces, ground; checked on four body types).
+  - Cost per level for one football body in Node on this machine (CPU): body ~570-720 ms, lod1 ~190-260 ms, lod2
+    ~50-110 ms; a whole gearFor ~720-800 ms. A phone camera that only draws lod2 builds about a tenth of it.
+- Also since 0.46.1: the asset lab (tools/asset_lab.html) and game assets for tomb_run: liquids (lava, water),
+  gems, flame, boomerang, whip anchor and rope, motes and embers, stepping stones.
+
+## 0.46.1 (2026-12-12)
+
+- Gear for some bodies never finished: a 77 in / 320 lb guard's pants hung the build (memory grew to ~4.5 GB and the
+  tab crashed). `edgeDistance` (src/gear.js) kept its distances in a Float32Array; on a shell with a zero-length edge
+  (a clip cut landing exactly on a vertex) float32 rounded the stored distance up past the exact one, so the two ends
+  of that edge kept improving each other forever. It now searches in float64 (every update is a strict decrease, so
+  it ends) and still returns a Float32Array. tests/edge_distance.test.mjs builds that guard's gear and a three-point
+  case in a worker on a 60 s clock.
+
 ## 0.46.0 (2026-12-08)
 
 - Aged faces: loose skin and an older skin surface, for the close-up lab first.
