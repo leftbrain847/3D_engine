@@ -588,7 +588,8 @@ function openEdges(out, geos) {
  * don't line up still close) within max(tol, reach x its own open-edge length): first side A's vertices land on B's
  * edge, then B's on A's as moved, so both edges end on one curve. weights (0..1): how much of the other side's skin weights
  * (interpolated along its segment) each sewn vertex takes, so the seam moves as one when the bones pull its sides
- * apart (a jersey riding the chest, a sleeve following the arm). Positions and gpos move; normals are redone by the caller.
+ * apart (a jersey riding the chest, a sleeve following the arm). opt.maxMove caps a move (m). Only mutual partners move,
+ * and no move may flip a triangle. Positions and gpos move; normals are redone by the caller.
  */
 function sewToCurves(out, EA, EB, tol, opt) {
   const P = out.attributes.position, G = out.attributes.gpos, SI = out.attributes.skinIndex, SW = out.attributes.skinWeight;
@@ -608,25 +609,43 @@ function sewToCurves(out, EA, EB, tol, opt) {
   };
   const weightsOf = (i) => { const m = new Map(); for (let k = 0; k < 4; k++) { const w = comp(SW, i, k); if (w > 0) { const b = comp(SI, i, k); m.set(b, (m.get(b) || 0) + w); } } return m; };
   // pass 1: A's open vertices land on B's edge curve; pass 2: B's land on A's (as moved). Two edges whose vertices are
-  // spaced differently (a dense jersey, a coarse sleeve) then share one curve, watertight up to chord sag.
-  const reachOf = (E) => { const len = edgeLen(E); return (v) => Math.max(tol, reach * (len.get(v) || 0)); };
+  // spaced differently (a dense jersey, a coarse sleeve) then share one curve, watertight up to chord sag. Only mutual
+  // partners move (from the point v lands on, its own edge is still the nearest part of v's side: an armpit vertex near
+  // a jersey edge that already has a closer sleeve partner stays), never more than opt.maxMove, and a move that would
+  // flip one of the vertex's triangles is undone.
+  const maxMove = opt.maxMove ?? Infinity, I = out.index.array, faces = new Map();
+  for (let f = 0; f < I.length; f += 3) for (const v of [I[f], I[f + 1], I[f + 2]]) (faces.get(v) || faces.set(v, []).get(v)).push(f);
+  const normalOf = (f, at) => { const p = (i) => at.get(i) || X(i), A = p(I[f]), B = p(I[f + 1]), C = p(I[f + 2]), u = B.map((c, k) => c - A[k]), w = C.map((c, k) => c - A[k]); return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; };
+  const reachOf = (E) => { const len = edgeLen(E); return (v) => Math.min(maxMove, Math.max(tol, reach * (len.get(v) || 0))); };
   for (const [E, F] of [[EA, EB], [EB, EA]]) {
     const lim = reachOf(E), seen = new Set(), plan = [];
     for (const [a, b] of E) for (const v of [a, b]) {
       if (seen.has(v)) continue; seen.add(v);
       const p = X(v), [d, j1, j2, t] = closest(p, F); if (j1 < 0 || d > lim(v)) continue;
       const q = X(j1).map((c, k) => c + (X(j2)[k] - c) * t);
+      if (d > tol) { const [back, b1, b2] = closest(q, E); if (b1 !== v && b2 !== v && back < d * 0.5) continue; } // not v's partner: q's own nearest edge on v's side is elsewhere
       let w = null;
       if (wmix > 0 && SI && SW) { // own weights mixed with the other side's, interpolated along its segment
         const own = weightsOf(v), w1 = weightsOf(j1), w2 = weightsOf(j2), m = new Map();
         for (const [bn, x] of own) m.set(bn, (m.get(bn) || 0) + x * (1 - wmix));
         for (const [bn, x] of w1) m.set(bn, (m.get(bn) || 0) + x * wmix * (1 - t));
         for (const [bn, x] of w2) m.set(bn, (m.get(bn) || 0) + x * wmix * t);
-        w = [...m].sort((x, y) => y[1] - x[1]).slice(0, 4); const sum = w.reduce((acc, x) => acc + x[1], 0); w = w.map(([bn, x]) => [bn, x / sum]);
+        w = [...m].sort((x, y) => y[1] - x[1]).slice(0, 4); const sum = w.reduce((acc, x) => acc + x[1], 0); w = sum > 0 ? w.map(([bn, x]) => [bn, x / sum]) : null;
       }
       plan.push([v, q, w]);
     }
+    // undo moves that flip a triangle (a face's normal turning more than 90 degrees), until none do
+    const at = new Map(plan.map(([v, q]) => [v, q]));
+    for (let pass = 0, changed = true; changed && pass < 8; pass++) {
+      changed = false;
+      for (const [v] of plan) {
+        if (!at.has(v)) continue;
+        const flips = (faces.get(v) || []).some((f) => { const n0 = normalOf(f, new Map()), n1 = normalOf(f, at); return n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2] <= 0; });
+        if (flips) { at.delete(v); changed = true; }
+      }
+    }
     for (const [v, pos, w] of plan) {
+      if (!at.has(v)) continue;
       P.setXYZ(v, ...pos); if (G) G.setXYZ(v, ...pos);
       if (w) for (let k = 0; k < 4; k++) { SI.setComponent(v, k, w[k]?.[0] ?? 0); SW.setComponent(v, k, w[k]?.[1] ?? 0); }
     }
