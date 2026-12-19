@@ -26,7 +26,6 @@ export const OUTFIT = {
     sleeve: 0.42,              // sleeve hem, as a fraction from the shoulder joint to the elbow
     capEnd: [0.06, 0.3],       // the pad's cap over the deltoid eases onto the arm over this span (fraction to the elbow)
     sleeveSmooth: 20,          // smoothing passes over the sleeves (they meet the smoothed jersey without a crease)
-    seamTol: 0.02,             // jersey and sleeve edges this close (m) are sewn together
     thick: 0.011,              // cloth off the skin
     bridge: 0.012, hollow: 0.05, // the cloth spans hollows (up to `hollow` deep, m) to within `bridge` of the trunk's convex envelope
     collarBand: 0.016, yokeBand: 0.11, stripeWidth: 0.018, stripeGap: 0.012, stripeFromHem: 0.022,
@@ -156,7 +155,10 @@ export function footballGarments(u = {}) {
     settle, // the same as the jersey's, so the two meet on their seam
     rigid: jersey.rigid,
   };
-  const torso = { ...jersey, field: (p, ctx, i) => Math.min(jerseyTop(p, ctx), 0.5 - legW(ctx, i), 0.5 - armW(ctx, i)) };
+  // the top: the jersey and its sleeves as one piece from the skin, the pads its raised hull over the shoulders (no seam
+  // to open at any level or pose); the sleeves are a part of it, cut on the same line the sleeve shell used, with their
+  // own slot (colour, stripes) and coords measured from the hem
+  const top = { ...jersey, name: 'top', part: { field: (p, ctx, i) => armW(ctx, i) - 0.5, slot: S.sleeve, coords: sleeve.coords } };
   const kneeY = (ctx) => (ctx.j('LeftLeg').y + ctx.j('RightLeg').y) / 2;
   const PA = O.pants;
   // a rounded-rectangle pad on a limb's front: t along the bone (0..1), a the angle from the front
@@ -212,7 +214,7 @@ export function footballGarments(u = {}) {
     offset: () => O.undershirt.thick,
     coords: () => [0, 0],
   };
-  const list = [torso, sleeve, pants, socks, shoe, collar];
+  const list = [top, pants, socks, shoe, collar];
   if (u.gloves) list.push(gloves);
   if (u.undershirt) list.push(under);
   return { key: `fb2|g${u.gloves ? 1 : 0}|u${u.undershirt ? 1 : 0}|p${u.pads === false ? 0 : 1}`, garments: list };
@@ -315,7 +317,6 @@ export function footballOutfit(uniform, player = {}) {
   const g = footballGarments(u);
   return {
     key: g.key, garments: g.garments, material: footballMaterial(u), uniform: u,
-    seams: [['jersey', 'sleeve', OUTFIT.jersey.seamTol]],
     atlas: (names) => [...footballAtlas(u, names), ...helmetDecalItems(u.helmet)],
     prints: (cells, ctx) => footballPrints(u, player, cells, ctx),
     pieces: (T, fit, cells, detail, atlas) => footballPieces(T, u, fit, cells, detail, atlas),
