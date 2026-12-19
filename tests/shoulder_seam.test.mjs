@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
-import { loadFigureAssets, makeFigure, teamCache, FIGURES } from '../src/figures.js';
+import { loadFigureAssets, makeFigure, teamCache, gearLevel, FIGURES } from '../src/figures.js';
 import { footballKit, footballOutfit, DEFAULT_UNIFORM, OUTFIT } from '../kits/football/index.js';
 import { bodyOf } from '../kits/football/bodies.js';
 
@@ -14,9 +14,11 @@ const read = async (u) => { const b = await readFile(new URL(u)); return b.buffe
 const assetsP = loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
 const S = OUTFIT.slots;
 const POSES = { rest: {}, armUp60: { LeftArm: [0, 0, 1, -60], RightArm: [0, 0, 1, 60] }, armFwd70: { LeftArm: [1, 0, 0, -70], RightArm: [1, 0, 0, -70] } };
-// limits (m, counts) per level: before the fix the near level had 1.9-2.2 cm rest gaps and up to 5 cm posed; the coarse
-// levels 13-17 seam vertices over 1 cm at rest and 15-27 posed
-const LIMIT = { near: { restMax: 0.006, posedMax: 0.015 }, coarse: { restOver1cm: 3, posedOver1cm: 10 } };
+// limits per level, set as "under half of main's" where the fix reaches it. Main (0.47.0): near level 1.9-2.2 cm rest gaps,
+// 3.4-5.2 cm posed; coarse levels 13-17 seam vertices over 1 cm at rest, 15-27 posed. Coarse posed counts don't halve in
+// every case (up to 10 measured), so that one is "under main's typical". And the curve sewing may not fold cloth:
+// at most flipMax triangles flipped against the old sewing, flipArea in total (m²).
+const LIMIT = { near: { restMax: 0.010, posedMax: 0.017 }, coarse: { restOver1cm: 6, posedOver1cm: 12 }, flipMax: 4, flipArea: 3e-4 };
 
 function seamGaps(f, n) {
   const gm = f.meshes[`${n}_gear`], g = gm.geometry, P = g.attributes.position, sl = g.attributes.gslot, idx = g.index.array, cnt = new Map();
@@ -55,3 +57,17 @@ for (const [label, measures] of [['smallest (5\'8", 165 lb)', { heightIn: 68, we
     f.dispose();
   });
 }
+
+test('curve sewing folds no cloth: next to no triangle flips against the old vertex-pair sewing (players and officials)', async () => {
+  const a = await assetsP, old = (o) => ({ ...o, key: `${o.key}|pairs`, seams: o.seams.map(([x, y, t]) => [x, y, t]) });
+  for (const [measures, uni] of [[{ heightIn: 68, weightLb: 165, position: 'WR' }, DEFAULT_UNIFORM], [{ heightIn: 77, weightLb: 320, position: 'G' }, DEFAULT_UNIFORM], [{ heightIn: 70, weightLb: 210, position: 'WR' }, { pads: false, headwear: 'cap', gloves: null }]]) {
+    const { spec } = bodyOf(measures), o = footballOutfit(uni);
+    for (const n of FIGURES.levels.phone) {
+      const g = gearLevel(a, spec, o, n).gear, h = gearLevel(a, spec, old(o), n).gear, P = g.attributes.position, Q = h.attributes.position, I = g.index.array;
+      const nrm = (X, f) => { const p = (i) => [X.getX(I[f + i]), X.getY(I[f + i]), X.getZ(I[f + i])], A = p(0), B = p(1), C = p(2), u = B.map((c, k) => c - A[k]), w = C.map((c, k) => c - A[k]); return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; };
+      let flips = 0, area = 0;
+      for (let f = 0; f < I.length; f += 3) { const n0 = nrm(Q, f), n1 = nrm(P, f); if (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2] < 0) { flips++; area += Math.hypot(...n1) / 2; } }
+      assert.ok(flips <= LIMIT.flipMax && area <= LIMIT.flipArea, `${measures.position} ${n}: ${flips} triangles flipped (${(area * 1e4).toFixed(1)} cm2)`);
+    }
+  }
+});

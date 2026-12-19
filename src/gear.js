@@ -616,14 +616,15 @@ function sewToCurves(out, EA, EB, tol, opt) {
   const maxMove = opt.maxMove ?? Infinity, I = out.index.array, faces = new Map();
   for (let f = 0; f < I.length; f += 3) for (const v of [I[f], I[f + 1], I[f + 2]]) (faces.get(v) || faces.set(v, []).get(v)).push(f);
   const normalOf = (f, at) => { const p = (i) => at.get(i) || X(i), A = p(I[f]), B = p(I[f + 1]), C = p(I[f + 2]), u = B.map((c, k) => c - A[k]), w = C.map((c, k) => c - A[k]); return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; };
-  const reachOf = (E) => { const len = edgeLen(E); return (v) => Math.min(maxMove, Math.max(tol, reach * (len.get(v) || 0))); };
   for (const [E, F] of [[EA, EB], [EB, EA]]) {
-    const lim = reachOf(E), seen = new Set(), plan = [];
+    const len = edgeLen(E), lim = (v) => Math.min(maxMove, Math.max(tol, reach * (len.get(v) || 0))), seen = new Set(), plan = [];
     for (const [a, b] of E) for (const v of [a, b]) {
       if (seen.has(v)) continue; seen.add(v);
       const p = X(v), [d, j1, j2, t] = closest(p, F); if (j1 < 0 || d > lim(v)) continue;
       const q = X(j1).map((c, k) => c + (X(j2)[k] - c) * t);
-      if (d > tol) { const [back, b1, b2] = closest(q, E); if (b1 !== v && b2 !== v && back < d * 0.5) continue; } // not v's partner: q's own nearest edge on v's side is elsewhere
+      // not v's partner if, from q, v's side is nearest somewhere else (an armpit vertex near a jersey edge that has its own
+      // sleeve partner): the back point must land near v itself (within half the gap plus v's own edge length)
+      if (d > tol) { const [, b1, b2, bt] = closest(q, E), r = X(b1).map((c, k) => c + (X(b2)[k] - c) * bt); if (Math.hypot(...r.map((c, k) => c - p[k])) > d * 0.5 + (len.get(v) || 0)) continue; }
       let w = null;
       if (wmix > 0 && SI && SW) { // own weights mixed with the other side's, interpolated along its segment
         const own = weightsOf(v), w1 = weightsOf(j1), w2 = weightsOf(j2), m = new Map();
