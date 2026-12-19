@@ -557,8 +557,10 @@ function openVertices(out, geos) {
 /** Sew shells' open edges together (see mergeShells o.seams): positions and the print anchor (gpos), in place. */
 export function sewSeams(out, geos, seams) {
   const open = openVertices(out, geos), P = out.attributes.position, G = out.attributes.gpos;
-  for (const [a, b, tol] of seams) {
+  let edges = null;
+  for (const [a, b, tol, opt] of seams) {
     const A = [...(open.get(a) || [])], B = [...(open.get(b) || [])]; if (!A.length || !B.length) continue;
+    if (opt) { edges ||= openEdges(out, geos); sewToCurves(out, edges.get(a) || [], edges.get(b) || [], tol, opt); continue; }
     const near = (v, list) => { let best = tol, bj = -1; for (const j of list) { const d = Math.hypot(P.getX(v) - P.getX(j), P.getY(v) - P.getY(j), P.getZ(v) - P.getZ(j)); if (d < best) { best = d; bj = j; } } return bj; };
     const target = new Map();
     for (const [from, to] of [[A, B], [B, A]]) for (const v of from) { const j = near(v, to); if (j >= 0 && !target.has(v)) target.set(v, [(P.getX(v) + P.getX(j)) / 2, (P.getY(v) + P.getY(j)) / 2, (P.getZ(v) + P.getZ(j)) / 2]); }
@@ -567,9 +569,94 @@ export function sewSeams(out, geos, seams) {
   P.needsUpdate = true; out.computeVertexNormals(); return out;
 }
 
+/** Each garment's open edges (used by one triangle): garment -> [[a, b], ...] in the merged geometry's vertices. */
+function openEdges(out, geos) {
+  const res = new Map(); let io = 0; const I = out.index.array;
+  for (const g of geos) {
+    const n = g.index.count, cnt = new Map();
+    for (let f = io; f < io + n; f += 3) for (const [a, b] of [[I[f], I[f + 1]], [I[f + 1], I[f + 2]], [I[f + 2], I[f]]]) { const k = a < b ? a * 4194304 + b : b * 4194304 + a; cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const list = res.get(g.userData.garment) || [];
+    for (const [k, c] of cnt) if (c === 1) list.push([Math.floor(k / 4194304), k % 4194304]);
+    res.set(g.userData.garment, list); io += n;
+  }
+  return res;
+}
+
+/**
+ * Sew two shells' open edges as curves (a seam's opt: { reach, weights }). Each open vertex of one side finds the
+ * closest point on the other side's open edges (a segment, not just a vertex, so coarse detail levels whose vertices
+ * don't line up still close) within max(tol, reach x its own open-edge length): first side A's vertices land on B's
+ * edge, then B's on A's as moved, so both edges end on one curve. weights (0..1): how much of the other side's skin weights
+ * (interpolated along its segment) each sewn vertex takes, so the seam moves as one when the bones pull its sides
+ * apart (a jersey riding the chest, a sleeve following the arm). opt.maxMove caps a move (m). Only mutual partners move,
+ * and no move may flip a triangle. Positions and gpos move; normals are redone by the caller.
+ */
+function sewToCurves(out, EA, EB, tol, opt) {
+  const P = out.attributes.position, G = out.attributes.gpos, SI = out.attributes.skinIndex, SW = out.attributes.skinWeight;
+  const reach = opt.reach ?? 0, wmix = opt.weights ?? 0;
+  const X = (i) => [P.getX(i), P.getY(i), P.getZ(i)];
+  const edgeLen = (E) => { const sum = new Map(), n = new Map(); for (const [a, b] of E) { const l = Math.hypot(...X(a).map((c, k) => c - X(b)[k])); for (const v of [a, b]) { sum.set(v, (sum.get(v) || 0) + l); n.set(v, (n.get(v) || 0) + 1); } } return new Map([...sum].map(([v, s]) => [v, s / n.get(v)])); };
+  // the closest point to v on a list of segments: [distance, a, b, t]
+  const closest = (p, E) => {
+    let best = [Infinity, -1, -1, 0];
+    for (const [a, b] of E) {
+      const pa = X(a), pb = X(b), ab = pb.map((c, k) => c - pa[k]), L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
+      const t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - pa[0]) * ab[0] + (p[1] - pa[1]) * ab[1] + (p[2] - pa[2]) * ab[2]) / L2)) : 0;
+      const d = Math.hypot(p[0] - pa[0] - ab[0] * t, p[1] - pa[1] - ab[1] * t, p[2] - pa[2] - ab[2] * t);
+      if (d < best[0]) best = [d, a, b, t];
+    }
+    return best;
+  };
+  const weightsOf = (i) => { const m = new Map(); for (let k = 0; k < 4; k++) { const w = comp(SW, i, k); if (w > 0) { const b = comp(SI, i, k); m.set(b, (m.get(b) || 0) + w); } } return m; };
+  // pass 1: A's open vertices land on B's edge curve; pass 2: B's land on A's (as moved). Two edges whose vertices are
+  // spaced differently (a dense jersey, a coarse sleeve) then share one curve, watertight up to chord sag. Only mutual
+  // partners move (from the point v lands on, its own edge is still the nearest part of v's side: an armpit vertex near
+  // a jersey edge that already has a closer sleeve partner stays), never more than opt.maxMove, and a move that would
+  // flip one of the vertex's triangles is undone.
+  const maxMove = opt.maxMove ?? Infinity, I = out.index.array, faces = new Map();
+  for (let f = 0; f < I.length; f += 3) for (const v of [I[f], I[f + 1], I[f + 2]]) (faces.get(v) || faces.set(v, []).get(v)).push(f);
+  const normalOf = (f, at) => { const p = (i) => at.get(i) || X(i), A = p(I[f]), B = p(I[f + 1]), C = p(I[f + 2]), u = B.map((c, k) => c - A[k]), w = C.map((c, k) => c - A[k]); return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; };
+  for (const [E, F] of [[EA, EB], [EB, EA]]) {
+    const len = edgeLen(E), lim = (v) => Math.min(maxMove, Math.max(tol, reach * (len.get(v) || 0))), seen = new Set(), plan = [];
+    for (const [a, b] of E) for (const v of [a, b]) {
+      if (seen.has(v)) continue; seen.add(v);
+      const p = X(v), [d, j1, j2, t] = closest(p, F); if (j1 < 0 || d > lim(v)) continue;
+      const q = X(j1).map((c, k) => c + (X(j2)[k] - c) * t);
+      // not v's partner if, from q, v's side is nearest somewhere else (an armpit vertex near a jersey edge that has its own
+      // sleeve partner): the back point must land near v itself (within half the gap plus v's own edge length)
+      if (d > tol) { const [, b1, b2, bt] = closest(q, E), r = X(b1).map((c, k) => c + (X(b2)[k] - c) * bt); if (Math.hypot(...r.map((c, k) => c - p[k])) > d * 0.5 + (len.get(v) || 0)) continue; }
+      let w = null;
+      if (wmix > 0 && SI && SW) { // own weights mixed with the other side's, interpolated along its segment
+        const own = weightsOf(v), w1 = weightsOf(j1), w2 = weightsOf(j2), m = new Map();
+        for (const [bn, x] of own) m.set(bn, (m.get(bn) || 0) + x * (1 - wmix));
+        for (const [bn, x] of w1) m.set(bn, (m.get(bn) || 0) + x * wmix * (1 - t));
+        for (const [bn, x] of w2) m.set(bn, (m.get(bn) || 0) + x * wmix * t);
+        w = [...m].sort((x, y) => y[1] - x[1]).slice(0, 4); const sum = w.reduce((acc, x) => acc + x[1], 0); w = sum > 0 ? w.map(([bn, x]) => [bn, x / sum]) : null;
+      }
+      plan.push([v, q, w]);
+    }
+    // undo moves that flip a triangle (a face's normal turning more than 90 degrees), until none do
+    const at = new Map(plan.map(([v, q]) => [v, q]));
+    for (let pass = 0, changed = true; changed && pass < 8; pass++) {
+      changed = false;
+      for (const [v] of plan) {
+        if (!at.has(v)) continue;
+        const flips = (faces.get(v) || []).some((f) => { const n0 = normalOf(f, new Map()), n1 = normalOf(f, at); return n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2] <= 0; });
+        if (flips) { at.delete(v); changed = true; }
+      }
+    }
+    for (const [v, pos, w] of plan) {
+      if (!at.has(v)) continue;
+      P.setXYZ(v, ...pos); if (G) G.setXYZ(v, ...pos);
+      if (w) for (let k = 0; k < 4; k++) { SI.setComponent(v, k, w[k]?.[0] ?? 0); SW.setComponent(v, k, w[k]?.[1] ?? 0); }
+    }
+  }
+  if (SI) SI.needsUpdate = true; if (SW) SW.needsUpdate = true;
+}
+
 /**
  * Shells into one geometry (one draw): every attribute the first has, indices offset. o.seams: [[garment, garment,
- * tol (m)], ...] shells sewn together: each open-edge vertex of one within tol of the other's open edge moves to meet
+ * tol (m), opt?], ...] shells sewn together (with opt { reach, weights }: as curves, sewToCurves; without, as below): each open-edge vertex of one within tol of the other's open edge moves to meet
  * it halfway (a jersey and its sleeves, whose separately smoothed edges can drift apart), then seam normals are shared.
  */
 export function mergeShells(geos, o = {}) {
