@@ -27,6 +27,8 @@ export const OUTFIT = {
     capEnd: [0.06, 0.3],       // the pad's cap over the deltoid eases onto the arm over this span (fraction to the elbow)
     sleeveSmooth: 20,          // smoothing passes over the sleeves (they meet the smoothed jersey without a crease)
     seamTol: 0.02,             // jersey and sleeve edges this close (m) are sewn together
+    seamReach: 2.5,            // ... or this many of the edge's own lengths (coarse detail levels: their edges don't line up)
+    seamWeights: 0.5,          // the seam's two sides share this much of each other's skin weights, so the arm can't pull them apart
     thick: 0.011,              // cloth off the skin
     bridge: 0.012, hollow: 0.05, // the cloth spans hollows (up to `hollow` deep, m) to within `bridge` of the trunk's convex envelope
     collarBand: 0.016, yokeBand: 0.11, stripeWidth: 0.018, stripeGap: 0.012, stripeFromHem: 0.022,
@@ -315,7 +317,7 @@ export function footballOutfit(uniform, player = {}) {
   const g = footballGarments(u);
   return {
     key: g.key, garments: g.garments, material: footballMaterial(u), uniform: u,
-    seams: [['jersey', 'sleeve', OUTFIT.jersey.seamTol]],
+    seams: [['jersey', 'sleeve', OUTFIT.jersey.seamTol, { reach: OUTFIT.jersey.seamReach, weights: OUTFIT.jersey.seamWeights }]],
     atlas: (names) => [...footballAtlas(u, names), ...helmetDecalItems(u.helmet)],
     prints: (cells, ctx) => footballPrints(u, player, cells, ctx),
     pieces: (T, fit, cells, detail, atlas) => footballPieces(T, u, fit, cells, detail, atlas),
