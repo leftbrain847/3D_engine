@@ -2,7 +2,9 @@
 // glutes, where coarse detail levels' hem triangles poked out through the pants (lod2 marks on the seat).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OUTFIT } from '../kits/football/index.js';
+import { readFile } from 'node:fs/promises';
+import { loadFigureAssets, gearLevel } from '../src/figures.js';
+import { OUTFIT, footballKit, footballOutfit, DEFAULT_UNIFORM, bodySpec } from '../kits/football/index.js';
 
 const TUCK = { minOverlap: 0.035, maxBelowHip: 0 }; // m: hem tucked at least this far under the waistband; never below the hip joint
 
@@ -14,11 +16,8 @@ test('jersey hem: tucked under the waistband, short of the glutes', () => {
 
 // The waistband hugs the jersey: at the band's top, round the sides and back, the pants stand at most `maxLip` proud
 // of the jersey just above them (it was 1.6-5.6 cm, a dark lip that read as a gap between shirt and pants).
-import { readFile } from 'node:fs/promises';
-import { loadFigureAssets, gearLevel } from '../src/figures.js';
-import { footballKit, footballOutfit, DEFAULT_UNIFORM, bodySpec } from '../kits/football/index.js';
 
-const LIP = { maxLip: 0.01, bodies: ['skill', 'lineman'], sectors: 8, sides: [2, 3, 4, 5, 6] }; // sector 0 = front (the hands hang there)
+const LIP = { maxLip: 0.01, bodies: ['skill', 'lineman', 'official'], sectors: 8, sides: [2, 3, 4, 5, 6] }; // sector 0 = front (the hands hang there)
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 
 for (const type of LIP.bodies) {
