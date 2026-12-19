@@ -1,9 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { PerformanceObserver } from 'node:perf_hooks';
-import v8 from 'node:v8';
-import vm from 'node:vm';
+import { assertNoAlloc } from './no_alloc.mjs';
 import { RELIC, relic, setRelicTaken, updateRelics, disposeRelic, disposeRelics, relicCacheInfo, relicTriangles, relicDraws,
   disposeGems, gemMesh, gemCacheInfo, motesLiveCount } from '../src/index.js';
 
@@ -121,19 +119,10 @@ test('budget: <= 1500 triangles, <= 6 draws, one PointLight at most', () => {
   disposeRelics();
 });
 
-test('updateRelics allocates nothing (no GC over 400k calls)', async () => {
+test('updateRelics allocates nothing (sampled heap: tests/no_alloc.mjs)', async () => {
   const a = relic('ruby'), b = relic('idol'); a.position.set(3, -1, 2);
   setRelicTaken(b, 0.3);
-  for (let i = 0; i < 5000; i++) updateRelics(i / 60, 1 / 60); // warm up the JIT
-  v8.setFlagsFromString('--expose-gc'); vm.runInNewContext('gc')();
-  await new Promise((res) => setTimeout(res, 20));
-  let gcs = 0;
-  const obs = new PerformanceObserver((l) => { gcs += l.getEntries().length; });
-  obs.observe({ entryTypes: ['gc'] });
-  for (let i = 0; i < 400000; i++) updateRelics((i % 10000) / 60, 1 / 60);
-  await new Promise((res) => setTimeout(res, 50));
-  gcs += obs.takeRecords().length; obs.disconnect();
-  assert.equal(gcs, 0, `${gcs} garbage collections during 400k updates`);
+  await assertNoAlloc((i) => updateRelics((i % 10000) / 60, 1 / 60), 'updateRelics'); // measured 0.2 B/call
   disposeRelics();
 });
 
