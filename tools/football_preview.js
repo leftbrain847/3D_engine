@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { createBroadcast } from '../src/broadcast.js';
+import { bodyOf } from '../kits/football/bodies.js';
 import { footballKit, footballOutfit, bodySpec, DEFAULT_UNIFORM, POSITION_BODY, withUniformDefaults, footballMotionTable, FOOTBALL_ACTION_LABELS, CONTACT_PAIRS, pairAction, travelAt, pairedContact, placeAt } from '../kits/football/index.js';
 
 const Q = new URLSearchParams(location.search);
@@ -68,7 +69,7 @@ function add(o, x, z, heading = 0) {
   const uni = SAMPLE_UNIFORMS[o.uniform] || SAMPLE_UNIFORMS.home;
   const outfit = footballOutfit(uni, { number: o.number, name: o.name });
   if (Q.get('drop')) { const drop = Q.get('drop').split(','); outfit.garments = outfit.garments.filter((g) => !drop.includes(g.name)); outfit.key += `|-${drop}`; }
-  const f = makeFigure(assets, { spec: bodySpec(o.type), skin: o.skin, outfit, team: teams[o.uniform] || teams.home, names: o.names, device, level: Number(Q.get('level') ?? 0) });
+  const f = makeFigure(assets, { spec: Q.get('heightIn') ? bodyOf({ heightIn: +Q.get('heightIn'), weightLb: +Q.get('weightLb'), position: Q.get('position') || 'G' }).spec : bodySpec(o.type), /* ?heightIn=77&weightLb=320&position=G: a body by measures */ skin: o.skin, outfit, team: teams[o.uniform] || teams.home, names: o.names, device, level: Number(Q.get('level') ?? 0) });
   f.root.position.set(x, f.ground, z); f.root.rotation.y = heading; scene.add(f.root); figs.push(f); return f;
 }
 const motionMeta = await (await fetch(footballKit.motions.meta)).json();
