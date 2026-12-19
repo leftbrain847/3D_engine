@@ -1,7 +1,5 @@
 import { test } from 'node:test';
-import { PerformanceObserver } from 'node:perf_hooks';
-import v8 from 'node:v8';
-import vm from 'node:vm';
+import { assertNoAlloc } from './no_alloc.mjs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { WHIP_ROPE, whipAnchor, setAnchorHighlight, whipRope, updateWhipRope, disposeWhipRopes, disposeWhipAnchor, disposeWhipRope, whipCacheSize } from '../src/index.js';
@@ -96,7 +94,7 @@ test('sag is downward and scales with length and multiplier', () => {
   const v = centre(r, S / 2); assert.ok(near(v.x, 0) && near(v.z, 0) && near(v.y, 3.5));
 });
 
-test('updateWhipRope reuses its buffers and allocates nothing (no GC events over a long loop)', async () => {
+test('updateWhipRope reuses its buffers and allocates nothing (sampled heap: tests/no_alloc.mjs)', async () => {
   const r = whipRope(), g = r.geometry;
   const arrs = ['position', 'normal', 'uv'].map((n) => g.attributes[n].array), idx = g.index.array, arc = r.userData.arc;
   const f = { x: 0, y: 0, z: 0 }, t = { x: 0, y: 0, z: 0 };
@@ -107,16 +105,7 @@ test('updateWhipRope reuses its buffers and allocates nothing (no GC events over
   ['position', 'normal', 'uv'].forEach((n, k) => assert.equal(g.attributes[n].array, arrs[k]));
   assert.equal(g.index.array, idx); assert.equal(r.userData.arc, arc);
   const opts = { sag: 1.2 };
-  for (let i = 0; i < 5000; i++) { f.x = i * 0.001; updateWhipRope(r, f, t, opts); } // warm up the JIT so compiled code is not counted
-  v8.setFlagsFromString('--expose-gc'); vm.runInNewContext('gc')(); // start from an empty young generation so earlier tests' garbage is not counted
-  await new Promise((res) => setTimeout(res, 20));
-  let gcs = 0;
-  const obs = new PerformanceObserver((l) => { gcs += l.getEntries().length; });
-  obs.observe({ entryTypes: ['gc'] });
-  for (let i = 0; i < 400000; i++) { f.x = (i % 1000) * 0.001; updateWhipRope(r, f, t, opts); } // an injected Vector3 + array per call makes this collect
-  await new Promise((res) => setTimeout(res, 50));
-  gcs += obs.takeRecords().length; obs.disconnect();
-  assert.equal(gcs, 0, `${gcs} garbage collections during 400k updates`);
+  await assertNoAlloc((i) => { f.x = (i % 1000) * 0.001; updateWhipRope(r, f, t, opts); }, 'updateWhipRope'); // measured 0 B/call
 });
 
 test('very short, long, zero and vertical spans give no NaN; normals unit; uv density constant', () => {

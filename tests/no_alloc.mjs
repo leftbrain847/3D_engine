@@ -29,12 +29,16 @@ export async function measureAlloc(fn, o = NO_ALLOC) {
   for (let i = 0; i < o.warmup; i++) fn(i);
   const empty = (i) => i;
   for (let i = 0; i < o.warmup; i++) empty(i);
+  // retained: a plain run with no profiler session open (the profiler's own result tree, held while a session is open,
+  // read as hundreds of KB "retained" on CI once)
+  gc(); const before = v8.getHeapStatistics().used_heap_size;
+  for (let i = 0; i < o.iters; i++) fn(i);
+  await new Promise((res) => setTimeout(res, 0)); gc();
+  const retained = v8.getHeapStatistics().used_heap_size - before;
   const session = new Session(); session.connect();
   try {
     await session.post('HeapProfiler.enable');
-    gc(); const before = v8.getHeapStatistics().used_heap_size;
     const bytes = await sampledBytes(session, fn, o.iters), base = await sampledBytes(session, empty, o.iters);
-    gc(); const retained = v8.getHeapStatistics().used_heap_size - before;
     return { perCall: Math.max(0, bytes - base) / o.iters, retained };
   } finally { session.disconnect(); }
 }
