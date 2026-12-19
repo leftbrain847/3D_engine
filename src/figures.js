@@ -275,7 +275,8 @@ export function fitFor(assets, spec) {
  * gearFor fills every level from here, so the two never disagree. A game that draws only one level builds only that one.
  */
 export function gearLevel(assets, spec, outfit, level) {
-  const key = `gear|${specKey(spec)}|${outfit.key}|${level}`; if (assets.cache.has(key)) return assets.cache.get(key);
+  // its own prefix: an outfit key may hold '|', so gearFor's keys can't collide with these
+  const key = `gearL|${level}|${specKey(spec)}|${outfit.key}`; if (assets.cache.has(key)) return assets.cache.get(key);
   const body = bodyFor(assets, spec), geo = body.geos[level];
   if (!geo) { assets.cache.set(key, null); return null; }
   const boneIndex = Object.fromEntries(assets.skeleton.bones.map((b, i) => [b.name, i]));
@@ -465,8 +466,9 @@ export const FIGURE_TOOLKIT = { THREE: KIT_THREE, blockGlyph, paintedShellMateri
  * faceDetail (the close-up face bake: finer face mesh for folds, light through thin tissue; default off), hairStrands (GPU
  * hair strands, src/hair_strands.js; default: with faceDetail while HAIR_STRANDS.on), skinLobes (the face skin's clearcoat and peach-fuzz lobes on or off; default: FACE_RENDER.lobes.devices has the device) }.
  * The body spec alone keys the shared geometry and gear, so a face costs one baked full body, not new gear.
- * lazyLevels: true builds no gear or pieces now; each level is built the first time setLevel shows it (onGround(ground)
- * is called if that lowers the ground). Off by default: then every level is built here, as before.
+ * lazyLevels: true builds no gear or pieces now; each level is built the first time setLevel (or update) shows it. Read
+ * fig.ground once makeFigure returns; onGround(ground) reports later changes (a level built later can lower the soles
+ * by a millimetre or so). Off by default: then every level is built here, as before.
  * -> { root, skeleton, meshes: { level: [meshes] }, pieces, level, setLevel(k, { build }), hasLevel(k), update(eye), cost(), lift, ground, onGround, dispose() }.
  * ground: how high to set root.position.y so the soles stand on y = 0 (the gear's lowest point at rest, over the levels built).
  */
@@ -564,7 +566,8 @@ export function makeFigure(assets, o = {}) {
   };
   if (!lazy) for (const k of levels.keys()) buildPieces(k);
   // which levels exist: all of them up front, or (lazyLevels) each once it is first shown
-  const built = levels.map(() => !lazy);
+  const built = levels.map(() => !lazy || !outfit); // nothing to build without an outfit
+  let made = false; // makeFigure has returned (onGround only reports later changes)
   // how high to stand the root so the lowest point at rest (a sole, studs) meets the ground: over the levels built
   let low = 0;
   const lowOf = (k) => { const gg = outfit ? gearOf(k)?.gear : null; if (gg) { gg.computeBoundingBox(); low = Math.min(low, gg.boundingBox.min.y); } };
@@ -576,7 +579,7 @@ export function makeFigure(assets, o = {}) {
     if (gm) { const src = meshes[levels[k]]; byLevel[k].length = 0; if (src) byLevel[k].push(src); byLevel[k].push(gm); if (meshes.eyes && k <= FIGURES.eyesUpTo) byLevel[k].push(meshes.eyes); gm.castShadow = true; }
     buildPieces(k); built[k] = true;
     const before = low; lowOf(k);
-    if (low !== before) { fig.ground = -low; fig.onGround?.(fig.ground); }
+    if (low !== before) { fig.ground = -low; if (made) fig.onGround?.(fig.ground); } // not while makeFigure runs: read fig.ground then
   };
   const fig = {
     root, skeleton, meshes, pieces, levels: byLevel, lift: rep.lift, spec, ground: -low, onGround: o.onGround || null, face: o.face || null, hair: face ? face.hair : [], extras: face ? (face.extras || []).map((e) => e.mesh) : [],
@@ -596,8 +599,8 @@ export function makeFigure(assets, o = {}) {
       for (const h of hairs) h.mesh.visible = k <= h.upTo;
       level = k; return true;
     },
-    /** Pick the detail level for an eye position (Vector3, world). */
-    update(eye) { const p = new THREE.Vector3(); root.getWorldPosition(p); fig.setLevel(pickLod(p.distanceTo(eye), device)); },
+    /** Pick the detail level for an eye position (Vector3, world). opts as setLevel ({ build: false } never builds). */
+    update(eye, opts) { const p = new THREE.Vector3(); root.getWorldPosition(p); return fig.setLevel(pickLod(p.distanceTo(eye), device), opts); },
     cost: () => sceneCost(root),
     /**
      * Facial expression (near level): weights in EXPRESSIONS.names order (FACS AUs, src/face_muscles.js), or an object
@@ -630,5 +633,6 @@ export function makeFigure(assets, o = {}) {
   };
   for (const m of Object.values(meshes)) { m.castShadow = true; }
   fig.setLevel(o.level ?? 0);
+  made = true;
   return fig;
 }

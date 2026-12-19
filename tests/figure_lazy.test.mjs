@@ -40,12 +40,13 @@ test('a lazyLevels figure shown at level 2 has only level 2 gear and pieces unti
   assert.ok(f.meshes[`${LEVELS[2]}_gear`], 'level 2 gear built');
   for (const k of [0, 1]) { assert.equal(f.meshes[`${LEVELS[k]}_gear`], undefined, `no level ${k} gear`); assert.equal(f.pieces[k].length, 0, `no level ${k} pieces`); assert.equal(f.hasLevel(k), false); }
   assert.ok(f.pieces[2].length > 0, 'level 2 pieces (the helmet)'); assert.ok(f.hasLevel(2));
-  assert.ok(f.ground > 0 && grounds.length === 1 && grounds[0] === f.ground, 'ground from the first level built, reported once');
+  assert.ok(f.ground > 0, 'ground from the first level built'); assert.equal(grounds.length, 0, 'onGround is not called while makeFigure runs');
   const skin0 = f.meshes[LEVELS[0]].geometry.index.count;
   assert.equal(f.setLevel(0), true);
   assert.ok(f.meshes[`${LEVELS[0]}_gear`] && f.pieces[0].length > 0 && f.hasLevel(0), 'level 0 built on first show');
   assert.ok(f.meshes[LEVELS[0]].geometry.index.count < skin0, 'level 0 body index hides the skin under the gear');
   assert.ok(f.levels[0].includes(f.meshes[`${LEVELS[0]}_gear`]) && f.meshes[`${LEVELS[0]}_gear`].visible && !f.meshes[`${LEVELS[2]}_gear`].visible);
+  assert.ok(grounds.every((g) => g === f.ground) && (grounds.length === 0 || grounds.at(-1) === f.ground), 'onGround reports the new ground');
   assert.equal(f.meshes[`${LEVELS[1]}_gear`], undefined, 'level 1 still not built');
 });
 
@@ -57,6 +58,11 @@ test('setLevel(k, { build: false }) builds nothing and keeps the current level',
   assert.equal(f.level, 2); assert.equal(Object.keys(f.meshes).join(','), names); assert.equal(f.pieces.map((p) => p.length).join(','), pieces); assert.equal(f.ground, ground);
   assert.equal(f.setLevel(2, { build: false }), true, 'a built level shows');
   f.setLevel(1); assert.equal(f.setLevel(1, { build: false }), true); assert.equal(f.level, 1);
+  f.root.position.set(0, 0, 0); f.root.updateMatrixWorld(true);
+  assert.equal(f.update({ x: 0.5, y: 1.7, z: 0.5, distanceTo: (p) => Math.hypot(p.x - 0.5, p.y - 1.7, p.z - 0.5) }, { build: false }), false, 'update can refuse to build too');
+  assert.equal(f.hasLevel(0), false);
+  const bare = makeFigure(a, { spec: bodySpec('skill'), level: 2, lazyLevels: true });
+  assert.equal(bare.hasLevel(0), true, 'nothing to build without an outfit'); assert.equal(bare.setLevel(0, { build: false }), true);
 });
 
 test('a figure without lazyLevels matches a lazy one shown at every level: same meshes, levels, pieces and ground', async () => {

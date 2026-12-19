@@ -8,7 +8,8 @@
   - `fitFor(assets, spec)`: the head box rigid pieces are fitted to, cached per spec (`gearFor(...).fit` is it).
   - `makeFigure(assets, { lazyLevels: true, onGround })`: builds no gear or pieces at creation. `setLevel(k)` builds
     level k's gear, the body index under it and its pieces the first time k is shown. `ground` covers the levels built
-    so far, and `onGround(ground)` is called when it changes (the caller places the root once).
+    so far: read it once makeFigure returns; `onGround(ground)` reports later changes (a level built later can lower
+    the soles ~1 mm). `update(eye, { build: false })` passes the same option.
     `setLevel(k, { build: false })` returns false and keeps the current level if k isn't built; `hasLevel(k)` says
     which levels are built. Loose cloth works once level 0 is built.
   - Without `lazyLevels` nothing changes: eager figures are byte-identical to 0.46.1 (geometry, indices, bind
