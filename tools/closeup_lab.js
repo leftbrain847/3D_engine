@@ -33,6 +33,8 @@ import { LAB, parseState, stateQuery, lensFov, frameDistance, supersample, needs
 import { cardPatches, cardSize, patchCentre, COLOUR_CARD } from '../src/colour_card.js';
 import { installNeutralTone } from '../src/tone.js';
 import { INSPECT, readLegs, scanFlags, nextFlag, leftSide } from './lab_inspect_math.js';
+import { LOAD_MARKS, timed, addSpan, loadBreakdown, closeBreakdown, breakdownLine } from '../src/load_marks.js';
+LOAD_MARKS.on = !!LAB.load.marks; addSpan('modules', 0); const setup0 = performance.now(); // the page and its modules, from navigation start
 
 // ---------------------------------------------------------------- settings for this page
 const UI = {
@@ -201,13 +203,13 @@ function probe() {
 }
 
 // ---------------------------------------------------------------- assets and the subject
+addSpan('setup', setup0); // renderer, environment map, stage
 wait.textContent = 'Loading the body and motions…';
 // the game's morph set plus the full one, so every morph slider draws (football_game ships only the first)
-const assets = await loadFigureAssets({ ...footballKit.figures, morphs: { extra: [footballKit.morphSets.full] } });
+const assets = await timed('assets', () => loadFigureAssets({ ...footballKit.figures, morphs: { extra: [footballKit.morphSets.full] } }));
 const targets = new Set(assets.morphs?.targets || []);
-const motionMeta = await (await fetch(footballKit.motions.meta)).json();
-const table = footballMotionTable(motionMeta);
-const lib = await loadMotionLibrary(footballKit.motions.gltf, table);
+const [table, lib] = await timed('motions', async () => { const t = footballMotionTable(await (await fetch(footballKit.motions.meta)).json()); return [t, await loadMotionLibrary(footballKit.motions.gltf, t)]; });
+const ui0 = performance.now();
 const ACTIONS = Object.keys(table.actions);
 const teams = new Map(), teamFor = (k) => { let t = teams.get(k); if (!t) teams.set(k, t = teamCache()); return t; }; // one per outfit: material, atlas, pieces
 const CONTROLS = CHARACTER_CONTROLS, groups = controlGroups(CONTROLS);
@@ -218,7 +220,7 @@ function seedSpec() {
   const f = faceSpec(S.seed, { build: S.body, sex: LAB.sexes[S.sex], ...(S.age ? { age: S.age } : {}) }), b = bodySpec(S.body);
   return clampCharacter({ ...f, values: { ...(b.values || {}), ...f.values }, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices } }, CONTROLS);
 }
-let spec = seedSpec();
+let spec = globalThis.__labSpec ? { kind: 'character', version: 2, ...clampCharacter(globalThis.__labSpec, CONTROLS) } : seedSpec(); // __labSpec: a design set before load (render scripts), so the first build is that look
 const outfitFor = () => (S.outfit === 'none' ? null : S.outfit === 'casual' ? casualOutfit() : footballOutfit(withUniformDefaults({ headwear: S.outfit === 'helmet' ? 'helmet' : 'none' }), UI.uniform));
 const buildSpec = () => (S.hair === 'off' ? { ...spec, choices: { ...spec.choices, hair: 'none', beard: 'clean' } } : spec);
 
@@ -256,8 +258,9 @@ function rebuild() {
   const both = I.masks === 'both';
   fig = makeOne(both ? -INSPECT.compareGap / 2 : 0, I.masks === 'off');
   if (both) twin = makeOne(INSPECT.compareGap / 2, true);
-  buildMs = performance.now() - t0; built = { ...S };
+  buildMs = performance.now() - t0; built = { ...S }; addSpan('figure', t0); const t1 = performance.now();
   evict(); applySkin(); startMotion(); applyLook(); setLights(); buildChips(); scan(); placeCamera(); syncAll();
+  addSpan('scene', t1); // load_marks.js: motion, look, lights, inspector scan
   wait.hidden = true;
 }
 let rebuildTimer = 0;
@@ -823,7 +826,7 @@ function stillTick(ew) {
   stillShown = p.done; return true;
 }
 
-let clothMs = null;
+let clothMs = null, drawsBeforeReady = 0;
 function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   applyRenderer();
@@ -836,16 +839,16 @@ function frame(now) {
   gpuPoll(); const began = gpuBegin(); const t0 = performance.now();
   if (composer?.photo) composer.photo.uniforms.seed.value = I.playing ? now * 0.06 : 0; // live grain moves; a still keeps one
   if (!draw) { /* the still frame is done and on screen */ } else if (composer) composer.render(); else renderer.render(scene, camera);
-  gpuEnd(began); ms = ms * 0.9 + (performance.now() - t0) * 0.1;
+  gpuEnd(began); ms = ms * 0.9 + (performance.now() - t0) * 0.1; addSpan(drawsBeforeReady++ ? 'frames' : 'frame1', t0); // load_marks.js: draw calls until ready
   if (LAB.load.strandsAfterDraw && strandsPending() && fig) { glc.flush(); for (const F of [fig, twin]) if (F) buildPendingStrands(F.root); } // the groom's CPU build while the GPU draws this frame
   const info = renderer.info.render;
   hud.textContent = `${(info.triangles / 1000).toFixed(0)}k tris · ${info.calls} draws · cpu ${ms.toFixed(1)} ms${gpuMs != null ? ` · gpu ${gpuMs.toFixed(1)} ms` : ''} · ${ssUsed.toFixed(2)}× pixels · build ${buildMs.toFixed(0)} ms · ${LAB.cameras[S.cam].label}, ${S.mm || LAB.cameras[S.cam].mm} mm`;
   if (now - facetAt > 1000 && fig) { facetAt = now; facetRead = facets(); }
   if (clothMs != null && S.outfit === 'casual') hud.textContent += ` · cloth ${clothMs.toFixed(1)} ms`;
   if (facetRead) hud.textContent += ` · outline ${facetRead.p90} px p90${facetRead.over ? ` · ${facetRead.over} faceted` : ''}`;
-  phone.rate = phone.fps(now) ?? phone.rate; if (phone.readyMs == null && window.__lab.ready()) phone.readyMs = performance.now();
+  phone.rate = phone.fps(now) ?? phone.rate; if (phone.readyMs == null && window.__lab.ready()) { phone.readyMs = performance.now(); phone.load = closeBreakdown(loadBreakdown(), phone.readyMs); LOAD_MARKS.on = false; } // the breakdown stops at ready
   if (phone.show) {
-    hud.textContent = `${phoneLine({ readyMs: phone.readyMs, fps: phone.rate, dpr: renderer.getPixelRatio(), gpu: phone.gpu, heapMb: performance.memory ? performance.memory.usedJSHeapSize / 1e6 : null })} · ${hud.textContent}`;
+    hud.textContent = `${phoneLine({ readyMs: phone.readyMs, fps: phone.rate, dpr: renderer.getPixelRatio(), gpu: phone.gpu, heapMb: performance.memory ? performance.memory.usedJSHeapSize / 1e6 : null })}${phone.load ? ` · ${breakdownLine(phone.load)}` : ''} · ${hud.textContent}`;
   }
   requestAnimationFrame(frame);
 }
@@ -857,7 +860,7 @@ window.__lab = {
   set: (patch) => setState(patch), spec: () => spec, setSpec: (s) => design.setSpec(s), control: (id, v) => design.set(id, v), mode: (m) => { mode = m; syncAll(); },
   action: (a, from = '') => { I.action = a; I.from = from; I.T = 0; scan(); syncAll(); }, frame: (f) => inspectUI.gotoFrame(f), pause: () => { I.playing = false; syncAll(); },
   xray: (x) => { I.xray = x; applyLook(); syncAll(); }, skeleton: (on) => { I.skel = !!on; applyLook(); syncAll(); }, masks: (m) => { I.masks = m; rebuild(); }, hide: (keys) => { I.hidden = new Set(keys); applyLook(); syncAll(); }, ui: (u) => setUi(u),
-  reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer && !strandsPending(), built: () => built, phone: () => ({ readyMs: phone.readyMs, fps: phone.rate, gpu: phone.gpu }),
+  reads: () => reads, flags: () => flags, read: () => (fig ? readLegs(joints(fig), INSPECT) : null), ready: () => !!fig && wait.hidden && !rebuildTimer && !strandsPending(), built: () => built, phone: () => ({ readyMs: phone.readyMs, fps: phone.rate, gpu: phone.gpu, load: phone.load ?? loadBreakdown() }),
   facets: () => facets(),
   probe: () => probe(),
   still: () => { const p = composer?.scenePass; return p ? { frames: p.frames, of: p.accumulate, samples: p.samples, done: p.done } : null; },
@@ -866,6 +869,7 @@ window.__lab = {
   undrawn: () => CONTROLS.filter((c) => !drawn(c, targets)).map((c) => c.id), counts: () => ({ controls: CONTROLS.length, drawn: CONTROLS.filter((c) => drawn(c, targets)).length }),
 };
 wait.textContent = 'Building the figure…';
+addSpan('ui', ui0); // the panels
 applyRenderer(true); rebuild(); syncAll();
-if (LAB.load.warm) await warmPrograms(renderer, scene, camera, { target: composer?.scenePass?.target ?? null });
+if (LAB.load.warm) await timed('warm', () => warmPrograms(renderer, scene, camera, { target: composer?.scenePass?.target ?? null }));
 requestAnimationFrame(frame);

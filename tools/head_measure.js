@@ -16,19 +16,26 @@ import * as THREE from 'three';
  * 57 x 29 mm is the same scaled by the face's female/male size and is a guess. East Asian women (hk_f): only the eyes,
  * from a 3D study of Hong Kong Chinese young adults (PMC3730197, Table 2: en-en 38.27 ± 2.61, ex-ex 88.39 ± 3.74, eye
  * width the mean of both eyes); the rest of that face is left to its seed.
+ * Nose tip protrusion (snprn, subnasale to pronasale, straight-line), the one front-to-back depth measured here:
+ * white adults, Farkas's North American Caucasian norm as quoted in PMC3139855 Table 1 (male 20.6 ± 2.2, female
+ * 19.3 ± 1.9, n = 50). African American: Porter and Olson 2003 (Plast Reconstr Surg, 107 women aged 18-30) give
+ * tip protrusion / nose height index 33.8; times the norm's own nose height that is 16.5 mm (women) and, applying
+ * the women's index to men (a guess), 17.5 mm; their SDs borrow Farkas's (a guess). hk_f: 15.4 ± 1.8, the lowest
+ * female mean among PMC3139855 Table 1's non-Caucasian columns (which Asian sample it is could not be confirmed:
+ * a stand-in lower bound, not a Hong Kong measurement).
  */
 export const HEAD_NORMS = {
-  naw_m: { label: 'North American White, male', ns: [54.8, 3.3], sme: [72.6, 4.5], ssto: [22.3, 2.1], stosl: [19.7, 2.1], enen: [33.3, 2.7], exen: [31.3, 1.3], exex: [91.2, 3.0], alal: [34.9, 2.1], chch: [54.5, 3.0], zyzy: [139.1, 4.6], gogo: [105.6, 5.9], nla: [99.8, 11.8], lma: [113.5, 20.7], ulp: [3, 1], llp: [2, 1], ear: [60.5, 5], earW: [30.5, 5] },
-  aa_m: { label: 'African American, male', ns: [51.9, 3.0], sme: [78.9, 6.7], ssto: [26.1, 2.5], stosl: [22.5, 1.9], enen: [35.8, 2.8], exen: [32.9, 1.7], exex: [96.8, 4.5], alal: [44.1, 3.4], chch: [54.6, 4.1], zyzy: [138.7, 4.6], gogo: [104.2, 5.9], nla: [71.4, 14.5], lma: [101.5, 17.7], ear: [60.5, 5], earW: [30.5, 5] },
+  naw_m: { label: 'North American White, male', snprn: [20.6, 2.2], ns: [54.8, 3.3], sme: [72.6, 4.5], ssto: [22.3, 2.1], stosl: [19.7, 2.1], enen: [33.3, 2.7], exen: [31.3, 1.3], exex: [91.2, 3.0], alal: [34.9, 2.1], chch: [54.5, 3.0], zyzy: [139.1, 4.6], gogo: [105.6, 5.9], nla: [99.8, 11.8], lma: [113.5, 20.7], ulp: [3, 1], llp: [2, 1], ear: [60.5, 5], earW: [30.5, 5] },
+  aa_m: { label: 'African American, male', snprn: [17.5, 2.2], ns: [51.9, 3.0], sme: [78.9, 6.7], ssto: [26.1, 2.5], stosl: [22.5, 1.9], enen: [35.8, 2.8], exen: [32.9, 1.7], exex: [96.8, 4.5], alal: [44.1, 3.4], chch: [54.6, 4.1], zyzy: [138.7, 4.6], gogo: [104.2, 5.9], nla: [71.4, 14.5], lma: [101.5, 17.7], ear: [60.5, 5], earW: [30.5, 5] },
   ke_m: { label: 'Kenyan, male', ns: [51.0, 1.9], sme: [76.4, 3.6], ssto: [25.5, 1.3], stosl: [22.5, 1.9], enen: [32.2, 1.9], exen: [34.0, 3.4], exex: [98.2, 3.5], alal: [43.2, 3.8], chch: [55.9, 3.3], zyzy: [133.8, 4.6], gogo: [106.6, 5.9], nla: [85.5, 10.1], lma: [128.2, 10.8], ear: [60.5, 5], earW: [30.5, 5] },
-  aa_f: { label: 'African American, female', ns: [48.8, 3.7], sme: [71.5, 5.2], ssto: [24.5, 3.0], stosl: [20.2, 2.4], enen: [34.4, 0.5], exen: [32.2, 2.0], exex: [92.9, 5.3], alal: [40.1, 3.2], chch: [53.6, 4.0], zyzy: [130.5, 3.5], gogo: [96.7, 2.9], nla: [73.9, 14.5], lma: [101.6, 18.0], ear: [57, 5], earW: [29, 5] },
+  aa_f: { label: 'African American, female', snprn: [16.5, 1.9], ns: [48.8, 3.7], sme: [71.5, 5.2], ssto: [24.5, 3.0], stosl: [20.2, 2.4], enen: [34.4, 0.5], exen: [32.2, 2.0], exex: [92.9, 5.3], alal: [40.1, 3.2], chch: [53.6, 4.0], zyzy: [130.5, 3.5], gogo: [96.7, 2.9], nla: [73.9, 14.5], lma: [101.6, 18.0], ear: [57, 5], earW: [29, 5] },
   ke_f: { label: 'Kenyan, female', ns: [47.6, 3.1], sme: [69.5, 4.8], ssto: [24.0, 2.5], stosl: [20.7, 1.1], enen: [32.1, 1.4], exen: [33.7, 1.5], exex: [94.4, 4.9], alal: [40.7, 3.7], chch: [52.0, 4.0], zyzy: [130.1, 3.5], gogo: [96.8, 2.9], nla: [85.2, 13.8], lma: [116.9, 21.1], ear: [57, 5], earW: [29, 5] },
-  hk_f: { label: 'Hong Kong Chinese, female (eyes only)', enen: [38.3, 2.6], exex: [88.4, 3.7], exen: [25.7, 1.8] },
-  naw_f: { label: 'North American White, female', ns: [50.6, 3.1], sme: [64.3, 4.0], ssto: [20.1, 2.0], stosl: [17.8, 4.7], enen: [31.8, 2.3], exen: [30.7, 1.2], exex: [87.8, 3.2], alal: [31.4, 2.0], chch: [50.2, 3.5], zyzy: [130.0, 3.5], gogo: [94.5, 2.9], nla: [104.2, 9.8], lma: [121.4, 14.4], ulp: [3, 1], llp: [2, 1], ear: [57, 5], earW: [29, 5] },
+  hk_f: { label: 'Hong Kong Chinese, female (eyes, nose tip)', snprn: [15.4, 1.8], enen: [38.3, 2.6], exex: [88.4, 3.7], exen: [25.7, 1.8] },
+  naw_f: { label: 'North American White, female', snprn: [19.3, 1.9], ns: [50.6, 3.1], sme: [64.3, 4.0], ssto: [20.1, 2.0], stosl: [17.8, 4.7], enen: [31.8, 2.3], exen: [30.7, 1.2], exex: [87.8, 3.2], alal: [31.4, 2.0], chch: [50.2, 3.5], zyzy: [130.0, 3.5], gogo: [94.5, 2.9], nla: [104.2, 9.8], lma: [121.4, 14.4], ulp: [3, 1], llp: [2, 1], ear: [57, 5], earW: [29, 5] },
 };
 export const MEASURES = {
   ns: 'Nose height (nasion to subnasale)', sme: 'Lower face (subnasale to chin)', ssto: 'Upper lip (subnasale to mouth)', stosl: 'Lower lip (mouth to labiomental fold)',
-  enen: 'Inner eye corners apart', exen: 'Eye width', exex: 'Outer eye corners apart', alal: 'Nose width', chch: 'Mouth width',
+  enen: 'Inner eye corners apart', exen: 'Eye width', exex: 'Outer eye corners apart', alal: 'Nose width', chch: 'Mouth width', snprn: 'Nose tip protrusion (subnasale to nose tip)',
   zyzy: 'Cheekbone width (zygion to zygion)', gogo: 'Jaw-angle width (gonion to gonion)',
   nla: 'Nose-to-lip angle (nasolabial, °)', ulp: 'Upper lip ahead of the nose-chin line', llp: 'Lower lip ahead of the nose-chin line', lma: 'Lip-to-chin angle (labiomental, °)', ear: 'Ear length', earW: 'Ear width',
 };
@@ -135,7 +142,7 @@ export function measureHead(P, set, F = HEAD_FEATURES) {
   return {
     ns: mm(nasion[1] - subn[1]), sme: mm(subn[1] - me[1]), ssto: mm(subn[1] - sto[1]),
     enen: mm(enL[0] - enR[0]), exen: mm((d(exL, enL) + d(exR, enR)) / 2), exex: mm(exL[0] - exR[0]),
-    alal: mm(alL[0] - alR[0]), chch: mm(chL[0] - chR[0]), zyzy: mm(zyL[0] - zyR[0]), gogo: mm(goL[0] - goR[0]), stosl: mm(sto[1] - sm[1]), nla: +nla.toFixed(1), lma: +lma.toFixed(1), ulp: mm(ahead(ls)), llp: mm(ahead(li)), ear: mm(ext(ear, 1)), earW: mm(ext(ear, 2)),
+    alal: mm(alL[0] - alR[0]), chch: mm(chL[0] - chR[0]), zyzy: mm(zyL[0] - zyR[0]), gogo: mm(goL[0] - goR[0]), stosl: mm(sto[1] - sm[1]), snprn: mm(d(subn, prn)), nla: +nla.toFixed(1), lma: +lma.toFixed(1), ulp: mm(ahead(ls)), llp: mm(ahead(li)), ear: mm(ext(ear, 1)), earW: mm(ext(ear, 2)),
     at: { nasion, subn, sto, me, prn, ls, li, sm, pog, exL, enL, exR, enR, chL, chR, alL, alR, zyL, zyR, goL, goR, earTop: by(ear, 1, 1), earBottom: by(ear, 1, -1), earFront: by(ear, 2, 1), earBack: by(ear, 2, -1) },
   };
 }
@@ -145,4 +152,23 @@ export function normScore(m, norm) {
   const z = {}; let s = 0, n = 0;
   for (const k of Object.keys(MEASURES)) if (norm[k] && m[k] != null) { z[k] = +((m[k] - norm[k][0]) / norm[k][1]).toFixed(2); s += z[k] ** 2; n++; }
   return { z, rms: +Math.sqrt(s / Math.max(1, n)).toFixed(2) };
+}
+
+/**
+ * How far the brow stands ahead of the nose's root in profile (mm): the soft glabella (the midline's most forward point
+ * up to 25 mm above the soft nasion) minus the soft nasion (the midline's deepest point from 10 mm over the nose tip to
+ * 20 mm over the nose's top). P: posedPositions; m: measureHead(P, ...). Midline = within 4 mm of x 0, at most 25 mm
+ * behind the nose's top (so not the eyes or the inside of the head).
+ */
+export function browDepth(P, m) {
+  const n = P.length / 3, prof = new Map();
+  for (let i = 0; i < n; i++) {
+    const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2];
+    if (Math.abs(x) > 0.004 || y < m.at.prn[1] || y > m.at.nasion[1] + 0.05 || z < m.at.nasion[2] - 0.025) continue;
+    const k = Math.round(y * 1000); if (!prof.has(k) || prof.get(k)[2] < z) prof.set(k, [x, y, z]);
+  }
+  const line = [...prof.values()];
+  const nas = line.filter((q) => q[1] > m.at.prn[1] + 0.01 && q[1] < m.at.nasion[1] + 0.02).reduce((a, q) => (q[2] < a[2] ? q : a));
+  const gl = line.filter((q) => q[1] > nas[1] && q[1] < nas[1] + 0.025).reduce((a, q) => (q[2] > a[2] ? q : a));
+  return +((gl[2] - nas[2]) * 1000).toFixed(1);
 }

@@ -73,7 +73,7 @@
       "asym_eyes": -0.093,
       "nose_length": -0.56,
       "nose_width": 0.2,
-      "nose_depth": 0.036,
+      "nose_depth": 1.096,
       "nose_height": 1.2,
       "nose_forward": 0.009,
       "nose_bridge": -0.114,
@@ -162,15 +162,16 @@
     "enen": 35.1,
     "exen": 32.6,
     "exex": 98,
-    "alal": 44.1,
+    "alal": 44.2,
     "chch": 54.7,
     "zyzy": 138.1,
     "gogo": 108.2,
     "stosl": 22.2,
-    "nla": 70.7,
+    "snprn": 17.5,
+    "nla": 70.6,
     "lma": 100.4,
-    "ulp": 11.2,
-    "llp": 12.1,
+    "ulp": 8.7,
+    "llp": 10.6,
     "ear": 60.5,
     "earW": 30.4
   },
@@ -183,18 +184,19 @@
       "enen": -0.25,
       "exen": -0.18,
       "exex": 0.27,
-      "alal": 0,
+      "alal": 0.03,
       "chch": 0.02,
+      "snprn": 0,
       "zyzy": -0.13,
       "gogo": 0.68,
-      "nla": -0.05,
+      "nla": -0.06,
       "lma": -0.06,
       "ear": 0,
       "earW": -0.02
     },
-    "rms": 0.26
+    "rms": 0.25
   },
   "norm": "African American, male",
   "normId": "aa_m",
-  "made": "node tools/fit_looks.mjs m_fade_45"
+  "made": "node tools/fit_looks.mjs m_fade_45, then --only=nose_depth m_fade_45"
 }

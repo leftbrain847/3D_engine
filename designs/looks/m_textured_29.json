@@ -72,7 +72,7 @@
       "asym_eyes": 0.003,
       "nose_length": -0.04,
       "nose_width": -0.29,
-      "nose_depth": 0.075,
+      "nose_depth": 0.175,
       "nose_height": 0.24,
       "nose_forward": -0.045,
       "nose_bridge": 0.072,
@@ -166,10 +166,11 @@
     "zyzy": 139.7,
     "gogo": 107.2,
     "stosl": 21.2,
-    "nla": 97.7,
+    "snprn": 19.3,
+    "nla": 98.2,
     "lma": 114.6,
-    "ulp": 3.2,
-    "llp": 2.3,
+    "ulp": 2.9,
+    "llp": 2.1,
     "ear": 60.4,
     "earW": 30.7
   },
@@ -184,18 +185,19 @@
       "exex": 0.4,
       "alal": 0,
       "chch": -0.03,
+      "snprn": -0.59,
       "zyzy": 0.13,
       "gogo": 0.27,
-      "nla": -0.18,
-      "ulp": 0.2,
-      "llp": 0.3,
+      "nla": -0.14,
+      "ulp": -0.1,
+      "llp": 0.1,
       "lma": 0.05,
       "ear": -0.02,
       "earW": 0.04
     },
-    "rms": 0.3
+    "rms": 0.31
   },
   "norm": "North American White, male",
   "normId": "naw_m",
-  "made": "node tools/fit_looks.mjs m_textured_29"
+  "made": "node tools/fit_looks.mjs m_textured_29, then --only=nose_depth m_textured_29"
 }

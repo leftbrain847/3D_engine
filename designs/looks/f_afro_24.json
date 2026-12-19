@@ -77,14 +77,14 @@
       "asym_eyes": 0.048,
       "nose_length": -0.46,
       "nose_width": 0.24,
-      "nose_depth": -0.189,
+      "nose_depth": 0.311,
       "nose_height": 1.18,
       "nose_forward": -0.087,
       "nose_bridge": -0.091,
       "nose_mid": -0.003,
       "nose_base": 0.072,
       "nose_hump": 0.054,
-      "nose_greek": 0.075,
+      "nose_greek": -0.625,
       "nose_curve": -0.003,
       "nose_tip": -0.28,
       "nose_tip_width": -0.066,
@@ -160,7 +160,7 @@
     }
   },
   "measures": {
-    "ns": 46.2,
+    "ns": 46.1,
     "sme": 63.6,
     "ssto": 25.8,
     "enen": 34.4,
@@ -171,16 +171,17 @@
     "zyzy": 132.7,
     "gogo": 97,
     "stosl": 19.3,
-    "nla": 72.2,
+    "snprn": 16.2,
+    "nla": 77.7,
     "lma": 100.5,
-    "ulp": 4.7,
-    "llp": 6,
+    "ulp": 3.7,
+    "llp": 5.4,
     "ear": 56.6,
     "earW": 30.7
   },
   "score": {
     "z": {
-      "ns": -0.7,
+      "ns": -0.73,
       "sme": -1.52,
       "ssto": 0.43,
       "stosl": -0.37,
@@ -189,16 +190,17 @@
       "exex": 0.38,
       "alal": -0.03,
       "chch": 0,
+      "snprn": -0.16,
       "zyzy": 0.63,
       "gogo": 0.1,
-      "nla": -0.12,
+      "nla": 0.26,
       "lma": -0.06,
       "ear": -0.08,
       "earW": 0.34
     },
-    "rms": 0.54
+    "rms": 0.52
   },
   "norm": "African American, female",
   "normId": "aa_f",
-  "made": "node tools/fit_looks.mjs f_afro_24"
+  "made": "node tools/fit_looks.mjs f_afro_24, then --only=nose_depth f_afro_24"
 }
