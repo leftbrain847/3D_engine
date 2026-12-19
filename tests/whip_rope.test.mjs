@@ -94,7 +94,7 @@ test('sag is downward and scales with length and multiplier', () => {
   const v = centre(r, S / 2); assert.ok(near(v.x, 0) && near(v.z, 0) && near(v.y, 3.5));
 });
 
-test('updateWhipRope reuses its buffers and allocates nothing (no GC events over a long loop)', async () => {
+test('updateWhipRope reuses its buffers and allocates nothing (sampled heap: tests/no_alloc.mjs)', async () => {
   const r = whipRope(), g = r.geometry;
   const arrs = ['position', 'normal', 'uv'].map((n) => g.attributes[n].array), idx = g.index.array, arc = r.userData.arc;
   const f = { x: 0, y: 0, z: 0 }, t = { x: 0, y: 0, z: 0 };
