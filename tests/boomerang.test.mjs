@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertNoAlloc } from './no_alloc.mjs';
 import * as THREE from 'three';
 import { BOOMERANG, boomerangMesh, updateBoomerangSpin, disposeBoomerangs, disposeBoomerang, boomerangCacheSize, boomerangShownRate, boomerangInfo, boomerangOutline } from '../src/index.js';
 
@@ -49,12 +50,9 @@ test('blur is zero at rest and rises with spin; shown spin slows down', () => {
   assert.ok(Math.abs(l.userData.model.rotation.y - 2) < 1e-9);
 });
 
-test('spin update does not allocate', () => {
+test('spin update does not allocate (sampled heap: see tests/no_alloc.mjs)', async () => {
   const g = boomerangMesh();
-  for (let i = 0; i < 1000; i++) updateBoomerangSpin(g, 22, 1 / 60);
-  // heap growth over 200k updates, three tries (a GC in the middle of one try can only lower it, other tests' garbage can raise it)
-  const growth = [0, 1, 2].map(() => { const b = process.memoryUsage().heapUsed; for (let i = 0; i < 200000; i++) updateBoomerangSpin(g, 22, 1 / 60); return process.memoryUsage().heapUsed - b; });
-  assert.ok(Math.min(...growth) < 1e6, `heap grew ${growth}`);
+  await assertNoAlloc((i) => updateBoomerangSpin(g, (i % 40), 1 / 60), 'updateBoomerangSpin');
 });
 
 test('geometry and model material are shared, blur materials are per group', () => {

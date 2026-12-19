@@ -1,0 +1,47 @@
+// Shared no-allocation check for per-frame update functions. A heap-size delta can't prove "no allocation" (a minor GC
+// hides the garbage), and counting GCs only notices about one nursery fill (~8 MB) and picks up background GCs. So this
+// samples allocations with V8's heap profiler (through node:inspector, every SAMPLE bytes) while fn runs `iters` times,
+// subtracts an empty loop measured the same way, and expects under `maxBytesPerCall` per call. A per-call allocation as
+// small as one boxed float shows up as ~16 bytes/call. Measured on Node 22: writing a float into a three.js uniform
+// `{ value }` boxes one heap number (~16-18 bytes/call), so callers that do that pass `floatWrites: n`, which allows
+// n x BOXED_FLOAT bytes on top of the base limit; one more boxed float per call still fails. It also checks that the retained heap after a forced GC doesn't
+// grow (a slow leak of big arrays allocates rarely, so only the retained check catches it). Not a test file itself.
+import { Session } from 'node:inspector/promises';
+import v8 from 'node:v8';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, maxBytesPerCall: 6, boxedFloat: 18, maxRetainedBytes: 256 * 1024 };
+
+v8.setFlagsFromString('--expose-gc');
+const gc = vm.runInNewContext('gc');
+
+async function sampledBytes(session, fn, iters) {
+  gc();
+  await session.post('HeapProfiler.startSampling', { samplingInterval: NO_ALLOC.samplingInterval, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  for (let i = 0; i < iters; i++) fn(i);
+  const { profile } = await session.post('HeapProfiler.stopSampling');
+  return profile.samples.reduce((a, s) => a + s.size, 0);
+}
+
+/** Bytes allocated per call by fn(i), net of an empty loop, and bytes retained after a forced GC. */
+export async function measureAlloc(fn, o = NO_ALLOC) {
+  for (let i = 0; i < o.warmup; i++) fn(i);
+  const empty = (i) => i;
+  for (let i = 0; i < o.warmup; i++) empty(i);
+  const session = new Session(); session.connect();
+  try {
+    await session.post('HeapProfiler.enable');
+    gc(); const before = v8.getHeapStatistics().used_heap_size;
+    const bytes = await sampledBytes(session, fn, o.iters), base = await sampledBytes(session, empty, o.iters);
+    gc(); const retained = v8.getHeapStatistics().used_heap_size - before;
+    return { perCall: Math.max(0, bytes - base) / o.iters, retained };
+  } finally { session.disconnect(); }
+}
+
+/** Assert fn(i) allocates (next to) nothing per call and retains nothing. floatWrites: float uniform writes per call. */
+export async function assertNoAlloc(fn, label = 'update', { floatWrites = 0 } = {}, o = NO_ALLOC) {
+  const { perCall, retained } = await measureAlloc(fn, o), limit = o.maxBytesPerCall + floatWrites * o.boxedFloat;
+  assert.ok(perCall < limit, `${label}: allocates ${perCall.toFixed(2)} bytes per call (limit ${limit})`);
+  assert.ok(retained < o.maxRetainedBytes, `${label}: retained heap grew ${retained} bytes after GC`);
+}
