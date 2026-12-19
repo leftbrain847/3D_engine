@@ -1,9 +1,7 @@
 // src/flame.js: config shape, all three sizes build within budget, the origin/dir contract, setFlameState (out, telegraph,
 // burn), burstCycle matches tomb's jetOn/warn, updateFlames allocates nothing, shared caches, dispose, no-DOM.
 import { test } from 'node:test';
-import { PerformanceObserver } from 'node:perf_hooks';
-import v8 from 'node:v8';
-import vm from 'node:vm';
+import { assertNoAlloc } from './no_alloc.mjs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FLAME, flame, setFlameState, updateFlames, disposeFlame, disposeFlames, flameStats, flameProfile, burstCycle, roomLight, disposeRoomLight } from '../src/flame.js';
@@ -186,32 +184,15 @@ test('no-DOM path: builds and updates without document or window', () => {
   disposeFlames();
 });
 
-// count garbage collections while fn runs n times (after a JIT warm-up and a forced GC)
-async function gcsDuring(fn, n) {
-  for (let i = 0; i < 20000; i++) fn(i); // warm up the JIT so compiled code is not counted
-  v8.setFlagsFromString('--expose-gc'); vm.runInNewContext('gc')(); // start from an empty young generation
-  await new Promise((res) => setTimeout(res, 20));
-  let gcs = 0;
-  const obs = new PerformanceObserver((l) => { gcs += l.getEntries().length; });
-  obs.observe({ entryTypes: ['gc'] });
-  for (let i = 0; i < n; i++) fn(i);
-  await new Promise((res) => setTimeout(res, 50));
-  gcs += obs.takeRecords().length; obs.disconnect();
-  return gcs;
-}
 
-test('updateFlames allocates nothing: no more garbage collections over 200k frames than a bare float-write loop', async () => {
+test('updateFlames allocates nothing beyond its time uniform write (sampled heap, tests/no_alloc.mjs)', async () => {
   disposeFlames();
   const fl = [flame('burst', { seed: 1 }), flame('burst', { seed: 2 }), flame('brazier'), ...[1, 2, 3, 4].map((seed) => flame('torch', { seed }))];
   const room = roomLight(fl.slice(3));
   const cyc = { period: 2.4, on: 1.2, lead: 0.5, phase: 0 };
-  // baseline: the same loop, the same per-frame float (t) handed to a function that stores it in a uniform-like object
-  const sink = { value: 0 }, bare = (t) => { sink.value = t; };
-  const base = await gcsDuring((i) => bare((i % 100000) / 60), 200000);
   const step = (i) => { const t = (i % 100000) / 60, c = burstCycle(t, cyc); setFlameState(fl[0], c); setFlameState(fl[1], c); updateFlames(t, 1 / 60, 1165); };
-  // an injected [t, dt] per flame per call (fl[k].userData.flame.junk = [t, dt] in the loop) made this fail; removed
-  const gcs = await gcsDuring(step, 200000);
-  assert.ok(gcs <= base, `${gcs} garbage collections during 200k updates (bare float-write loop: ${base})`);
+  // measured 17.8 B/call: the shared time uniform's boxed float; an injected [t, dt] per flame per call fails this
+  await assertNoAlloc(step, 'updateFlames', { floatWrites: 1 });
   disposeRoomLight(room); disposeFlames();
 });
 
