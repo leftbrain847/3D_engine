@@ -53,6 +53,14 @@ for (const [name, spec] of Object.entries(TOP_TEST.bodies)) {
         }
       }
       assert.ok(line >= 20, `sleeve line vertices: ${line}`);
+      // every sleeve vertex past the jersey's own vertices is a line copy: it sits exactly on a jersey twin, same normal
+      const N = gear.attributes.normal; let copies = 0, unmatched = 0;
+      for (const ks of at.values()) {
+        const j = ks.filter((k) => slot[k] === S.jersey), s = ks.filter((k) => slot[k] === S.sleeve);
+        if (!j.length || !s.length) continue;
+        for (const k of s) { copies++; if (!j.some((t) => Math.abs(N.getX(t) - N.getX(k)) + Math.abs(N.getY(t) - N.getY(k)) + Math.abs(N.getZ(t) - N.getZ(k)) < 1e-5)) unmatched++; }
+      }
+      assert.equal(unmatched, 0, `line copies whose normal differs from their twin's: ${unmatched} of ${copies}`);
       // welded by position, no open edge runs along the line (the line is inside the piece, not an edge of it)
       const id = new Map(), w = (k) => { const q = key(P, k); if (!id.has(q)) id.set(q, id.size); return id.get(q); };
       const onLine = new Set([...at.entries()].filter(([, ks]) => ks.some((k) => slot[k] === S.jersey) && ks.some((k) => slot[k] === S.sleeve)).map(([q]) => q));

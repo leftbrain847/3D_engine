@@ -263,8 +263,8 @@ function partFieldAt(v, partOf) { return v.r !== undefined ? partOf(v.r) : v.ra 
 function applyPart(g, part, triPart, V, ctx, edge) {
   const idx = g.index.array, n = g.attributes.position.count, used = new Uint8Array(n);
   for (let f = 0; f < triPart.length; f++) for (let c = 0; c < 3; c++) used[idx[f * 3 + c]] |= triPart[f] ? 2 : 1;
-  const copy = new Int32Array(n).fill(-1); let m = n;
-  for (let k = 0; k < n; k++) if (used[k] === 3) copy[k] = m++;
+  const copy = new Int32Array(n).fill(-1), from = []; let m = n;
+  for (let k = 0; k < n; k++) if (used[k] === 3) { copy[k] = m++; from.push(k); }
   const grow = (name) => { const a = g.attributes[name], w = a.itemSize, arr = new a.array.constructor(m * w); arr.set(a.array); for (let k = 0; k < n; k++) if (copy[k] >= 0) for (let q = 0; q < w; q++) arr[copy[k] * w + q] = a.array[k * w + q]; g.setAttribute(name, new THREE.BufferAttribute(arr, w, a.normalized)); };
   for (const name of Object.keys(g.attributes)) grow(name);
   const ix = new (m > 65535 ? Uint32Array : Uint16Array)(idx.length);
@@ -275,7 +275,7 @@ function applyPart(g, part, triPart, V, ctx, edge) {
     if (!triPart[f]) continue;
     for (let c = 0; c < 3; c++) {
       const k = ix[f * 3 + c]; if (done[k]) continue; done[k] = 1;
-      const src = k >= n ? copy.indexOf(k) : k, v = V[src];
+      const src = k >= n ? from[k - n] : k, v = V[src];
       if (part.slot !== undefined) slot[k] = part.slot;
       if (part.coords) { const cc = part.coords(v.p, ctx, edge[src]); aux[k * 3] = cc[0]; aux[k * 3 + 1] = cc[1]; if (!part.keepFacing) aux[k * 3 + 2] = cc[2] ?? 1; }
     }

@@ -25,7 +25,6 @@ export const OUTFIT = {
     rideInboard: 0.07,         // ... fading out over this much (m) inboard of the shoulder joint
     sleeve: 0.42,              // sleeve hem, as a fraction from the shoulder joint to the elbow
     capEnd: [0.06, 0.3],       // the pad's cap over the deltoid eases onto the arm over this span (fraction to the elbow)
-    sleeveSmooth: 20,          // smoothing passes over the sleeves (they meet the smoothed jersey without a crease)
     thick: 0.011,              // cloth off the skin
     bridge: 0.012, hollow: 0.05, // the cloth spans hollows (up to `hollow` deep, m) to within `bridge` of the trunk's convex envelope
     collarBand: 0.016, yokeBand: 0.11, stripeWidth: 0.018, stripeGap: 0.012, stripeFromHem: 0.022,
@@ -151,7 +150,6 @@ export function footballGarments(u = {}) {
       const ang = -ctx.around(p, `${s}Arm`, `${s}ForeArm`, [s === 'Left' ? 1 : -1, 0, 0]); // seen from outside, reading left to right
       return [ang * O.prints.armRadius, (J.sleeve - armT(p, ctx)) * L, Math.cos(ang)];
     },
-    smooth: J.sleeveSmooth,
     settle, // the same as the jersey's, so the two meet on their seam
     rigid: jersey.rigid,
   };
