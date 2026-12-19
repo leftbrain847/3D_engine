@@ -13,7 +13,8 @@ import { HELMET, buildHelmet, buildCap, helmetPaint, helmetDecalItems } from './
 export const OUTFIT = {
   slots: { jersey: 0, sleeve: 1, pants: 2, socks: 3, cleats: 4, gloves: 5, undershirt: 6 },
   jersey: {
-    hemBelowHip: -0.02,        // jersey bottom, from the hip joint (tucked into the pants)
+    hemBelowHip: 0.03,         // jersey bottom, from the hip joint (tucked into the pants, which rise to waistAboveHip: kept
+                               // short of the glutes, where coarse levels' hem would poke through the pants)
     neck: { side: 0.078, front: 0.092, back: 0.072, squash: 0.95, shift: 0.0, below: 0.11 }, // the neck opening (radius by direction, m)
     // shoulder pads under the jersey: wide (past the shoulder joint), a flat top over the shoulders (above the arm joint),
     // a chest and back plate, the cloth draping straight down from them (never closer than `drape` to the skin)
