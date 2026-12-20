@@ -1,15 +1,17 @@
 // Tailored clothes (src/tailored.js) and the 1924 uniforms (kits/1924/uniforms.js): every cut dresses a figure in any
 // palette and rank, the colours come only from the five slots, rank marks stay on the sleeves, shoulder boards lie on
-// the shoulders across bodies, and a dressed figure fits the phone's draw budget.
+// the shoulders across bodies, the cap fits each head (band on the head's own section, crown clear of the skull), the
+// collar stands off the neck, and a dressed figure fits the phone's draw budget.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { readFile, readdir } from 'node:fs/promises';
 import { loadFigureAssets, bodyFor, makeFigure, teamCache, gearFor } from '../src/figures.js';
 import { bodyProfile, GEAR } from '../src/gear.js';
 import { footballKit } from '../kits/football/index.js';
 import { kit1924 } from '../kits/1924/index.js';
 import { uniforms } from '../kits/1924/uniforms.js';
-import { TAILORED, tailoredOutfit, tailoredGarments, tailoredMaterial, tailoredAtlas, tailoredPrints, boardPlaces, rankParts, tailoredCut } from '../src/tailored.js';
+import { TAILORED, tailoredOutfit, tailoredGarments, tailoredMaterial, tailoredAtlas, tailoredPrints, boardPlaces, rankParts, tailoredCut, capFrame, capMesh, buttonPlaces } from '../src/tailored.js';
 import { CASUAL, casualGarments } from '../src/casual_outfit.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -44,7 +46,7 @@ test('casual clothes keep their settings: the garments run with CASUAL by defaul
   assert.equal(casualGarments().key, casualGarments(CASUAL).key);
 });
 
-test('every cut dresses a figure: its garments, the cap on the head, boards on the shoulders, within the phone draw budget', async () => {
+test('every cut dresses a figure: its garments (collar, boards, pockets as cloth), the cap on the head, buttons on the chest, within the phone draw budget', async () => {
   const a = await assetsP;
   for (const id of Object.keys(uniforms.cuts)) {
     const o = outfitOf(id), c = tailoredCut(uniforms.cuts[id]), f = makeFigure(a, { spec: { kind: 'character', values: {} }, outfit: o, team: teamCache() });
@@ -53,7 +55,11 @@ test('every cut dresses a figure: its garments, the cap on the head, boards on t
     assert.equal(slots.has(S.belt), !!c.belt, `${id}: belt`); assert.equal(slots.has(S.gloves), !!c.gloves, `${id}: gloves`);
     const bone = (n) => f.skeleton.bones.find((b) => b.name === n);
     assert.ok(bone('Head').children.some((x) => x.name.startsWith('cap')), `${id}: a cap`);
-    assert.ok(bone('LeftShoulder').children.some((x) => x.name.startsWith('boardL')) && bone('RightShoulder').children.some((x) => x.name.startsWith('boardR')), `${id}: boards`);
+    assert.ok(bone('Spine1').children.some((x) => x.name === 'buttons_near'), `${id}: buttons`);
+    const names = o.garments.map((g) => g.name);
+    assert.ok(names.includes('boards') && names.some((n) => n.startsWith('collar_')), `${id}: boards and a collar`);
+    assert.equal(names.includes('pockets') && names.includes('flaps'), c.pockets >= 2, `${id}: pockets`);
+    assert.ok(o.fitsHead, `${id}: the cap fits each figure's own head`);
     for (const k of [0, 1, 2]) { f.setLevel(k); const cost = f.cost(); assert.ok(cost.draws <= 7, `${id} level ${k}: ${JSON.stringify(cost)}`); }
     assert.equal(o.headwear, 'hat');
   }
@@ -66,11 +72,13 @@ test('palettes and ranks change colours and marks, never the cloth: one gear key
     assert.equal(keys.size, 1, id);
     assert.equal(keys.values().next().value, tailoredGarments(cut).key);
   }
-  // every colour in the material is a slot's colour or one of the fixed ones (sole, gloves, shirt)
+  // every colour in the material is a slot's colour, the primary's darker seam shade (pocket stitching) or one of the
+  // fixed ones (sole, gloves, shirt)
   const P = uniforms.palettes.feldgrau, fixed = Object.values(TAILORED.colors).filter(hex);
+  const seamHex = `#${new THREE.Color(P.primary).multiplyScalar(TAILORED.colors.seam).getHexString()}`, seam = (x) => x === seamHex;
   for (const cut of Object.values(uniforms.cuts)) {
-    const m = tailoredMaterial(cut, P), used = [...m.slots.map((s) => s.color), ...m.palette];
-    for (const c of used) assert.ok(Object.values(P).includes(c) || fixed.includes(c), `${c} comes from a slot`);
+    const m = tailoredMaterial(cut, P), used = [...m.slots.filter(Boolean).map((s) => s.color), ...m.palette];
+    for (const c of used) assert.ok(Object.values(P).includes(c) || fixed.includes(c) || seam(c), `${c} comes from a slot`);
   }
   // a different palette recolours the tunic and trousers
   const a = tailoredMaterial(uniforms.cuts.officer, uniforms.palettes.khaki), b = tailoredMaterial(uniforms.cuts.officer, uniforms.palettes.navy);
@@ -85,7 +93,7 @@ test('rank marks: every rank fits the print budget, has its atlas cells, and sle
     assert.equal(new Set(items.map((i) => i.key)).size, items.length, `${id}/${rid}: atlas keys are unique`);
     const prints = tailoredPrints(cut, rank, cells, b.ctx), r = rankParts(rank);
     assert.ok(prints.length <= GEAR.maxPrints, `${id}/${rid}: ${prints.length} prints`);
-    assert.equal(prints.filter((p) => p.frame === 'aux').length, (r.chevrons ? 1 : 0) + (r.cuff ? 1 : 0), `${id}/${rid}: sleeve marks`);
+    assert.equal(prints.filter((p) => p.frame === 'aux').length, (r.chevrons ? 1 : 0) + (r.cuff ? 1 : 0) + 1, `${id}/${rid}: sleeve marks and the boards`);
   }
   // aux prints draw only where gaux.z > 0: the tunic's sleeves, never its torso
   const tunic = tailoredGarments(uniforms.cuts.officer).garments.find((g) => g.name === 'tunic'), J = b.joints;
@@ -109,5 +117,59 @@ test('shoulder boards lie on the shoulders, sloping down to the arm, across heig
       assert.ok(slope < -0.1 && slope > -1, `${tag}: slopes down to the arm (${slope.toFixed(2)})`);
       assert.ok(Math.abs(pl.at[0]) < Math.abs(arm.x) && Math.abs(pl.at[2] - J.Neck.z) < 0.06, `${tag}: over the shoulder (${pl.at.map((v) => v.toFixed(3))})`);
     }
+  }
+});
+
+test('the cap fits each head like a waistband: its band on the head\'s own section at the brow, its crown clear of the skull', async () => {
+  const a = await assetsP, bi = Object.fromEntries(a.skeleton.bones.map((x, i) => [x.name, i]));
+  for (const gender of [0, 1]) for (const height of [-1, 1]) for (const weight of [0, 1.5]) {
+    const b = bodyFor(a, { kind: 'character', values: { gender, height, weight } }), tag = `sex ${gender} height ${height} weight ${weight}`;
+    const ctx = { ...b.ctx, profile: bodyProfile(b.geos.body, bi, LIMBS) }, P = b.geos.body.attributes.position;
+    // the head's box (as figures.js headFit): from the skin over the Neck1 joint
+    let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < b.joints.Neck1.y) continue; const v = [P.getX(i), y, P.getZ(i)]; lo = lo.map((m, k) => Math.min(m, v[k])); hi = hi.map((m, k) => Math.max(m, v[k])); }
+    const fit = { center: lo.map((m, k) => (m + hi[k]) / 2), size: lo.map((m, k) => hi[k] - m) }, F = capFrame(fit, ctx);
+    const head = []; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y > F.y0 - 0.02) { const x = P.getX(i) - F.cx, z = P.getZ(i) - F.cz; head.push([y, Math.atan2(x, z), Math.hypot(x, z)]); } }
+    for (const kind of ['peaked', 'soft']) {
+      const g = capMesh(kind, fit, ctx), pos = g.attributes.position, slot = g.attributes.gslot;
+      // a cap point is inside the head where the head's skin near it (same height and direction) reaches further out
+      let bad = 0, n = 0;
+      for (let i = 0; i < pos.count; i++) {
+        if (slot.getX(i) === 2) continue; // the peak reaches out over the brow by design
+        const x = pos.getX(i) - F.cx, z = pos.getZ(i) - F.cz, y = pos.getY(i), th = Math.atan2(x, z), r = Math.hypot(x, z); n++;
+        if (y < F.yb(th) + 0.008) continue; // the band's bottom edge rests on the skin
+        if (head.some(([sy, sth, sr]) => Math.abs(sy - y) < 0.004 && Math.abs(Math.atan2(Math.sin(sth - th), Math.cos(sth - th))) < 0.08 && sr > r + 0.001)) bad++;
+      }
+      assert.ok(bad / n < 0.02, `${tag} ${kind}: ${bad} of ${n} cap points inside the head`);
+      // the band hugs the head: within 2 cm of its section all round (not a loose ring; at the sides it rests on the ears' tops)
+      for (const th of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        const y = F.yb(th) + 0.02, gap = F.R(th) - F.skullR(y, th);
+        assert.ok(gap > -0.002 && gap < 0.02, `${tag} ${kind}: band gap ${gap.toFixed(4)} at ${th.toFixed(2)}`);
+      }
+      // its bottom on the forehead: above the Head joint, under the skull's top
+      assert.ok(F.y0 > b.joints.Head.y + 0.03 && F.y0 < F.top - 0.05, `${tag}: band at ${F.y0.toFixed(3)} (head joint ${b.joints.Head.y.toFixed(3)}, top ${F.top.toFixed(3)})`);
+    }
+  }
+});
+
+test('collars stand off the neck, buttons sit on the tunic\'s front', async () => {
+  const a = await assetsP, spec = { kind: 'character', values: {} }, b = bodyFor(a, spec), J = b.joints;
+  const bi = Object.fromEntries(a.skeleton.bones.map((x, i) => [x.name, i])), ctx = { ...b.ctx, profile: bodyProfile(b.geos.body, bi, LIMBS) };
+  for (const id of ['cadet', 'general']) {
+    const o = outfitOf(id), gear = gearFor(a, spec, o).body.gear, gp = gear.attributes.position, gs = gear.attributes.gslot, aux = gear.attributes.gaux, P = b.geos.body.attributes.position;
+    // in a band of height on the neck: the skin's widest radius per direction, and the collar's (its own coordinates) nearest
+    const y0 = J.Neck.y + 0.004, y1 = J.Neck.y + 0.014, bins = 16, skin = new Array(bins).fill(0), collar = new Array(bins).fill(Infinity);
+    const bin = (x, z) => Math.floor(((Math.atan2(x - J.Neck.x, z - J.Neck.z) / (2 * Math.PI) + 1) % 1) * bins);
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (y < y0 || y > y1 || Math.hypot(x - J.Neck.x, z - J.Neck.z) > 0.08) continue; const k = bin(x, z); skin[k] = Math.max(skin[k], Math.hypot(x - J.Neck.x, z - J.Neck.z)); }
+    for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i); if (gs.getX(i) !== TAILORED.slots.tunic || y < y0 || y > y1 || Math.abs(aux.getY(i) - TAILORED.coords.collar) > 0.5) continue; const k = bin(x, z); collar[k] = Math.min(collar[k], Math.hypot(x - J.Neck.x, z - J.Neck.z)); }
+    const ok = skin.filter((r, k) => r > 0 && Number.isFinite(collar[k]) && collar[k] > r + 0.002).length, seen = skin.filter((r, k) => r > 0 && Number.isFinite(collar[k])).length;
+    assert.ok(seen >= bins * 0.75 && ok >= seen - 1, `${id}: the collar round the neck (${seen} of ${bins} directions) stands off it (${ok})`);
+  }
+  // buttons: on the middle line, down the front, in front of the skin and within a few centimetres of it
+  for (const id of Object.keys(uniforms.cuts)) {
+    const bs = buttonPlaces(uniforms.cuts[id], ctx), placket = bs.filter((x) => x.at[0] === 0);
+    assert.equal(placket.length, uniforms.cuts[id].buttons, id);
+    for (let k = 1; k < placket.length; k++) assert.ok(placket[k].at[1] < placket[k - 1].at[1], `${id}: buttons run down`);
+    for (const p of placket) { const skinZ = ctx.profile.at(p.at[1]).z1; assert.ok(p.at[2] > skinZ && p.at[2] < skinZ + 0.06, `${id}: a button at ${p.at.map((v) => v.toFixed(3))} (skin front ${skinZ.toFixed(3)})`); }
   }
 });

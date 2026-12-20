@@ -1,7 +1,11 @@
-// Tailored clothes: service dress for a kit's uniforms. A tunic (shirt or jacket cut, a collar), trousers (straight or
-// bloused into boots), a belt, gloves, shoes or boots, a peaked or soft cap, and rank insignia (shoulder boards,
-// chevrons, cuff rings, collar leaves, a sash, cords, a breast star), every colour from five slots so one cut takes any
-// palette. The garments are src/casual_outfit.js's shirt, jeans and shoes run with this file's settings.
+// Tailored clothes: service dress for a kit's uniforms. A tunic (shirt or jacket cut) with a real collar standing off
+// the neck (turndown, standing, or open over a shirt and tie), patch pockets with flaps, shoulder boards sewn on its
+// shoulders, trousers (straight or bloused into boots), a belt, gloves, shoes or boots, a peaked or soft cap fitted to
+// the head, metal buttons, and rank insignia (shoulder boards, chevrons, cuff rings, collar leaves, a sash, cords, a breast
+// star), every colour from five slots so one cut takes any palette. The garments are src/casual_outfit.js's shirt,
+// jeans and shoes run with this file's settings, plus collar, lapel, board and pocket shells over the tunic: cloth that
+// bends with the body and carries the tunic's wool. The cap is one mesh on the head, fitted to it like a waistband (its
+// band follows the head's own section at the brow) and drawn in the same wool shader.
 //
 // A cut (a kit's data, no code):
 //   { tunic: 'shirt' | 'jacket', collar: 'turndown' | 'open' | 'standing', collarColor?: slot, trousers: 'straight' |
@@ -15,9 +19,10 @@
 //   const outfit = tailoredOutfit(cut, { colors, rank });        // makeFigure(assets, { outfit, team, ... })
 import * as THREE from 'three';
 import { CASUAL, casualGarments } from './casual_outfit.js';
+import { garmentMaterial } from './gear.js';
 
 export const TAILORED = {
-  slots: { tunic: 0, trousers: 1, shoes: 2, sole: 3, belt: 4, gloves: 5 },
+  slots: { tunic: 0, trousers: 1, shoes: 2, sole: 3, belt: 4, gloves: 5, shirt: 6 },
   /** The colour slots a cut and a palette name. */
   colorSlots: ['primary', 'secondary', 'accent', 'metal', 'leather'],
   tunic: {
@@ -25,13 +30,42 @@ export const TAILORED = {
     shirt: { sleeve: 3, sleeveEase: [0.01, 0.018], ease: { chest: 0.014, hem: 0.022, shoulder: 0.004 }, thick: 0.005 },
     cuff: 0.9,                  // the cuff, as a fraction down the forearm (elbow 0, wrist 1)
     hem: { shirt: 0.015, jacket: -0.07 }, // hemBelowHip (CASUAL.shirt): a shirt ends under the belt, a jacket's skirt above the crotch
+    // the tunic's neck opening (CASUAL.shirt neck, neckTop): the collar shells (TAILORED.collar) stand round it
     collars: {
-      turndown: { neck: { side: 0.062, front: 0.07, back: 0.058, below: 0.1 }, neckTop: { front: 0.004, side: 0.03, back: 0.036 } },
-      open: { neck: { side: 0.066, front: 0.11, back: 0.06, below: 0.16 }, neckTop: { front: -0.05, side: 0.026, back: 0.034 } },
-      standing: { neck: { side: 0.01, front: 0.01, back: 0.01, below: 0.1 }, neckTop: { front: 0.026, side: 0.04, back: 0.046 } },
+      turndown: { neck: { side: 0.062, front: 0.07, back: 0.058, below: 0.1 }, neckTop: { front: 0.004, side: 0.022, back: 0.028 } },
+      open: { neck: { side: 0.066, front: 0.11, back: 0.06, below: 0.16 }, neckTop: { front: -0.05, side: 0.02, back: 0.028 } },
+      standing: { neck: { side: 0.062, front: 0.068, back: 0.058, below: 0.1 }, neckTop: { front: 0.002, side: 0.02, back: 0.026 } },
     },
-    collarBand: -0.004,         // a coloured collar from this far under the Neck joint (m) up
+    // bunching on the sleeves (gear.js gfold z): in the crook of the elbow (within elbowBand m of it) and above the cuff
+    // (over cuffBand m)
+    folds: { elbow: 0.9, elbowBand: 0.05, cuff: 0.7, cuffBand: 0.1, drape: 0.3 },
   },
+  // collars: a band round the neck, `stand` (m) off the neck's widest (convex) section, from `base` (m over the Neck
+  // joint) up to `top` (by direction); a turndown's leaf folds down from the top by `leaf` (m), its edge flared `flare`
+  // (m) out, open `notch` (radians either side of the front) at the throat; the band reaches `spread` (m) past the neck's
+  // section down onto the shoulders (over the tunic's neckline; a shirt's stays on the neck, under the tunic). The neck's section: its skin within `reach`
+  // (m) of the neck's axis in the bins at `rows` (m over the Neck joint)
+  collar: {
+    reach: 0.075, rows: [0, 0.02], thick: 0.003, smooth: 3,
+    standing: { base: -0.03, spread: 0.035, top: { front: 0.02, side: 0.038, back: 0.046 }, stand: 0.006 },
+    turndown: { base: -0.03, spread: 0.035, top: { front: 0.012, side: 0.03, back: 0.036 }, stand: 0.005, leaf: { front: 0.05, side: 0.036, back: 0.04 }, leafFrom: -0.006, flare: 0.022, notch: 0.22 },
+    shirt: { base: -0.012, spread: 0.006, top: { front: 0.01, side: 0.028, back: 0.034 }, stand: 0.003, leaf: { front: 0.045, side: 0.03, back: 0.034 }, leafFrom: -0.006, flare: 0.012, notch: 0.3 },
+  },
+  // an open collar: lapels `width` (m) wide round the opening, `lift` (m) over the tunic; the shirt front under it
+  // reaches `lap` (m) under the tunic's edge
+  lapel: { width: 0.04, lift: 0.004 },
+  shirtFront: { lap: 0.012, thick: 0.003, smooth: 6 },
+  // patch pockets: centred `x` x the shoulder joint's distance from the middle; chest pockets' tops `top` (m) under the
+  // Neck joint, lower ones `top` (m) over the hip joint (under the belt); flaps `flap` deep with a point `point` (m) lower
+  // in the middle. The patch stands `lift` (m) off the tunic, the flap `flapLift`, both sloping down to the cloth at
+  // their edges over `edge` (m); a stitch line `stitch` (m) in from the edge
+  pockets: {
+    chest: { x: 0.39, top: 0.17, w: 0.085, h: 0.1, flap: 0.03, point: 0.008 },
+    lower: { x: 0.5, top: 0.08, w: 0.11, h: 0.12, flap: 0.034, point: 0.006 },
+    lift: 0.0035, flapLift: 0.0065, edge: 0.005, smooth: 4, stitch: [0.0025, 0.0036],
+  },
+  // metal buttons down the placket and on the pocket flaps (near detail): domes of radius r (m), flattened to `depth`
+  buttons: { r: 0.0065, depth: 0.5, sink: 0.0015, seg: 10 },
   belt: { width: 0.042, aboveHip: { shirt: 0.045, jacket: 0.115 }, thick: 0.0045, buckle: 0.02, smooth: 8 },
   trousers: {
     straight: { ease: { seat: 0.01, thigh: 0.014, knee: 0.018 }, straight: [0.016, 0.012] },
@@ -42,25 +76,36 @@ export const TAILORED = {
   gloves: { thick: 0.0028, wrist: 0.75 }, // up the forearm from the wrist to this fraction (1 the wrist)
   fabric: {
     // wool serge: a fine texture, no woven pattern (the denim weave draws jeans' topstitching and slubs)
-    wool: { rough: 0.84, sheen: 0.16, knit: 0.14, knitScale: 0.0016, fold: { drape: 0.09, tension: 0.06, sag: 0.04, amp: 0.012 } },
+    wool: { rough: 0.84, sheen: 0.16, knit: 0.14, knitScale: 0.0016, fold: { drape: 0.09, tension: 0.06, sag: 0.04, amp: 0.018 } },
     leather: { rough: 0.42, sheen: 0.12 },
+    patent: { rough: 0.22, sheen: 0.3 }, // a cap's peak
     metal: { rough: 0.32, sheen: 0.4 },
-    cotton: { rough: 0.9, sheen: 0.1, knit: 0.3, knitScale: 0.002 },
+    cotton: { rough: 0.9, sheen: 0.1, knit: 0.3, knitScale: 0.002, fold: { drape: 0.07, tension: 0.05, sag: 0.03, amp: 0.008 } },
     sole: { rough: 0.7 },
   },
-  colors: { sole: '#1c1814', shirt: '#e8e2d2', gloves: '#f4f1ea', sash: '#a3322a', seam: 0.72 }, // seam: the tunic's darker stitching lines
+  colors: { sole: '#1c1814', shirt: '#e8e2d2', tie: '#2e2a22', gloves: '#f4f1ea', sash: '#a3322a', seam: 0.72 }, // seam: the tunic's darker stitching lines
   /** The slot colours when an outfit is given none. */
   palette: { primary: '#8a7a5a', secondary: '#6f6248', accent: '#a3322a', metal: '#c9a23a', leather: '#5a3d2b' },
+  // the cap, fitted like a waistband: its band's bottom `at` of the way down from the skull's top to the Head joint
+  // (`backDrop` m lower behind), its radius by direction the head's own (convex) section over the band (the profile's
+  // bins `rows` m over the band's bottom) plus `ease`; `band` (m) high. The crown rises `rise` (m) over the band, at
+  // least `clear` over the skull, flaring out by direction, its front raised by `saddle`, its top dished `dish`, soft
+  // creases `ripple` (m) deep. A peak `width` of the half round, `reach` (m) out, tipped down `droop` (radians) and
+  // curling `curl` more to its edge. K: points round
   cap: {
-    // over the head's box: [lift of the band's bottom over the head centre, x head height], crown, band, peak, badge (m)
-    rough: 0.6, bandAt: 0.16, band: 0.034, out: 0.012, crown: { rise: 0.055, flare: [0.03, 0.045], tilt: 0.12 },
-    peak: { reach: 0.065, width: 0.72, droop: 0.32, thick: 0.004 }, badge: 0.012,
-    soft: { rise: 0.085, taper: 0.9, bill: 0.045, droop: 0.25 },
+    K: { near: 48, far: 24 }, ease: 0.005, at: 0.47, backDrop: 0.012, band: 0.034, rows: [0.012, 0.03],
+    crown: { rise: 0.055, clear: 0.014, flare: { front: 0.032, side: 0.022, back: 0.036 }, saddle: 0.012, dish: 0.006, ripple: 0.0025, side: 6, top: 5, skull: 0.006 },
+    peak: { reach: 0.062, width: 0.62, droop: 0.38, curl: 0.25, thick: 0.004, rows: 5, cols: 17 },
+    soft: { rise: 0.078, taper: 0.9, tilt: 0.014, ripple: 0.004, bill: { reach: 0.042, width: 0.55, droop: 0.8, curl: 0.15, thick: 0.004, rows: 4, cols: 13 } },
+    badge: { y: 0.017, s: 0.026, softY: 0.5 }, braid: { at: 0.004, step: 0.009, w: 0.004 }, leaves: 0.01,
+    fold: { side: [0.6, -1, 0.25], top: [0.35, -1, 0] }, // gear.js gfold on the crown's side and top: drape down the side, radial creases on top
   },
   // shoulder boards: from `inner` to the shoulder's point + `out` (m), x the arm joint's distance from the middle; the slope
   // from the shoulder's top at `samples` (same fractions), no higher than `under` (m) over the Neck joint (not the jaw)
-  // (a drop of more than `cliff` m between samples ends them), the slope kept within `slope` (rise over run: shoulders)
-  board: { inner: 0.42, out: 0.012, samples: [0.47, 0.57, 0.67, 0.77], under: 0.015, cliff: 0.04, slope: [0.15, 0.7], width: 0.045, thick: 0.006, lift: 0.011 },
+  // (a drop of more than `cliff` m between samples ends them), the slope kept within `slope` (rise over run: shoulders).
+  // Sewn on the tunic's shoulder: skin within `drop` (m) under that line and `width` (m) across, standing `thick` (m) off
+  // the tunic and sloping down to it at the edges over `edge` (m)
+  board: { inner: 0.42, out: 0.012, samples: [0.47, 0.57, 0.67, 0.77], under: 0.015, cliff: 0.04, slope: [0.15, 0.7], width: 0.045, thick: 0.008, edge: 0.007, drop: 0.035 },
   /** Prints (front frame: metres over the joints; aux: round the sleeve, up from the cuff). */
   prints: {
     front: { w: 0.34 },
@@ -70,17 +115,56 @@ export const TAILORED = {
     sash: { w: 0.42, h: 0.52, y: -0.24 },
     cords: { x: -0.085, y: -0.07, w: 0.1, h: 0.12 },
     medal: { x: 0.085, y: -0.17, s: 0.06 },
+    tie: { y: -0.1, w: 0.045, h: 0.17 },
   },
+  // garment coordinates (gaux.y) that keep the shells' bands and prints apart: collars from 1, boards about 5, pockets from 30
+  coords: { collar: 1, board: [20, 5], pocket: 30 },
   atlas: { scale: 900 },          // atlas pixels per metre of print
 };
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const merge = (a, b) => { const o = { ...a }; for (const [k, v] of Object.entries(b || {})) o[k] = v && typeof v === 'object' && !Array.isArray(v) && a?.[k] && typeof a[k] === 'object' ? merge(a[k], v) : v; return o; };
 const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return `#${c.getHexString()}`; };
 const ARM = Object.fromEntries(['Left', 'Right'].map((s) => [s, [`${s}Arm`, `${s}ForeArm`, `${s}Hand`, `${s === 'Left' ? 'L' : 'R'}Thumb`, `${s}FingerBase`, `${s}HandFinger1`]]));
 const HAND = Object.fromEntries(['Left', 'Right'].map((s) => [s, [`${s}Hand`, `${s === 'Left' ? 'L' : 'R'}Thumb`, `${s}FingerBase`, `${s}HandFinger1`]]));
 const LEG = Object.fromEntries(['Left', 'Right'].map((s) => [s, [`${s}UpLeg`, `${s}Leg`, `${s}Foot`, `${s}ToeBase`]]));
 const side = (p) => (p.x >= 0 ? 'Left' : 'Right');
+/** A value by direction round an axis (th: 0 to the front): { front, side, back } blended by cos^2. */
+const byDir = (V, th) => { const c = Math.cos(th); return V.side + (V.front - V.side) * Math.max(0, c) ** 2 + (V.back - V.side) * Math.max(0, -c) ** 2; };
+
+// ---- sections: convex hulls and their radii by angle (as src/casual_outfit.js's hull) -----------------------------
+function convex(xz) { // [x, z, ...] -> [[x, z], ...] counter-clockwise (monotone chain)
+  const p = []; for (let i = 0; i < xz.length; i += 2) p.push([xz[i], xz[i + 1]]); p.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p; const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function polar(poly, cx, cz, K) { // a convex polygon's radius from (cx, cz) at K angles (0 toward +z, then toward +x)
+  const r = new Float32Array(K);
+  for (let k = 0; k < K; k++) {
+    const th = (k / K) * Math.PI * 2, dx = Math.sin(th), dz = Math.cos(th); let best = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length], ex = bx - ax, ez = bz - az, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-12) continue;
+      const t = ((ax - cx) * ez - (az - cz) * ex) / den, u = ((ax - cx) * dz - (az - cz) * dx) / den; if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.max(best, t);
+    }
+    r[k] = best;
+  }
+  return r;
+}
+/** Radii by angle, read at th (linear between the K samples). */
+const radiusAt = (r, th) => { const K = r.length, g = ((((th / (Math.PI * 2)) % 1) + 1) % 1) * K, a = Math.floor(g) % K, b = (a + 1) % K, u = g - Math.floor(g); return r[a] + (r[b] - r[a]) * u; };
+const smoothRing = (r, passes = 2) => { let a = r; for (let p = 0; p < passes; p++) { const K = a.length; a = Float32Array.from(a, (_, k) => (a[(k + K - 1) % K] + 2 * a[k] + a[(k + 1) % K]) / 4); } return a; };
+/** The front of a convex section at x: its highest z there (-Infinity off it). */
+function frontZ(poly, x) {
+  let z = -Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length]; if ((ax - x) * (bx - x) > 0 || ax === bx) continue;
+    z = Math.max(z, az + ((bz - az) * (x - ax)) / (bx - ax));
+  }
+  return z;
+}
 
 /** A cut with every missing field filled. */
 export function tailoredCut(cut = {}) {
@@ -113,9 +197,100 @@ const fromCuff = (p, ctx) => armLengths(ctx, side(p)).cuff - fromShoulder(p, ctx
 /** A sleeve's gaux.y at a distance d (m) down the arm: from the shoulder joint's height under the neck, on down. */
 const sleeveY = (ctx, d) => ctx.j('LeftArm').y - ctx.j('Neck').y - d;
 
-/** The garments for a cut: tunic, trousers, shoes (+ belt, gloves, boot shafts). -> { key, garments } */
+/**
+ * The neck's frame for collars (cached on the context): its axis (Neck to Neck1 joints) at a height, and the radius
+ * by angle of its widest convex section about that axis. -> { n, axis(y) -> [x, z], R(th) }
+ */
+function neckFrame(ctx) {
+  if (ctx._tNeck) return ctx._tNeck;
+  const L = TAILORED.collar, n = ctx.j('Neck'), n1 = ctx.j('Neck1'), K = 48, pr = ctx.profile;
+  const axis = (y) => { const t = (y - n.y) / ((n1.y - n.y) || 1); return [n.x + (n1.x - n.x) * t, n.z + (n1.z - n.z) * t]; };
+  let ring = new Float32Array(K);
+  if (pr) for (const dy of L.rows) {
+    const y = n.y + dy, [ax, az] = axis(y), s = pr.section(y), pts = [];
+    for (let i = 0; i < s.length; i += 2) if (Math.hypot(s[i] - ax, s[i + 1] - az) < L.reach) pts.push(s[i] - ax, s[i + 1] - az);
+    if (pts.length > 6) { const r = polar(convex(pts), 0, 0, K); for (let k = 0; k < K; k++) ring[k] = Math.max(ring[k], r[k]); }
+  }
+  if (!ring.some((v) => v > 0.02)) ring.fill(0.055); // no profile: an average neck
+  ring = smoothRing(ring, 2);
+  return (ctx._tNeck = { n, axis, R: (th) => radiusAt(ring, th) });
+}
+
+/** The tunic's collar shells: the band round the neck and, turned down, its leaf. slot: the tunic's or the shirt's. */
+function collarGarments(kind, slot, armW, name = kind) {
+  const L = TAILORED.collar, K = L[kind], Y = TAILORED.coords.collar;
+  const at = (p, ctx) => {
+    const F = neckFrame(ctx), [ax, az] = F.axis(p.y), dx = p.x - ax, dz = p.z - az, r = Math.hypot(dx, dz) || 1e-6, th = Math.atan2(dx, dz);
+    return { F, dx, dz, r, th, top: F.n.y + byDir(K.top, th), base: F.n.y + K.base };
+  };
+  const coords = (p, ctx) => { const g = at(p, ctx); return [g.th * 0.07, Y + p.y - g.F.n.y, 1]; };
+  const band = {
+    name: `collar_${name}`, slot,
+    field: (p, ctx, i) => { if (armW(ctx, i) > 0.5) return -1; const g = at(p, ctx); return Math.min(g.top - p.y, p.y - g.base, g.F.R(g.th) + K.spread - g.r); },
+    // out from the neck's axis, level (a band, not the skin's slope); where the skin flares onto the shoulders, its normal
+    dir: (p, n, ctx) => {
+      const g = at(p, ctx), R = g.F.R(g.th), b = sm(R, R + 0.02, g.r), x = (g.dx / g.r) * (1 - b) + n.x * b, y = n.y * b, z = (g.dz / g.r) * (1 - b) + n.z * b, l = Math.hypot(x, y, z) || 1;
+      return { x: x / l, y: y / l, z: z / l };
+    },
+    offset: (p, n, ctx) => { const g = at(p, ctx); return Math.max(g.F.R(g.th) + K.stand - g.r, 0.009); },
+    coords, smooth: { passes: L.smooth, mask: () => 1 },
+  };
+  if (!K.leaf) return [band];
+  // the leaf: the neck's skin over the band's height mapped onto a sheet folding down from the band's top (h: 0 at its
+  // lower edge, 1 at the fold), its edge flared out over the shoulders, open at the throat
+  const lo = (g) => g.F.n.y + K.leafFrom, h = (p, g) => clamp01((p.y - lo(g)) / (g.top - lo(g)));
+  const leaf = {
+    name: `leaf_${name}`, slot,
+    field: (p, ctx, i) => {
+      if (armW(ctx, i) > 0.5) return -1; const g = at(p, ctx);
+      return Math.min(g.top - p.y, p.y - lo(g), g.F.R(g.th) + 0.012 - g.r, (Math.abs(g.th) - K.notch * (1 + 0.6 * (1 - h(p, g)))) * 0.05);
+    },
+    offset: () => 0,
+    after: (q, p, ctx) => {
+      const g = at(p, ctx), t = h(p, g), y = g.top + L.thick * 0.5 - (1 - t) * byDir(K.leaf, g.th), rr = g.F.R(g.th) + K.stand + L.thick + K.flare * (1 - t) ** 2, [ax, az] = g.F.axis(y);
+      q.set(ax + Math.sin(g.th) * rr, y, az + Math.cos(g.th) * rr);
+    },
+    coords,
+  };
+  return [band, leaf];
+}
+
+/**
+ * Shoulder boards for a body: [{ side, at: [x, y, z], angle (about z), length, x0, x1, y0, slope, z }] (rest metres).
+ * The shoulder's slope is a line (y = y0 + slope |x|) fitted to its top at a few points between the neck and the arm
+ * (the profile leaves the arms out, so it is carried on to the shoulder's point); x0..x1 its span from the middle.
+ */
+export function boardPlaces(ctx) {
+  if (ctx._tBoards) return ctx._tBoards;
+  const B = TAILORED.board, out = [], pr = ctx.profile, n = ctx.j('Neck'), step = pr?.step || 0.02;
+  const top = (xs) => { // the highest shoulder skin (under the neck's top) near x, and its mean z
+    for (let y = n.y + B.under; pr && y > n.y - 0.25; y -= step / 2) {
+      const s = pr.section(y); let zs = 0, k = 0; for (let i = 0; i < s.length; i += 2) if (Math.abs(s[i] - xs) < 0.012) { zs += s[i + 1]; k++; }
+      if (k) return { y, z: zs / k };
+    }
+    return null;
+  };
+  for (const s of [1, -1]) {
+    const ax = Math.abs(ctx.j(s > 0 ? 'LeftArm' : 'RightArm').x), x0 = B.inner * ax, x1 = ax + B.out;
+    // samples out to the arm, stopping at a cliff (past the shoulder's top the profile, which leaves the arm out, finds
+    // only the trunk's side, far lower)
+    const pts = [];
+    for (const f of B.samples) { const t = top(f * ax * s); if (!t || (pts.length && pts[pts.length - 1][1].y - t.y > B.cliff)) break; pts.push([f * ax, t]); }
+    let slope = -0.4, y0 = n.y - 0.02 + 0.4 * x0, z = n.z;
+    if (pts.length >= 2) {
+      const mx = pts.reduce((a, [x]) => a + x, 0) / pts.length, my = pts.reduce((a, [, t]) => a + t.y, 0) / pts.length;
+      let sxy = 0, sxx = 0; for (const [x, t] of pts) { sxy += (x - mx) * (t.y - my); sxx += (x - mx) ** 2; }
+      slope = Math.min(-B.slope[0], Math.max(-B.slope[1], sxx ? sxy / sxx : slope)); y0 = my - slope * mx; z = pts.reduce((a, [, t]) => a + t.z, 0) / pts.length;
+    }
+    const xm = (x0 + x1) / 2, ang = Math.atan(slope);
+    out.push({ side: s, at: [xm * s, y0 + slope * xm, z], angle: s * ang, length: (x1 - x0) / Math.cos(ang), x0, x1, y0, slope, z });
+  }
+  return (ctx._tBoards = out);
+}
+
+/** The garments for a cut: tunic and its collar, boards and pockets, trousers, shoes (+ belt, gloves, boot shafts). -> { key, garments } */
 export function tailoredGarments(cut) {
-  const c = tailoredCut(cut), S = TAILORED.slots, C = settingsFor(c);
+  const c = tailoredCut(cut), S = TAILORED.slots, TT = TAILORED.tunic, C = settingsFor(c);
   const base = casualGarments(C), [shirt, jeans, shoe] = base.garments;
   const armW = (ctx, i) => ctx.w(i, ARM.Left) + ctx.w(i, ARM.Right);
   const legW = (ctx, i) => ctx.w(i, LEG.Left) + ctx.w(i, LEG.Right);
@@ -135,7 +310,19 @@ export function tailoredGarments(cut) {
       }
       return [Math.atan2(p.x, p.z) * 0.15, p.y - ctx.j('Neck').y, -1];
     },
+    // the sleeves bunch in the crook of the elbow and above the cuff, and drape down the arm
+    fold: (p, n, ctx, w) => {
+      const f = shirt.fold(p, n, ctx, w); if (w(ARM.Left) + w(ARM.Right) <= 0.5) return f;
+      const F = TT.folds, { L1, cuff } = armLengths(ctx, side(p)), d = fromShoulder(p, ctx);
+      const elbow = F.elbow * Math.exp(-(((d - L1) / F.elbowBand) ** 2)), cf = F.cuff * sm(cuff - F.cuffBand, cuff - 0.015, d);
+      return [Math.max(f[0], F.drape), -1, Math.max(f[2], elbow, cf)];
+    },
   };
+  // a shell over the tunic: `lift` (m) off it, sloping down to it over `edge` (m) at the shell's own edges
+  const over = (lift, edge) => ({
+    dir: tunic.dir,
+    offset: (p, n, ctx, w, e) => tunic.offset(p, n, ctx, w) + lift * (0.5 + 0.5 * sm(0, edge, Number.isFinite(e) ? e : edge)),
+  });
   // round the leg about the shin's own axis below the knee (the thigh's axis there drifts off the shin: a side stripe wandered)
   const trousers = {
     ...jeans, name: 'trousers', slot: S.trousers,
@@ -147,6 +334,48 @@ export function tailoredGarments(cut) {
   };
   const shoes = { ...shoe, slot: S.shoes };
   const list = [tunic, trousers, shoes];
+  // the collar: a band standing off the neck (turned down: and its leaf), or open: lapels over a shirt and its collar
+  if (c.collar === 'open') {
+    const N = TT.collars.open.neck, Lp = TAILORED.lapel, SF = TAILORED.shirtFront;
+    const opening = (p, ctx) => { const n = ctx.j('Neck'), dx = p.x - n.x, dz = p.z - n.z; return Math.hypot(dx, dz) - byDir({ front: N.front, side: N.side, back: N.back }, Math.atan2(dx, dz)); };
+    const low = (ctx) => ctx.j('Neck').y - N.below;
+    list.push({
+      name: 'shirtFront', slot: S.shirt, cover: 0.0,
+      field: (p, ctx, i) => (armW(ctx, i) > 0.5 ? -1 : Math.min(SF.lap - opening(p, ctx), p.y - (low(ctx) - 0.01), ctx.j('Neck').y + TAILORED.collar.shirt.base + 0.006 - p.y, p.z - ctx.j('Neck').z + 0.03)),
+      offset: () => SF.thick,
+      coords: (p, ctx) => [p.x, p.y - ctx.j('Neck').y, -1],
+      smooth: { passes: SF.smooth, mask: () => 1 },
+    });
+    list.push(...collarGarments('shirt', S.shirt, armW));
+    list.push({
+      name: 'lapels', slot: S.tunic, ...over(Lp.lift, 0.006),
+      field: (p, ctx, i) => (armW(ctx, i) > 0.5 ? -1 : Math.min(opening(p, ctx), Lp.width - opening(p, ctx), p.y - (low(ctx) + 0.01), ctx.j('Neck').y - p.y, p.z - ctx.j('Neck').z)), // under the neck (never the face)
+      coords: (p, ctx) => [p.x, p.y - ctx.j('Neck').y, -1],
+    });
+  } else list.push(...collarGarments(c.collar, S.tunic, armW));
+  // shoulder boards, sewn on the tunic's shoulders: they bend with it
+  {
+    const B = TAILORED.board, [X0, Y0] = TAILORED.coords.board;
+    const on = (p, ctx) => { const b = boardPlaces(ctx).find((q) => q.side === (p.x >= 0 ? 1 : -1)), ax = Math.abs(p.x); return { b, ax, a: (ax - b.x0) / (b.x1 - b.x0), line: b.y0 + b.slope * ax }; };
+    list.push({
+      name: 'boards', slot: S.tunic, ...over(B.thick, B.edge),
+      field: (p, ctx) => { const g = on(p, ctx); return Math.min(g.ax - g.b.x0, g.b.x1 - g.ax, B.width / 2 - Math.abs(p.z - g.b.z), p.y - (g.line - B.drop)); },
+      coords: (p, ctx) => { const g = on(p, ctx); return [X0 + g.a, Y0 + (p.z - g.b.z) / B.width, 1]; },
+      // no smoothing: on a narrow strip it pulls the middle in toward the chord, under the tunic over the shoulder's ridge
+    });
+  }
+  // patch pockets and their flaps
+  if (c.pockets >= 2) {
+    const P = TAILORED.pockets, kinds = c.pockets >= 4 ? ['chest', 'lower'] : ['chest'];
+    const spot = (Q, kind, p, ctx) => {
+      const xc = Q.x * ctx.j('LeftArm').x * (p.x >= 0 ? 1 : -1), top = kind === 'chest' ? ctx.j('Neck').y - Q.top : ctx.j('Hips').y + Q.top;
+      return { dx: Math.abs(p.x - xc), top, front: p.z - (kind === 'chest' ? ctx.j('Spine1').z : ctx.j('Spine').z) };
+    };
+    const fieldOf = (f) => (p, ctx, i) => { if (armW(ctx, i) > 0.5) return -1; let best = -1; for (const k of kinds) { const g = spot(P[k], k, p, ctx); if (g.front > 0.02) best = Math.max(best, f(P[k], g, p)); } return best; };
+    const coords = (p, ctx, e) => [p.x, TAILORED.coords.pocket + (Number.isFinite(e) ? e : 1), -1];
+    list.push({ name: 'pockets', slot: S.tunic, ...over(P.lift, P.edge), field: fieldOf((Q, g, p) => Math.min(Q.w / 2 - g.dx, g.top - p.y, p.y - (g.top - Q.h))), coords, smooth: { passes: P.smooth, mask: () => 1 } });
+    list.push({ name: 'flaps', slot: S.tunic, ...over(P.flapLift, P.edge), field: fieldOf((Q, g, p) => Math.min(Q.w / 2 + 0.003 - g.dx, g.top + 0.004 - p.y, p.y - (g.top - Q.flap - Q.point * (1 - clamp01(g.dx / (Q.w / 2)))))), coords, smooth: { passes: P.smooth, mask: () => 1 } });
+  }
   if (c.belt) {
     const B = TAILORED.belt, mid = (ctx) => ctx.j('Hips').y + (B.aboveHip[c.tunic] ?? B.aboveHip.shirt);
     list.push({
@@ -181,13 +410,13 @@ export function tailoredGarments(cut) {
       smooth: K.smooth,
     });
   }
-  const key = `tailored1|${c.tunic}|${c.collar}|${c.trousers}|${c.feet}|${c.belt ? 1 : 0}|${c.gloves ? 1 : 0}`;
+  const key = `tailored2|${c.tunic}|${c.collar}|${c.trousers}|${c.feet}|${c.belt ? 1 : 0}|${c.gloves ? 1 : 0}|${c.pockets}`;
   return { key, garments: list };
 }
 
-/** The outfit material for a cut in colours (slot colours, the collar, stripe, buckle and sole bands). */
+/** The outfit material for a cut in colours (slot colours; the collar, pocket stitching, stripe, buckle and sole bands). */
 export function tailoredMaterial(cut, colors) {
-  const c = tailoredCut(cut), S = TAILORED.slots, F = TAILORED.fabric, K = TAILORED.colors, col = colors;
+  const c = tailoredCut(cut), S = TAILORED.slots, F = TAILORED.fabric, K = TAILORED.colors, col = colors, Y = TAILORED.coords;
   const palette = []; const pal = (x) => { const k = palette.indexOf(x); if (k >= 0) return k; palette.push(x); return palette.length - 1; };
   const wool = (hex) => ({ color: hex, color2: shade(hex, 1.03), thread: shade(hex, 0.97), ...F.wool });
   const slots = [];
@@ -198,8 +427,10 @@ export function tailoredMaterial(cut, colors) {
   const beltCol = c.belt ? col[c.belt] || col.leather : col.leather;
   slots[S.belt] = { color: beltCol, ...(c.belt === 'metal' ? F.metal : F.leather) };
   slots[S.gloves] = { color: K.gloves, ...F.cotton };
+  slots[S.shirt] = { color: K.shirt, ...F.cotton };
   const bands = [{ slot: S.shoes, from: -1, to: 0.024, color: pal(K.sole) }];
-  if (c.collarColor) bands.push({ slot: S.tunic, from: TAILORED.tunic.collarBand, to: 1, color: pal(col[c.collarColor]) });
+  if (c.collarColor) bands.push({ slot: S.tunic, from: Y.collar - 0.5, to: Y.collar + 0.5, color: pal(col[c.collarColor]) }); // the collar shells only
+  if (c.pockets) { const [a, b] = TAILORED.pockets.stitch; bands.push({ slot: S.tunic, from: Y.pocket + a, to: Y.pocket + b, color: pal(shade(col.primary, K.seam)) }); }
   if (c.stripe) bands.push({ slot: S.trousers, from: -TAILORED.trousers.stripe, to: TAILORED.trousers.stripe, color: pal(col[c.stripe]), axis: 1 });
   if (c.belt) { const b = TAILORED.belt.buckle; bands.push({ slot: S.belt, from: -b, to: b, color: pal(c.belt === 'metal' ? col.leather : col.metal), axis: 1 }); }
   return { slots, bands, palette: palette.slice(0, 8) };
@@ -220,25 +451,29 @@ export function rankParts(rank = {}) {
 export function tailoredAtlas(cut, colors, rank) {
   const c = tailoredCut(cut), r = rankParts(rank), col = colors, P = TAILORED.prints, px = TAILORED.atlas.scale, items = [];
   const seam = shade(col.primary, TAILORED.colors.seam);
-  // the tunic's front: placket, buttons, pockets; an open collar's shirt, tie and lapels. Drawn over the front from the
-  // hem to the Neck joint (h in metres given by the body: a fixed cell, stretched)
+  // the tunic's front: the placket's seam and its buttons (the far figures' buttons; near ones are metal pieces over
+  // them). Drawn over the front from the hem to the Neck joint (h in metres given by the body: a fixed cell, stretched)
   items.push({ key: 'front', w: Math.round(P.front.w * px * 0.5), h: 300, draw(g, x, y, w, h) {
     const X = (u) => x + u * w, Y = (v) => y + (1 - v) * h; // v: 0 hem, 1 neck
     g.save(); g.lineWidth = 2; g.strokeStyle = seam; g.lineCap = 'round';
     const top = c.collar === 'open' ? 0.72 : 0.96;
     g.beginPath(); g.moveTo(X(0.5), Y(0.02)); g.lineTo(X(0.5), Y(top)); g.stroke(); // placket
-    if (c.collar === 'open') { // shirt and tie in the V, lapel edges
-      g.fillStyle = TAILORED.colors.shirt; g.beginPath(); g.moveTo(X(0.36), Y(1)); g.lineTo(X(0.5), Y(top)); g.lineTo(X(0.64), Y(1)); g.closePath(); g.fill();
-      g.fillStyle = shade(col.primary, 0.6); g.beginPath(); g.moveTo(X(0.485), Y(0.97)); g.lineTo(X(0.515), Y(0.97)); g.lineTo(X(0.525), Y(top + 0.04)); g.lineTo(X(0.5), Y(top)); g.lineTo(X(0.475), Y(top + 0.04)); g.closePath(); g.fill();
-      g.beginPath(); g.moveTo(X(0.33), Y(1)); g.lineTo(X(0.5), Y(top)); g.lineTo(X(0.67), Y(1)); g.stroke();
-      g.beginPath(); g.moveTo(X(0.36), Y(0.9)); g.lineTo(X(0.27), Y(0.86)); g.moveTo(X(0.64), Y(0.9)); g.lineTo(X(0.73), Y(0.86)); g.stroke();
-    }
-    const pocket = (u, v, pw, ph) => { g.strokeRect(X(u - pw / 2), Y(v), pw * w, ph * h); g.beginPath(); g.moveTo(X(u - pw / 2 - 0.01), Y(v - 0.03)); g.lineTo(X(u + pw / 2 + 0.01), Y(v - 0.03)); g.stroke(); };
-    if (c.pockets >= 2) { pocket(0.27, 0.78, 0.22, 0.17); pocket(0.73, 0.78, 0.22, 0.17); }
-    if (c.pockets >= 4) { pocket(0.25, 0.22, 0.26, 0.17); pocket(0.75, 0.22, 0.26, 0.17); }
     g.fillStyle = col.metal; g.strokeStyle = shade(col.metal, 0.6); g.lineWidth = 1.2;
     for (let k = 0; k < c.buttons; k++) { const v = top - 0.03 - (k * (top - 0.12)) / Math.max(1, c.buttons - 1); g.beginPath(); g.arc(X(0.5), Y(v), 5, 0, Math.PI * 2); g.fill(); g.stroke(); }
-    if (c.pockets >= 2) for (const u of [0.27, 0.73]) { g.beginPath(); g.arc(X(u), Y(0.81), 4, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  } });
+  // the cap's badge: a sunburst round a disc
+  items.push({ key: 'badge', w: 64, h: 64, draw(g, x, y, w, h) {
+    g.save(); g.translate(x + w / 2, y + h / 2); g.fillStyle = col.metal;
+    for (let k = 0; k < 16; k++) { g.rotate(Math.PI / 8); g.beginPath(); g.moveTo(-w * 0.05, 0); g.lineTo(0, -w * (k % 2 ? 0.36 : 0.47)); g.lineTo(w * 0.05, 0); g.closePath(); g.fill(); }
+    g.beginPath(); g.arc(0, 0, w * 0.2, 0, Math.PI * 2); g.fill(); g.fillStyle = col.accent; g.beginPath(); g.arc(0, 0, w * 0.12, 0, Math.PI * 2); g.fill();
+    g.restore();
+  } });
+  // an open collar's tie: the knot and the blade
+  if (c.collar === 'open') items.push({ key: 'tie', w: 40, h: 150, draw(g, x, y, w, h) {
+    g.save(); g.fillStyle = TAILORED.colors.tie;
+    g.beginPath(); g.moveTo(x + w * 0.2, y); g.lineTo(x + w * 0.8, y); g.lineTo(x + w * 0.62, y + h * 0.1); g.lineTo(x + w * 0.38, y + h * 0.1); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(x + w * 0.38, y + h * 0.1); g.lineTo(x + w * 0.62, y + h * 0.1); g.lineTo(x + w * 0.95, y + h * 0.9); g.lineTo(x + w * 0.5, y + h); g.lineTo(x + w * 0.05, y + h * 0.9); g.closePath(); g.fill();
     g.restore();
   } });
   if (r.chevrons) items.push({ key: 'chevrons', w: 96, h: 80, draw(g, x, y, w, h) {
@@ -276,9 +511,10 @@ export function tailoredAtlas(cut, colors, rank) {
     row(r.stars, h * 0.26); row(r.big, h * 0.38);
     if (r.batons) { g.strokeStyle = col.accent; g.lineWidth = h * 0.13; g.beginPath(); g.moveTo(x + w * 0.3, y + h * 0.15); g.lineTo(x + w * 0.62, y + h * 0.85); g.moveTo(x + w * 0.62, y + h * 0.15); g.lineTo(x + w * 0.3, y + h * 0.85); g.stroke(); }
     if (r.sun) { g.fillStyle = col.accent; g.beginPath(); g.arc(x + w * (r.batons ? 0.82 : 0.5), cy, h * 0.26, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = col.metal; g.beginPath(); g.arc(x + w * 0.07, cy, h * 0.14, 0, Math.PI * 2); g.fill(); // the button at the inner end
     g.restore();
   } });
-  if (!r.board && c.tunic) items.push({ key: 'board', w: 200, h: 64, draw(g, x, y, w, h) { g.fillStyle = col.accent; g.fillRect(x, y, w, h); } }); // plain boards in the accent
+  if (!r.board && c.tunic) items.push({ key: 'board', w: 200, h: 64, draw(g, x, y, w, h) { g.fillStyle = col.accent; g.fillRect(x, y, w, h); g.fillStyle = col.metal; g.beginPath(); g.arc(x + w * 0.07, y + h / 2, h * 0.14, 0, Math.PI * 2); g.fill(); } }); // plain boards in the accent
   return items;
 }
 
@@ -298,101 +534,194 @@ export function tailoredPrints(cut, rank, cells, ctx) {
   }
   if (r.cords) front('cords', P.cords.x, sp.y + P.cords.y + 0.1, P.cords.w, P.cords.h);
   if (r.medal) front('medal', P.medal.x, sp.y + P.medal.y + 0.1, P.medal.s, P.medal.s);
+  if (c.collar === 'open' && cells.tie) out.push({ slot: S.shirt, frame: 'front', at: [0, n.y + P.tie.y], size: [P.tie.w, P.tie.h], cell: cells.tie, z });
+  if (cells.board) { const [X0, Y0] = TAILORED.coords.board; out.push({ slot: S.tunic, frame: 'aux', at: [X0 + 0.5, Y0], size: [1, 1], cell: cells.board }); } // on the boards' own coordinates
   return out.filter((p) => p.cell);
 }
 
-// ---- rigid pieces: caps and shoulder boards -------------------------------------------------------------------------
-const ring = (rx, rz, y0, h, seg = 28) => { const g = new THREE.CylinderGeometry(1, 1, h, seg, 1, true); g.scale(rx, 1, rz); g.translate(0, y0 + h / 2, 0); return g; };
-function joinGeos(geos) {
-  const parts = geos.map((g) => (g.index ? g.toNonIndexed() : g)); let n = 0; for (const g of parts) n += g.attributes.position.count;
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3).fill(1); let o = 0;
-  for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); if (g.attributes.color) col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }
-  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return out;
+// ---- the cap: one mesh on the head, fitted to it, in the wool shader ----------------------------------------------
+/**
+ * The cap's frame over a head (fit: the head's box; ctx: the body's gear context with its profile): the band's bottom
+ * by direction, and its radius by direction from the head's own section over the band (a waistband's fit), and the
+ * skull's radius at a height (for clearance). Without a profile, an ellipse in the head's box.
+ */
+export function capFrame(fit, ctx, K = TAILORED.cap.K.near) {
+  const C = TAILORED.cap, [cx, cy, cz] = fit.center, top = cy + fit.size[1] / 2, hy = ctx?.j ? ctx.j('Head').y : cy - fit.size[1] * 0.15;
+  const y0 = top - C.at * (top - hy), yb = (th) => y0 - C.backDrop * Math.max(0, -Math.cos(th)), pr = ctx?.profile;
+  const bins = new Map();
+  const skull = (y) => { // the head's convex section's radii at y (null past it)
+    const k = Math.round(y / (pr?.step || 0.02)); if (bins.has(k)) return bins.get(k);
+    let r = null;
+    if (pr) { const s = pr.section(y), pts = []; for (let i = 0; i < s.length; i += 2) if (Math.hypot(s[i] - cx, s[i + 1] - cz) < 0.16) pts.push(s[i], s[i + 1]); if (pts.length > 6) r = polar(convex(pts), cx, cz, K); }
+    bins.set(k, r); return r;
+  };
+  let ring = new Float32Array(K);
+  for (const dy of C.rows) { const r = skull(y0 + dy); if (r) for (let k = 0; k < K; k++) ring[k] = Math.max(ring[k], r[k]); }
+  if (!ring.some((v) => v > 0.03)) { const a = fit.size[0] / 2, b = fit.size[2] / 2; ring = Float32Array.from(ring, (_, k) => { const th = (k / K) * Math.PI * 2; return (a * b) / Math.hypot(b * Math.sin(th), a * Math.cos(th)) * 0.97; }); }
+  ring = smoothRing(ring, 2);
+  return {
+    cx, cz, top, y0, yb, K,
+    R: (th) => radiusAt(ring, th) + C.ease,
+    skullR: (y, th) => { const r = skull(y); return r ? radiusAt(r, th) : 0; },
+  };
 }
 
-// a peak or bill tips down about the front of the band (z = front, at height y); its inner part stays inside the crown
-const hinge = (g, droop, front, y) => { g.translate(0, 0, -front); g.rotateX(droop); g.translate(0, y, front); };
-
-/** A cap over a head's box (fit): { crown, band, peak, badge, braid? } geometries about the head's centre. */
-export function capGeometry(kind, fit, rank = {}) {
-  const C = TAILORED.cap, [w, h, d] = fit.size, rx = w / 2 + C.out, rz = d / 2 + C.out, y0 = h * C.bandAt, r = rankParts(rank), out = {};
-  if (kind === 'soft') {
-    const K = C.soft, side = new THREE.CylinderGeometry(1, 1, K.rise, 28, 1, false); side.scale(rx * K.taper, 1, rz * K.taper); side.translate(0, y0 + K.rise / 2, 0);
-    // the top a little lower at the back, the bill short and steep
-    out.crown = side;
-    const bill = new THREE.CylinderGeometry(1, 1, 0.004, 20, 1, false, -0.85, 1.7); bill.scale(rx * 0.95, 1, rz + K.bill); hinge(bill, K.droop, rz * K.taper, y0 + 0.003);
-    out.peak = bill;
-  } else {
-    const H = C.crown, band = ring(rx, rz, y0, C.band);
-    const crown = new THREE.CylinderGeometry(1, 1, H.rise, 28, 1, false); // flares from the band to a wide flat top
-    const P = crown.attributes.position; for (let i = 0; i < P.count; i++) { const t = P.getY(i) / H.rise + 0.5; P.setX(i, P.getX(i) * (rx + H.flare[0] * t)); P.setZ(i, P.getZ(i) * (rz + H.flare[1] * t)); }
-    crown.translate(0, y0 + C.band + H.rise / 2, -0.008); crown.computeVertexNormals(); crown.rotateX(-H.tilt * 0.3);
-    const Pk = C.peak, peak = new THREE.CylinderGeometry(1, 1, Pk.thick, 24, 1, false, -Pk.width * Math.PI / 2, Pk.width * Math.PI); peak.scale(rx * 0.98, 1, rz + Pk.reach); hinge(peak, Pk.droop, rz, y0 + 0.003);
-    out.crown = crown; out.band = band; out.peak = peak;
-    const badge = new THREE.CylinderGeometry(C.badge, C.badge, 0.004, 12); badge.rotateX(Math.PI / 2); badge.translate(0, y0 + C.band + 0.012, rz + 0.012);
-    const braids = []; for (let k = 0; k < r.capBraid; k++) braids.push(ring(rx + 0.0015, rz + 0.0015, y0 + 0.004 + k * 0.009, 0.004));
-    if (r.leaves) { const e = new THREE.CylinderGeometry(1, 1, 0.006, 24, 1, true, -Pk.width * Math.PI / 2, Pk.width * Math.PI); e.scale(rx * 0.98 + 0.002, 1, rz + Pk.reach + 0.002); hinge(e, Pk.droop, rz, y0 + 0.006); braids.push(e); }
-    out.badge = badge; if (braids.length) out.braid = joinGeos(braids);
+/** A grid of rows round an axis -> arrays for a mesh. rows: [(th) -> { x, y, z, aux: [a, b], fold }], slot per strip. */
+function ringStrip(rows, K, slot, cx, cz, out, close = true) {
+  const base = out.pos.length / 3, cols = close ? K : K;
+  for (const row of rows) for (let k = 0; k < cols; k++) {
+    const th = (k / K) * Math.PI * 2, v = row(th);
+    out.pos.push(cx + Math.sin(th) * v.r, v.y, cz + Math.cos(th) * v.r); out.aux.push(v.aux[0], v.aux[1], 1); out.slot.push(slot); out.fold.push(...(v.fold || [0, 0, 0]), 0);
   }
-  return out;
+  for (let j = 0; j + 1 < rows.length; j++) for (let k = 0; k < K; k++) {
+    const a = base + j * K + k, b = base + j * K + ((k + 1) % K), c = a + K, d = b + K;
+    out.idx.push(a, b, d, a, d, c);
+  }
+}
+/** A strip over [s, t] (-1..1 across, 0..1 out) -> arrays; at(s, t) -> { p: [x, y, z], aux, fold? }; flip: wind the other way. */
+function sheet(cols, rows, at, slot, out, flip = false) {
+  const base = out.pos.length / 3;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const v = at(-1 + (2 * i) / (cols - 1), j / (rows - 1)); out.pos.push(...v.p); out.aux.push(v.aux[0], v.aux[1], 1); out.slot.push(slot); out.fold.push(...(v.fold || [0, 0, 0]), 0);
+  }
+  for (let j = 0; j + 1 < rows; j++) for (let i = 0; i + 1 < cols; i++) {
+    const a = base + j * cols + i, b = a + 1, c = a + cols, d = c + 1;
+    if (flip) out.idx.push(a, d, b, a, c, d); else out.idx.push(a, b, d, a, d, c);
+  }
 }
 
-/** The highest shoulder skin (rest y, below the neck's top) over x near xs, and the skin's mean z there (body profile). */
-function shoulderTop(ctx, xs) {
-  const pr = ctx.profile, n = ctx.j('Neck'), step = pr.step || 0.02;
-  for (let y = n.y + TAILORED.board.under; y > n.y - 0.25; y -= step / 2) {
-    const s = pr.section(y); let zs = 0, k = 0; for (let i = 0; i < s.length; i += 2) if (Math.abs(s[i] - xs) < 0.012) { zs += s[i + 1]; k++; }
-    if (k) return { y, z: zs / k };
-  }
-  return null;
-}
+/** The cap's slots in its own material. */
+const CAP_SLOT = { crown: 0, band: 1, peak: 2, metal: 3 };
 
 /**
- * Shoulder boards for a body: [{ side, at: [x, y, z], angle (about z), length }] (rest metres). The shoulder's slope is
- * a line fitted to its top at a few points between the neck and the arm (the profile leaves the arms out, so it is
- * carried on to the shoulder's point).
+ * A cap's mesh in rest metres (model space; hung on the Head bone at the origin, so a face's refit moves it with the
+ * head): band, crown and peak with the garment shader's attributes (gslot, gaux: round the cap and up from the band's
+ * bottom, gpos, gfold), so it shades as wool with soft creases, its band's braid as bands and its badge as a print.
  */
-export function boardPlaces(ctx) {
-  const B = TAILORED.board, out = [];
-  for (const s of [1, -1]) {
-    const ax = Math.abs(ctx.j(s > 0 ? 'LeftArm' : 'RightArm').x), x0 = B.inner * ax, x1 = ax + B.out;
-    // samples out to the arm, stopping at a cliff (past the shoulder's top the profile, which leaves the arm out, finds
-    // only the trunk's side, far lower)
-    const pts = [];
-    for (const f of B.samples) { const t = shoulderTop(ctx, f * ax * s); if (!t || (pts.length && pts[pts.length - 1][1].y - t.y > B.cliff)) break; pts.push([f * ax, t]); }
-    let slope = -0.4, y0 = ctx.j('Neck').y - 0.02, z = ctx.j('Neck').z;
-    if (pts.length >= 2) {
-      const mx = pts.reduce((a, [x]) => a + x, 0) / pts.length, my = pts.reduce((a, [, t]) => a + t.y, 0) / pts.length;
-      let sxy = 0, sxx = 0; for (const [x, t] of pts) { sxy += (x - mx) * (t.y - my); sxx += (x - mx) ** 2; }
-      slope = Math.min(-B.slope[0], Math.max(-B.slope[1], sxx ? sxy / sxx : slope)); y0 = my - slope * mx; z = pts.reduce((a, [, t]) => a + t.z, 0) / pts.length;
-    }
-    const xm = (x0 + x1) / 2, ang = Math.atan(slope);
-    out.push({ side: s, at: [xm * s, y0 + slope * xm + B.lift / Math.cos(ang), z], angle: s * ang, length: (x1 - x0) / Math.cos(ang) });
+export function capMesh(kind, fit, ctx, detail = 'near') {
+  const C = TAILORED.cap, F = capFrame(fit, ctx, C.K[detail] || C.K.near), K = F.K, out = { pos: [], aux: [], slot: [], fold: [], idx: [] };
+  const Rm = F.R(0) * 0.5 + F.R(Math.PI / 2) * 0.5, round = (th) => (th > Math.PI ? th - Math.PI * 2 : th) * Rm, soft = kind === 'soft';
+  const ripple = (th, amp) => amp * (0.6 * Math.sin(3 * th + 1.3) + 0.4 * Math.sin(7 * th + 0.4));
+  const clear = (y, th, r) => Math.max(r, F.skullR(y, th) + C.crown.skull);
+  // the band: from its bottom (on the brow) to its top, the head's own section plus ease
+  const bandRows = [0, 0.5, 1].map((f) => (th) => { const y = F.yb(th) + f * C.band; return { r: f ? clear(y, th, F.R(th)) : F.R(th) - 0.001, y, aux: [round(th), y - F.yb(th)] }; });
+  ringStrip(bandRows, K, CAP_SLOT.band, F.cx, F.cz, out);
+  const bandTop = (th) => F.yb(th) + C.band, rBandTop = (th) => clear(bandTop(th), th, F.R(th));
+  let crownTop, edgeR;
+  if (!soft) {
+    const H = C.crown, yT0 = Math.max(F.y0 + C.band + H.rise, F.top + H.clear);
+    crownTop = (th) => yT0 + H.saddle * Math.max(0, Math.cos(th)) ** 2 - C.backDrop * 0.5 * Math.max(0, -Math.cos(th));
+    edgeR = (th) => rBandTop(th) + byDir(H.flare, th);
+    // the side: up and out from the band to a rounded welt, creased softly
+    const side = Array.from({ length: H.side }, (_, j) => (th) => {
+      const t = j / (H.side - 1), y = bandTop(th) + (crownTop(th) - bandTop(th)) * (t - 0.12 * Math.sin(Math.PI * t) * t);
+      const r = rBandTop(th) + byDir(H.flare, th) * Math.sin((t * Math.PI) / 2) ** 1.4 + ripple(th, H.ripple) * Math.sin(Math.PI * t);
+      return { r: clear(y, th, r), y, aux: [round(th), y - F.yb(th)], fold: C.fold.side.map((v, q) => (q === 2 ? v * Math.sin(Math.PI * t) : v)) };
+    });
+    ringStrip(side, K, CAP_SLOT.crown, F.cx, F.cz, out);
+    const yC = yT0 + H.saddle * 0.3 - H.dish;
+    const topRows = Array.from({ length: H.top }, (_, j) => (th) => {
+      const u = (j + 1) / H.top, r = edgeR(th) * (1 - u) + ripple(th + 1, H.ripple * 0.5) * Math.sin(Math.PI * u), y = crownTop(th) * (1 - u) + yC * u - H.dish * 0.3 * Math.sin(Math.PI * u);
+      return { r: Math.max(0, r), y, aux: [round(th), y - F.yb(th)], fold: C.fold.top };
+    });
+    ringStrip([side[side.length - 1], ...topRows], K, CAP_SLOT.crown, F.cx, F.cz, out);
+  } else {
+    const H = C.soft, rise = (th) => H.rise - H.tilt * Math.max(0, Math.cos(th));
+    crownTop = (th) => bandTop(th) + rise(th);
+    const side = Array.from({ length: C.crown.side }, (_, j) => (th) => {
+      const t = j / (C.crown.side - 1), y = bandTop(th) + rise(th) * t, r = rBandTop(th) * (1 - (1 - H.taper) * t) + ripple(th, H.ripple) * Math.sin(Math.PI * t);
+      return { r: clear(y, th, r), y, aux: [round(th), y - F.yb(th)], fold: C.fold.side };
+    });
+    ringStrip(side, K, CAP_SLOT.crown, F.cx, F.cz, out);
+    const last = side[side.length - 1], topRows = Array.from({ length: C.crown.top }, (_, j) => (th) => {
+      const u = (j + 1) / C.crown.top, e = last(th), y = e.y + 0.004 * Math.sin((Math.PI * u) / 2) + ripple(th + 2, H.ripple * 0.4) * Math.sin(Math.PI * u);
+      return { r: e.r * (1 - u), y, aux: [round(th), y - F.yb(th)], fold: C.fold.top };
+    });
+    ringStrip([last, ...topRows], K, CAP_SLOT.crown, F.cx, F.cz, out);
+  }
+  // the peak (a bill on a soft cap): from just inside the band's bottom at the front, out and down, curling to its edge;
+  // its top and underside, and the rim between them. aux.y: its distance in from the outer edge (the general's leaves)
+  const Pk = soft ? C.soft.bill : C.peak, W = (Pk.width * Math.PI) / 2, slot = soft ? CAP_SLOT.crown : CAP_SLOT.peak;
+  const peakAt = (s, t, down = 0) => {
+    const th = s * W, reach = Pk.reach * Math.max(0, 1 - Math.abs(s) ** 2.2) ** 0.6, d = t * reach, a = Pk.droop + (Pk.curl * t) / 2;
+    const r = F.R(th) - 0.001 + d * Math.cos(a), y = F.yb(th) + 0.004 - d * Math.sin(a) - down;
+    return { p: [F.cx + Math.sin(th) * r, y, F.cz + Math.cos(th) * r], aux: [round(th), reach - d] };
+  };
+  sheet(Pk.cols, Pk.rows, (s, t) => peakAt(s, t), slot, out, true); // the top (wound to face up)
+  sheet(Pk.cols, Pk.rows, (s, t) => peakAt(s, t, Pk.thick), slot, out);
+  sheet(Pk.cols, 2, (s, t) => peakAt(s, 1, t * Pk.thick), slot, out, true);
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(out.pos);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('gpos', new THREE.BufferAttribute(pos.slice(), 3));
+  g.setAttribute('gaux', new THREE.BufferAttribute(new Float32Array(out.aux), 3));
+  g.setAttribute('gslot', new THREE.BufferAttribute(new Float32Array(out.slot), 1));
+  g.setAttribute('gfold', new THREE.BufferAttribute(new Float32Array(out.fold), 4));
+  g.setIndex(new THREE.BufferAttribute(new (pos.length / 3 > 65535 ? Uint32Array : Uint16Array)(out.idx), 1));
+  g.computeVertexNormals();
+  g.userData.frame = F; g.userData.crownTop = crownTop;
+  return g;
+}
+
+/** The cap's material: the garment shader with the cap's own slots (crown, band, peak, metal), braid bands and badge. */
+function capMaterial(c, col, r, cells, atlas) {
+  const C = TAILORED.cap, F = TAILORED.fabric, soft = c.cap === 'soft', S = CAP_SLOT;
+  const wool = (hex) => ({ color: hex, color2: shade(hex, 1.03), thread: shade(hex, 0.97), ...F.wool });
+  const slots = [];
+  slots[S.crown] = wool(col.primary); slots[S.band] = wool(soft ? col.primary : col.accent);
+  slots[S.peak] = soft ? wool(col.primary) : { color: col.leather, ...F.patent }; slots[S.metal] = { color: col.metal, ...F.metal };
+  const palette = [col.metal], bands = [];
+  if (!soft) {
+    for (let k = 0; k < Math.min(3, r.capBraid); k++) bands.push({ slot: S.band, from: C.braid.at + k * C.braid.step, to: C.braid.at + k * C.braid.step + C.braid.w, color: 0 });
+    if (r.leaves) bands.push({ slot: S.peak, from: -1, to: C.leaves, color: 0 });
+  }
+  const prints = cells.badge ? [{ slot: soft ? S.band : S.crown, frame: 'aux', at: [0, soft ? C.band * C.badge.softY : C.band + C.badge.y], size: [C.badge.s, C.badge.s], cell: cells.badge }] : [];
+  const m = garmentMaterial({ slots, bands, palette, prints, atlas: atlas || null }); m.roughness = C.rough;
+  return m;
+}
+
+/** Where the tunic's cloth lies in front at (x, y) (rest metres): the shirt's hull there (CASUAL.shirt), from the profile. */
+function tunicFrontZ(c, ctx, x, y) {
+  const T = settingsFor(c).shirt, pr = ctx.profile, step = pr.step || 0.02, hem = ctx.j('Hips').y + T.hemBelowHip, chest = ctx.j('Spine1').y;
+  const from = ctx.j('LeftArm').y + 0.02 - T.hangFrom, ease = T.ease.hem + (T.ease.chest - T.ease.hem) * sm(hem, chest, y);
+  let z = -Infinity;
+  const at = (yy) => { const s = pr.section(yy); return s.length > 6 ? frontZ(convex(s), x) : -Infinity; };
+  if (y < from) { const pts = []; for (let yy = y; yy <= from + 1e-9; yy += step) { const s = pr.section(yy); for (let i = 0; i < s.length; i++) pts.push(s[i]); } z = pts.length > 6 ? frontZ(convex(pts), x) : -Infinity; }
+  else z = at(y);
+  return Number.isFinite(z) ? z + ease + T.thick : ctx.j('Spine1').z + 0.12;
+}
+
+/** Buttons down the placket and on the pocket flaps: [{ at: [x, y, z] }] (rest metres), as the front print draws them. */
+export function buttonPlaces(cut, ctx) {
+  const c = tailoredCut(cut), n = ctx.j('Neck'), hem = ctx.j('Hips').y + (TAILORED.tunic.hem[c.tunic] ?? 0), P = TAILORED.pockets, out = [];
+  const top = c.collar === 'open' ? 0.72 : 0.96, yTop = n.y + (c.collar === 'open' ? 0 : 0.01);
+  for (let k = 0; k < c.buttons; k++) { const v = top - 0.03 - (k * (top - 0.12)) / Math.max(1, c.buttons - 1), y = hem + v * (yTop - hem); out.push({ at: [0, y, tunicFrontZ(c, ctx, 0, y)], lift: 0 }); }
+  const kinds = c.pockets >= 4 ? ['chest', 'lower'] : c.pockets >= 2 ? ['chest'] : [];
+  for (const kind of kinds) for (const s of [1, -1]) {
+    const Q = P[kind], x = s * Q.x * ctx.j('LeftArm').x, y = (kind === 'chest' ? n.y - Q.top : ctx.j('Hips').y + Q.top) - Q.flap - Q.point + 0.007;
+    out.push({ at: [x, y, tunicFrontZ(c, ctx, x, y)], lift: P.flapLift });
   }
   return out;
 }
 
-/** The rigid pieces: the cap on the Head bone, shoulder boards on the shoulders. */
+/** The rigid pieces: the cap on the Head bone; metal buttons on the chest (near detail). */
 export function tailoredPieces(cut, colors, rank, fit, cells, detail, atlas, ctx) {
-  const c = tailoredCut(cut), col = colors, r = rankParts(rank), out = [], C = fit.center;
-  const mat = (color, rough = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
-  if (c.cap !== 'none') { // one mesh, its parts' colours per vertex (one draw)
-    const g = capGeometry(c.cap, fit, r), parts = [[g.crown, col.primary], [g.peak, c.cap === 'soft' ? col.primary : col.leather], [g.band, col.accent], [g.badge, col.metal], [g.braid, col.metal]].filter(([x]) => x);
-    const geo = joinGeos(parts.map(([x, hex]) => { const y = x.index ? x.toNonIndexed() : x, k = new THREE.Color(hex), n = y.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); y.setAttribute('color', new THREE.BufferAttribute(a, 3)); return y; }));
-    out.push({ name: 'cap', bone: 'Head', at: [...C], meshes: [{ geometry: geo, material: mat('#ffffff', TAILORED.cap.rough, { vertexColors: true, side: THREE.DoubleSide }), name: 'cap' }] });
+  const c = tailoredCut(cut), col = colors, r = rankParts(rank), out = [];
+  if (c.cap !== 'none') out.push({ name: 'cap', bone: 'Head', at: [0, 0, 0], meshes: [{ geometry: capMesh(c.cap, fit, ctx, detail === 'far' ? 'far' : 'near'), material: capMaterial(c, col, r, cells, atlas), name: 'cap' }] });
+  if (ctx?.profile && c.buttons && detail !== 'far') {
+    const Bt = TAILORED.buttons, geos = buttonPlaces(c, ctx).map((b) => {
+      const g = new THREE.SphereGeometry(Bt.r, Bt.seg, Bt.seg / 2, 0, Math.PI * 2, 0, Math.PI / 2); g.rotateX(Math.PI / 2); g.scale(1, 1, Bt.depth);
+      g.translate(b.at[0], b.at[1], b.at[2] + b.lift - Bt.sink); return g;
+    });
+    out.push({ name: 'buttons', bone: 'Spine1', at: [0, 0, 0], meshes: [{ geometry: joinGeos(geos), material: new THREE.MeshStandardMaterial({ color: col.metal, roughness: 0.3, metalness: 0.75 }), name: 'buttons' }] });
   }
-  // shoulder boards near only (a far figure's boards are a pixel or two)
-  if (ctx?.profile && c.tunic && cells.board && detail !== 'far') {
-    const B = TAILORED.board, [u0, v0, u1, v1] = cells.board;
-    const m = atlas ? new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.55 }) : mat(r.gold ? col.metal : r.board ? col.primary : col.accent, 0.55);
-    for (const pl of boardPlaces(ctx)) {
-      const g = new THREE.BoxGeometry(pl.length, B.thick, B.width, 1, 1, 1), uv = g.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + (pl.side > 0 ? uv.getX(i) : 1 - uv.getX(i)) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
-      g.rotateZ(pl.angle);
-      out.push({ name: `board${pl.side > 0 ? 'L' : 'R'}`, bone: pl.side > 0 ? 'LeftShoulder' : 'RightShoulder', at: pl.at, meshes: [{ geometry: g, material: m, name: 'board' }] });
-    }
-  }
+  return out;
+}
+
+function joinGeos(geos) {
+  const parts = geos.map((g) => (g.index ? g.toNonIndexed() : g)); let n = 0; for (const g of parts) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+  for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   return out;
 }
 
@@ -406,5 +735,6 @@ export function tailoredOutfit(cut, o = {}) {
     prints: (cells, ctx) => tailoredPrints(c, rank, cells, ctx),
     pieces: (T, fit, cells, detail, atlas, ctx) => tailoredPieces(c, colors, rank, fit, cells, detail, atlas, ctx),
     headwear: c.cap === 'none' ? 'none' : 'hat',
+    fitsHead: true, // figures.js: the cap is built over each figure's own head (a face's), not refitted from the body's
   };
 }

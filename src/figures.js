@@ -550,23 +550,32 @@ export function makeFigure(assets, o = {}) {
   const pieces = byLevel.map(() => []);
   const hasPieces = !!(outfit?.pieces && fit);
   const refit = new THREE.Matrix4();
-  // a face changes the head a little: the shared pieces are moved and scaled from the body's head to this one
-  if (hasPieces && faced) {
+  // an outfit that fits its pieces to the head (outfit.fitsHead: a cap sized like a waistband) builds them per figure
+  // over this figure's own head; otherwise a face changes the head a little and the shared pieces are moved and scaled
+  // from the body's head to this one
+  const ownHead = !!(outfit?.fitsHead && faced);
+  if (hasPieces && faced && !ownHead) {
     const f0 = fit, f1 = headFit(faced.body, assets.skeleton), sc = f1.size.map((x, i) => x / f0.size[i]);
     refit.makeTranslation(...f1.center).multiply(new THREE.Matrix4().makeScale(...sc)).multiply(new THREE.Matrix4().makeTranslation(...f0.center.map((x) => -x)));
   }
-  // the body's gear context (joints, profile, measures), for pieces placed on the body (shoulder boards)
+  // the body's gear context (joints, profile, measures), for pieces placed on the body (shoulder boards); with ownHead
+  // the profile is the faced body's (its head as baked)
   let pctx = null;
   const pieceCtx = () => {
     if (pctx) return pctx;
     const boneIndex = Object.fromEntries(assets.skeleton.bones.map((b, i) => [b.name, i]));
-    return (pctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex), measures: measuresFor(body, boneIndex) });
+    const profile = ownHead ? bodyProfile(faced.body, boneIndex, FIGURES.limbs) : profileFor(assets, body, boneIndex);
+    return (pctx = { ...body.ctx, profile, measures: measuresFor(body, boneIndex) });
   };
+  const ownPieces = []; // built for this figure alone (ownHead): disposed with it
   const buildPieces = (k) => {
     if (!hasPieces) return;
     const anyMesh = meshes[levels[0]] || Object.values(meshes)[0], detail = FIGURES.pieceDetail[k] || 'far';
-    const pkey = `${detail}|${specKey(spec)}`; let built = team.pieces.get(pkey);
-    if (!built) { built = outfit.pieces(FIGURE_TOOLKIT, fit, cells, detail, team.atlas.texture, pieceCtx()); team.pieces.set(pkey, built); }
+    const pkey = `${detail}|${specKey(spec)}`; let built = ownHead ? null : team.pieces.get(pkey);
+    if (!built) {
+      built = outfit.pieces(FIGURE_TOOLKIT, ownHead ? headFit(faced.body, assets.skeleton) : fit, cells, detail, team.atlas.texture, pieceCtx());
+      if (ownHead) ownPieces.push(...built); else team.pieces.set(pkey, built);
+    }
     for (const pc of built) {
       const grp = new THREE.Group(); grp.name = `${pc.name || 'piece'}_${detail}`;
       for (const part of pc.meshes) { const m = new THREE.Mesh(part.geometry, part.material); m.name = part.name || ''; m.castShadow = true; grp.add(m); }
@@ -637,6 +646,7 @@ export function makeFigure(assets, o = {}) {
     dispose() {
       for (const m of Object.values(meshes)) if (m.material !== skinMat && m.material !== eyeMat && m.material !== team.material) m.material.dispose?.();
       if (face) { face.dispose(); for (const g of Object.values(faced)) g?.dispose(); }
+      for (const pc of ownPieces) for (const part of pc.meshes) { part.geometry.dispose(); part.material.dispose(); }
       if (clothMesh) { cloth?.dispose(); clothMesh.userData.owned?.dispose(); }
       for (const h of hairs) if (h.mesh.name === 'mouth' || h.mesh.name === 'teeth') { h.mesh.geometry.dispose(); for (const mt of [].concat(h.mesh.material)) mt.dispose(); }
       root.removeFromParent();
