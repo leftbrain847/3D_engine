@@ -22,7 +22,7 @@ const LIMBS = ['LeftArm', 'LeftForeArm', 'LeftHand', 'LThumb', 'LeftFingerBase',
 
 test('the 1924 kit: cuts name known choices, palettes fill every slot, ranks are ordered data; the kit imports nothing from src/', async () => {
   assert.equal(kit1924.uniforms, uniforms);
-  const choices = { tunic: ['shirt', 'jacket'], collar: Object.keys(TAILORED.tunic.collars), trousers: ['straight', 'bloused'], feet: ['shoes', 'boots'], cap: ['peaked', 'soft', 'none'] };
+  const choices = { tunic: ['shirt', 'jacket'], collar: Object.keys(TAILORED.tunic.collars), trousers: ['straight', 'slim', 'bloused'], cloth: Object.keys(TAILORED.cloth), feet: ['shoes', 'boots'], cap: ['peaked', 'soft', 'none'] };
   for (const [id, c] of Object.entries(uniforms.cuts)) {
     for (const [k, list] of Object.entries(choices)) assert.ok(list.includes(c[k]), `${id}.${k} = ${c[k]}`);
     for (const k of ['collarColor', 'stripe', 'belt']) if (c[k] && c[k] !== 'leather' && c[k] !== 'metal') assert.ok(TAILORED.colorSlots.includes(c[k]), `${id}.${k} names a slot`);
@@ -65,12 +65,15 @@ test('every cut dresses a figure: its garments (collar, boards, pockets as cloth
   }
 });
 
-test('palettes and ranks change colours and marks, never the cloth: one gear key per cut', () => {
+test('palettes and ranks change colours and marks; the cloth only by a sash: at most two gear keys per cut', () => {
   for (const [id, cut] of Object.entries(uniforms.cuts)) {
     const keys = new Set();
-    for (const pal of Object.keys(uniforms.palettes)) for (const rank of Object.keys(uniforms.ranks)) keys.add(outfitOf(id, pal, rank).key);
-    assert.equal(keys.size, 1, id);
-    assert.equal(keys.values().next().value, tailoredGarments(cut).key);
+    for (const pal of Object.keys(uniforms.palettes)) for (const [rid, rank] of Object.entries(uniforms.ranks)) {
+      const k = outfitOf(id, pal, rid).key; keys.add(k);
+      assert.equal(k.endsWith('|sash'), !!rank.sash, `${id}/${rid}: the sash is a garment`);
+    }
+    assert.equal(keys.size, 2, id);
+    assert.ok(keys.has(tailoredGarments(cut).key));
   }
   // every colour in the material is a slot's colour, the primary's darker seam shade (pocket stitching) or one of the
   // fixed ones (sole, gloves, shirt)
@@ -146,8 +149,12 @@ test('the cap fits each head like a waistband: its band on the head\'s own secti
         const y = F.yb(th) + 0.02, gap = F.R(th) - F.skullR(y, th);
         assert.ok(gap > -0.002 && gap < 0.02, `${tag} ${kind}: band gap ${gap.toFixed(4)} at ${th.toFixed(2)}`);
       }
-      // its bottom on the forehead: above the Head joint, under the skull's top
-      assert.ok(F.y0 > b.joints.Head.y + 0.03 && F.y0 < F.top - 0.05, `${tag}: band at ${F.y0.toFixed(3)} (head joint ${b.joints.Head.y.toFixed(3)}, top ${F.top.toFixed(3)})`);
+      // its bottom on the forehead: a third to a half of the way down from the skull's top to the Head joint
+      const at = (F.top - F.y0) / (F.top - b.joints.Head.y);
+      assert.ok(at > 0.3 && at < 0.5, `${tag}: band at ${F.y0.toFixed(3)} (${at.toFixed(2)} down; head joint ${b.joints.Head.y.toFixed(3)}, top ${F.top.toFixed(3)})`);
+      // and not too tall: the cap's front, from the band's bottom to its crown, under 0.38 x the head's height (chin to crown)
+      const front = g.userData.crownTop(0) - F.yb(0);
+      assert.ok(front < 0.38 * fit.size[1], `${tag} ${kind}: ${front.toFixed(3)} m tall in front (head ${fit.size[1].toFixed(3)})`);
     }
   }
 });
@@ -165,11 +172,12 @@ test('collars stand off the neck, buttons sit on the tunic\'s front', async () =
     const ok = skin.filter((r, k) => r > 0 && Number.isFinite(collar[k]) && collar[k] > r + 0.002).length, seen = skin.filter((r, k) => r > 0 && Number.isFinite(collar[k])).length;
     assert.ok(seen >= bins * 0.75 && ok >= seen - 1, `${id}: the collar round the neck (${seen} of ${bins} directions) stands off it (${ok})`);
   }
-  // buttons: on the middle line, down the front, in front of the skin and within a few centimetres of it
+  // buttons: on the middle line, down the front, in front of the skin and within 8 cm of it (a jacket's skirt hangs off
+  // the belly from the chest)
   for (const id of Object.keys(uniforms.cuts)) {
     const bs = buttonPlaces(uniforms.cuts[id], ctx), placket = bs.filter((x) => x.at[0] === 0);
     assert.equal(placket.length, uniforms.cuts[id].buttons, id);
     for (let k = 1; k < placket.length; k++) assert.ok(placket[k].at[1] < placket[k - 1].at[1], `${id}: buttons run down`);
-    for (const p of placket) { const skinZ = ctx.profile.at(p.at[1]).z1; assert.ok(p.at[2] > skinZ && p.at[2] < skinZ + 0.06, `${id}: a button at ${p.at.map((v) => v.toFixed(3))} (skin front ${skinZ.toFixed(3)})`); }
+    for (const p of placket) { const skinZ = ctx.profile.at(p.at[1]).z1; assert.ok(p.at[2] > skinZ && p.at[2] < skinZ + 0.08, `${id}: a button at ${p.at.map((v) => v.toFixed(3))} (skin front ${skinZ.toFixed(3)})`); }
   }
 });

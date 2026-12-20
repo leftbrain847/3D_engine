@@ -5,10 +5,12 @@
 - Uniforms (src/tailored.js, kits/1924/uniforms.js): four 1920s cuts (cadet parade, officer service, general's dress,
   enlisted field), six palettes over five colour slots, and thirteen ranks from private to president-general with
   shoulder boards, chevrons, cuff rings, collar leaves, sash, cords and a breast star. See README, Uniforms.
+  Collars, shoulder boards, patch pockets and the sash are cloth over the tunic; caps are fitted to each figure's own
+  head; three cloths (serge, gabardine, drill) set each cut's fit, shading and ripples; slim trousers.
 - `casualGarments(settings)` takes its settings (default `CASUAL`, unchanged), and the jeans can be bloused
   (`CASUAL.jeans.blouse`, off by default).
 - Figures: an outfit's `pieces` hook also gets the body's gear context (joints, profile, measures), for pieces placed
-  on the body; a face's head refit moves only pieces on the Head bone; `headwear: 'hat'` hides the hair shell as a
+  on the body; with `outfit.fitsHead` a faced figure's pieces are built over its own head (not refitted); a face's head refit moves only pieces on the Head bone; `headwear: 'hat'` hides the hair shell as a
   helmet does.
 - The close-up lab offers the four uniforms, with palette and rank pickers (`pal`, `rank` in the URL).
 

@@ -24,10 +24,10 @@ export const uniforms = {
     white: { label: 'White parade', primary: C.white, secondary: C.navy, accent: C.red, metal: C.gold, leather: C.black },
   },
   cuts: {
-    cadet: { label: 'Cadet, parade', tunic: 'shirt', collar: 'turndown', trousers: 'straight', feet: 'shoes', cap: 'peaked', gloves: true, belt: 'leather', pockets: 2, buttons: 4, palette: 'khaki', rank: 'sergeant' },
-    officer: { label: 'Officer, service', tunic: 'jacket', collar: 'open', trousers: 'straight', feet: 'shoes', cap: 'peaked', gloves: false, belt: 'leather', pockets: 4, buttons: 4, palette: 'sand', rank: 'colonel' },
-    general: { label: 'General, dress', tunic: 'jacket', collar: 'standing', collarColor: 'metal', trousers: 'straight', stripe: 'accent', feet: 'shoes', cap: 'peaked', gloves: false, belt: 'metal', pockets: 0, buttons: 6, palette: 'navy', rank: 'generalissimo' },
-    field: { label: 'Enlisted, field', tunic: 'shirt', collar: 'turndown', trousers: 'bloused', feet: 'boots', cap: 'soft', gloves: true, belt: 'leather', pockets: 2, buttons: 4, palette: 'olive', rank: 'corporal' },
+    cadet: { label: 'Cadet, parade', tunic: 'jacket', collar: 'turndown', trousers: 'slim', feet: 'shoes', cap: 'peaked', gloves: true, belt: 'leather', pockets: 2, buttons: 5, cloth: 'serge', palette: 'khaki', rank: 'sergeant' },
+    officer: { label: 'Head of state, white dress', tunic: 'jacket', collar: 'open', trousers: 'slim', feet: 'shoes', cap: 'peaked', gloves: false, belt: 'leather', pockets: 4, buttons: 4, cloth: 'gabardine', palette: 'sand', rank: 'president' },
+    general: { label: 'General, dress', tunic: 'jacket', collar: 'standing', collarColor: 'metal', trousers: 'slim', stripe: 'accent', feet: 'shoes', cap: 'peaked', gloves: false, belt: 'metal', pockets: 0, buttons: 6, cloth: 'serge', palette: 'navy', rank: 'generalissimo' },
+    field: { label: 'Enlisted, field', tunic: 'shirt', collar: 'turndown', trousers: 'bloused', feet: 'boots', cap: 'soft', gloves: true, belt: 'leather', pockets: 2, buttons: 4, cloth: 'drill', palette: 'olive', rank: 'corporal' },
   },
   /** Lowest to highest. Enlisted: chevrons; officers: stars on boards, cuff rings, cap braid; generals: gold boards,
    * big stars, oak leaves; the top three add batons, a sun badge, cords, a sash and (head of state) a breast star. */
