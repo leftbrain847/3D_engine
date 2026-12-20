@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.48.0 (2026-12-20)
+
+- Uniforms (src/tailored.js, kits/1924/uniforms.js): four 1920s cuts (cadet parade, officer service, general's dress,
+  enlisted field), six palettes over five colour slots, and thirteen ranks from private to president-general with
+  shoulder boards, chevrons, cuff rings, collar leaves, sash, cords and a breast star. See README, Uniforms.
+- `casualGarments(settings)` takes its settings (default `CASUAL`, unchanged), and the jeans can be bloused
+  (`CASUAL.jeans.blouse`, off by default).
+- Figures: an outfit's `pieces` hook also gets the body's gear context (joints, profile, measures), for pieces placed
+  on the body; a face's head refit moves only pieces on the Head bone; `headwear: 'hat'` hides the hair shell as a
+  helmet does.
+- The close-up lab offers the four uniforms, with palette and rank pickers (`pal`, `rank` in the URL).
+
 ## 0.47.0 (2026-12-18)
 
 - Lazy detail levels for figures (src/figures.js), so a game builds only the level a figure is drawn at:

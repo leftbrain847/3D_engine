@@ -42,6 +42,7 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `src/face_render.js` | The face bake (`bakeFace`, `faceParts`); re-exports the face modules: `face_config.js` (FACE_RENDER settings), `face_shared.js` (tones, melanin, shared GLSL), `face_skin.js`, `face_eyes.js`, `face_brows.js`, `face_hair.js`. A face on a figure: the skin's face layers (tone shift, blush, make-up, nail polish), eye colour, iris size and whites, hair and beards as fur shells, strand cards and follicles (volume, lift, wave, fringe, tips), locs as tubes (`makeFigure(assets, { face })` uses it). |
 | `src/creature_parts.js` | Horns (tapered, curved, ridged; styles in `FACES.hornsStyles`) on the Head bone and a tapering, curling tail on the Hips, from a face's `horns`, `horn_size`, `tail`, `tail_curl` and colours (`CREATURE` config). |
 | `kits/football/` (players) | Football players: the uniform spec (`validateUniform`), body types as character specs (`bodySpec('lineman')`), the outfit (jersey over shoulder pads, numbers, nameplate, pants, socks, cleats, gloves), the helmet and the officials' cap, and the player body (MakeHuman CC0, `assets/players/`). See Football players below. |
+| `src/tailored.js`, `kits/1924/uniforms.js` | Uniforms: `tailoredOutfit(cut, { colors, rank })` dresses a figure in a tunic (shirt or skirted jacket; turndown, open or standing collar), trousers (straight or bloused into boots, optional side stripe), belt, gloves, shoes or boots and a peaked or soft cap, with rank insignia (shoulder boards, chevrons, cuff rings, collar leaves, sash, cords, breast star). Every colour comes from five slots (primary, secondary, accent, metal, leather), so any cut takes any palette. The 1924 kit holds four cuts, six palettes and thirteen ranks. See Uniforms below. |
 | `tools/studio.html` | The design studio: a form generated from the schema, a live preview from the same generator, presets, undo/redo, load and save spec JSON (see Studio below). The Town kind adds a 2D map editor (`tools/studio_town.js`, see Town designer below). |
 | `tools/closeup_lab.html` | The close-up lab: every character control (Design), the motion inspector with leg reads, flags, X-ray and garment masks (Inspect), live skin tuning for the whole body with a colour map of its regions (Skin), and photo framings (85/100 mm lenses, eye and cheek macros), light rigs, tone mapping, supersampling, a reference-photo compare and a polygon-outline check (Look), and head measurements against published face norms (Measure; three fitted heads under Looks). Its state is the URL, so a view is a link. Pure parts in `tools/lab_state.js` and `tools/lab_inspect_math.js`. |
 | `src/colour_card.js`, `src/tone.js`, `tools/colour_check.mjs` | Colour checking: a virtual ColorChecker Classic (24 patches, X-Rite's published Lab) plus three ISSA skin patches, drawn in the lab with `card=1`; the lab's default `neutral` tone curve (Khronos PBR Neutral's highlight roll-off, three's CustomToneMapping) and each rig's metered exposure (`LAB.lights[rig].exp`); `node tools/colour_check.mjs [--rigs neutral,studio] [--looks all] [--save]` renders headlessly and prints each patch's ΔE2000 and the cheek's Lab (`--save` writes `data/colour_check.json`, which `tests/colour_pipeline.test.mjs` checks). |
@@ -286,6 +287,26 @@ for (const p of roster) {
   under the phone budget (360k, 150 draws).
 - **Assets**: `tools/football/players.py` rebuilds `kits/football/assets/players/` from MPFB2 data (CC0) and six
   CC0 MakeHuman community targets (sha256-pinned) in headless Blender; credits and licences in `kits/football/CREDITS.md`.
+
+### Uniforms
+```js
+import { tailoredOutfit } from './vendor/3d_engine/index.js';
+import { kit1924 } from './vendor/3d_engine/kits/1924/index.js';
+const U = kit1924.uniforms, cut = U.cuts.officer;                  // cadet | officer | general | field
+const outfit = tailoredOutfit(cut, { colors: U.palettes.feldgrau, rank: U.ranks.colonel });
+const fig = makeFigure(assets, { spec, outfit, team: teamCache() }); // one team per cut + palette + rank (its atlas holds the marks)
+```
+- **Cuts** are data: `{ tunic, collar, collarColor?, trousers, stripe?, feet, cap, gloves, belt, pockets, buttons }`. The
+  garments are the casual shirt, jeans and shoes (`src/casual_outfit.js`, now `casualGarments(settings)`) run with
+  `TAILORED`'s settings, plus a belt over the tunic, gloves and boot shafts. A palette or rank never changes the gear
+  key, so swapping colours rebuilds no geometry.
+- **Ranks**: enlisted wear chevrons; officers stars on shoulder boards, cuff rings and cap braid; generals gold boards,
+  big stars and oak leaves; marshal, generalissimo and president-general add batons, a sun badge, cords, a sash and a
+  breast star. Marks are prints in the outfit's atlas (12 at most; the highest rank uses 7) and the boards and cap are
+  rigid pieces (the cap is one mesh). A dressed figure costs 6 draws near, fewer far (boards are near only).
+- **Known simplifications**: a jacket's skirt ends above the crotch (the shirt hull can't hang between the legs); the
+  open collar's shirt, tie and lapels are painted, not modelled.
+- In the lab: `tools/closeup_lab.html?cam=front&outfit=general&pal=white&rank=president` (`pal`, `rank`: `cut` for the cut's own).
 
 ### Faces
 ```js

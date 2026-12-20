@@ -489,7 +489,7 @@ export function makeFigure(assets, o = {}) {
   const expr = faced && o.expressions !== false ? timed('figure.expressions', () => addExpressions(faced.body)) : null; // FACS action units (src/face_muscles.js), near level
   if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
   if (expr && meshes.body) meshes.body.updateMorphTargets();
-  const face = faced ? timed('figure.faceParts', () => faceParts(assets, o.face, { skinMaterial, device, lobes: o.skinLobes, geometry: faced.body, helmet: (outfit?.headwear ?? (outfit ? 'helmet' : 'none')) === 'helmet', strands: (o.hairStrands ?? (o.faceDetail && HAIR_STRANDS.on)) ? device : null })) : null;
+  const face = faced ? timed('figure.faceParts', () => faceParts(assets, o.face, { skinMaterial, device, lobes: o.skinLobes, geometry: faced.body, helmet: ['helmet', 'hat'].includes(outfit?.headwear ?? (outfit ? 'helmet' : 'none')), strands: (o.hairStrands ?? (o.faceDetail && HAIR_STRANDS.on)) ? device : null })) : null;
   // skin and eyes
   const skinMat = face ? face.skin : shared(assets, `skin|${o.skin}`, () => skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal));
   const eyeMat = face ? face.eyes : shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));
@@ -555,15 +555,23 @@ export function makeFigure(assets, o = {}) {
     const f0 = fit, f1 = headFit(faced.body, assets.skeleton), sc = f1.size.map((x, i) => x / f0.size[i]);
     refit.makeTranslation(...f1.center).multiply(new THREE.Matrix4().makeScale(...sc)).multiply(new THREE.Matrix4().makeTranslation(...f0.center.map((x) => -x)));
   }
+  // the body's gear context (joints, profile, measures), for pieces placed on the body (shoulder boards)
+  let pctx = null;
+  const pieceCtx = () => {
+    if (pctx) return pctx;
+    const boneIndex = Object.fromEntries(assets.skeleton.bones.map((b, i) => [b.name, i]));
+    return (pctx = { ...body.ctx, profile: profileFor(assets, body, boneIndex), measures: measuresFor(body, boneIndex) });
+  };
   const buildPieces = (k) => {
     if (!hasPieces) return;
     const anyMesh = meshes[levels[0]] || Object.values(meshes)[0], detail = FIGURES.pieceDetail[k] || 'far';
     const pkey = `${detail}|${specKey(spec)}`; let built = team.pieces.get(pkey);
-    if (!built) { built = outfit.pieces(FIGURE_TOOLKIT, fit, cells, detail, team.atlas.texture); team.pieces.set(pkey, built); }
+    if (!built) { built = outfit.pieces(FIGURE_TOOLKIT, fit, cells, detail, team.atlas.texture, pieceCtx()); team.pieces.set(pkey, built); }
     for (const pc of built) {
       const grp = new THREE.Group(); grp.name = `${pc.name || 'piece'}_${detail}`;
       for (const part of pc.meshes) { const m = new THREE.Mesh(part.geometry, part.material); m.name = part.name || ''; m.castShadow = true; grp.add(m); }
-      attachToBone(anyMesh, pc.bone, grp, refit.clone().multiply(new THREE.Matrix4().makeTranslation(...pc.at)));
+      // the face's refit moves pieces on the head only (shoulder boards stay where the body puts them)
+      attachToBone(anyMesh, pc.bone, grp, (pc.bone === 'Head' ? refit.clone() : new THREE.Matrix4()).multiply(new THREE.Matrix4().makeTranslation(...pc.at)));
       pieces[k].push(grp);
     }
   };
