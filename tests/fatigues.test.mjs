@@ -1,36 +1,38 @@
-// Fatigues (kits/1924/uniforms.js): the hero's and the prisoner's, worn through fig.setOutfit; camo on the trousers.
+// Fatigues (kits/1924/uniforms.js cuts fatigues, prisoner): a t-shirt tucked into the privates' camo trousers, bloused
+// into mid-calf boots; worn through fig.setOutfit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadFigureAssets, makeFigure, FIGURES } from '../src/figures.js';
-import { garmentMaterial } from '../src/gear.js';
-import { tailoredOutfit } from '../src/tailored.js';
+import { tailoredOutfit, TAILORED } from '../src/tailored.js';
 import { footballKit, bodySpec } from '../kits/football/index.js';
 import { uniforms } from '../kits/1924/uniforms.js';
-import { fatiguesOutfit } from '../src/casual_outfit.js';
-import { TAILORED } from '../src/tailored.js';
-const FATIGUES = uniforms.fatigues;
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const assetsP = loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
+const wear = (n) => tailoredOutfit(uniforms.cuts[n], { colors: uniforms.palettes[uniforms.cuts[n].palette] });
 
-test('fatigues and prisoner: camo trousers, the prisoner worn', async () => {
-  const f = fatiguesOutfit(FATIGUES.fatigues), p = fatiguesOutfit(FATIGUES.prisoner);
-  const camo = (o) => o.material.slots.find((s) => s?.pattern === 'camo');
-  assert.ok(camo(f) && camo(p));
-  assert.equal(camo(f).color2, FATIGUES.fatigues.camo);
-  assert.notEqual(p.material.slots[0].color, f.material.slots[0].color, 'the prisoner\'s shirt is faded');
-  assert.notEqual(p.key, f.key);
-  assert.equal(garmentMaterial(f.material).userData.garmentUniforms?.gPat?.value?.[1]?.x ?? 3, 3);
-  assert.deepEqual(TAILORED.trousers.bloused, (await import('../src/casual_outfit.js')).FATIGUE_LEGS, 'the privates\' exact trouser leg');
+test('fatigues and prisoner: camo trousers (the privates\' bloused leg), boots, the prisoner faded', () => {
+  const f = wear('fatigues'), p = wear('prisoner'), S = TAILORED.slots;
+  for (const o of [f, p]) {
+    assert.equal(o.material.slots[S.trousers].pattern, 'camo');
+    assert.ok(o.garments.some((g) => g.name === 'boots'));
+    assert.ok(!o.garments.some((g) => g.name === 'boards'));
+    assert.equal(o.cut.trousers, uniforms.cuts.field.trousers, 'the privates\' trousers');
+  }
+  assert.equal(f.material.slots[S.trousers].color2, uniforms.palettes.fatigues.accent);
+  assert.notEqual(p.material.slots[S.tunic].color, f.material.slots[S.tunic].color, 'faded');
+  assert.ok(TAILORED.boots.height > TAILORED.trousers.bloused.hemAboveAnkle, 'the hem tucks into the boot');
 });
 
-test('a figure swaps uniform -> fatigues -> prisoner', async () => {
-  const a = await assetsP, fig = makeFigure(a, { spec: bodySpec('base'), outfit: tailoredOutfit(uniforms.cuts.field) });
+test('a figure swaps field uniform -> fatigues -> prisoner; the tee has short sleeves', async () => {
+  const a = await assetsP, fig = makeFigure(a, { spec: bodySpec('base'), outfit: wear('field') });
+  const gear = () => fig.meshes[`${FIGURES.levels.phone[0]}_gear`];
+  const shirtTris = gear().geometry.index.count;
   for (const n of ['fatigues', 'prisoner']) {
-    fig.setOutfit(fatiguesOutfit(FATIGUES[n]));
-    const g = fig.meshes[`${FIGURES.levels.phone[0]}_gear`]; assert.ok(g?.parent && g.geometry.index.count > 0, n);
-    assert.equal(fig.pieces[0].length, 0);
+    fig.setOutfit(wear(n)); assert.ok(gear()?.parent && gear().geometry.index.count > 0, n);
+    assert.ok(gear().geometry.index.count < shirtTris, `${n}: less cloth than the long-sleeved field shirt`);
+    assert.equal(fig.pieces[0].length, 0, 'no cap or boards');
   }
   fig.dispose();
 });

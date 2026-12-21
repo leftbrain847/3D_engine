@@ -21,12 +21,18 @@ export const uniforms = {
     feldgrau: { label: 'Feldgrau', primary: C.feldgrau, secondary: C.charcoal, accent: C.red, metal: C.gold, leather: C.black },
     navy: { label: 'Navy dress', primary: C.midnight, secondary: C.navy, accent: C.gold, metal: C.gold, leather: C.black },
     sand: { label: 'Sand and oxblood', primary: C.sand, secondary: C.sand, accent: C.oxblood, metal: C.gold, leather: C.brown },
+    fatigues: { label: 'Fatigues', primary: '#a9c48e', secondary: C.olive_dark, accent: '#a8865a', metal: C.slate, leather: C.black },
+    prisoner: { label: 'Prisoner (faded)', primary: '#a9b994', secondary: '#6c7652', accent: '#a99273', metal: C.slate, leather: C.black },
     white: { label: 'White parade', primary: C.white, secondary: C.navy, accent: C.red, metal: C.gold, leather: C.black },
   },
   cuts: {
     cadet: { label: 'Cadet, parade', tunic: 'jacket', collar: 'turndown', trousers: 'slim', feet: 'shoes', cap: 'peaked', gloves: true, belt: 'leather', pockets: 2, buttons: 5, cloth: 'serge', palette: 'khaki', rank: 'sergeant' },
     officer: { label: 'Head of state, white dress', tunic: 'jacket', collar: 'open', trousers: 'slim', feet: 'shoes', cap: 'peaked', gloves: false, belt: 'leather', pockets: 4, buttons: 4, cloth: 'gabardine', palette: 'sand', rank: 'president' },
     general: { label: 'General, dress', tunic: 'jacket', sash: false, collar: 'standing', collarColor: 'metal', trousers: 'slim', stripe: 'accent', feet: 'shoes', cap: 'peaked', gloves: false, belt: 'metal', pockets: 0, buttons: 6, cloth: 'serge', palette: 'navy', rank: 'generalissimo' },
+    // the hero's fatigues (J, 2026-12-21): a light green t-shirt tucked into the privates' camo trousers, bloused into mid-calf boots
+    fatigues: { label: 'Fatigues (hero)', tunic: 'tee', collar: 'crew', trousers: 'bloused', camo: 'accent', feet: 'boots', cap: 'none', gloves: false, belt: 'leather', pockets: 0, buttons: 0, cloth: 'drill', boards: false, palette: 'fatigues', rank: 'private' },
+    // the prisoner's: the same, worn (faded palette). Not yet: tears, the bandaged arm in a sling
+    prisoner: { label: 'Prisoner (worn fatigues)', tunic: 'tee', collar: 'crew', trousers: 'bloused', camo: 'accent', feet: 'boots', cap: 'none', gloves: false, belt: 'leather', pockets: 0, buttons: 0, cloth: 'drill', boards: false, palette: 'prisoner', rank: 'private' },
     field: { label: 'Enlisted, field', tunic: 'shirt', collar: 'turndown', trousers: 'bloused', feet: 'boots', cap: 'soft', gloves: true, belt: 'leather', pockets: 2, buttons: 4, cloth: 'drill', palette: 'olive', rank: 'corporal' },
   },
   /** Lowest to highest. Enlisted: chevrons; officers: stars on boards, cuff rings, cap braid; generals: gold boards,
@@ -46,13 +52,6 @@ export const uniforms = {
     generalissimo: { label: 'Generalissimo', gold: 1, batons: 1, sun: 1, cuff: 4, wide: 1, capBraid: 3, leaves: 1, cords: 1, sash: 1, sashColor: C.red },
     president: { label: 'President-General', gold: 1, sun: 1, cuff: 4, wide: 1, capBraid: 3, leaves: 1, cords: 1, sash: 1, sashColor: C.red, sashStripe: C.white, medal: 1 },
   },
-  /** Fatigues (J, 2026-12-21), worn with fig.setOutfit(fatiguesOutfit(uniforms.fatigues.fatigues)) (src/casual_outfit.js):
-   * a light green t-shirt over the privates' bloused field trousers in camo (light brown `camo` and black patches over
-   * olive); the prisoner's is the same, worn (`wear`: faded towards dust). Not yet: the prisoner's tears and the
-   * bandaged arm in a sling. */
-  fatigues: {
-    fatigues: { label: 'Fatigues (hero)', shirt: '#a9c48e', trousers: C.olive_dark, camo: '#a8865a', camoScale: 0.09, shoes: C.black, wear: 0 },
-    prisoner: { label: 'Prisoner (worn)', shirt: '#a9c48e', trousers: C.olive_dark, camo: '#a8865a', camoScale: 0.09, shoes: C.brown, wear: 0.35 },
-  },
+
 };
 

@@ -2,10 +2,12 @@
 
 ## Unreleased (takedowns, crowds, outfit swaps)
 
-- Fatigues: `uniforms.fatigues.fatigues` (the hero: light green t-shirt, the privates' bloused field trousers in camo)
-  and `uniforms.fatigues.prisoner` (the same, faded) in kits/1924/uniforms.js; `fatiguesOutfit(data)`
-  (src/casual_outfit.js) builds either for `fig.setOutfit`. gear.js `garmentMaterial` gains a `camo` pattern (colour2
-  patches and near-black ones, `patternScale` m). Not yet: the prisoner's tears and bandaged arm in a sling.
+- Fatigues (kits/1924/uniforms.js): cuts `fatigues` (the hero: light green t-shirt tucked into the privates' bloused
+  camo trousers, belt, black boots) and `prisoner` (the same, faded palette), worn with
+  `fig.setOutfit(tailoredOutfit(uniforms.cuts.fatigues, { colors: uniforms.palettes.fatigues }))`. Tailored cuts gain
+  `tunic: 'tee'`, `collar: 'crew'` and `camo: slot`; gear.js `garmentMaterial` gains a `camo` pattern. Boots now reach
+  mid-calf (0.27 m) and the bloused hem tucks into them (0.24 m), for the privates' field cut too. Not yet: the
+  prisoner's tears and the bandaged arm in a sling.
 - Crowds (src/crowd.js, from football_game's lean-lod): `createCrowd` preloads people in ticks under a loading screen,
   then picks detail by screen size under one triangle budget and builds missing levels within a per-frame budget;
   `standInGeometry()` is the cheap far stand-in. Knobs in `CROWD` (phone: 24 people, 6 ms a frame, 260k triangles).
