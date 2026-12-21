@@ -33,6 +33,8 @@ export const PROPS = {
   firecracker: { size: [0.04, 0.17, 0.04], colors: { paper: C.red, fuse: C.cream } },
 };
 export const PROP_NAMES = Object.keys(PROPS).filter((k) => PROPS[k].size);
+/** Which props block walking when a town spec places them (UAT #15): hand-sized things and wire on a wall top don't. */
+export const PROP_SOLID = { wine_glass: false, rifle: false, pistol: false, cell_key: false, frying_pan: false, poison_vial: false, firecracker: false, soup_pot: false, barbed_wire: false };
 
 // --- shapes in the prop frame, as plain triangle soups: { pos: number[] } (normals computed per face) ---------------
 function box(sx, sy, sz, x, y, z) {
@@ -191,3 +193,11 @@ export function disposeProp(group) {
 export { box as propBox }; // a box as a triangle soup, for other kit builders (fireplace.js)
 
 export const props = { PROPS, names: PROP_NAMES, build: buildProp, dispose: disposeProp, stats: propStats };
+
+/** The props as town object kinds (content.js registerObjectKinds): footprint, height, solid, and a builder. */
+export function propObjectKinds() {
+  return Object.fromEntries(PROP_NAMES.map((n) => {
+    const [w, h, d] = PROPS[n].size;
+    return [n, { footprint: [w, d], height: h, solid: PROP_SOLID[n] ?? true, build: (THREE) => buildProp(THREE, n), dispose: disposeProp }];
+  }));
+}

@@ -207,9 +207,12 @@ const plan = planTown(spec, { library });   // footprints, doors, walkable rects
 const town = buildTown(spec, materials, seed, { device: 'phone', library });
 scene.add(town.group); town.update({ x: cam.x, z: cam.z });   // LOD: far buildings become boxes
 ```
+Objects: `registerObjectKinds({ crate: { footprint: [w, d], height, solid, build?(THREE) } })` (the 1924 kit registers its
+props, the street kit its street props); `buildTown` draws objects whose kind has `build`, the game draws the rest
+from `plan.objects`.
 Used by: wb (its own older copy), uc (local `undercover/src/town/town_plan.js` and `undercover/src/render/town3d.js`, to be replaced in U3).
 README: Towns, Town designer. Limits: walls are plain boxes (no barbed wire, sandbags, checkpoints yet: E1 #12);
-trees and props aren't placed by the town spec and don't block walking (E1 #15); no sky dome outside stadiums (E1 #12).
+props and parked vehicles go in the spec's `objects` and block walking (see Walk grid); no sky dome outside stadiums (E1 #12).
 Phone budget 90k triangles for the town.
 
 ## Walk grid
@@ -219,8 +222,15 @@ const grid = townWalkGrid(plan);                               // { cell, w, h, 
 const path = townFindPath(grid, { x: 3, z: 4 }, { x: 40, z: 12 });   // [{x, z}] corners, or null
 townWalkable(grid, x, z); townNearestWalkable(grid, x, z);
 ```
-Used by: nobody yet (uc has its own). Limits: blocks building footprints and walls (gates open); not trees, props or
-vehicles (E1 #15); one level. Inside interiors use `room.bounds` (rect only) until E1 #7.
+Solid things → `src/town_dress.js`: market stalls, the plaza monument, yard fences (gates open) and every solid object
+the town spec places (`objects: [{ kind, at: [x, z], heading }]`: a kit's props, a parked vehicle kind) block by their
+own footprints; decoration (a wine glass, wire on a wall top, a manhole cover) doesn't. At run time:
+```js
+const cells = blockSolids(grid, [{ type: 'truck', shape: 'rect', x, z, w: 2, d: 5.6, heading }]);  // later: for (const k of cells) grid.blocked[k] = 0
+townSolids(plan);                                    // everything the grid blocks besides footprints and walls
+```
+Used by: nobody yet (uc has its own). Limits: park trees don't block yet (`TOWN_DRESS.solid.tree` is false until J
+OKs the walk test change it needs; undercover questions_for_j.md); one level. Inside a room, `room.walk.grid` (Interiors); `blockSolids` works on either grid.
 
 ## Buildings
 I need a building from a spec (floors, roof, real window openings, storefront, sign, door, interior kind) → `src/buildings.js`
@@ -503,7 +513,7 @@ README: Kits. Rule: `src/` never names an era; era content lives in `kits/<name>
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
 - Occupied-town props: sandbag wall, checkpoint barrier, sentry box, flagpole with flag, barbed wire on wall tops [E1 #12].
-- Solid objects in the walk grid with per-type footprints (trees, props, furniture, vehicles) [E1 #15].
+- Park trees blocking the walk grid (built, off until J OKs it) [E1 #15].
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
 - The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].

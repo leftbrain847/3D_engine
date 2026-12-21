@@ -9,7 +9,7 @@ import { schema } from './schema.js';
 import { presets } from './presets.js';
 import { uniforms } from './uniforms.js';
 import { staff } from './staff.js';
-import { props } from './props.js';
+import { props, propObjectKinds } from './props.js';
 import { FIREPLACE, buildFireplace } from './fireplace.js';
 
 export const kit1924 = {
@@ -23,6 +23,7 @@ export const kit1924 = {
   uniforms,
   staff,
   props, // props.build(THREE, name): small low-poly pieces (props.js)
+  objects: propObjectKinds(), // the props as town spec objects (solid or not, drawn by buildTown)
   fireplace: { FIREPLACE, build: buildFireplace }, // fireplace.build(THREE, flames, opts) (fireplace.js)
 };
 export default kit1924;
