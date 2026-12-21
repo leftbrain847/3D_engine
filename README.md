@@ -288,6 +288,15 @@ for (const p of roster) {
 - **Assets**: `tools/football/players.py` rebuilds `kits/football/assets/players/` from MPFB2 data (CC0) and six
   CC0 MakeHuman community targets (sha256-pinned) in headless Blender; credits and licences in `kits/football/CREDITS.md`.
 
+### Crowds
+`createCrowd(people, { device, levelTris })` (src/crowd.js) loads ~20-25 uniformed people on a phone without a freeze:
+each person is `{ make(level) -> makeFigure(assets, { lazyLevels: true, level, ... }), standIn, position }`.
+`crowd.preload(camera?)` returns `{ step() -> progress, done }`: call `step()` a frame under a loading screen (it builds
+for `CROWD.preloadMs` a tick). Then `crowd.update(camera)` a frame picks each person's level by screen size (near, mid,
+far, stand-in; `screenShare`, `wantedLevel`) under one triangle budget (`pickCrowdLevels`, `CROWD.trisBudget`) and
+builds missing levels within `CROWD.buildMs` (one build always runs); a person keeps his level, or the stand-in
+(`standInGeometry()`, ~60 triangles, share one per crowd), until his new one is built. Every knob is in `CROWD`.
+
 ### Uniforms
 ```js
 import { tailoredOutfit } from './vendor/3d_engine/index.js';

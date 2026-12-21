@@ -24,6 +24,7 @@ export * from './broadcast.js';
 export * from './gear.js';
 export * from './gltf.js';
 export * from './figures.js';
+export * from './crowd.js';
 export * from './tailored.js';
 export * from './motion_state.js';
 export * from './motion.js';
