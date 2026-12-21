@@ -15,7 +15,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 ## Contents
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) ·
-[motion](#motion) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
+[motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
@@ -125,8 +125,21 @@ setAction(player, 'run', { speed: sim.speed, heading: sim.heading });   // walk/
 const { events } = player.update(dt);
 ```
 Used by: fg, uc. README: Football motion. Limits: the clip set is football's (CMU mocap walk/jog/run + authored
-moves: hurdle, slide, catch_high, stumble, fall_*, get_up, backpedal...). No crouch-walk, vault, wall climb or drag
-walk yet (E2 #16); the run blend is named for football actions.
+moves: hurdle, slide, catch_high, stumble, fall_*, get_up, backpedal...). For anyone who isn't a football player, add
+the locomotion set below. No crouch-walk, vault, wall climb or drag walk yet (E2 #16). Planted knees keep at least
+`MOTION.plant.minKnee` (8°) of bend, for every game.
+
+## Locomotion for anyone
+I need a street or uniformed person to stand, walk, jog, run and sprint naturally (shoulders down, soft knees) → `src/locomotion.js`
+```js
+const lib2 = withLocomotion(lib, assets.skeleton);           // lib: the football library above; baked at runtime
+const player = createMotion(fig, lib2);
+setAction(player, 'move', { speed: sim.speed, heading });    // walk 1.3 → jog 3.2 → run 4.6 → sprint 8 m/s by speed
+setAction(player, 'stand');                                  // relaxed stand; 'idle' plays it too
+```
+Used by: nothing yet (uc adopts it in U3). README: Locomotion. Limits: built on the football captures, so the gait is
+an athlete's (a march or a limp would be new clips); `backpedal` is football's. Shoulders keep a quarter of the
+captured clavicle swing (`LOCOMOTION.shrug`). Apply `withTakedowns` before or after: they don't share names.
 
 ## Takedowns
 I need a tackle/knockout from behind or the front, dragging or carrying a body, changing outfits, hiding a body → `src/takedowns.js`
@@ -424,8 +437,7 @@ Build these **here**, not in a game. Lane and UAT item in brackets (undercover `
 - Solid objects in the walk grid with per-type footprints (trees, props, furniture, vehicles) [E1 #15].
 - Interiors framed for a portrait phone [E1 #6] and walkable interiors (floor, door gap, walls, solid furniture as a
   walk grid) [E1 #7].
-- Locomotion for any figure without football names; vault, wall climb, crouch-walk, slide into cover, drag walk, hit
-  and fall [E2 #16, #17]. The fatigues' t-shirt fit [E2 #17].
+- Vault, wall climb, crouch-walk, slide into cover, drag walk, hit and fall [E2 #16]. The fatigues' t-shirt fit [E2 #17].
 - A shared skin-tone range with per-person seeded variation for crowds [E2 #13].
 - The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], per-game camera ranges [E3 #20], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].

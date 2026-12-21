@@ -86,6 +86,7 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.
 const _r = new THREE.Vector3(), _f = new THREE.Vector3(), _l = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3();
 const _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion(), _q6 = new THREE.Quaternion(), _q7 = new THREE.Quaternion(), _m2 = new THREE.Matrix4();
 const _s = new THREE.Vector3(), _w = new THREE.Vector3(), _wq = new THREE.Quaternion();
+const _hp = new THREE.Vector3(), _kp = new THREE.Vector3(), _ka = new THREE.Vector3(), _kb = new THREE.Vector3();
 /** A bone's world position / rotation from its matrixWorld (current: the callers update matrices first). */
 const wpos = (b, v) => v.setFromMatrixPosition(b.matrixWorld);
 const wquat = (b, q) => { b.matrixWorld.decompose(_w, q, _s); return q; };
@@ -221,6 +222,13 @@ export function createMotion(figure, lib, o = {}) {
       const bend = _v6.copy(K).sub(H.add(A).multiplyScalar(0.5));
       if (bend.lengthSq() < 1e-6) bend.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(_q7)); // a straight leg: the knee points forward
       const pole = bend.normalize().add(K);
+      // a soft knee: the planted leg keeps at least MOTION.plant.minKnee of bend (or the clip's own, if straighter), so
+      // the knee never snaps straight while the body runs on over the lock; the foot slips the last few mm instead
+      const hp = wpos(up, _hp), kp = wpos(knee, _kp), l1 = hp.distanceTo(kp), l2 = kp.distanceTo(A);
+      const clipBend = Math.PI - _ka.subVectors(hp, kp).angleTo(_kb.subVectors(A, kp));
+      const soft = Math.min(clipBend, (MOTION.plant.minKnee * Math.PI) / 180), dMax = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(soft));
+      const toT = _ka.subVectors(target, hp), dT = toT.length();
+      if (dT > dMax) target.copy(hp).addScaledVector(toT, dMax / dT);
       twoBoneIK(up, knee, ankle, target, pole, 1);
       ankle.quaternion.copy(wquat(knee, _q7).invert().multiply(footQ)); ankle.updateMatrixWorld(true);
     }

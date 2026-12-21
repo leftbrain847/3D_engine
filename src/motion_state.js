@@ -46,8 +46,10 @@ export const MOTION = {
    * out over `blendOut` s. Feet never go below the ground: the toe joint stays at or above the lowest any clip has put it
    * on this figure. A lean tilts the body about the ground under it; a foot within `leanFeet` m of
    * the ground keeps the clip's position instead (fully on the ground, less as it lifts), so neither foot floats or sinks. Off above detail level `maxLevel` (0 near).
+   * A planted leg keeps at least `minKnee` degrees of knee bend (or the clip's own, when the clip is straighter): the knee
+   * never snaps straight as the body runs on over a lock (J's UAT #17); the toe slips a few mm instead.
    */
-  plant: { on: true, maxLevel: 1, windows: 0.5, groundRise: 0.08, leanFeet: 0.15, reach: 0.995, heightOn: 0.03, heightOff: 0.055, vyMax: 0.9, maxSlip: 0.28, teleport: 1.5, blendIn: 0.04, blendOut: 0.1 },
+  plant: { on: true, maxLevel: 1, windows: 0.5, groundRise: 0.08, leanFeet: 0.15, reach: 0.995, heightOn: 0.03, heightOff: 0.055, vyMax: 0.9, maxSlip: 0.28, teleport: 1.5, blendIn: 0.04, blendOut: 0.1, minKnee: 8 },
   /**
    * Lean (presentation only): into turns, roll = atan(speed x turn rate / g) x `side` (capped at `maxSide` rad), and
    * forward with acceleration, pitch = atan(accel / g) x `forward` (capped at `maxForward`, back to `maxBack` when

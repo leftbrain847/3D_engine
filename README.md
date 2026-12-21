@@ -339,6 +339,15 @@ far, stand-in; `screenShare`, `wantedLevel`) under one triangle budget (`pickCro
 builds missing levels within `CROWD.buildMs` (one build always runs); a person keeps his level, or the stand-in
 (`standInGeometry()`, ~60 triangles, share one per crowd), until his new one is built. Every knob is in `CROWD`.
 
+### Locomotion
+`withLocomotion(lib, figure.skeleton)` (src/locomotion.js) turns the football motion library into a walking set for
+anyone, in street clothes or uniform: `stand` (relaxed, soft knees; `idle` plays it too), `walk`, `jog`, `run`,
+`sprint`, `move` (walk 1.3 → jog 3.2 → run 4.6 → sprint 8 m/s, blended by `params.speed`) and `backpedal`. The captured
+walk, jog and run hunch the shoulders about 5 cm; this set settles the clavicles toward the stand (`LOCOMOTION.shrug`
+keeps a quarter of their motion). Planted feet keep a soft knee in every game (`MOTION.plant.minKnee`, 8°): the leg no
+longer snaps straight while the body runs on over a planted foot. Football games that want the athletic idle and the raw
+captures just don't call it.
+
 ### Takedowns
 `withTakedowns(lib, figure.skeleton)` (src/takedowns.js) adds a takedown set to a motion library, baked at runtime
 (nothing to download); the library's own clips and actions are kept. `takedown(attacker, victim)` -> `{ kind, a, b }`:
