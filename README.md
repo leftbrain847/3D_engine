@@ -223,10 +223,11 @@ Room frame: floor at y = 0, centred on the origin, entrance in the +z (facade) w
 ### 1924 props
 ```js
 import { buildProp, disposeProp, PROPS } from './vendor/3d_engine/kits/1924/props.js';   // or kit1924.props.build
-const pot = buildProp(THREE, 'soup_pot');   // stash_crate closet bushes soup_pot wine_glass rifle pistol cell_key frying_pan poison_vial firecracker
+const pot = buildProp(THREE, 'soup_pot');   // stash_crate closet bushes soup_pot wine_glass rifle pistol cell_key frying_pan poison_vial firecracker (and the occupied-town pieces below)
 pot.userData.prop.footprint;                // { w, d, h } metres, from PROPS.soup_pot.size; origin on the floor, front +z
 disposeProp(pot);                           // shared geometry and materials go with the last copy
 ```
+Occupied-town pieces (UAT #12): `sandbag_wall checkpoint_barrier sentry_box flagpole barbed_wire` (a 2 m run for wall tops).
 Sizes, colours (1924 colour tokens) and the per-prop budget (`PROPS.budget`: 3 draws, 400 triangles) live in `PROPS`.
 
 Fireplace (kits/1924/fireplace.js): `buildFireplace(THREE, flames, { h })` with `flames` = `import * as flames from 'src/flame.js'`
