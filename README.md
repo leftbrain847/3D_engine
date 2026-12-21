@@ -539,6 +539,7 @@ town.dispose();   // frees its geometries and InstancedMesh buffers
 town.stats;       // { tris, full_tris, budget, device, buildings, templates, detailed, boxed, draws, over }
 town.signs;       // sign anchors in town space: draw the lettering there
 ```
+- **Walls** (optional `walls: [{ id?, kind: 'perimeter' | 'retaining', points: [[x, z], ...], height, gates: [{ at: [x, z], width }] }]`): the wall runs through its points' cell centres; `height` and gate `width` are metres (`TOWN_OPTIONS.wall_height`, `gate_width`), a gate's `at` must be a cell on the wall. Checks: kind, points, height, gates on the wall, off the grid, through a building lot. `plan.walls` (only when the spec has walls, so older plans are unchanged) gives each wall's segments cut at its gates; the walk grid blocks them except at gates, and `buildTown` draws them as boxes, one merged mesh per kind. Thickness and default heights live in `TOWN_PLAN.wall`.
 - **Walk grid** (`src/town_walk.js`, pure): `townWalkGrid(plan, opts?)` gives `{ cell, w, h, blocked: Uint8Array }` at `TOWN_WALK.res` m from the plan's walkable rects, with footprints blocked and each door open a little way in; `townFindPath(grid, {x, z}, {x, z})` is an A* route on it (`[{x, z}]`, corners only) or `null` when there is no way. Ported from world_builder's town plan.
 
 Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, `lod.refocus`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).

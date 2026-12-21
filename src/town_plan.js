@@ -8,6 +8,7 @@
  *   plan.walkable;    // [{ minX, maxX, minZ, maxZ, y, kind }] roads, sidewalks, open lots, the yard round a building
  *   plan.graph;       // { nodes: [{ id, x, z, cell }], edges: [[a, b, metres]] } road cells, straight runs collapsed
  *   plan.issues;      // [{ path, message, cells?, lot? }] the same list validate() gives for the town
+ *   plan.walls;       // only when the spec has walls: [{ id, kind, height, thickness, cells, segments: [{ x0, z0, x1, z1 }], gates }]
  *
  * Frame: metres, origin at the grid's north-west corner; cell (x, z) spans [x * cell, (x + 1) * cell] on both axes.
  * +x is east, +z is south. Headings follow nav.js: 0 faces +z (south), PI/2 faces +x (east).
@@ -23,6 +24,7 @@ export const TOWN_PLAN = {
   autoface_reach: 6, // cells to look out from a lot edge for a road
   facing_heading: { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 },
   facing_dir: { south: [0, 1], east: [1, 0], north: [0, -1], west: [-1, 0] },
+  wall: { thickness: { perimeter: 0.6, retaining: 0.8 }, height: { perimeter: 3, retaining: 1.5 }, gate_width: 4, gate_reach: 0.75 }, // m; gate_reach: share of a cell a gate may sit off its segment's line
 };
 
 const T_EMPTY = 0, T_ROAD = 1, T_WALK = 2, T_LOT = 3;
@@ -184,7 +186,50 @@ function normalize(spec, library, issues) {
     if (!lotIds.has(p.lot)) issues.push({ path: `${path}.lot`, message: `Place "${p.name || p.id}" is on lot ${JSON.stringify(p.lot)}, which isn't in this town. Pick one of its lots.` });
     places.push({ id: p.id, name: typeof p.name === 'string' ? p.name : String(p.id), lot: p.lot, tags: tags.filter((t) => typeof t === 'string'), index: i });
   });
-  return { s, G, street, roads, walks, lots, places, lib };
+  const walls = [];
+  if (s.walls !== undefined) list('walls').forEach((wl, i) => {
+    const path = `walls.${i}`; if (!isObj(wl)) { issues.push({ path, message: `Wall ${i + 1} should be a group of settings ({ kind, points, height, gates }).` }); return; }
+    const id = wl.id ?? `wall_${i + 1}`; if (wl.id !== undefined) uniq(path, wl.id, 'wall');
+    const name = `Wall "${id}"`, WP = TOWN_PLAN.wall;
+    let kind = wl.kind ?? 'perimeter';
+    if (!TOWN_OPTIONS.wall_kinds.includes(kind)) { issues.push({ path: `${path}.kind`, message: `${name} is kind ${JSON.stringify(kind)}, which isn't one of the choices: ${TOWN_OPTIONS.wall_kinds.join(', ')}.` }); kind = 'perimeter'; }
+    const pts = Array.isArray(wl.points) ? wl.points.filter(cellOk) : [];
+    if (!Array.isArray(wl.points) || pts.length !== wl.points.length || pts.length < 2) issues.push({ path: `${path}.points`, message: `${name} needs points: two or more [x, z] cell pairs of whole numbers (the wall runs through their centres).` });
+    const H = TOWN_OPTIONS.wall_height; let height = wl.height ?? WP.height[kind];
+    if (typeof height !== 'number' || !(height >= H.min && height <= H.max)) { issues.push({ path: `${path}.height`, message: `${name} is ${JSON.stringify(height)} m high; use ${H.min} to ${H.max} m.` }); height = WP.height[kind]; }
+    const cells = pts.length >= 2 ? rasterPolyline(pts, 1) : [], onWall = new Set(cells.map(([x, z]) => `${x},${z}`)), gates = [];
+    if (wl.gates !== undefined && !Array.isArray(wl.gates)) issues.push({ path: `${path}.gates`, message: `${name}'s gates should be a list ([{ at: [x, z], width }]).` });
+    (Array.isArray(wl.gates) ? wl.gates : []).forEach((gt, j) => {
+      const gp = `${path}.gates.${j}`, GW = TOWN_OPTIONS.gate_width;
+      if (!isObj(gt) || !cellOk(gt.at)) { issues.push({ path: gp, message: `Gate ${j + 1} of ${name.toLowerCase()} needs at: an [x, z] cell on the wall.` }); return; }
+      if (!onWall.has(`${gt.at[0]},${gt.at[1]}`)) { issues.push({ path: `${gp}.at`, cells: [gt.at], message: `Gate ${j + 1} of ${name.toLowerCase()} is at ${cellName(gt.at)}, which isn't on the wall. Move it onto one of the wall's cells.` }); return; }
+      let width = gt.width ?? WP.gate_width;
+      if (typeof width !== 'number' || !(width >= GW.min && width <= GW.max)) { issues.push({ path: `${gp}.width`, message: `Gate ${j + 1} of ${name.toLowerCase()} is ${JSON.stringify(width)} m wide; use ${GW.min} to ${GW.max} m.` }); width = WP.gate_width; }
+      gates.push({ at: [gt.at[0], gt.at[1]], width });
+    });
+    walls.push({ id, kind, height, pts, cells, gates, index: i });
+  });
+  return { s, G, street, roads, walks, lots, places, lib, walls, hasWalls: s.walls !== undefined && Array.isArray(s.walls) && s.walls.length > 0 };
+}
+
+/** A wall's centre line in metres, cut where its gates are: segments, and each gate's centre and rect. */
+export function wallGeometry(pts, gates, cell, thickness) {
+  const c = (p) => [(p[0] + 0.5) * cell, (p[1] + 0.5) * cell], segments = [], outGates = gates.map((g) => ({ ...g, x: (g.at[0] + 0.5) * cell, z: (g.at[1] + 0.5) * cell, rect: null }));
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, z0] = c(pts[i]), [x1, z1] = c(pts[i + 1]), L = Math.hypot(x1 - x0, z1 - z0); if (L < 1e-9) continue;
+    const ux = (x1 - x0) / L, uz = (z1 - z0) / L, cuts = [];
+    for (const g of outGates) {
+      const t = (g.x - x0) * ux + (g.z - z0) * uz, off = Math.abs((g.x - x0) * -uz + (g.z - z0) * ux);
+      if (t < -1e-9 || t > L + 1e-9 || off > cell * TOWN_PLAN.wall.gate_reach) continue;
+      cuts.push([t - g.width / 2, t + g.width / 2]);
+      if (!g.rect) { const a = g.width / 2, b = thickness / 2; g.rect = { minX: g.x - Math.abs(ux * a) - Math.abs(uz * b), maxX: g.x + Math.abs(ux * a) + Math.abs(uz * b), minZ: g.z - Math.abs(uz * a) - Math.abs(ux * b), maxZ: g.z + Math.abs(uz * a) + Math.abs(ux * b) }; }
+    }
+    cuts.sort((a, b) => a[0] - b[0]);
+    let t0 = 0;
+    for (const [a, b] of cuts) { if (a > t0 + 1e-6) segments.push({ x0: x0 + ux * t0, z0: z0 + uz * t0, x1: x0 + ux * Math.min(a, L), z1: z0 + uz * Math.min(a, L) }); t0 = Math.max(t0, b); }
+    if (t0 < L - 1e-6) segments.push({ x0: x0 + ux * t0, z0: z0 + uz * t0, x1, z1 });
+  }
+  return { segments, gates: outGates };
 }
 
 // -------------------------------------------------------------------------------------------------------------------
@@ -195,7 +240,7 @@ function normalize(spec, library, issues) {
  * opts.library: { [id]: building spec } for lots that refer to buildings by id (the town's own `buildings` win).
  */
 export function planTown(spec, opts = {}) {
-  const issues = [], N = normalize(spec || {}, opts.library, issues), { G, street, roads, walks, lots, places } = N;
+  const issues = [], N = normalize(spec || {}, opts.library, issues), { G, street, roads, walks, lots, places, walls } = N;
   const cell = G.cell, curb = street.curb, key = (x, z) => z * G.w + x, inGrid = (x, z) => x >= 0 && z >= 0 && x < G.w && z < G.h;
   const tiles = new Array(G.w * G.h).fill(T_EMPTY), owner = new Array(G.w * G.h).fill(null), surface = new Array(G.w * G.h).fill(null);
   const outside = [];
@@ -300,6 +345,18 @@ export function planTown(spec, opts = {}) {
     }
   }
 
+  // walls: on the grid, not through a building lot; their centre lines cut at the gates
+  const planWalls = [];
+  for (const wl of walls) {
+    const off = wl.cells.filter(([x, z]) => !inGrid(x, z));
+    if (off.length) issues.push({ path: `walls.${wl.index}.points`, cells: [], message: `Wall "${wl.id}" goes off the edge of the ${G.w} × ${G.h} grid at ${off.slice(0, 3).map(cellName).join(', ')}${off.length > 3 ? ` and ${off.length - 3} more` : ''}. Keep its points inside the grid.` });
+    const hit = new Map();
+    for (const [x, z] of wl.cells) if (inGrid(x, z) && tiles[key(x, z)] === T_LOT && lotById.get(owner[key(x, z)])?.use === 'building') (hit.get(owner[key(x, z)]) || hit.set(owner[key(x, z)], []).get(owner[key(x, z)])).push([x, z]);
+    for (const [lid, cs] of hit) issues.push({ path: `walls.${wl.index}.points`, lot: lid, cells: cs, message: `Wall "${wl.id}" runs through ${nameOf(lotById.get(lid)).toLowerCase()} at ${cellName(cs[0])}. Walls go round buildings: move the wall or the lot.` });
+    const thickness = TOWN_PLAN.wall.thickness[wl.kind], g = wallGeometry(wl.pts, wl.gates, cell, thickness);
+    planWalls.push({ id: wl.id, kind: wl.kind, height: wl.height, thickness, y: 0, cells: wl.cells.filter(([x, z]) => inGrid(x, z)), segments: g.segments, gates: g.gates });
+  }
+
   // walkable rects (metres, with their y), drawn from cell runs; building lots give the yard around the footprint
   const W = [], m = (r, y, kind, extra = {}) => ({ minX: r.x * cell, maxX: (r.x + r.w) * cell, minZ: r.z * cell, maxZ: (r.z + r.d) * cell, y, kind, ...extra });
   const cellsOf = (t) => { const out = []; for (let k = 0; k < tiles.length; k++) if (tiles[k] === t) out.push([k % G.w, (k / G.w) | 0]); return out; };
@@ -325,6 +382,7 @@ export function planTown(spec, opts = {}) {
     sidewalks: walks.map((r) => ({ id: r.id, surface: r.surface, cells: r.cells.filter(([x, z]) => inGrid(x, z) && tiles[key(x, z)] === T_WALK) })),
     lots: planLots, places: places.map((p) => ({ id: p.id, name: p.name, lot: p.lot, tags: p.tags, door: planLots.find((l) => l.id === p.lot)?.building?.door ?? null })),
     doors, footprints, walkable: W, graph, road_pieces: roadParts.parts.length,
+    ...(N.hasWalls ? { walls: planWalls } : {}),
     issues,
   };
 }

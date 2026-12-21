@@ -34,12 +34,17 @@ export function townWalkGrid(plan, opts = {}) {
   };
   for (const r of plan.walkable || []) fill(r, 0);
   for (const f of plan.footprints || []) fill(f, 1);
-  const walls = [];
+  const walls = []; // cells within half a wall's thickness (plus wall_pad, plus half a cell) of its centre line; gates are gaps in the line
   for (const wl of plan.walls || []) for (const s of wl.segments || []) {
-    const t = (wl.thickness ?? 0) / 2 + C.wall_pad, r = { minX: Math.min(s.x0, s.x1) - t, maxX: Math.max(s.x0, s.x1) + t, minZ: Math.min(s.z0, s.z1) - t, maxZ: Math.max(s.z0, s.z1) + t };
-    fill(r, 1); walls.push(r);
+    const t = (wl.thickness ?? 0) / 2 + C.wall_pad + g / 2, dx = s.x1 - s.x0, dz = s.z1 - s.z0, L2 = dx * dx + dz * dz || 1e-12;
+    const i0 = Math.max(0, Math.floor((Math.min(s.x0, s.x1) - t) / g)), i1 = Math.min(w - 1, Math.floor((Math.max(s.x0, s.x1) + t) / g));
+    const j0 = Math.max(0, Math.floor((Math.min(s.z0, s.z1) - t) / g)), j1 = Math.min(h - 1, Math.floor((Math.max(s.z0, s.z1) + t) / g));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const px = (i + 0.5) * g, pz = (j + 0.5) * g, u = Math.max(0, Math.min(1, ((px - s.x0) * dx + (pz - s.z0) * dz) / L2));
+      if (Math.max(Math.abs(px - s.x0 - u * dx), Math.abs(pz - s.z0 - u * dz)) < t - 1e-9) blocked[j * w + i] = 1;
+    }
+    walls.push({ wall: wl.id, ...s });
   }
-  for (const wl of plan.walls || []) for (const gt of wl.gates || []) fill(gt.rect, 0); // gates open again
   const doors = [];
   for (const d of plan.doors || []) {
     const nx = Math.round(Math.sin(d.heading)), nz = Math.round(Math.cos(d.heading)), half = Math.max(d.width ?? 0, C.door_min_width) / 2;

@@ -24,7 +24,7 @@ import { seededRng, countStats, releaseGroup } from './interiors.js';
 import { buildBuilding, BUILDING } from './buildings.js';
 import { planTown, cellRects } from './town_plan.js';
 
-export { planTown, autoFace, placeBuilding, doorOf, paintCells, eraseCells, whatIsAt, freshId, rasterPolyline, cellRects, checkTown, TOWN_PLAN } from './town_plan.js';
+export { planTown, autoFace, placeBuilding, doorOf, paintCells, eraseCells, whatIsAt, freshId, rasterPolyline, cellRects, checkTown, wallGeometry, TOWN_PLAN } from './town_plan.js';
 
 export const TOWN = {
   colors: {
@@ -32,6 +32,7 @@ export const TOWN = {
     road_dirt: 0x8a7556, road_cobble: 0x6d6862, road_brick: 0x8a4c3c,
     walk_plank: 0x8d6e4c, walk_concrete: 0xb8b3a7, walk_brick: 0x9c5a46,
     curb: 0x9a958a, lot: 0x7d7a5e, park: 0x5d8a46, plaza: 0xc4bba6, market: 0xb09a74, yard: 0x8f7a58, water: 0x3f6f82,
+    wall_perimeter: 0xa8977c, wall_retaining: 0x7c776c,
     trunk: 0x5a3d2b, leaf: 0x3f6e3a, stall: 0x7a5a3a, stall_roof: 0xf4f1ea, fence: 0xd9d2c0, monument: 0xa9a294, lod_box: 0x9a8f80,
   },
   stall_roofs: [0xa3322a, 0x2f4f3a, 0xc08a2d, 0x23324a, 0xefe6cf], // instance tints on market stall roofs, by seed
@@ -190,6 +191,12 @@ export function buildTown(spec, materials = {}, seed = null, opts = {}) {
   for (const lot of plan.lots) {
     if (lot.use === 'building') B.add('lot', slab(lot.rect, 0, curb));
     else openLot(lot, curb, seededRng(hashStr(`${townSeed}:${lot.id}`)), B, I);
+  }
+  // walls (plan.walls, when the spec has any): one box per run between gates, merged per kind into one draw
+  for (const wl of plan.walls || []) for (const sg of wl.segments) {
+    const L = Math.hypot(sg.x1 - sg.x0, sg.z1 - sg.z0) + wl.thickness; // overlap at corners
+    const box = new THREE.BoxGeometry(wl.thickness, wl.height, L).applyMatrix4(M4((sg.x0 + sg.x1) / 2, wl.y + wl.height / 2, (sg.z0 + sg.z1) / 2, Math.atan2(sg.x1 - sg.x0, sg.z1 - sg.z0)));
+    B.add(`wall_${wl.kind}`, box);
   }
   B.emit(ground, materials, 'town'); I.emit(ground, materials);
 
