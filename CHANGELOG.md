@@ -20,6 +20,9 @@
   touches drop to a skirt or fade, eased, both walls at corners; uncuttable walls pull the camera in. See README.
 - Town walk grid (src/town_walk.js): `townWalkGrid(plan)` and `townFindPath(grid, from, to)`, an A* route on foot over
   planTown()'s output (doors open, footprints blocked), ported from world_builder's town plan. See README, Towns.
+- 1924 props (kits/1924/props.js, `kit1924.props`): stash crate, closet, bushes, soup pot, wine glass, rifle, pistol,
+  cell key, frying pan, poison vial, firecracker. `buildProp(THREE, name)` gives a low-poly group (1-3 draws, under
+  400 triangles) with shared geometry and materials, a footprint from `PROPS`, and `disposeProp`.
 
 ## 0.49.0 (2026-12-21)
 

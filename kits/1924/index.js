@@ -9,6 +9,7 @@ import { schema } from './schema.js';
 import { presets } from './presets.js';
 import { uniforms } from './uniforms.js';
 import { staff } from './staff.js';
+import { props } from './props.js';
 
 export const kit1924 = {
   name: '1924',
@@ -20,5 +21,6 @@ export const kit1924 = {
   presets,
   uniforms,
   staff,
+  props, // props.build(THREE, name): small low-poly pieces (props.js)
 };
 export default kit1924;

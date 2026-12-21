@@ -209,6 +209,15 @@ room.lights;                                 // fixtures; only `INTERIOR.budget[
 ```
 Room frame: floor at y = 0, centred on the origin, entrance in the +z (facade) wall. `spec.floors > 1` adds stairs. Knobs (sizes, clearances, triangle and light budgets per device and kind) live in `INTERIOR`. A spot is an approach point on the floor, reachable from the door; `seat` is where the body goes. Stage spots in a bar are `raised` (on the stage, not reachable by walking).
 
+### 1924 props
+```js
+import { buildProp, disposeProp, PROPS } from './vendor/3d_engine/kits/1924/props.js';   // or kit1924.props.build
+const pot = buildProp(THREE, 'soup_pot');   // stash_crate closet bushes soup_pot wine_glass rifle pistol cell_key frying_pan poison_vial firecracker
+pot.userData.prop.footprint;                // { w, d, h } metres, from PROPS.soup_pot.size; origin on the floor, front +z
+disposeProp(pot);                           // shared geometry and materials go with the last copy
+```
+Sizes, colours (1924 colour tokens) and the per-prop budget (`PROPS.budget`: 3 draws, 400 triangles) live in `PROPS`.
+
 ### Buildings
 ```js
 import { buildBuilding, validate, withDefaults } from './vendor/3d_engine/index.js';
