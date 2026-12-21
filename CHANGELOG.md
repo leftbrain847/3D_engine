@@ -18,6 +18,8 @@
   and the full-screen Adjust mode (subject label from the game). See README, Camera views.
 - Wall cutaway, camera pull-in and wall collision (src/wall_cam.js, from tomb_run): lines a camera-to-subject capsule
   touches drop to a skirt or fade, eased, both walls at corners; uncuttable walls pull the camera in. See README.
+- Town walk grid (src/town_walk.js): `townWalkGrid(plan)` and `townFindPath(grid, from, to)`, an A* route on foot over
+  planTown()'s output (doors open, footprints blocked), ported from world_builder's town plan. See README, Towns.
 
 ## 0.49.0 (2026-12-21)
 

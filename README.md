@@ -530,6 +530,8 @@ town.dispose();   // frees its geometries and InstancedMesh buffers
 town.stats;       // { tris, full_tris, budget, device, buildings, templates, detailed, boxed, draws, over }
 town.signs;       // sign anchors in town space: draw the lettering there
 ```
+- **Walk grid** (`src/town_walk.js`, pure): `townWalkGrid(plan, opts?)` gives `{ cell, w, h, blocked: Uint8Array }` at `TOWN_WALK.res` m from the plan's walkable rects, with footprints blocked and each door open a little way in; `townFindPath(grid, {x, z}, {x, z})` is an A* route on it (`[{x, z}]`, corners only) or `null` when there is no way. Ported from world_builder's town plan.
+
 Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, `lod.refocus`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).
 
 ### Fields
