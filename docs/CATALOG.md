@@ -221,6 +221,10 @@ Used by: wb (via towns). README: Buildings. Limits: no walk-inside floors in the
 
 ## Interiors
 I need a furnished room of a kind (shop, diner, bar, office, home, church, workshop, tribunal, jail_cell, kitchen, dining, balcony) → `src/interiors.js` + `kits/1924/interiors.js`
+Undercover's five rooms (tribunal, jail_cell with the warden's office, kitchen, dining, balcony) are finished scenes:
+each has a hiding place (a wardrobe, or a folding screen with room behind it: a `hide_<name>` spot, verb `hide`; furniture
+verbs offer Hide), its stations (judge, clerk, accused, warden, guard, cook, server) and era pieces (colours, desks,
+filing cabinet, pantry, sink, crates, candelabra, drinks trolley), all solid. Preview: `tools/asset_lab.html?item=finished_rooms`.
 ```js
 const room = buildInterior('dining', { w: 8, d: 10, h: 3.4, fireplace: true }, materials, seed);
 scene.add(room.group);
