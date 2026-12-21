@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (takedowns, crowds, outfit swaps)
+## 0.50.0 (2026-12-21)
 
 - Fatigues (kits/1924/uniforms.js): `uniforms.fatigues.fatigues` (the hero: light green t-shirt tucked into the privates' bloused
   camo trousers, belt, black boots) and `.prisoner` (the same, faded palette), tailored cuts kept apart from the service `cuts`, worn with
@@ -20,9 +20,6 @@
   the same skeleton (a motion player keeps playing): old gear and pieces off, the body under them whole again, the
   shown level built in the new outfit (lazy figures build the rest when shown), the ground measured again.
   `underwearOutfit()` (src/underwear.js): drawers and undershirt, what a figure strips to.
-
-## Unreleased — world (session B)
-
 - Camera views (src/camera_views.js, src/camera_views_ui.js, from football_game): named presets from the game, Adjust
   { zoom, heightM, subjectPct } from `CAM_ADJUST`, Custom 1-3 saved per game in localStorage with a defensive parse,
   and the full-screen Adjust mode (subject label from the game). See README, Camera views.
