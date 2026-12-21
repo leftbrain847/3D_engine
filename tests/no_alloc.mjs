@@ -9,6 +9,8 @@
 import { Session } from 'node:inspector/promises';
 import v8 from 'node:v8';
 import vm from 'node:vm';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
 export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, maxBytesPerCall: 6, boxedFloat: 18, maxRetainedBytes: 256 * 1024 };
@@ -52,5 +54,12 @@ export async function assertNoAlloc(fn, label = 'update', { floatWrites = 0 } = 
   const { perCall, retained, bySpace } = await measureAlloc(fn, o), limit = o.maxBytesPerCall + floatWrites * o.boxedFloat;
   assert.ok(perCall < limit, `${label}: allocates ${perCall.toFixed(2)} bytes per call (limit ${limit})`);
   // the growth per heap space is only in the message (diagnosis of the CI flakes, 2026-12-21); pass/fail is unchanged
-  assert.ok(retained < o.maxRetainedBytes, `${label}: retained heap grew ${retained} bytes after GC (by space: ${JSON.stringify(bySpace)})`);
+  // On a retained-heap failure with NO_ALLOC_SNAPSHOT_DIR set (CI sets it), also write a heap snapshot there so the run
+  // keeps what was held (CI uploads it). Diagnosis only: the limit and the pass/fail are the same with or without it.
+  let snap = '';
+  if (!(retained < o.maxRetainedBytes) && process.env.NO_ALLOC_SNAPSHOT_DIR) {
+    mkdirSync(process.env.NO_ALLOC_SNAPSHOT_DIR, { recursive: true });
+    snap = `; heap snapshot: ${v8.writeHeapSnapshot(join(process.env.NO_ALLOC_SNAPSHOT_DIR, `${label.replace(/[^a-z0-9_]/gi, '_')}-${Date.now()}.heapsnapshot`))}`;
+  }
+  assert.ok(retained < o.maxRetainedBytes, `${label}: retained heap grew ${retained} bytes after GC (by space: ${JSON.stringify(bySpace)})${snap}`);
 }
