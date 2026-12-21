@@ -472,9 +472,12 @@ const v = cam.step(dt, now, hero, axes, state.focus);     // { yaw, distanceScal
 ```
 Used by: nothing yet (uc adopts it in U3 with `state.focus`; tomb_run has the route-following original). README: Auto
 camera. Limits: yaw, distance scale and look point only: the game places the camera from them (e.g. with
-`overrideCamera`). Streets are bands of planTown road tiles (one centreline per east-west or north-south street, however many cells
+`overrideCamera`). Streets are bands of planTown road tiles (one centreline per east-west or north-south street, 1 to 4 cells
 wide); off-street it holds its yaw. Pass the yaw from when the finger went down to `swipe`. A quick horizontal swipe
 also meets the flick pad's ◀/▶ threshold: the game decides which a touch is (no rule in the engine yet).
+A swipe toward a side with no street is a drag. Standing at the crossing keeps a snap until the hero moves or
+touches again. Coordinates are planTown's frame: a game that offsets its world shifts the axes. Diagonal roads aren't
+streets (the yaw holds).
 
 ## Camera views
 I need named camera presets plus a player's Adjust (zoom, height, subject %) and three saved Custom views → `src/camera_views.js`, `src/camera_views_ui.js`

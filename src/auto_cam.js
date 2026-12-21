@@ -66,7 +66,7 @@ export function roadAxes(plan, C = AUTO_CAM) {
       }
       const next = [];
       for (const [a, b] of runs) {
-        const prev = open.find((o) => o.end === i && Math.min(o.b, b) - Math.max(o.a, a) >= S.overlapShare * Math.min(o.b - o.a, b - a));
+        const prev = open.find((o) => o.end === i && Math.min(o.b, b) - Math.max(o.a, a) >= S.overlapShare * Math.max(o.b - o.a, b - a));
         if (prev) { prev.a = Math.min(prev.a, a); prev.b = Math.max(prev.b, b); prev.end = i + 1; next.push(prev); }
         else { const o = { a, b, start: i, end: i + 1 }; out.push(o); next.push(o); }
       }
@@ -81,9 +81,10 @@ export function roadAxes(plan, C = AUTO_CAM) {
   for (const b of ns) { const x = (b.minX + b.maxX) / 2, len = b.maxZ - b.minZ; segs.push({ x0: x, z0: b.minZ, x1: x, z1: b.maxZ, ux: 0, uz: 1, len, width: b.maxX - b.minX }); }
   const crossings = [];
   for (const h of ew) for (const v of ns) {
-    if (h.maxX < v.minX || h.minX > v.maxX || v.maxZ < h.minZ || v.minZ > h.maxZ) continue;
-    const degree = (h.minX < v.minX - 1e-6) + (h.maxX > v.maxX + 1e-6) + (v.minZ < h.minZ - 1e-6) + (v.maxZ > h.maxZ + 1e-6);
-    if (degree >= 2) crossings.push({ x: (v.minX + v.maxX) / 2, z: (h.minZ + h.maxZ) / 2, degree });
+    if (h.maxX <= v.minX || h.minX >= v.maxX || v.maxZ <= h.minZ || v.minZ >= h.maxZ) continue; // touching corners is no crossing
+    const arms = { w: h.minX < v.minX - 1e-6, e: h.maxX > v.maxX + 1e-6, n: v.minZ < h.minZ - 1e-6, s: v.maxZ > h.maxZ + 1e-6 };
+    const degree = arms.w + arms.e + arms.n + arms.s;
+    if (degree >= 2) crossings.push({ x: (v.minX + v.maxX) / 2, z: (h.minZ + h.maxZ) / 2, degree, arms });
   }
   return { segs, crossings };
 }
@@ -143,6 +144,13 @@ export function snapYaw(yaw, dxPx) {
   return base + (dxPx > 0 ? -q : q);
 }
 
+/** Does the crossing have a street leaving it the way a camera at `yaw` looks? (no arms recorded: yes) */
+export function armToward(cross, yaw) {
+  if (!cross.arms) return true;
+  const dx = -Math.sin(yaw), dz = -Math.cos(yaw); // yaw 0 looks toward -z
+  return dx > 0.5 ? cross.arms.e : dx < -0.5 ? cross.arms.w : dz > 0.5 ? cross.arms.s : dz < -0.5 ? cross.arms.n : false;
+}
+
 /** A new auto camera. Its fields are plain data: the game may read or set yaw (a manual drag) and save nothing. */
 export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
   const C = config;
@@ -164,8 +172,10 @@ export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
      * it drags, so snapping from the dragged yaw would overshoot to 180°).
      */
     swipe(dxPx, ms, hero, axes, now, yawAtStart = S.yaw) {
-      if (swipeKind(dxPx, ms, C) === 'fast' && crossingNear(axes, hero, C.swipe.crossM)) {
-        S.snap = { yaw: snapYaw(yawAtStart, dxPx), at: now };
+      const cross = swipeKind(dxPx, ms, C) === 'fast' ? crossingNear(axes, hero, C.swipe.crossM) : null;
+      const yaw = cross ? snapYaw(yawAtStart, dxPx) : null;
+      if (cross && armToward(cross, yaw)) {
+        S.snap = { yaw, at: now };
         S.lastInputAt = -Infinity;
         return 'snap';
       }
@@ -175,7 +185,8 @@ export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
     /** One frame. Returns { yaw, distanceScale, look, mode }. */
     step(dt, now, hero, axes, focus = null) {
       if (!hero || !Number.isFinite(hero.x) || !Number.isFinite(hero.z)) return { yaw: S.yaw, distanceScale: S.pull, look: S.look ? { ...S.look } : null, mode: S.mode };
-      const k = ease(dt, C.tauS), speed = Math.hypot(hero.vx ?? 0, hero.vz ?? 0);
+      const fin = (v) => (Number.isFinite(v) ? v : 0); // a bad velocity reads as standing still
+      const k = ease(dt, C.tauS), speed = Math.hypot(fin(hero.vx), fin(hero.vz));
       const street = streetAlong(axes, hero, C);
       let want = null;
       if (S.snap) {

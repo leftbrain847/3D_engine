@@ -30,7 +30,7 @@ const planOf = (n) => planTown(loadP(n), { library: LIB });
 
 test('road axes: one centreline per street, however wide, and only real crossings', () => {
   assert.equal(axes.segs.length, 2);
-  assert.deepEqual(axes.crossings, [{ x: 0, z: 0, degree: 4 }]);
+  assert.deepEqual(axes.crossings, [{ x: 0, z: 0, degree: 4, arms: { w: true, e: true, n: true, s: true } }]);
   for (const g of axes.segs) assert.equal(g.width, 4);
   // Boomtown: one straight 2-wide street, no crossroads (graph nodes would have made 52 "crossings")
   const boom = A.roadAxes(planOf('boomtown'));
@@ -152,4 +152,31 @@ test('NaN time or position never poisons the camera; a focus on the hero is igno
   assert.ok(near(onHero.yaw, EAST));
   const { step } = A.createAutoCam({ yaw: EAST }); // destructured, as a game might
   assert.doesNotThrow(() => step(1 / 60, 0, hero, axes));
+});
+
+test('4-wide crossing roads (the widest a town spec allows) are still two streets and one crossing', () => {
+  for (const wdt of [1, 2, 3, 4]) {
+    const w = 40, tiles = Array(w * w).fill('lot');
+    for (let i = 0; i < w; i++) for (let j = 18; j < 18 + wdt; j++) { tiles[j * w + i] = 'road'; tiles[i * w + j] = 'road'; }
+    const ax = A.roadAxes({ grid: { cell: 2, w, h: w }, tiles });
+    assert.equal(ax.segs.length, 2, `width ${wdt}`); assert.equal(ax.crossings.length, 1, `width ${wdt}`);
+  }
+});
+
+test('one bad velocity frame never poisons the pull-back', () => {
+  const cam = A.createAutoCam({ yaw: EAST });
+  cam.step(1 / 60, 0, { x: -20, z: 0, vx: NaN, vz: 0 }, axes);
+  const v = run(cam, 2, { x: -20, z: 0, vx: 3, vz: 0 });
+  assert.ok(Number.isFinite(v.distanceScale) && Number.isFinite(v.yaw));
+});
+
+test("a swipe toward a street that isn't there (an L corner) is a drag, not a snap into buildings", () => {
+  const w = 40, tiles = Array(w * w).fill('lot');
+  for (let i = 0; i < 21; i++) for (const j of [19, 20]) { tiles[j * w + i] = 'road'; tiles[i * w + j] = 'road'; } // west arm + north arm only
+  const ax = A.roadAxes({ grid: { cell: 2, w, h: w }, tiles });
+  assert.equal(ax.crossings.length, 1); assert.equal(ax.crossings[0].degree, 2);
+  const c = ax.crossings[0], hero = { x: c.x - 1, z: c.z, vx: 1.4, vz: 0 };
+  // walking east into the corner: the street turns north (left). A right swipe (south) has no street; a left one does.
+  assert.equal(A.createAutoCam({ yaw: EAST }).swipe(120, 100, hero, ax, 0), 'drag');
+  assert.equal(A.createAutoCam({ yaw: EAST }).swipe(-120, 100, hero, ax, 0), 'snap');
 });
