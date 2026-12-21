@@ -115,3 +115,16 @@ test('kits register object kinds; park trees block round their trunks', () => {
   // the per-type switch still turns trees off
   assert.equal(townSolids(plan, 7, { ...TOWN_DRESS, solid: { ...TOWN_DRESS.solid, tree: false } }).filter((s) => s.type === 'tree').length, 0);
 });
+
+// UAT 2026-12-21: ground nobody drew a lot for is blocked on the walk grid but looks like plain dirt. An `open` lot is
+// open ground a game can use to fill it: walkable, drawn flat, and no fence, trees, stalls or monument.
+test('an open lot is walkable flat ground with no dressing: nothing to walk round', () => {
+  const s = spec({ lots: [{ id: 'o', x: 0, z: 0, w: 5, d: 4, use: 'open' }] }), plan = planTown(s), G = townWalkGrid(plan);
+  const d = townDressing(plan).find((x) => x.lot === 'o');
+  assert.ok(d && !d.trees.length && !d.stalls.length && !d.monument && !d.fence, 'no dressing');
+  assert.equal(Object.values(G.solids).reduce((a, b) => a + b, 0), 0, 'no solids');
+  for (const [x, z] of [[1, 1], [7, 6], [14, 11]]) assert.equal(townWalkable(G, x, z), true, `(${x}, ${z})`);
+  assert.deepEqual(validate(s).errors ?? [], [], 'a valid use');
+  const t = buildTown(plan, {}, 7, { device: 'phone' });
+  assert.ok(t.group.children.length > 0);
+});

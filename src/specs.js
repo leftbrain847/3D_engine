@@ -51,9 +51,9 @@ export const BUILDING_LIMITS = {
 export const TOWN_OPTIONS = {
   road_surfaces: ['dirt', 'cobble', 'brick'],
   walk_surfaces: ['plank', 'concrete', 'brick'],
-  uses: ['building', 'park', 'market', 'plaza', 'yard', 'water'],
-  open_uses: ['park', 'market', 'plaza', 'yard', 'water'],
-  walkable_uses: ['park', 'market', 'plaza', 'yard'], // open uses people can cross (water isn't)
+  uses: ['building', 'park', 'market', 'plaza', 'yard', 'open', 'water'],
+  open_uses: ['park', 'market', 'plaza', 'yard', 'open', 'water'],
+  walkable_uses: ['park', 'market', 'plaza', 'yard', 'open'], // open uses people can cross (water isn't)
   facings: ['south', 'east', 'north', 'west'], // the way a building's front looks: south = +z, east = +x
   road_width: { min: 1, max: 4 }, // cells, polyline roads
   setback: { min: 0, max: 12 }, // m from the lot's front edge to the building's front wall

@@ -222,6 +222,7 @@ const grid = townWalkGrid(plan);                               // { cell, w, h, 
 const path = townFindPath(grid, { x: 3, z: 4 }, { x: 40, z: 12 });   // [{x, z}] corners, or null
 townWalkable(grid, x, z); townNearestWalkable(grid, x, z);
 ```
+Ground nobody drew a lot for is blocked on the walk grid but drawn as plain ground. Fill it with `use: 'open'` lots: walkable flat ground, no fence, trees, stalls or monument (colour slot `open`).
 Solid things → `src/town_dress.js`: market stalls, the plaza monument, yard fences (gates open) and every solid object
 the town spec places (`objects: [{ kind, at: [x, z], heading }]`: a kit's props, a parked vehicle kind) block by their
 own footprints; decoration (a wine glass, wire on a wall top, a manhole cover) doesn't. At run time:
