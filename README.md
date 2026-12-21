@@ -1,5 +1,7 @@
 # 3d_engine
 
+**Start here:** [docs/CATALOG.md](docs/CATALOG.md) (I need X → use Y: everything the engine has, and what it doesn't yet) and [docs/START_A_GAME.md](docs/START_A_GAME.md) (vendor it, the minimum scene, tests and the phone budget). Build missing 3D pieces here, not in a game.
+
 The reusable 3D layer for J's games: everything a person-scale 3D world needs that isn't specific to one game.
 world_builder (Boomtown 1924) is the first game on it.
 
