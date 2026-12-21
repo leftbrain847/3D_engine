@@ -8,7 +8,7 @@
 *.key
 
 # Dependencies, caches, build junk
-node_modules/
+node_modules
 .venv/
 venv/
 __pycache__/
