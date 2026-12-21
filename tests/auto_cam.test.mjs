@@ -30,7 +30,7 @@ const planOf = (n) => planTown(loadP(n), { library: LIB });
 
 test('road axes: one centreline per street, however wide, and only real crossings', () => {
   assert.equal(axes.segs.length, 2);
-  assert.deepEqual(axes.crossings, [{ x: 0, z: 0, degree: 4, arms: { w: true, e: true, n: true, s: true } }]);
+  assert.deepEqual(axes.crossings, [{ x: 0, z: 0, degree: 4, arms: { w: true, e: true, n: true, s: true }, hx: 2, hz: 2 }]);
   for (const g of axes.segs) assert.equal(g.width, 4);
   // Boomtown: one straight 2-wide street, no crossroads (graph nodes would have made 52 "crossings")
   const boom = A.roadAxes(planOf('boomtown'));
@@ -205,4 +205,16 @@ test('bad touch times and yaws are ignored', () => {
   cam.touch(NaN); assert.equal(cam.auto(0), true);
   const v = run(cam, 3, { x: -20, z: 0, vx: Infinity, vz: 0 });
   assert.ok(Number.isFinite(v.yaw));
+});
+
+test('a snap needs the hero on the crossing itself: just past a side road a quick swipe is a drag', () => {
+  const w = 40, tiles = Array(w * w).fill('lot');
+  for (let i = 0; i < w; i++) for (const j of [19, 20]) { tiles[j * w + i] = 'road'; tiles[i * w + j] = 'road'; } // a plus, roads 4 m wide
+  const ax = A.roadAxes({ grid: { cell: 2, w, h: w }, tiles }), c = ax.crossings[0];
+  const hero = (dx) => ({ x: c.x + dx, z: c.z, vx: 1.4, vz: 0 });
+  assert.equal(A.createAutoCam({ yaw: EAST }).swipe(-120, 100, hero(0), ax, 0), 'snap', 'on the crossing');
+  assert.equal(A.createAutoCam({ yaw: EAST }).swipe(-120, 100, hero(6), ax, 0), 'drag', '6 m along, 4 m past the side road: no snap');
+  const cam = A.createAutoCam({ yaw: EAST });
+  assert.equal(cam.swipe(-120, 100, hero(0), ax, NaN), 'snap'); // a bad clock never breaks the camera
+  assert.ok(Number.isFinite(cam.yaw));
 });

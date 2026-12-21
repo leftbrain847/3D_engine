@@ -30,7 +30,7 @@ export const AUTO_CAM = {
     lookAheadShare: 0.35, // ...by this share of it (the hero stays near the subject line)
   },
   pull: { walkMps: 1.4, sprintMps: 5.5, maxExtra: 0.45 }, // distance x (1 + maxExtra) at sprint, x 1 at a walk
-  swipe: { fastPxPerS: 700, minPx: 40, crossM: 7, releaseRad: 0.2 }, // a quick swipe at least minPx, within crossM of a crossing, snaps; the snap ends once the hero walks within releaseRad of it
+  swipe: { fastPxPerS: 700, minPx: 40, crossM: 7, bandM: 1.5, releaseRad: 0.2 }, // bandM: the hero must be on the crossing itself, within this margin of its road square, to snap; // a quick swipe at least minPx, within crossM of a crossing, snaps; the snap ends once the hero walks within releaseRad of it
   focus: { look: 0.5, yaw: 0.35, maxM: 30, minM: 1.5 }, // how far toward the focus the look point and the yaw go; farther than maxM or nearer than minM is ignored
 };
 
@@ -85,7 +85,7 @@ export function roadAxes(plan, C = AUTO_CAM) {
     const arm = S.armMinCells * cell; // a sliver past the crossing (a street widening on one side) is no arm
     const arms = { w: v.minX - h.minX >= arm, e: h.maxX - v.maxX >= arm, n: h.minZ - v.minZ >= arm, s: v.maxZ - h.maxZ >= arm };
     const degree = arms.w + arms.e + arms.n + arms.s;
-    if (degree >= 2) crossings.push({ x: (v.minX + v.maxX) / 2, z: (h.minZ + h.maxZ) / 2, degree, arms });
+    if (degree >= 2) crossings.push({ x: (v.minX + v.maxX) / 2, z: (h.minZ + h.maxZ) / 2, degree, arms, hx: (v.maxX - v.minX) / 2, hz: (h.maxZ - h.minZ) / 2 }); // hx, hz: the road square's half sizes
   }
   return { segs, crossings };
 }
@@ -118,9 +118,13 @@ export function streetAlong(axes, hero, C = AUTO_CAM) {
 }
 
 /** The nearest crossing within `reach` of the hero, or null. */
-export function crossingNear(axes, hero, reach = AUTO_CAM.swipe.crossM) {
+export function crossingNear(axes, hero, reach = AUTO_CAM.swipe.crossM, band = AUTO_CAM.swipe.bandM) {
   let best = null, bd = reach;
-  for (const c of axes?.crossings ?? []) { const d = Math.hypot(c.x - hero.x, c.z - hero.z); if (d <= bd) { best = c; bd = d; } }
+  for (const c of axes?.crossings ?? []) {
+    // on the crossing's own road square (plus band), not just near its centre: past a side road you'd look into lots
+    if (c.hx != null && !(Math.abs(hero.x - c.x) <= c.hx + band && Math.abs(hero.z - c.z) <= c.hz + band)) continue;
+    const d = Math.hypot(c.x - hero.x, c.z - hero.z); if (d <= bd) { best = c; bd = d; }
+  }
   return best;
 }
 
@@ -173,7 +177,7 @@ export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
      * it drags, so snapping from the dragged yaw would overshoot to 180°).
      */
     swipe(dxPx, ms, hero, axes, now, yawAtStart = S.yaw) {
-      const cross = swipeKind(dxPx, ms, C) === 'fast' ? crossingNear(axes, hero, C.swipe.crossM) : null;
+      const cross = swipeKind(dxPx, ms, C) === 'fast' ? crossingNear(axes, hero, C.swipe.crossM, C.swipe.bandM) : null;
       const yaw = cross ? snapYaw(yawAtStart, dxPx) : null;
       if (cross && armToward(cross, yaw)) {
         S.snap = { yaw, at: now };
@@ -194,7 +198,7 @@ export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
       if (S.snap) {
         want = S.snap.yaw;
         // the snap holds until the hero walks off the crossroads along the new street (or stops being near one)
-        if (!crossingNear(axes, hero, C.swipe.crossM) || (street && Math.abs(yawGap(yawAlong(street.ux, street.uz), S.snap.yaw)) < C.swipe.releaseRad)) S.snap = null;
+        if (!crossingNear(axes, hero, C.swipe.crossM, C.swipe.bandM) || (street && Math.abs(yawGap(yawAlong(street.ux, street.uz), S.snap.yaw)) < C.swipe.releaseRad)) S.snap = null;
         S.mode = 'snap';
       } else if (autoAt(now)) {
         S.mode = 'auto';

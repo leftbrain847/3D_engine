@@ -475,7 +475,7 @@ camera. Limits: yaw, distance scale and look point only: the game places the cam
 `overrideCamera`). Streets are bands of planTown road tiles (one centreline per east-west or north-south street, 1 to 4 cells
 wide); off-street it holds its yaw. Pass the yaw from when the finger went down to `swipe`. A quick horizontal swipe
 also meets the flick pad's ◀/▶ threshold: the game decides which a touch is (no rule in the engine yet).
-A swipe toward a side with no street is a drag. Standing at the crossing keeps a snap until the hero moves or
+A swipe toward a side with no street is a drag. A snap needs the hero on the crossing's road square (within `AUTO_CAM.swipe.bandM`); a few metres past a side road a quick swipe is a drag. Standing at the crossing keeps a snap until the hero moves or
 touches again. Coordinates are planTown's frame: a game that offsets its world shifts the axes. Diagonal roads aren't
 streets (the yaw holds).
 
