@@ -459,7 +459,20 @@ const rig = createRig();       // CAMERA settings
 rig.setMode('behind');         // 'behind' | 'vehicle' | 'pov' | 'explore'
 rig.update(me, dt);            // drag: dragStart/dragMove/dragEnd; pinch: pinchStart/pinchMove/pinchEnd; hold(dYaw)
 ```
-Used by: wb. Limits: no street-following auto camera, swipe snaps or game focus point yet (E3 #10).
+Used by: wb. Limits: the rig turns by hand; for a camera that follows streets on its own, use the auto camera below.
+
+I need a camera that follows the street the hero walks, pulls back when he runs, snaps 90° to a side street on a quick
+swipe at a crossroads and leans toward what matters → `src/auto_cam.js`
+```js
+const axes = roadAxes(planTown(spec, { library }));        // once per town: straight runs and crossings
+const cam = createAutoCam({ yaw });
+cam.touch(now);                                           // any manual camera input: auto returns 2 s after the last
+cam.swipe(dxPx, ms, hero, axes, now);                     // 'snap' (quick, at a crossroads) or 'drag' (lingers)
+const v = cam.step(dt, now, hero, axes, state.focus);     // { yaw, distanceScale, look: { x, z }, mode }
+```
+Used by: nothing yet (uc adopts it in U3 with `state.focus`; tomb_run has the route-following original). README: Auto
+camera. Limits: yaw, distance scale and look point only: the game places the camera from them (e.g. with
+`overrideCamera`). Streets are planTown's axis-aligned road runs; off-street it holds its yaw.
 
 ## Camera views
 I need named camera presets plus a player's Adjust (zoom, height, subject %) and three saved Custom views → `src/camera_views.js`, `src/camera_views_ui.js`
@@ -581,6 +594,5 @@ Ready to reuse as they are (how):
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
-- Auto camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
 - Minimap, HUD, log lines, pause sheet: game UI, not engine (fine to build locally).
 - Period weapons as held gear (rifle, pistol, sabre on a figure); rifle and pistol exist only as props.
