@@ -11,6 +11,8 @@ export * from './nav.js';
 export * from './stick.js';
 export * from './verbs.js';
 export * from './interiors.js';
+export * from './interior_walk.js';
+export * from './room_camera.js';
 export * from './vehicles.js';
 export * from './ladders.js';
 export * from './specs.js';

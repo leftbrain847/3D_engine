@@ -244,9 +244,21 @@ scene.add(room.group);
 step(agents, dt, room.bounds[0]);         // walkable floor rect for nav
 room.door; room.spots; room.furniture;    // entrance, named spots for people (with verbs), furniture boxes
 ```
-Used by: wb; uc keeps its local `undercover/src/render/interiors.js` (U3 deletes it). README: Interiors. Limits: furniture is
-reported as boxes but not as a walk grid; no door-gap exit or wall blocking inside (E1 #7); layouts are wider than
-deep, so portrait phones crop them (E1 #6).
+Walk inside → `src/interior_walk.js`: `room.walk` is the floor, door gap, walls and solid furniture as a walk grid.
+```js
+const path = townFindPath(room.walk.grid, me, spot);   // round the furniture; the town's route functions work on it
+const out = interiorExit(room.walk, me);              // through the door gap to the outside step
+const p = collideCircle(me, 0.3, room.walk.walls);    // wall_cam.js: walls stop a body, the gap doesn't
+```
+Frame it on a phone → `src/room_camera.js`
+```js
+const fit = roomCameraFit(room.size, { aspect: w / h, fovDeg: camera.fov });   // every corner on screen, portrait or landscape
+camera.position.set(fit.pos.x, fit.pos.y, fit.pos.z); camera.lookAt(fit.look.x, fit.look.y, fit.look.z);
+const { w: rw, d: rd } = phoneRoomShape(80, { aspect: 430 / 932 });           // a room shape that fills a portrait phone
+```
+Used by: wb; uc keeps its local `undercover/src/render/interiors.js` (U3 deletes it). README: Interiors. Limits: the
+walk grid is one floor (stairs are solid); a portrait phone is filled both ways only by rooms about 2.7 times deeper
+than wide (`phoneRoomShape`), otherwise the fit fills the room's limiting side (85 %+) and leaves bands.
 
 ## Props (1924)
 I need small period props → `kits/1924/props.js`
@@ -492,8 +504,6 @@ Build these **here**, not in a game. Lane and UAT item in brackets (undercover `
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
 - Occupied-town props: sandbag wall, checkpoint barrier, sentry box, flagpole with flag, barbed wire on wall tops [E1 #12].
 - Solid objects in the walk grid with per-type footprints (trees, props, furniture, vehicles) [E1 #15].
-- Interiors framed for a portrait phone [E1 #6] and walkable interiors (floor, door gap, walls, solid furniture as a
-  walk grid) [E1 #7].
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
 - The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
