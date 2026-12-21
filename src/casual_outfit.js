@@ -398,3 +398,4 @@ export function casualOutfit(colors = {}) {
   const g = casualGarments();
   return { key: g.key, garments: g.garments, material: casualMaterial(colors), headwear: 'none', cloth: true };
 }
+

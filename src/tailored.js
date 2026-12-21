@@ -39,6 +39,7 @@ export const TAILORED = {
     hem: { shirt: 0.015, jacket: -0.085 }, // hemBelowHip (CASUAL.shirt): a shirt ends under the belt, a jacket's skirt over the seat (cut level above the crotch)
     // the tunic's neck opening (CASUAL.shirt neck, neckTop): the collar shells (TAILORED.collar) stand round it
     collars: {
+      crew: { neck: { side: 0.068, front: 0.082, back: 0.062, below: 0.1 }, neckTop: { front: -0.004, side: 0.022, back: 0.03 } }, // a t-shirt's round neck: no collar shell
       turndown: { neck: { side: 0.062, front: 0.07, back: 0.058, below: 0.1 }, neckTop: { front: 0.004, side: 0.022, back: 0.028 } },
       open: { neck: { side: 0.066, front: 0.12, back: 0.06, below: 0.21 }, neckTop: { front: -0.05, side: 0.02, back: 0.028 } },
       standing: { neck: { side: 0.062, front: 0.068, back: 0.058, below: 0.1 }, neckTop: { front: 0.002, side: 0.02, back: 0.026 } },
@@ -95,12 +96,13 @@ export const TAILORED = {
   belt: { width: 0.042, aboveHip: { shirt: 0.045, jacket: 0.115 }, thick: 0.0045, buckle: 0.02, smooth: 8 },
   trousers: {
     check: 0.011, // m: a check's squares
+    camo: 0.09,   // m: the size of a camo blotch (gear.js pattern 'camo': color2 patches and near-black ones)
     straight: { ease: { seat: 0.01, thigh: 0.014, knee: 0.018 }, straight: [0.016, 0.012] },
     slim: { ease: { seat: 0.008, thigh: 0.01, knee: 0.012 }, straight: [0.009, -0.011] }, // tapered: the hem narrower than the knee
-    bloused: { hemAboveAnkle: 0.19, ease: { seat: 0.012, thigh: 0.02, knee: 0.022 }, straight: [0.014, -0.004], blouse: { out: 0.018, over: 0.09 } },
+    bloused: { hemAboveAnkle: 0.24, ease: { seat: 0.012, thigh: 0.02, knee: 0.022 }, straight: [0.014, -0.004], blouse: { out: 0.018, over: 0.09 } },
     stripe: 0.007,              // half width of a side stripe (m round the leg)
   },
-  boots: { height: 0.22, thick: 0.006, smooth: 6 },
+  boots: { height: 0.27, thick: 0.006, smooth: 6 }, // to mid-calf, over the bloused trousers' hem
   // a long apron: a panel hanging from `top` (m over the hip joint) to `below` (m under the knee joints), `width` of the
   // widest the hips and thighs get from `hips` (m) under the hip joint up to its top, `ease` (m) off what it hangs over (the jacket's skirt, the trousers: `clear` m more for their own fullness; the most forward within `span` m across); its lower part follows
   // each thigh by up to `legPull` over it (from `legFrom` m out of the middle, which rides the hips) and, from `skin` m under its top, as the skin behind it; soft `pleats`; its waistband `tie` (m) deep
@@ -235,7 +237,7 @@ export function tailoredCut(cut = {}) {
 /** The settings CASUAL's garments run with for a cut. */
 function settingsFor(c) {
   const TT = TAILORED.tunic, TR = TAILORED.trousers, K = TAILORED.cloth[c.cloth] || TAILORED.cloth.serge;
-  const shirt = merge(merge(CASUAL.shirt, TT.shirt), { ease: K.ease, sleeveEase: K.sleeveEase, thick: K.thick, hemBelowHip: TT.hem[c.tunic] ?? TT.hem.shirt, ...TT.collars[c.collar] });
+  const shirt = merge(merge(CASUAL.shirt, TT.shirt), { ease: K.ease, sleeveEase: K.sleeveEase, thick: K.thick, hemBelowHip: TT.hem[c.tunic] ?? TT.hem.shirt, ...TT.collars[c.collar], ...(c.tunic === 'tee' ? { sleeve: CASUAL.shirt.sleeve } : {}) });
   const legs = TR[c.trousers] || TR.straight;
   const jeans = merge(CASUAL.jeans, legs);
   return { ...CASUAL, shirt, jeans };
@@ -362,7 +364,7 @@ export function tailoredGarments(cut, rank) {
   const tunic = {
     ...shirt, name: 'tunic', slot: S.tunic,
     field: (p, ctx, i) => {
-      const f = shirt.field(p, ctx, i); if (armW(ctx, i) <= 0.5) return f;
+      const f = shirt.field(p, ctx, i); if (armW(ctx, i) <= 0.5 || c.tunic === 'tee') return f; // a tee keeps the shirt's short sleeves
       return Math.min(fromCuff(p, ctx) * 0.3, f); // the cuff (the shirt's own sleeve hem, TAILORED.tunic.shirt.sleeve, lies past the hand)
     },
     coords: (p, ctx) => {
@@ -466,7 +468,7 @@ export function tailoredGarments(cut, rank) {
       field: (p, ctx, i) => (armW(ctx, i) > 0.5 || underSash(p, ctx) ? -1 : lapelField(p, ctx)),
       coords: (p, ctx) => [p.x, p.y - ctx.j('Neck').y, -1],
     });
-  } else list.push(...collarGarments(c.collar, S.tunic, armW));
+  } else if (c.collar !== 'crew') list.push(...collarGarments(c.collar, S.tunic, armW));
   // shoulder boards, sewn on the tunic's shoulders: they bend with it
   if (c.boards) {
     const B = TAILORED.board, [X0, Y0] = TAILORED.coords.board;
@@ -581,7 +583,7 @@ export function tailoredGarments(cut, rank) {
       smooth: K.smooth,
     });
   }
-  const key = `tailored3|${c.tunic}|${c.collar}|${c.trousers}|${c.feet}|${c.belt ? 1 : 0}|${c.gloves ? 1 : 0}|${c.pockets}|${c.cloth}${c.boards ? '' : '|noboards'}${c.apron ? '|apron' : ''}${r.sash ? '|sash' : ''}`;
+  const key = `tailored3|${c.tunic}|${c.collar}|${c.trousers}|${c.feet}|${c.belt ? 1 : 0}|${c.gloves ? 1 : 0}|${c.pockets}|${c.cloth}${c.boards ? '' : '|noboards'}${c.camo ? '|camo' : ''}${c.apron ? '|apron' : ''}${r.sash ? '|sash' : ''}`;
   return { key, garments: list };
 }
 
@@ -592,7 +594,8 @@ export function tailoredMaterial(cut, colors, rank) {
   const { ease, sleeveEase, thick, ripple: _r, ...look } = Kc, wool = (hex) => ({ color: hex, color2: shade(hex, 1.03), thread: shade(hex, 0.97), ...look });
   const slots = [];
   slots[S.tunic] = wool(col.primary);
-  slots[S.trousers] = c.check ? { ...wool(col.secondary), color2: col[c.check], pattern: 'check', patternScale: TAILORED.trousers.check } : wool(col.secondary);
+  slots[S.trousers] = c.camo ? { ...wool(col.secondary), color2: col[c.camo], pattern: 'camo', patternScale: TAILORED.trousers.camo }
+    : c.check ? { ...wool(col.secondary), color2: col[c.check], pattern: 'check', patternScale: TAILORED.trousers.check } : wool(col.secondary);
   slots[S.shoes] = { color: col.leather, ...F.leather };
   slots[S.sole] = { color: K.sole, ...F.sole };
   const beltCol = c.belt ? col[c.belt] || col.leather : col.leather;

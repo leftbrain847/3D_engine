@@ -21,6 +21,8 @@ export const uniforms = {
     feldgrau: { label: 'Feldgrau', primary: C.feldgrau, secondary: C.charcoal, accent: C.red, metal: C.gold, leather: C.black },
     navy: { label: 'Navy dress', primary: C.midnight, secondary: C.navy, accent: C.gold, metal: C.gold, leather: C.black },
     sand: { label: 'Sand and oxblood', primary: C.sand, secondary: C.sand, accent: C.oxblood, metal: C.gold, leather: C.brown },
+    fatigues: { label: 'Fatigues', primary: '#a9c48e', secondary: C.olive_dark, accent: '#a8865a', metal: C.slate, leather: C.black },
+    prisoner: { label: 'Prisoner (faded)', primary: '#a9b994', secondary: '#6c7652', accent: '#a99273', metal: C.slate, leather: C.black },
     white: { label: 'White parade', primary: C.white, secondary: C.navy, accent: C.red, metal: C.gold, leather: C.black },
   },
   cuts: {
@@ -46,4 +48,14 @@ export const uniforms = {
     generalissimo: { label: 'Generalissimo', gold: 1, batons: 1, sun: 1, cuff: 4, wide: 1, capBraid: 3, leaves: 1, cords: 1, sash: 1, sashColor: C.red },
     president: { label: 'President-General', gold: 1, sun: 1, cuff: 4, wide: 1, capBraid: 3, leaves: 1, cords: 1, sash: 1, sashColor: C.red, sashStripe: C.white, medal: 1 },
   },
+
+  /** Fatigues (J, 2026-12-21): not service uniforms (no cap, rank or boards), so kept apart from `cuts`; cuts for
+   * tailoredOutfit all the same: fig.setOutfit(tailoredOutfit(uniforms.fatigues.fatigues, { colors: uniforms.palettes.fatigues })). */
+  fatigues: {
+    // the hero's fatigues (J, 2026-12-21): a light green t-shirt tucked into the privates' camo trousers, bloused into mid-calf boots
+    fatigues: { label: 'Fatigues (hero)', tunic: 'tee', collar: 'crew', trousers: 'bloused', camo: 'accent', feet: 'boots', cap: 'none', gloves: false, belt: 'leather', pockets: 0, buttons: 0, cloth: 'drill', boards: false, palette: 'fatigues', rank: 'private' },
+    // the prisoner's: the same, worn (faded palette). Not yet: tears, the bandaged arm in a sling
+    prisoner: { label: 'Prisoner (worn fatigues)', tunic: 'tee', collar: 'crew', trousers: 'bloused', camo: 'accent', feet: 'boots', cap: 'none', gloves: false, belt: 'leather', pockets: 0, buttons: 0, cloth: 'drill', boards: false, palette: 'prisoner', rank: 'private' },
+  },
 };
+

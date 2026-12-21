@@ -716,7 +716,7 @@ export function coverBody(geometry, garments, ctx, o = {}) {
 // ---- the outfit shader -----------------------------------------------------------------------------------------------
 const S = GEAR.maxSlots, B = GEAR.maxBands, PR = GEAR.maxPrints;
 /**
- * One material for a figure's whole outfit. o: { slots: [{ color, color2?, pattern?: 'none' | 'vstripes' | 'check' (color2
+ * One material for a figure's whole outfit. o: { slots: [{ color, color2?, pattern?: 'none' | 'vstripes' | 'check' | 'camo' (color2
  * squares patternScale m on the cloth's rest place), patternScale?,
  * rough?, sheen? (0..1: a soft grazing-angle sheen, like synthetic knit), knit? (0..1: a fine mesh/knit texture in the
  * shading), knitScale? (m, the knit's cell), twill? (0..1: prints on this slot are raised, sewn-on patches with a
@@ -734,7 +734,7 @@ export function garmentMaterial(o = {}) {
   const u = {
     gC1: { value: Array.from({ length: S }, (_, i) => col(o.slots?.[i]?.color)) },
     gC2: { value: Array.from({ length: S }, (_, i) => col(o.slots?.[i]?.color2 ?? o.slots?.[i]?.color)) },
-    gPat: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4({ vstripes: 1, check: 2 }[o.slots?.[i]?.pattern] ?? 0, o.slots?.[i]?.patternScale ?? 0.05, o.slots?.[i]?.rough ?? o.roughness ?? 0.78, o.slots?.[i]?.sheen ?? 0)) },
+    gPat: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4({ vstripes: 1, check: 2, camo: 3 }[o.slots?.[i]?.pattern] ?? 0, o.slots?.[i]?.patternScale ?? 0.05, o.slots?.[i]?.rough ?? o.roughness ?? 0.78, o.slots?.[i]?.sheen ?? 0)) },
     gBand: { value: Array.from({ length: S * B }, () => new THREE.Vector4(0, 0, -1, 0)) },
     gFab: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4(o.slots?.[i]?.knit ?? 0, o.slots?.[i]?.knitScale ?? 0.004, o.slots?.[i]?.twill ?? 0, 0)) },
     gWv: { value: Array.from({ length: S }, (_, i) => new THREE.Vector4(o.slots?.[i]?.weave ?? 0, o.slots?.[i]?.weaveScale ?? 0.0008, 0, 0)) },
@@ -772,6 +772,14 @@ float gLine(float x, float at, float w) { float fw = max(fwidth(x), 1e-6), r = m
 float gFoldRidge(float n, float w) { float x = (2.0 * n - 1.0) / w; return exp(-x * x); }
 // a running stitch: dashes len long with a gap, along s
 float gDash(float s, float len) { float fw = fwidth(s) / len; return mix(smoothstep(0.12, 0.2, fract(s / len)) * (1.0 - smoothstep(0.8, 0.88, fract(s / len))), 0.68, smoothstep(0.3, 0.8, fw)); }
+// smooth 3D value noise in 0..1 (camo blotches), two octaves
+float gCamoH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float gCamoV(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(gCamoH(i), gCamoH(i + vec3(1, 0, 0)), f.x), mix(gCamoH(i + vec3(0, 1, 0)), gCamoH(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(gCamoH(i + vec3(0, 0, 1)), gCamoH(i + vec3(1, 0, 1)), f.x), mix(gCamoH(i + vec3(0, 1, 1)), gCamoH(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float gCamoN(vec3 p) { return gCamoV(p) * 0.65 + gCamoV(p * 2.3) * 0.35; }
 // a knit's cells in 3D (the rest position): a soft bump per cell, faded out where a cell is smaller than a pixel
 float gKnitAt(vec3 p, float cell) {
   vec3 q = p / cell; float w = length(fwidth(q)); vec3 f = abs(fract(q) - 0.5);
@@ -783,7 +791,10 @@ float gKnitAt(vec3 p, float cell) {
     int s = int(vSlot + 0.5); vec3 c = gC1[0]; vec4 pat = gPat[0]; vec3 c2 = gC2[0]; vec4 fab = gFab[0];
     for (int i = 0; i < ${S}; i++) { if (i == s) { c = gC1[i]; c2 = gC2[i]; pat = gPat[i]; fab = gFab[i]; } }
     float onPrint = 0.0;
-    if (pat.x > 1.5) { // a check: squares of pat.y (m) on the cloth's rest place, evened out where they shrink under a pixel
+    if (pat.x > 2.5) { // camo: two layers of soft blotches of about pat.y (m) on the rest place: c2 patches, then near-black ones
+      float n1 = gCamoN(vGpos / pat.y), n2 = gCamoN(vGpos / pat.y + vec3(17.3, 5.1, 9.7));
+      c = mix(c, c2, smoothstep(0.58, 0.62, n1)); c = mix(c, vec3(0.035), smoothstep(0.64, 0.68, n2));
+    } else if (pat.x > 1.5) { // a check: squares of pat.y (m) on the cloth's rest place, evened out where they shrink under a pixel
       vec3 q = floor(vGpos / pat.y); float k = mod(q.x + q.y + q.z, 2.0), fw = length(fwidth(vGpos)) / pat.y;
       c = mix(mix(c, c2, k), mix(c, c2, 0.5), smoothstep(0.35, 0.9, fw));
     } else if (pat.x > 0.5) { float k = step(0.5, fract(vGpos.x / pat.y)); c = mix(c, c2, k); }
