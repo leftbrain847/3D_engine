@@ -188,4 +188,6 @@ export function disposeProp(group) {
   }
 }
 
+export { box as propBox }; // a box as a triangle soup, for other kit builders (fireplace.js)
+
 export const props = { PROPS, names: PROP_NAMES, build: buildProp, dispose: disposeProp, stats: propStats };

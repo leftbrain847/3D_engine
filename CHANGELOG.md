@@ -36,6 +36,9 @@
   unchanged; the new words come after them in `interiors.rules`.
 - Boomtown (kits/1924/presets/boomtown.json): a walled 1924 town preset with two gates on main street, a retaining wall,
   and saloon, hotel and jail buildings of its own beside the library's bank, church, diner and tenement.
+- 1924 fireplace (kits/1924/fireplace.js, `kit1924.fireplace`): `buildFireplace(THREE, flames)` gives a brick chimney
+  breast, stone hearth, wooden mantel, a fire from src/flame.js and one `roomLight`; `dispose()` frees them.
+  `buildInterior('kitchen' | 'dining', { fireplace: true })` reserves a 'fireplace' furniture spot and a hearth spot.
 
 ## 0.49.0 (2026-12-21)
 

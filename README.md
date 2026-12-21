@@ -220,6 +220,11 @@ disposeProp(pot);                           // shared geometry and materials go 
 ```
 Sizes, colours (1924 colour tokens) and the per-prop budget (`PROPS.budget`: 3 draws, 400 triangles) live in `PROPS`.
 
+Fireplace (kits/1924/fireplace.js): `buildFireplace(THREE, flames, { h })` with `flames` = `import * as flames from 'src/flame.js'`
+gives `{ group, flame, light, footprint, dispose }`: chimney breast, hearth, mantel, a fire and one flickering room light
+(`updateFlames` drives it). `buildInterior('kitchen' | 'dining', { fireplace: true })` records a `fireplace` furniture
+piece; put `group` at its `x, z` turned by its `heading`. Sizes and colours live in `FIREPLACE`.
+
 ### Buildings
 ```js
 import { buildBuilding, validate, withDefaults } from './vendor/3d_engine/index.js';
