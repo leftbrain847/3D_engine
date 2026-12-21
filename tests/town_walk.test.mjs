@@ -75,3 +75,19 @@ test('index re-exports the town walk under names that do not clash with lot.js',
   assert.equal(engine.townWalkGrid, walkGrid); assert.equal(engine.townFindPath, findPath);
   assert.equal(typeof engine.findPath, 'function'); assert.notEqual(engine.findPath, findPath);
 });
+
+// UAT 2026-12-21: people stood at y = 0 on ground one curb up and sank into it. townSurfaceY gives the height to stand at.
+import { townSurfaceY } from '../src/index.js';
+test('townSurfaceY: 0 on a road, one curb up on a sidewalk, an open lot and a building floor; 0 off the grid', async () => {
+  const spec = { kind: 'town', version: 2, id: 'h', name: 'H', seed: 1, grid: { cell: 3, w: 12, h: 8 }, street: { curb: 0.15 },
+    roads: [{ id: 'r', surface: 'dirt', cells: Array.from({ length: 12 }, (_, x) => [x, 3]) }],
+    sidewalks: [{ id: 's', surface: 'plank', cells: Array.from({ length: 12 }, (_, x) => [x, 2]) }],
+    lots: [{ id: 'o', x: 0, z: 4, w: 4, d: 3, use: 'plaza' }] };
+  const { planTown, townWalkGrid } = await import('../src/index.js');
+  const G = townWalkGrid(planTown(spec));
+  assert.equal(townSurfaceY(G, 18, 10.5), 0, 'road');
+  assert.ok(Math.abs(townSurfaceY(G, 18, 7.5) - 0.15) < 1e-6, 'sidewalk');
+  assert.ok(Math.abs(townSurfaceY(G, 4, 15) - 0.15) < 1e-6, 'open lot');
+  assert.equal(townSurfaceY(G, -50, -50), 0, 'off the grid');
+  assert.equal(townSurfaceY({ cell: 1, w: 1, h: 1, blocked: new Uint8Array(1) }, 0, 0), 0, 'a grid without levels (a room)');
+});

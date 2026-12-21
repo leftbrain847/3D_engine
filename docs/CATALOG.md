@@ -221,6 +221,7 @@ I need where people can stand and an A* route on foot through a town → `src/to
 const grid = townWalkGrid(plan);                               // { cell, w, h, blocked } at TOWN_WALK.res m
 const path = townFindPath(grid, { x: 3, z: 4 }, { x: 40, z: 12 });   // [{x, z}] corners, or null
 townWalkable(grid, x, z); townNearestWalkable(grid, x, z);
+townSurfaceY(grid, x, z);   // the ground's height there: 0 on a road, one curb up on sidewalks, open lots and building floors. Stand people, bodies and dropped items at this (ease at a curb)
 ```
 Solid things → `src/town_dress.js`: market stalls, the plaza monument, yard fences (gates open) and every solid object
 the town spec places (`objects: [{ kind, at: [x, z], heading }]`: a kit's props, a parked vehicle kind) block by their

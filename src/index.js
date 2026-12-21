@@ -26,7 +26,7 @@ export * from './character_spec.js';
 export * from './buildings.js';
 export * from './town_plan.js';
 export * from './towns.js';
-export { TOWN_WALK, townWalkGrid, townFindPath, townWalkable, townNearestWalkable } from './town_walk.js';
+export { TOWN_WALK, townWalkGrid, townFindPath, townWalkable, townNearestWalkable, townSurfaceY } from './town_walk.js';
 export * from './town_dress.js';
 export * from './fields.js';
 export * from './stadiums.js';
