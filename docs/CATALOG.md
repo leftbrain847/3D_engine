@@ -212,7 +212,7 @@ props, the street kit its street props); `buildTown` draws objects whose kind ha
 from `plan.objects`.
 Used by: wb (its own older copy), uc (local `undercover/src/town/town_plan.js` and `undercover/src/render/town3d.js`, to be replaced in U3).
 README: Towns, Town designer. Limits: walls are plain boxes (dress them with the 1924 props: barbed_wire, sandbag_wall, checkpoint_barrier);
-props and parked vehicles go in the spec's `objects` and block walking (see Walk grid); no sky dome outside stadiums (E1 #12).
+props and parked vehicles go in the spec's `objects` and block walking (see Walk grid); the sky is the street kit's .hdr (`STREET_TEXTURES.sky`).
 Phone budget 90k triangles for the town.
 
 ## Walk grid
