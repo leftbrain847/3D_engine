@@ -10,6 +10,10 @@
   idle or walk, no ball carry). Held pairs `drag` / `dragged` and `carry` / `carried` (`pairPlace`), and short keyed
   clips `change_outfit`, `hide_body`, `untie`. `withTakedowns(lib, skeleton)` bakes them at runtime onto a motion
   library, additively (the library's own clips and actions win: football is unchanged).
+- Outfit swaps at runtime: `fig.setOutfit(outfit | null, { team })` (src/figures.js) changes a figure's clothes on
+  the same skeleton (a motion player keeps playing): old gear and pieces off, the body under them whole again, the
+  shown level built in the new outfit (lazy figures build the rest when shown), the ground measured again.
+  `underwearOutfit()` (src/underwear.js): drawers and undershirt, what a figure strips to.
 
 ## Unreleased — world (session B)
 

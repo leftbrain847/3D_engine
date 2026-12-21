@@ -474,7 +474,8 @@ export const FIGURE_TOOLKIT = { THREE: KIT_THREE, blockGlyph, paintedShellMateri
  * ground: how high to set root.position.y so the soles stand on y = 0 (the gear's lowest point at rest, over the levels built).
  */
 export function makeFigure(assets, o = {}) {
-  const spec = o.spec || { values: {} }, device = o.device || 'phone', outfit = o.outfit, team = o.team || teamCache();
+  const spec = o.spec || { values: {} }, device = o.device || 'phone';
+  let outfit = o.outfit, team = o.team || teamCache(); // let: setOutfit swaps them
   const body = timed('figure.morphs', () => bodyFor(assets, spec)); // load_marks.js: the shaped body (cached per body spec)
   const root = cloneSkinned(assets.gltf.scene); root.name = 'figure';
   const meshes = {}; let skeleton = null;
@@ -499,6 +500,8 @@ export function makeFigure(assets, o = {}) {
   const levels = FIGURES.levels[device] || FIGURES.levels.phone, byLevel = levels.map(() => []);
   let fit = null, cells = {}, mat = null;
   const gearOf = (k) => gearLevel(assets, spec, outfit, levels[k]);
+  const dress = () => { // the outfit's fit, atlas cells and material (again on setOutfit)
+  fit = null; cells = {}; mat = null;
   if (outfit) {
     fit = fitFor(assets, spec);
     if (!team.atlas) {
@@ -509,6 +512,9 @@ export function makeFigure(assets, o = {}) {
     team.material ||= garmentMaterial({ ...outfit.material, atlas: team.atlas.texture });
     mat = outfitFor(team.material, outfit.prints ? outfit.prints(cells, body.ctx) : []);
   }
+  };
+  dress();
+  const bare = {}; // each level's body geometry before any gear cut it (setOutfit puts it back)
   let clothMesh = null;
   // level k's gear mesh and the body index that hides the skin under it (k's body mesh gets its own geometry view)
   const buildGear = (k) => {
@@ -520,7 +526,7 @@ export function makeFigure(assets, o = {}) {
     // the body without the skin under the gear: its own geometry view over the shared attributes
     const bg = new THREE.BufferGeometry(); for (const [at, attr] of Object.entries(src.geometry.attributes)) bg.setAttribute(at, attr); bg.setIndex(src.geometry.userData.subdiv ? remapIndex(src.geometry, lv.bodyIndex) : lv.bodyIndex); // a finer face (face_subdiv.js)
     bg.morphAttributes = src.geometry.morphAttributes; bg.morphTargetsRelative = src.geometry.morphTargetsRelative;
-    bg.boundingSphere = src.geometry.boundingSphere; src.geometry = bg;
+    bg.boundingSphere = src.geometry.boundingSphere; bare[n] ||= src.geometry; src.geometry = bg;
     meshes[gm.name] = gm;
     if (outfit.cloth && k === 0 && lv.pins) clothMesh = gm;
     return gm;
@@ -548,16 +554,17 @@ export function makeFigure(assets, o = {}) {
   }
   // rigid pieces (a helmet): built once per team and detail, hung on their bones (after the skeleton is shaped)
   const pieces = byLevel.map(() => []);
-  const hasPieces = !!(outfit?.pieces && fit);
+  let hasPieces = !!(outfit?.pieces && fit);
   const refit = new THREE.Matrix4();
   // an outfit that fits its pieces to the head (outfit.fitsHead: a cap sized like a waistband) builds them per figure
   // over this figure's own head; otherwise a face changes the head a little and the shared pieces are moved and scaled
   // from the body's head to this one
-  const ownHead = !!(outfit?.fitsHead && faced);
-  if (hasPieces && faced && !ownHead) {
+  let ownHead = !!(outfit?.fitsHead && faced);
+  const setRefit = () => { refit.identity(); if (hasPieces && faced && !ownHead) {
     const f0 = fit, f1 = headFit(faced.body, assets.skeleton), sc = f1.size.map((x, i) => x / f0.size[i]);
     refit.makeTranslation(...f1.center).multiply(new THREE.Matrix4().makeScale(...sc)).multiply(new THREE.Matrix4().makeTranslation(...f0.center.map((x) => -x)));
-  }
+  } };
+  setRefit();
   // the body's gear context (joints, profile, measures), for pieces placed on the body (shoulder boards); with ownHead
   // the profile is the faced body's (its head as baked)
   let pctx = null;
@@ -618,6 +625,37 @@ export function makeFigure(assets, o = {}) {
       pieces.forEach((ps, i) => ps.forEach((p) => { p.visible = i === k; }));
       for (const h of hairs) h.mesh.visible = k <= h.upTo;
       level = k; return true;
+    },
+    /** The outfit worn now (null: the bare body). */
+    get outfit() { return outfit; },
+    /**
+     * Change clothes at runtime, on the same skeleton (a motion player bound to the figure keeps playing): next is an
+     * outfit (a uniform, casual, underwearOutfit()) or null for the bare body. o: { team } (the cache the new outfit's
+     * atlas and material are shared through; default a fresh one: pass one per outfit to share it between figures).
+     * The old gear and pieces are taken off (shared ones stay cached), the level shown is built in the new outfit (a lazy
+     * figure builds its other levels when first shown again), and the ground is measured again (onGround on a change).
+     */
+    setOutfit(next, so = {}) {
+      for (const [k, n] of levels.entries()) {
+        const gm = meshes[`${n}_gear`];
+        if (gm) { gm.removeFromParent(); gm.userData.owned?.dispose(); delete meshes[`${n}_gear`]; }
+        if (bare[n] && meshes[n]) { meshes[n].geometry.dispose(); meshes[n].geometry = bare[n]; } // the view only: attributes are shared
+        for (const p of pieces[k]) p.removeFromParent();
+        pieces[k].length = 0;
+      }
+      for (const pc of ownPieces) for (const part of pc.meshes) { part.geometry.dispose(); part.material.dispose(); }
+      ownPieces.length = 0;
+      if (cloth) { cloth.dispose(); cloth = null; }
+      clothMesh = null; pctx = null;
+      outfit = next || null; team = so.team || teamCache();
+      dress();
+      hasPieces = !!(outfit?.pieces && fit); ownHead = !!(outfit?.fitsHead && faced); setRefit();
+      for (const [k, n] of levels.entries()) { byLevel[k].length = 0; if (meshes[n]) byLevel[k].push(meshes[n]); if (meshes.eyes && k <= FIGURES.eyesUpTo) byLevel[k].push(meshes.eyes); built[k] = !lazy || !outfit; }
+      const before = -low, show = Math.max(0, level); low = 0;
+      if (!lazy && outfit) for (const k of levels.keys()) buildLevel(k); // eager: every level, as makeFigure does
+      level = -1; fig.setLevel(show);
+      const g = low ? -low : 0; if (fig.ground !== g || g !== before) { fig.ground = g; fig.onGround?.(g); }
+      return fig;
     },
     /** Pick the detail level for an eye position (Vector3, world). opts as setLevel ({ build: false } never builds). */
     update(eye, opts) { const p = new THREE.Vector3(); root.getWorldPosition(p); return fig.setLevel(pickLod(p.distanceTo(eye), device), opts); },

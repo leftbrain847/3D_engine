@@ -29,6 +29,7 @@ export * from './gltf.js';
 export * from './figures.js';
 export * from './crowd.js';
 export * from './tailored.js';
+export * from './underwear.js';
 export * from './motion_state.js';
 export * from './motion.js';
 export * from './takedowns.js';
