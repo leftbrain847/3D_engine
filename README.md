@@ -362,7 +362,9 @@ captures just don't call it.
 two-point stance), `slide_cover` (feet first, rising into a crouch), `drag_back` (the takedown drag, speed-matched: its
 feet now step back), `hit_stumble`/`hit_stumble_l`, `hit_fall_back`/`_forward`/`_left`/`_right` (lying after, then
 `rise_front`/`rise_back`). `hitReaction(from, on, { hard })` picks the reaction from where the hit came from. Adds the
-locomotion and takedown sets when the library doesn't have them.
+locomotion and takedown sets when the library doesn't have them. Walls: `wallMove(height)` picks `vault` or a climb;
+`wallClimb(height)` gives the baked climb (`climb_140` .. `climb_260`: reach, hang, pull, over, stand on top) and where
+to move the root when it ends.
 
 ### Takedowns
 `withTakedowns(lib, figure.skeleton)` (src/takedowns.js) adds a takedown set to a motion library, baked at runtime

@@ -137,7 +137,7 @@ const { events } = player.update(dt);
 ```
 Used by: fg, uc. README: Football motion. Limits: the clip set is football's (CMU mocap walk/jog/run + authored
 moves: hurdle, slide, catch_high, stumble, fall_*, get_up, backpedal...). For anyone who isn't a football player, add
-the locomotion set below. No crouch-walk, vault, wall climb or drag walk yet (E2 #16). Planted knees keep at least
+the locomotion set below; vaults, climbs, crouch-walks and drags are the street moves. Planted knees keep at least
 `MOTION.plant.minKnee` (8°) of bend, for every game.
 
 ## Locomotion for anyone
@@ -160,10 +160,13 @@ setAction(player, 'vault');                                  // walls up to MOVE
 setAction(player, 'crouch_walk', { speed: 0.7 });            // also 'crouch' (still), 'slide_cover' (ends crouched)
 setAction(player, 'drag_back', { speed: 0.67 });             // the drag, stepping back at the game's speed
 setAction(player, hitReaction(shooter, victim, { hard: true }));   // a stumble, or a fall away from the hit
+const c = wallClimb(2.2);                                     // { action: 'climb_220', duration, forward, up, then: 'stand' }
 ```
 Used by: nothing yet (uc adopts it in U3). README: Street moves. Limits: built from football clips (hurdle, stance2,
 drive, slide, get-ups, stumbles, falls), so the vault is a hurdle (no hand on the wall) and the crouch-walk is a
-lineman's drive under a hunched stance; the game moves the root (the clips are in place). No wall climb yet.
+lineman's drive under a hunched stance; the game moves the root (the clips are in place). The climb is keyed and
+baked for `MOVES.climb.heights` (1.4, 1.8, 2.2, 2.6 m; a wall within 0.2 m of one uses it): the root stays at the wall's
+foot while it plays, then the game moves it `forward` and `up` (`wallClimb`). `wallMove(h)` says vault, climb or neither.
 
 ## Takedowns
 I need a tackle/knockout from behind or the front, dragging or carrying a body, changing outfits, hiding a body → `src/takedowns.js`
@@ -312,7 +315,7 @@ const ladder = makeLadder({ x: 4, z: 2, base: 0, top: 6, facing: 0, topBounds: r
 climb(me, ladder); stepClimbers(agents, dt);
 const p = climbPhase(me);    // { dir, stage, t, height, rung } for the animation
 ```
-Used by: wb. README: Ladders. Limits: ladders only; wall climbing is E2 #16.
+Used by: wb. README: Ladders. Limits: ladders only; for walls see street moves (`wallClimb`).
 
 ## Fireplace and flame
 I need torches, braziers, fire-jet traps or a fireplace with a flickering room light → `src/flame.js`, `kits/1924/fireplace.js`
@@ -487,7 +490,6 @@ Build these **here**, not in a game. Lane and UAT item in brackets (undercover `
 - Solid objects in the walk grid with per-type footprints (trees, props, furniture, vehicles) [E1 #15].
 - Interiors framed for a portrait phone [E1 #6] and walkable interiors (floor, door gap, walls, solid furniture as a
   walk grid) [E1 #7].
-- A wall climb (reach, pull up, over) [E2 #16].
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
 - The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
