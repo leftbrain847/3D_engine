@@ -5,6 +5,11 @@
 - Crowds (src/crowd.js, from football_game's lean-lod): `createCrowd` preloads people in ticks under a loading screen,
   then picks detail by screen size under one triangle budget and builds missing levels within a per-frame budget;
   `standInGeometry()` is the cheap far stand-in. Knobs in `CROWD` (phone: 24 people, 6 ms a frame, 260k triangles).
+- Takedowns (src/takedowns.js, lifted from football's paired contact): `takedown(attacker, victim)` picks a tackle
+  from behind or the front and places the attacker; the victim's fall starts from a free-armed stand (cross-fades from
+  idle or walk, no ball carry). Held pairs `drag` / `dragged` and `carry` / `carried` (`pairPlace`), and short keyed
+  clips `change_outfit`, `hide_body`, `untie`. `withTakedowns(lib, skeleton)` bakes them at runtime onto a motion
+  library, additively (the library's own clips and actions win: football is unchanged).
 
 ## 0.49.0 (2026-12-21)
 

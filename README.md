@@ -297,6 +297,14 @@ far, stand-in; `screenShare`, `wantedLevel`) under one triangle budget (`pickCro
 builds missing levels within `CROWD.buildMs` (one build always runs); a person keeps his level, or the stand-in
 (`standInGeometry()`, ~60 triangles, share one per crowd), until his new one is built. Every knob is in `CROWD`.
 
+### Takedowns
+`withTakedowns(lib, figure.skeleton)` (src/takedowns.js) adds a takedown set to a motion library, baked at runtime
+(nothing to download); the library's own clips and actions are kept. `takedown(attacker, victim)` -> `{ kind, a, b }`:
+play `a.action` on the attacker placed at `a` (x, z, heading) and `b.action` on the victim where he stands; from
+behind he goes down forward, from the front over backwards, arms free. `pairPlace('drag', victim)` and
+`pairPlace('carry', carrier)` place the held pairs (`drag`/`dragged`, `carry`/`carried`, looping). Short once-clips:
+`change_outfit`, `hide_body`, `untie` (each returns to `idle`). Knobs in `TAKEDOWNS`, pairs in `TAKEDOWN_PAIRS`.
+
 ### Uniforms
 ```js
 import { tailoredOutfit } from './vendor/3d_engine/index.js';

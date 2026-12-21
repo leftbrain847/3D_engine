@@ -28,6 +28,7 @@ export * from './crowd.js';
 export * from './tailored.js';
 export * from './motion_state.js';
 export * from './motion.js';
+export * from './takedowns.js';
 export * from './faces.js';
 export * from './face_render.js';
 export * from './portrait.js';
