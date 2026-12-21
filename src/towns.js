@@ -33,7 +33,7 @@ export const TOWN = {
     ground_grass: 0x6f7f55, ground_dirt: 0x8c7a5c, ground_sand: 0xc8b58a,
     road_dirt: 0x8a7556, road_cobble: 0x6d6862, road_brick: 0x8a4c3c,
     walk_plank: 0x8d6e4c, walk_concrete: 0xb8b3a7, walk_brick: 0x9c5a46,
-    curb: 0x9a958a, lot: 0x7d7a5e, park: 0x5d8a46, plaza: 0xc4bba6, market: 0xb09a74, yard: 0x8f7a58, water: 0x3f6f82,
+    curb: 0x9a958a, lot: 0x7d7a5e, park: 0x5d8a46, plaza: 0xc4bba6, market: 0xb09a74, yard: 0x8f7a58, open: 0x8c7a5c, water: 0x3f6f82,
     wall_perimeter: 0xa8977c, wall_retaining: 0x7c776c,
     trunk: 0x5a3d2b, leaf: 0x3f6e3a, stall: 0x7a5a3a, stall_roof: 0xf4f1ea, fence: 0xd9d2c0, monument: 0xa9a294, lod_box: 0x9a8f80,
   },

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Open lots (UAT 2026-12-21): `use: 'open'` is walkable flat ground with no dressing (no fence, trees, stalls or monument), for
+  filling ground no road, sidewalk or lot covers, which the walk grid blocks but buildTown draws as plain ground.
+
 - Wall climb (src/moves.js, UAT #16): a keyed climb (crouch, jump for the top, hang with the feet on the face, pull,
   over, stand on top) baked per `MOVES.climb.heights`; `wallMove(height)` and `wallClimb(height)` plan it.
 - Crowd skin (src/crowd_skin.js, UAT #13): `crowdSkin(seed)` draws each person's tan shade from one shared range
