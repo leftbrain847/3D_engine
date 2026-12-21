@@ -398,3 +398,24 @@ export function casualOutfit(colors = {}) {
   const g = casualGarments();
   return { key: g.key, garments: g.garments, material: casualMaterial(colors), headwear: 'none', cloth: true };
 }
+
+// worn cloth: a colour towards a dusty grey-tan by k
+const fadeHex = (hex, k) => {
+  const n = parseInt(hex.slice(1), 16), d = [0xa8, 0xa0, 0x8c], c = [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v + (d[i] - v) * k));
+  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+};
+
+/**
+ * Fatigues: the casual t-shirt over bloused field trousers (o.legs, default the tailored cut's `bloused` leg passed in by
+ * the caller, else CASUAL's jeans) in camo. F: { shirt, trousers, camo (patch colour; the second patches are near-black),
+ * camoScale (m), shoes, wear (0..1: faded) } (a kit's data: its uniforms.fatigues entries).
+ */
+export function fatiguesOutfit(F, o = {}) {
+  const legs = o.legs || FATIGUE_LEGS, settings = { ...CASUAL, jeans: { ...CASUAL.jeans, ...legs, ease: { ...CASUAL.jeans.ease, ...legs.ease } } };
+  const g = casualGarments(settings), w = F.wear || 0, S = CASUAL.slots;
+  const material = casualMaterial({ shirt: fadeHex(F.shirt, w), jeans: fadeHex(F.trousers, w), shoes: F.shoes || CASUAL.colors.shoes });
+  material.slots[S.jeans] = { ...material.slots[S.jeans], color2: fadeHex(F.camo, w), pattern: 'camo', patternScale: F.camoScale ?? 0.09 };
+  return { key: `fatigues1|${F.shirt}|${F.trousers}|${F.camo}|${w}`, garments: g.garments, material, headwear: 'none', cloth: true };
+}
+/** The fatigue trousers' leg: bloused into the boot top (the same numbers as src/tailored.js TAILORED.trousers.bloused). */
+export const FATIGUE_LEGS = { hemAboveAnkle: 0.19, ease: { seat: 0.012, thigh: 0.02, knee: 0.022 }, straight: [0.014, -0.004], blouse: { out: 0.018, over: 0.09 } };

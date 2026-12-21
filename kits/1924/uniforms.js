@@ -46,4 +46,13 @@ export const uniforms = {
     generalissimo: { label: 'Generalissimo', gold: 1, batons: 1, sun: 1, cuff: 4, wide: 1, capBraid: 3, leaves: 1, cords: 1, sash: 1, sashColor: C.red },
     president: { label: 'President-General', gold: 1, sun: 1, cuff: 4, wide: 1, capBraid: 3, leaves: 1, cords: 1, sash: 1, sashColor: C.red, sashStripe: C.white, medal: 1 },
   },
+  /** Fatigues (J, 2026-12-21), worn with fig.setOutfit(fatiguesOutfit(uniforms.fatigues.fatigues)) (src/casual_outfit.js):
+   * a light green t-shirt over the privates' bloused field trousers in camo (light brown `camo` and black patches over
+   * olive); the prisoner's is the same, worn (`wear`: faded towards dust). Not yet: the prisoner's tears and the
+   * bandaged arm in a sling. */
+  fatigues: {
+    fatigues: { label: 'Fatigues (hero)', shirt: '#a9c48e', trousers: C.olive_dark, camo: '#a8865a', camoScale: 0.09, shoes: C.black, wear: 0 },
+    prisoner: { label: 'Prisoner (worn)', shirt: '#a9c48e', trousers: C.olive_dark, camo: '#a8865a', camoScale: 0.09, shoes: C.brown, wear: 0.35 },
+  },
 };
+
