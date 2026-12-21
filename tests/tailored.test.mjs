@@ -202,3 +202,23 @@ test('the breast medal stays clear of the sash, across height, weight and sex', 
     assert.ok(d > half, `sex ${gender} height ${height} weight ${weight}: the medal ${d.toFixed(3)} m from the sash's middle (needs ${half.toFixed(3)})`);
   }
 });
+
+test('the sash rests on top: no tunic, lapel, pocket or belt shows through its face, across bodies', async () => {
+  const a = await assetsP, o = outfitOf('officer'), Sh = TAILORED.sash, rc = new THREE.Raycaster();
+  const lean = { muscle: 0.8, weight: -0.45, waist: -0.5, belly: -0.4, shoulders: 0.15, neck_girth: 0.25 }; // the close-up lab's man
+  for (const values of [{}, lean, { gender: 1, height: -1 }, { weight: 1.5 }, { gender: 1, weight: 1.5 }]) {
+    const spec = { kind: 'character', values }, g = gearFor(a, spec, o).body.gear, ctx = bodyFor(a, spec).ctx, slot = g.attributes.gslot;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', g.attributes.position); if (g.index) geo.setIndex(g.index);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const [[ax, ay], [bx, by]] = sashEnds(ctx), L = Math.hypot(bx - ax, by - ay), nx = (by - ay) / L, ny = -(bx - ax) / L, half = Sh.w / 2 - Sh.wall - 0.01; // its face: in from its sloped sides by one body triangle (~1 cm), over which the slope spans
+    const through = [];
+    for (let t = 0.1; t <= 0.9; t += 0.01) for (let d = -half; d <= half + 1e-9; d += half / 5) { // straight on, the sash's face in from its sides
+      const x = ax + t * (bx - ax) + d * nx, y = ay + t * (by - ay) + d * ny;
+      rc.set(new THREE.Vector3(x, y, 1), new THREE.Vector3(0, 0, -1));
+      const hits = rc.intersectObject(mesh).filter((h) => h.point.z > 0), sash = hits.find((h) => slot.getX(h.face.a) === TAILORED.slots.sash); // its front run
+      const under = hits.find((h) => slot.getX(h.face.a) !== TAILORED.slots.sash && Math.floor(g.attributes.gaux.getX(h.face.a)) !== TAILORED.coords.board[0]); // (it tucks under a shoulder board, as worn)
+      if (sash && under && sash.point.z - under.point.z < 0.001) through.push(`${x.toFixed(3)},${y.toFixed(3)} (${((sash.point.z - under.point.z) * 1000).toFixed(1)} mm)`); // in front by a millimetre, not level with it (flicker)
+    }
+    assert.equal(through.length, 0, `${JSON.stringify(values)}: cloth level with or in front of the sash at ${through.slice(0, 5).join(' ')}`);
+  }
+});

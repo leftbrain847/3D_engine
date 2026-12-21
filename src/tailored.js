@@ -30,6 +30,7 @@ export const TAILORED = {
     // over CASUAL.shirt: a sleeve hem past the hand (the cuff below cuts it); the fit comes from the cloth (TAILORED.cloth)
     shirt: { sleeve: 3 },
     cuff: 0.9,                  // the cuff, as a fraction down the forearm (elbow 0, wrist 1)
+    near: 0.012, // m: a shell's point finds the tunic's nearest point within this (the body's triangles are about 1 cm)
     hem: { shirt: 0.015, jacket: -0.085 }, // hemBelowHip (CASUAL.shirt): a shirt ends under the belt, a jacket's skirt over the seat (cut level above the crotch)
     // the tunic's neck opening (CASUAL.shirt neck, neckTop): the collar shells (TAILORED.collar) stand round it
     collars: {
@@ -69,9 +70,10 @@ export const TAILORED = {
   // reaches `lap` (m) under the tunic's edge
   // ... the lapel rolls off the chest along the opening, standing `roll` (m) off at the neck, none at the opening's foot
   lapel: { width: 0.07, lift: 0.004, roll: 0.022, top: -0.035, front: 0.02 }, // top: their top under the Neck joint (the collarbone); front: in front of the neck's middle by (m)
-  // a sash from the right shoulder to the left hip, `w` (m) wide, `lift` (m) over the tunic (over the belt); metal edges `edge` (m),
+  // a sash from the right shoulder to the left hip, `w` (m) wide, a slab `thick` (m: a shoulder board's) resting `clear` (m) on
+  // what lies under it (tunic, lapels, pocket flaps), its sides square: half its thickness at the edge, all of it `wall` (m) in; metal edges `edge` (m),
   // a centre stripe `stripe` (m) half wide. Its ends: x the shoulder joint's distance from the middle at the shoulder, x that at the hip
-  sash: { w: 0.09, lift: 0.009, edge: 0.007, stripe: 0.012, from: [-0.78, -0.01], to: [0.85, 0.05] }, // lift: over pocket flaps (and a lapel's roll, added where it crosses one)
+  sash: { w: 0.09, thick: 0.008, clear: 0.0015, wall: 0.004, beltPast: 0.012, edge: 0.007, stripe: 0.012, from: [-0.78, -0.01], to: [0.85, 0.05] },
   shirtFront: { lap: 0.008, thick: 0.0015, smooth: 6 },
   // patch pockets: centred `x` x the shoulder joint's distance from the middle; chest pockets' tops `top` (m) under the
   // Neck joint, lower ones `top` (m) over the hip joint (under the belt); flaps `flap` deep with a point `point` (m) lower
@@ -185,6 +187,19 @@ function polar(poly, cx, cz, K) { // a convex polygon's radius from (cx, cz) at 
 /** Radii by angle, read at th (linear between the K samples). */
 const radiusAt = (r, th) => { const K = r.length, g = ((((th / (Math.PI * 2)) % 1) + 1) % 1) * K, a = Math.floor(g) % K, b = (a + 1) % K, u = g - Math.floor(g); return r[a] + (r[b] - r[a]) * u; };
 const smoothRing = (r, passes = 2) => { let a = r; for (let p = 0; p < passes; p++) { const K = a.length; a = Float32Array.from(a, (_, k) => (a[(k + K - 1) % K] + 2 * a[k] + a[(k + 1) % K]) / 4); } return a; };
+/** A value by skin point (rest metres); near(p): at p, else the nearest within `cell` (m): a shell's own points on its cut edges. */
+function nearMap(cell) {
+  const exact = new Map(), grid = new Map(), key = (p) => `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)}`, cellOf = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+  return {
+    put(p, v) { const k = key(p), e = exact.get(k); if (e) { e[1] = v; return; } const n = [[p.x, p.y, p.z], v]; exact.set(k, n); const c = cellOf(p.x, p.y, p.z); (grid.get(c) ?? grid.set(c, []).get(c)).push(n); },
+    near(p) {
+      const e = exact.get(key(p)); if (e) return e[1];
+      const cx = Math.floor(p.x / cell), cy = Math.floor(p.y / cell), cz = Math.floor(p.z / cell); let best = null, bd = cell;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (const [r, v] of grid.get(`${cx + i},${cy + j},${cz + k}`) ?? []) { const d = Math.hypot(r[0] - p.x, r[1] - p.y, r[2] - p.z); if (d < bd) { bd = d; best = v; } }
+      return best;
+    },
+  };
+}
 /** The front of a convex section at x: its highest z there (-Infinity off it). */
 function frontZ(poly, x) {
   let z = -Infinity;
@@ -365,7 +380,18 @@ export function tailoredGarments(cut, rank) {
     }
     const ox = q.x - p.x, oy = q.y - p.y, oz = q.z - p.z, l = Math.hypot(ox, oy, oz);
     if (l > 1e-4) { const a = ripple(K.ripple, p) / l; q.x += ox * a; q.y += oy * a; q.z += oz * a; }
+    // the tunic's finished way out from the skin, by skin point (per body: its profile); a shell over it (pocket, lapel,
+    // sash, belt) at least its lift further out along that way. The shirt's curtain and smoothing move the tunic off its
+    // offset (over the sternum, the foot of an open collar, under a bust): a shell that only adds its lift to the offset
+    // lies in the tunic there and flickers
+    const map = ctx.profile && (tunicOut.get(ctx.profile) ?? tunicOut.set(ctx.profile, nearMap(TAILORED.tunic.near)).get(ctx.profile));
+    if (!map) return;
+    if (extra === 0) { map.put(p, [q.x - p.x, q.y - p.y, q.z - p.z]); return; }
+    const o = map.near(p), dT = o ? Math.hypot(o[0], o[1], o[2]) : 0; if (dT < 1e-4) return;
+    const need = dT + extra - ((q.x - p.x) * o[0] + (q.y - p.y) * o[1] + (q.z - p.z) * o[2]) / dT;
+    if (need > 0) { q.x += (o[0] / dT) * need; q.y += (o[1] / dT) * need; q.z += (o[2] / dT) * need; }
   };
+  const tunicOut = new WeakMap();
   // a shell over the tunic: `lift` (m) off it, sloping down to it over `edge` (m) at the shell's own edges
   const liftAt = (lift, edge, e) => lift * (0.5 + 0.5 * sm(0, edge, Number.isFinite(e) ? e : edge));
   const lifted = new WeakMap();
@@ -392,6 +418,8 @@ export function tailoredGarments(cut, rank) {
   const shoes = { ...shoe, slot: S.shoes };
   const list = [tunic, trousers, shoes];
   // the collar: a band standing off the neck (turned down: and its leaf), or open: lapels over a shirt and its collar
+  // under a sash's middle (in from its sides by its wall): cloth there is hidden, and built would only poke through it
+  const underSash = (p, ctx) => { if (!r.sash) return false; const [[ax, ay], [bx, by]] = sashEnds(ctx); return Math.abs(((p.x - ax) * (by - ay) - (p.y - ay) * (bx - ax)) / Math.hypot(bx - ax, by - ay)) < TAILORED.sash.w / 2 - TAILORED.sash.wall; };
   let lapelRoll = () => 0; // how far a lapel stands off the tunic at a point (the sash lies over it)
   let pocketRise = () => 0; // how far a patch pocket or its flap stands off the tunic at a point (the sash lies over it)
   if (c.collar === 'open') {
@@ -418,7 +446,7 @@ export function tailoredGarments(cut, rank) {
         const h = lapelH(p, ctx), roll = Lp.roll * clamp01(1 - opening(p, ctx) / (Lp.width * h ** 0.7 + 1e-4)) * h * h;
         const l = Lp.lift * (0.5 + 0.5 * sm(0, 0.006, Number.isFinite(e) ? e : 1)) + roll; lifted.set(p, l); return tunic.offset(p, n, ctx, w) + l;
       },
-      field: (p, ctx, i) => (armW(ctx, i) > 0.5 ? -1 : lapelField(p, ctx)),
+      field: (p, ctx, i) => (armW(ctx, i) > 0.5 || underSash(p, ctx) ? -1 : lapelField(p, ctx)),
       coords: (p, ctx) => [p.x, p.y - ctx.j('Neck').y, -1],
     });
   } else list.push(...collarGarments(c.collar, S.tunic, armW));
@@ -440,14 +468,15 @@ export function tailoredGarments(cut, rank) {
       const xc = Q.x * ctx.j('LeftArm').x * (p.x >= 0 ? 1 : -1), top = kind === 'chest' ? ctx.j('Neck').y - Q.top : ctx.j('Hips').y + Q.top;
       return { dx: Math.abs(p.x - xc), top, front: p.z - (kind === 'chest' ? ctx.j('Spine1').z : ctx.j('Spine').z) };
     };
-    const fieldOf = (f) => (p, ctx, i) => { if (armW(ctx, i) > 0.5) return -1; let best = -1; for (const k of kinds) { const g = spot(P[k], k, p, ctx); if (g.front > 0.02) best = Math.max(best, f(P[k], g, p)); } return best; };
+    // no pocket under a sash: it would only poke through
+    const fieldOf = (f) => (p, ctx, i) => { if (armW(ctx, i) > 0.5 || underSash(p, ctx)) return -1; let best = -1; for (const k of kinds) { const g = spot(P[k], k, p, ctx); if (g.front > 0.02) best = Math.max(best, f(P[k], g, p)); } return best; };
     const coords = (p, ctx, e) => [p.x, TAILORED.coords.pocket + (Number.isFinite(e) ? e : 1), -1];
     const pocketF = (Q, g, p) => Math.min(Q.w / 2 - g.dx, g.top - p.y, p.y - (g.top - Q.h));
     const flapF = (Q, g, p) => Math.min(Q.w / 2 + 0.003 - g.dx, g.top + 0.004 - p.y, p.y - (g.top - Q.flap - Q.point * (1 - clamp01(g.dx / (Q.w / 2)))));
     list.push({ name: 'pockets', slot: S.tunic, ...over(P.lift, P.edge), field: fieldOf(pocketF), coords, smooth: { passes: P.smooth, mask: () => 1 } });
     list.push({ name: 'flaps', slot: S.tunic, ...over(P.flapLift, P.edge), field: fieldOf(flapF), coords, smooth: { passes: P.smooth, mask: () => 1 } });
-    // the most a pocket or flap stands off at a point, within `P.cover` (m) of its edge (smoothing spreads a shell a little)
-    pocketRise = (p, ctx) => { let h = 0; for (const k of kinds) { const g = spot(P[k], k, p, ctx); if (g.front <= 0.02) continue; if (flapF(P[k], g, p) > -P.cover) h = Math.max(h, P.flapLift); else if (pocketF(P[k], g, p) > -P.cover) h = Math.max(h, P.lift); } return h; };
+    // how far a pocket or flap stands off at a point, easing in over `P.cover` (m) outside its edge (no step for a sash to crease on)
+    pocketRise = (p, ctx) => { let h = 0; for (const k of kinds) { const g = spot(P[k], k, p, ctx); if (g.front <= 0.02) continue; h = Math.max(h, P.flapLift * sm(-P.cover, 0, flapF(P[k], g, p)), P.lift * sm(-P.cover, 0, pocketF(P[k], g, p))); } return h; };
   }
   // a sash: a band of cloth over the tunic from the right shoulder, across the front and the back, to the left hip
   if (r.sash) {
@@ -457,8 +486,13 @@ export function tailoredGarments(cut, rank) {
       return [((p.x - ax) * dy - (p.y - ay) * dx) / L, t, L];
     };
     list.push({
-      name: 'sash', slot: S.sash, ...over(Sh.lift, 0.004),
-      offset: (p, n, ctx, w, e) => { const l = liftAt(Sh.lift, 0.004, e) + lapelRoll(p, ctx) + pocketRise(p, ctx); lifted.set(p, l); return tunic.offset(p, n, ctx, w) + l; },
+      name: 'sash', slot: S.sash, ...over(Sh.thick, Sh.wall), // unsmoothed: smoothing slides its points under its stripes (jagged edges)
+      offset: (p, n, ctx, w, e) => { // the slab on its bed: the bed follows a lapel's roll, a pocket's rise and the belt smoothly, no steps
+        const Bt = TAILORED.belt, edge = Bt.width / 2 + Sh.beltPast, belt = c.belt ? Bt.thick * (1 - sm(edge, edge + Sh.wall * 4, Math.abs(p.y - beltMid(ctx)))) : 0; // full a triangle past the belt's edge: no sag onto it
+        // half its thickness at its very edge: a squared edge, not a slope over a whole triangle
+        const slab = Sh.clear + liftAt(Sh.thick, Sh.wall, e), l = lapelRoll(p, ctx) + pocketRise(p, ctx) + belt + slab;
+        lifted.set(p, l); return tunic.offset(p, n, ctx, w) + l;
+      },
       field: (p, ctx, i) => { if (armW(ctx, i) > 0.5) return -1; const [d, t, L] = across(p, ctx); return Math.min(Sh.w / 2 - Math.abs(d), t + 0.06, L + 0.02 - t); },
       coords: (p, ctx) => { const [d, t] = across(p, ctx); return [d, TAILORED.coords.sash + t, 1]; },
     });

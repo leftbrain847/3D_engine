@@ -6,7 +6,8 @@
   enlisted field), six palettes over five colour slots, and thirteen ranks from private to president-general with
   shoulder boards, chevrons, cuff rings, collar leaves, sash, cords and a breast star. See README, Uniforms.
   Collars, shoulder boards, patch pockets and the sash are cloth over the tunic; caps are fitted to each figure's own
-  head; three cloths (serge, gabardine, drill) set each cut's fit, shading and ripples; slim trousers.
+  head; three cloths (serge, gabardine, drill) set each cut's fit, shading and ripples; slim trousers. The sash is a
+  satin slab as thick as a shoulder board, resting on the lapels, pockets and belt.
 - `casualGarments(settings)` takes its settings (default `CASUAL`, unchanged), and the jeans can be bloused
   (`CASUAL.jeans.blouse`, off by default).
 - Figures: an outfit's `pieces` hook also gets the body's gear context (joints, profile, measures), for pieces placed
