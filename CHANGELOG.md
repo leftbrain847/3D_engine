@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The hero's tee (kits/1924 fatigues, UAT #17) fits like the casual t-shirt: its ease, sleeve ease and thickness
+  (`TAILORED.teeFit`), a knit's faint ripple, and the belt draws it in over 20 cm (`TAILORED.cinch.byTunic.tee`,
+  `cinchFor`) so it tapers instead of standing a ridge over the belt. Shoulders stood 2.3 cm past the skin (casual 1.6),
+  now 1.7; the front's standoff jumped 2.6 cm in 1 cm over the belt, now under 0.9 cm per 10 cm.
 - Locomotion for anyone (src/locomotion.js, UAT #17): `withLocomotion(lib, skeleton)` adds `stand`, `walk`, `jog`, `run`,
   `sprint`, `move` (blended by speed) and `backpedal` to the football library for any figure, with the captured
   clips' hunched shoulders settled (about 5 cm higher than at rest before, within 1.5 cm after). Planted knees keep

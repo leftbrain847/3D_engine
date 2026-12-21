@@ -58,7 +58,14 @@ export const TAILORED = {
     drill: { ease: { chest: 0.026, hem: 0.036, shoulder: 0.006 }, sleeveEase: [0.016, 0.032], thick: 0.003, rough: 0.9, sheen: 0.08, knit: 0.1, knitScale: 0.0018, fold: { drape: 0.07, tension: 0.05, sag: 0.035, amp: 0.03 }, ripple: { amp: 0.0045, scale: [0.035, 0.12] } },
   },
   // a belted jacket: the belt draws the cloth in to `ease` (m) over the body within the belt and over `fade` (m) past it
-  cinch: { ease: 0.004, fade: 0.05, pull: { jacket: 0.25, shirt: 1 } }, // pull: how much of the way in, by tunic (a jacket only a little)
+  cinch: { ease: 0.004, fade: 0.05, pull: { jacket: 0.25, shirt: 1 }, // pull: how much of the way in, by tunic (a jacket only a little)
+    // a tucked tee (J's UAT #17: it bunched at the belt): drawn in gradually over `fade` (m) above and below the belt, so
+    // the knit tapers from the chest to the belt with a little blouse (`ease`) instead of a ridge where the pull starts
+    byTunic: { tee: { fade: 0.2, ease: 0.006 } } },
+  // a tee fits like the casual t-shirt (the blue shirt and jeans, J's fit standard): its ease, sleeve ease and thickness,
+  // not the drill cloth's looser ones (which flared the tee at the shoulders)
+  // (a knit: a faint ripple, not the drill's crumple)
+  teeFit: { from: 'casual', ripple: { amp: 0.0012, scale: [0.04, 0.15] } },
   // collars: a band round the neck, `stand` (m) off the neck's widest (convex) section, from `base` (m over the Neck
   // joint) up to `top` (by direction); a turndown's leaf folds down from the top by `leaf` (m), its edge flared `flare`
   // (m) out, open `notch` (radians either side of the front) at the throat; the band reaches `spread` (m) past the neck's
@@ -234,10 +241,14 @@ export function tailoredCut(cut = {}) {
   return { tunic: 'shirt', collar: 'turndown', collarColor: null, trousers: 'straight', stripe: null, feet: 'shoes', cap: 'peaked', gloves: false, belt: 'leather', pockets: 2, buttons: 4, cloth: 'serge', boards: true, breast: 'single', buttonColor: 'metal', check: null, apron: null, bowTie: null, kerchief: null, sash: true, ...cut };
 }
 
+/** The belt's cinch for a tunic: TAILORED.cinch with that tunic's own fade and ease, if it has them. */
+export function cinchFor(tunic, C = TAILORED.cinch) { return { ...C, ...(C.byTunic?.[tunic] || {}) }; }
+
 /** The settings CASUAL's garments run with for a cut. */
 function settingsFor(c) {
   const TT = TAILORED.tunic, TR = TAILORED.trousers, K = TAILORED.cloth[c.cloth] || TAILORED.cloth.serge;
-  const shirt = merge(merge(CASUAL.shirt, TT.shirt), { ease: K.ease, sleeveEase: K.sleeveEase, thick: K.thick, hemBelowHip: TT.hem[c.tunic] ?? TT.hem.shirt, ...TT.collars[c.collar], ...(c.tunic === 'tee' ? { sleeve: CASUAL.shirt.sleeve } : {}) });
+  const fit = c.tunic === 'tee' && TAILORED.teeFit.from === 'casual' ? CASUAL.shirt : K;
+  const shirt = merge(merge(CASUAL.shirt, TT.shirt), { ease: fit.ease, sleeveEase: fit.sleeveEase, thick: fit.thick, hemBelowHip: TT.hem[c.tunic] ?? TT.hem.shirt, ...TT.collars[c.collar], ...(c.tunic === 'tee' ? { sleeve: CASUAL.shirt.sleeve } : {}) });
   const legs = TR[c.trousers] || TR.straight;
   const jeans = merge(CASUAL.jeans, legs);
   return { ...CASUAL, shirt, jeans };
@@ -389,7 +400,7 @@ export function tailoredGarments(cut, rank) {
   const armOf = new WeakMap(), beltMid = (ctx) => ctx.j('Hips').y + (TAILORED.belt.aboveHip[c.tunic] ?? TAILORED.belt.aboveHip.shirt);
   const finish = (q, p, ctx, extra) => {
     shirt.after(q, p, ctx);
-    const H = ctx._tee, Ci = TAILORED.cinch;
+    const H = ctx._tee, Ci = cinchFor(c.tunic);
     if (c.belt && H && (armOf.get(p) ?? 0) < 0.5) {
       const k = (Ci.pull[c.tunic] ?? 1) * (1 - sm(TAILORED.belt.width / 2, TAILORED.belt.width / 2 + Ci.fade, Math.abs(q.y - beltMid(ctx))));
       if (k > 0 && q.y > H.hem - 0.03 && q.y < H.top) {
@@ -398,7 +409,7 @@ export function tailoredGarments(cut, rank) {
       }
     }
     const ox = q.x - p.x, oy = q.y - p.y, oz = q.z - p.z, l = Math.hypot(ox, oy, oz);
-    if (l > 1e-4) { const a = ripple(K.ripple, p) / l; q.x += ox * a; q.y += oy * a; q.z += oz * a; }
+    if (l > 1e-4) { const a = ripple(c.tunic === 'tee' ? TAILORED.teeFit.ripple : K.ripple, p) / l; q.x += ox * a; q.y += oy * a; q.z += oz * a; }
     // the tunic's finished way out from the skin, by skin point (per body: its profile); a shell over it (pocket, lapel,
     // sash, belt) at least its lift further out along that way. The shirt's curtain and smoothing move the tunic off its
     // offset (over the sternum, the foot of an open collar, under a bust): a shell that only adds its lift to the offset
@@ -898,8 +909,8 @@ function tunicFrontZ(c, ctx, x, y) {
   if (!Number.isFinite(z)) return ctx.j('Spine1').z + 0.12;
   z += ease + T.thick;
   if (c.belt) { // drawn in by the belt (tailoredGarments' finish)
-    const B = TAILORED.belt, k = (TAILORED.cinch.pull[c.tunic] ?? 1) * (1 - sm(B.width / 2, B.width / 2 + TAILORED.cinch.fade, Math.abs(y - (ctx.j('Hips').y + (B.aboveHip[c.tunic] ?? B.aboveHip.shirt)))));
-    const own = at(y); if (k > 0 && Number.isFinite(own)) { const target = own + T.thick + TAILORED.cinch.ease; if (z > target) z -= (z - target) * k; }
+    const B = TAILORED.belt, Ci = cinchFor(c.tunic), k = (Ci.pull[c.tunic] ?? 1) * (1 - sm(B.width / 2, B.width / 2 + Ci.fade, Math.abs(y - (ctx.j('Hips').y + (B.aboveHip[c.tunic] ?? B.aboveHip.shirt)))));
+    const own = at(y); if (k > 0 && Number.isFinite(own)) { const target = own + T.thick + Ci.ease; if (z > target) z -= (z - target) * k; }
   }
   return z;
 }

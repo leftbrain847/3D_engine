@@ -62,7 +62,8 @@ const hero = tailoredOutfit(U.fatigues.fatigues, { colors: U.palettes.fatigues }
 makeFigure(assets, { spec, outfit, team: teamCache() });       // one team cache per cut + palette + rank
 ```
 Used by: uc. README: Uniforms, Restaurant staff. Limits: a jacket skirt ends above the crotch; uniform cloth doesn't
-swing; the fatigues' t-shirt flares at the shoulders and bunches at the belt (E2 #17). 5 draws per dressed figure.
+swing. The fatigues' tee fits like the casual t-shirt (same ease; `TAILORED.teeFit`) and tapers into the belt
+(`cinchFor('tee')`). Running still balloons any short sleeve at the shoulder (the casual shirt too). 5 draws per dressed figure.
 
 ## Casual clothes and underwear
 I need street clothes (t-shirt, jeans, sneakers) or a stripped body → `src/casual_outfit.js`, `src/underwear.js`
@@ -454,7 +455,8 @@ Build these **here**, not in a game. Lane and UAT item in brackets (undercover `
 - Solid objects in the walk grid with per-type footprints (trees, props, furniture, vehicles) [E1 #15].
 - Interiors framed for a portrait phone [E1 #6] and walkable interiors (floor, door gap, walls, solid furniture as a
   walk grid) [E1 #7].
-- Vault, wall climb, crouch-walk, slide into cover, drag walk, hit and fall [E2 #16]. The fatigues' t-shirt fit [E2 #17].
+- Vault, wall climb, crouch-walk, slide into cover, drag walk, hit and fall [E2 #16].
+- Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
 - A shared skin-tone range with per-person seeded variation for crowds [E2 #13].
 - The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
