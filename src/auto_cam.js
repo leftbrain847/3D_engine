@@ -22,7 +22,7 @@ export const AUTO_CAM = {
   tauS: 0.45, // ease time constant for yaw, pull-back and focus (tomb_run)
   idleReturnS: 2, // auto takes the view back this long after the last manual input (tomb_run)
   movingMps: 0.3, // slower than this the hero is standing: the yaw holds
-  streets: { minRunCells: 4, minAspect: 2, overlapShare: 0.5 }, // roadAxes: what counts as a street, not a road's width
+  streets: { minRunCells: 4, minAspect: 2, overlapShare: 0.5, armMinCells: 2 }, // armMinCells: a street must leave a crossing by this much to count as an arm // roadAxes: what counts as a street, not a road's width
   street: {
     reachM: 6, // an axis this close to the hero counts (half a road's width plus sidewalk)
     alignCos: Math.cos(Math.PI / 4), // the hero moves along an axis when his velocity is within 45° of it
@@ -82,7 +82,8 @@ export function roadAxes(plan, C = AUTO_CAM) {
   const crossings = [];
   for (const h of ew) for (const v of ns) {
     if (h.maxX <= v.minX || h.minX >= v.maxX || v.maxZ <= h.minZ || v.minZ >= h.maxZ) continue; // touching corners is no crossing
-    const arms = { w: h.minX < v.minX - 1e-6, e: h.maxX > v.maxX + 1e-6, n: v.minZ < h.minZ - 1e-6, s: v.maxZ > h.maxZ + 1e-6 };
+    const arm = S.armMinCells * cell; // a sliver past the crossing (a street widening on one side) is no arm
+    const arms = { w: v.minX - h.minX >= arm, e: h.maxX - v.maxX >= arm, n: h.minZ - v.minZ >= arm, s: v.maxZ - h.maxZ >= arm };
     const degree = arms.w + arms.e + arms.n + arms.s;
     if (degree >= 2) crossings.push({ x: (v.minX + v.maxX) / 2, z: (h.minZ + h.maxZ) / 2, degree, arms });
   }
@@ -107,7 +108,7 @@ export function streetAlong(axes, hero, C = AUTO_CAM) {
   let best = null;
   for (const s of axes.segs) {
     const dot = vx * s.ux + vz * s.uz;
-    if (Math.abs(dot) < C.street.alignCos) continue;
+    if (!(Math.abs(dot) >= C.street.alignCos)) continue;
     const q = onSeg(s, hero.x, hero.z);
     if (q.d > C.street.reachM || (best && q.d >= best.d)) continue;
     const sign = dot >= 0 ? 1 : -1;
@@ -154,15 +155,15 @@ export function armToward(cross, yaw) {
 /** A new auto camera. Its fields are plain data: the game may read or set yaw (a manual drag) and save nothing. */
 export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
   const C = config;
-  const S = { yaw, lastInputAt: -Infinity, snap: null, pull: 1, look: null, mode: 'auto' };
+  const S = { yaw: Number.isFinite(yaw) ? yaw : 0, lastInputAt: -Infinity, snap: null, pull: 1, look: null, mode: 'auto' };
   const autoAt = (now) => now - S.lastInputAt >= C.idleReturnS * 1000;
   return {
     get yaw() { return S.yaw; },
-    set yaw(v) { S.yaw = v; },
+    set yaw(v) { if (Number.isFinite(v)) S.yaw = v; },
     get mode() { return S.mode; },
     state: S,
     /** Any manual camera input at `now` ms: auto holds off for idleReturnS. */
-    touch(now) { S.lastInputAt = now; S.snap = null; },
+    touch(now) { S.lastInputAt = Number.isFinite(now) ? now : S.lastInputAt; S.snap = null; },
     /** Is auto driving the view at `now`? */
     auto: autoAt,
     /**
@@ -179,7 +180,8 @@ export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
         S.lastInputAt = -Infinity;
         return 'snap';
       }
-      S.lastInputAt = now; S.snap = null;
+      if (Number.isFinite(now)) S.lastInputAt = now;
+      S.snap = null;
       return 'drag';
     },
     /** One frame. Returns { yaw, distanceScale, look, mode }. */

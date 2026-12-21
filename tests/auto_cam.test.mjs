@@ -180,3 +180,29 @@ test("a swipe toward a street that isn't there (an L corner) is a drag, not a sn
   assert.equal(A.createAutoCam({ yaw: EAST }).swipe(120, 100, hero, ax, 0), 'drag');
   assert.equal(A.createAutoCam({ yaw: EAST }).swipe(-120, 100, hero, ax, 0), 'snap');
 });
+
+test('arms: east and west are told apart; a street widening on one side is no arm; touching corners are no crossing', () => {
+  const grid = (paint) => { const w = 40, tiles = Array(w * w).fill('lot'); paint((x, z) => { tiles[z * w + x] = 'road'; }); return A.roadAxes({ grid: { cell: 2, w, h: w }, tiles }); };
+  // an L with east and south arms
+  let ax = grid((set) => { for (let i = 19; i < 40; i++) for (const j of [19, 20]) { set(i, j); set(j, i); } });
+  assert.deepEqual(ax.crossings[0].arms, { w: false, e: true, n: false, s: true });
+  const c = ax.crossings[0];
+  assert.equal(A.createAutoCam({ yaw: NORTH }).swipe(120, 100, { x: c.x, z: c.z - 1, vx: 0, vz: -1.4 }, ax, 0), 'snap', 'facing north, right = east: an arm');
+  assert.equal(A.createAutoCam({ yaw: NORTH }).swipe(-120, 100, { x: c.x, z: c.z - 1, vx: 0, vz: -1.4 }, ax, 0), 'drag', 'left = west: none');
+  // a T with the stem north only, its street widened by one row on the south for part of its length
+  ax = grid((set) => { for (let x = 0; x < 40; x++) { set(x, 20); set(x, 21); } for (let x = 0; x < 16; x++) set(x, 22); for (let z = 0; z < 20; z++) { set(10, z); set(11, z); } });
+  const t = ax.crossings.find((k) => Math.abs(k.x - 22) < 1e-9);
+  assert.ok(t && t.arms.n && !t.arms.s, JSON.stringify(ax.crossings));
+  // two roads touching only corner to corner
+  ax = grid((set) => { for (let x = 0; x < 20; x++) { set(x, 10); set(x, 11); } for (let z = 12; z < 40; z++) { set(20, z); set(21, z); } });
+  assert.equal(ax.crossings.length, 0);
+});
+
+test('bad touch times and yaws are ignored', () => {
+  const cam = A.createAutoCam({ yaw: NaN });
+  assert.equal(cam.yaw, 0);
+  cam.yaw = NaN; assert.equal(cam.yaw, 0);
+  cam.touch(NaN); assert.equal(cam.auto(0), true);
+  const v = run(cam, 3, { x: -20, z: 0, vx: Infinity, vz: 0 });
+  assert.ok(Number.isFinite(v.yaw));
+});
