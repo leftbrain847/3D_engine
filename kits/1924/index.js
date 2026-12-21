@@ -11,6 +11,7 @@ import { uniforms } from './uniforms.js';
 import { staff } from './staff.js';
 import { props } from './props.js';
 import { FIREPLACE, buildFireplace } from './fireplace.js';
+import { periodFurniture } from './period_furniture.js';
 
 export const kit1924 = {
   name: '1924',
@@ -24,5 +25,6 @@ export const kit1924 = {
   staff,
   props, // props.build(THREE, name): small low-poly pieces (props.js)
   fireplace: { FIREPLACE, build: buildFireplace }, // fireplace.build(THREE, flames, opts) (fireplace.js)
+  periodFurniture, // the modern kit's recipes recoloured to 1924 (period_furniture.js)
 };
 export default kit1924;

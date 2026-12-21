@@ -499,6 +499,35 @@ README: Kits. Rule: `src/` never names an era; era content lives in `kits/<name>
 
 ---
 
+## Reuse for 1924 (take it from the engine, transform it cheaply)
+Queue 0.0.06 (J, 02:17): before building anything new for a 1924 game, take it from here. Done in the engine:
+- **Lantern and cigar ember** → `flame('lantern')`, `flame('ember')` (src/flame.js): a small steady flame for wall lanterns
+  and lamps, a glowing tip for the general's cigar; `flame('torch')` for torches at the gate, `kits/1924/fireplace.js` for
+  the stove fire.
+- **Smoke** → `motesEmitter('smoke')` (src/motes.js): cigar smoke, chimney and stove-pipe smoke; `'dust'` for the jail.
+- **Spills and water** → `liquidSurface('wine' | 'soup' | 'water')` (src/liquid.js): spilled wine and soup, a plaza
+  fountain basin, the river (rectangles; a game shapes them by placing several).
+- **Period furniture** → `kit1924.periodFurniture` (kits/1924/period_furniture.js): the modern kit's desk, dresser
+  (wardrobe, a hiding place), bookshelf, armchair, settee, piano, chess table, chandelier, palms, rug, curtains and a
+  portrait in 1924 wood, brass and oxblood: `useKit(modernKit); buildFurniture(P.recipe, { color: P.color })`.
+- **Hiding places and stations in the game rooms** → the 1924 layouts' finishes (Interiors above).
+Ready to reuse as they are (how):
+- **Parked carts and the convoy truck** → `makeVehicleMesh(T, 'cart' | 'truck')` placed as town `objects` (they block
+  walking); a cart bed is a hiding place for the game's sim (it knows where the bed is from the vehicle's frame).
+- **Rooftop routes** → `makeLadder` + `climb` (src/ladders.js) onto a roof's bounds.
+- **Flag ropes, washing lines, the prisoner's ropes** → `whipRope()` (src/whip_rope.js) between two points.
+- **A garden path** → `steppingStone(slab)` per stone (src/stepping_stone.js).
+- **Onlookers at the execution or a speech** → the stadium crowd shader (`buildStadium(spec, { stands: false })` pieces;
+  src/stadiums.js) for many cheap people far off; real figures near the camera (Crowds).
+- **Dossier portraits and a wanted poster** → `createPortraitStudio` + `faceSpec` (src/portrait.js, src/faces.js), then a
+  sepia filter on the canvas in the game.
+- **Townsfolk** → `casualOutfit()` on `makeFigure` (src/casual_outfit.js), staff cuts for workers.
+- **A startled face** → `src/expressions.js` on a close figure.
+- **A convoy-arrival intro shot** → `createBroadcast` rails (src/broadcast.js) with a `focus` on the truck.
+- **Blending in** → the furniture verbs (sit, use counter) the 1924 kit registers; the sim decides what it lowers.
+
+---
+
 ## Not in the engine yet
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
