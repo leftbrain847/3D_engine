@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Street moves (src/moves.js, UAT #16): `withMoves` adds vault, crouch, crouch-walk, slide into cover, drag-back and
+  hit reactions (`hitReaction`) from existing clips. The takedown `drag` clip now steps backwards (feet lift and plant,
+  0.67 m/s) instead of shuffling in place.
 - The hero's tee (kits/1924 fatigues, UAT #17) fits like the casual t-shirt: its ease, sleeve ease and thickness
   (`TAILORED.teeFit`), a knit's faint ripple, and the belt draws it in over 20 cm (`TAILORED.cinch.byTunic.tee`,
   `cinchFor`) so it tapers instead of standing a ridge over the belt. Shoulders stood 2.3 cm past the skin (casual 1.6),

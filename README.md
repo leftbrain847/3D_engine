@@ -353,6 +353,14 @@ keeps a quarter of their motion). Planted feet keep a soft knee in every game (`
 longer snaps straight while the body runs on over a planted foot. Football games that want the athletic idle and the raw
 captures just don't call it.
 
+### Street moves
+`withMoves(lib, figure.skeleton)` (src/moves.js) adds moves built from the clips the engine already has, for anyone:
+`vault` (the hurdle, over walls up to `MOVES.vaultMax`), `crouch` and `crouch_walk` (the drive gait under a hunched
+two-point stance), `slide_cover` (feet first, rising into a crouch), `drag_back` (the takedown drag, speed-matched: its
+feet now step back), `hit_stumble`/`hit_stumble_l`, `hit_fall_back`/`_forward`/`_left`/`_right` (lying after, then
+`rise_front`/`rise_back`). `hitReaction(from, on, { hard })` picks the reaction from where the hit came from. Adds the
+locomotion and takedown sets when the library doesn't have them.
+
 ### Takedowns
 `withTakedowns(lib, figure.skeleton)` (src/takedowns.js) adds a takedown set to a motion library, baked at runtime
 (nothing to download); the library's own clips and actions are kept. `takedown(attacker, victim)` -> `{ kind, a, b }`:

@@ -15,7 +15,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 ## Contents
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) ·
-[motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
+[motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
@@ -141,6 +141,19 @@ setAction(player, 'stand');                                  // relaxed stand; '
 Used by: nothing yet (uc adopts it in U3). README: Locomotion. Limits: built on the football captures, so the gait is
 an athlete's (a march or a limp would be new clips); `backpedal` is football's. Shoulders keep a quarter of the
 captured clavicle swing (`LOCOMOTION.shrug`). Apply `withTakedowns` before or after: they don't share names.
+
+## Street moves
+I need a vault over a low wall, a crouch-walk, a slide into cover, dragging a body backwards, or a hit that knocks someone down → `src/moves.js`
+```js
+const lib3 = withMoves(lib, assets.skeleton);                // adds locomotion and takedowns too, if missing
+setAction(player, 'vault');                                  // walls up to MOVES.vaultMax (0.6 m); then 'move'
+setAction(player, 'crouch_walk', { speed: 0.7 });            // also 'crouch' (still), 'slide_cover' (ends crouched)
+setAction(player, 'drag_back', { speed: 0.67 });             // the drag, stepping back at the game's speed
+setAction(player, hitReaction(shooter, victim, { hard: true }));   // a stumble, or a fall away from the hit
+```
+Used by: nothing yet (uc adopts it in U3). README: Street moves. Limits: built from football clips (hurdle, stance2,
+drive, slide, get-ups, stumbles, falls), so the vault is a hurdle (no hand on the wall) and the crouch-walk is a
+lineman's drive under a hunched stance; the game moves the root (the clips are in place). No wall climb yet.
 
 ## Takedowns
 I need a tackle/knockout from behind or the front, dragging or carrying a body, changing outfits, hiding a body → `src/takedowns.js`
@@ -455,7 +468,7 @@ Build these **here**, not in a game. Lane and UAT item in brackets (undercover `
 - Solid objects in the walk grid with per-type footprints (trees, props, furniture, vehicles) [E1 #15].
 - Interiors framed for a portrait phone [E1 #6] and walkable interiors (floor, door gap, walls, solid furniture as a
   walk grid) [E1 #7].
-- Vault, wall climb, crouch-walk, slide into cover, drag walk, hit and fall [E2 #16].
+- A wall climb (reach, pull up, over) [E2 #16].
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
 - A shared skin-tone range with per-person seeded variation for crowds [E2 #13].
 - The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto
