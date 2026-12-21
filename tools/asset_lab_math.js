@@ -13,6 +13,8 @@ export const ASSET_LAB = {
     rope: { title: 'Whip anchor and rope' },
     motes: { title: 'Dust motes and embers' },
     stepping_stone: { title: 'Stepping stone (0.7 x 0.7)' },
+    street_props: { title: 'Street props (street_1924 kit)' },
+    street_vehicles: { title: '1924 vehicles and horses (street_1924 kit)' },
   },
   bench: { warmup: 60, frames: 240 }, // frames skipped, then frames measured
   budget: { target: 1000 / 60, floor: 1000 / 30, tol: 1.05 }, // ms per frame: J's 60 fps target and 30 fps floor (iPhone 14 Plus)

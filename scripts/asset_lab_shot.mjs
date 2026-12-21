@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 export const SHOT = { host: 'http://lab.local', size: 512, t: 1.5, costFrames: 60, costWarmup: 10, timeout: 120000 };
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.bin': 'application/octet-stream' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.bin': 'application/octet-stream', '.gltf': 'model/gltf+json', '.hdr': 'application/octet-stream' };
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const item = arg('item'), out = arg('out', '/tmp/asset_lab'), size = +arg('size', SHOT.size), tArg = arg('t'), device = arg('device', 'phone'), look = arg('look', 'tomb');
 if (!item) { console.error('usage: --item <key>'); process.exit(2); }
