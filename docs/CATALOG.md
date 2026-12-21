@@ -368,8 +368,15 @@ let views = loadCustomViews(localStorage, C);
 const pos = overrideCamera(presetPos, presetLook, viewAdjust(pickedView(views), C), C);
 injectCameraAdjustCss(document); mountCameraAdjust(hud, { views: () => views, save, done, change }, C);
 ```
-Used by: uc (ported from fg). README: Camera views. Limits: ranges come from `CAM_ADJUST`; per-game fixed ranges
-independent of the starting camera are E3 #20.
+Fixed ranges per game (zoom x the chosen camera's distance, metres added, subject %), the same whichever camera the
+player starts from:
+```js
+const C = cameraViewsConfig({ id: 'undercover', presets, ranges: { zoom: [0.5, 2.5], heightM: [-1.5, 12], subjectPct: [20, 80, 33] } });
+const r = adjustRanges(C);   // what the sliders show: { zoom, heightM, subjectPct }, each { min, max, step }
+```
+Used by: uc (ported from fg). README: Camera views. Limits: Adjust values are offsets from the chosen preset (zoom
+multiplies its distance, height adds metres), never absolute positions. Without `ranges` a game gets football's
+`CAM_ADJUST` with sliders over the first third of each range.
 
 ## Wall cutaway, camera pull-in, wall collision
 I need walls between the camera and the hero to drop, the camera to stop at solid walls, and a body pushed out of walls → `src/wall_cam.js` (towns and interiors), `src/lot_cutaway.js` (lots)
@@ -449,7 +456,7 @@ Build these **here**, not in a game. Lane and UAT item in brackets (undercover `
   walk grid) [E1 #7].
 - Vault, wall climb, crouch-walk, slide into cover, drag walk, hit and fall [E2 #16]. The fatigues' t-shirt fit [E2 #17].
 - A shared skin-tone range with per-person seeded variation for crowds [E2 #13].
-- The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], per-game camera ranges [E3 #20], auto
+- The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
 - Minimap, HUD, log lines, pause sheet: game UI, not engine (fine to build locally).
 - Period weapons as held gear (rifle, pistol, sabre on a figure); rifle and pistol exist only as props.
