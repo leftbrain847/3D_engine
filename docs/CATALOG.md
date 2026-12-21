@@ -286,6 +286,7 @@ top at the wall's height; the flag is a flat two-band board (no cloth); flat-sha
 
 ## Street props, surfaces and sky (1924 streets)
 I need real street props (barrels, drum, barrel stove, crates, hand truck, ladder, stool, bench, street lamp, trash cans, manhole cover), PBR street and wall surfaces, or a sky → `kits/street_1924/` (opt-in kit, ~16 MB: `--kits=1924,street_1924`)
+Textured town ground: `buildTown(spec, materials, seed, { uvMetres: { road_dirt: 4, walk_plank: 2, ... } })` gives the listed ground slots world-metre UVs (one tile per N m), so a game can pass the street kit's PBR materials for those slots (a material per slot in `materials`). Unlisted slots and the flat-colour default are unchanged. Building slots already have metre UVs.
 ```js
 const lamp = await loadStreetProp(THREE, 'street_lamp', { gltf: gltfUrl, phone: PHONE });   // gltfUrl from asset_urls.js
 lamp.position.set(x, 0, z); scene.add(lamp); lamp.userData.prop;   // { name, footprint: { w, d, h }, solid }

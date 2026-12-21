@@ -66,14 +66,30 @@ function matFor(materials, slot) {
 }
 const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
+/**
+ * World-metre UVs for a textured ground slot (opts.uvMetres): one texture tile per `metres` metres, so a road, sidewalk or lot of any
+ * size shows the same grain. Faces that look up are projected from above (x, z); faces that stand (a curb's side) use along-the-face
+ * and height. Slots not listed keep their own UVs (the flat-colour default is unchanged).
+ */
+export function worldUV(geo, metres) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, n = pos.count, uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), up = nor ? Math.abs(nor.getY(i)) > 0.5 : true;
+    uv[i * 2] = (up ? x : x + z) / metres; uv[i * 2 + 1] = (up ? z : y) / metres;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
 /** Collect geometry per slot; emit one mesh per slot. */
 function bucket() {
   const parts = new Map();
   return {
     add(slot, geo) { (parts.get(slot) || parts.set(slot, []).get(slot)).push(geo); },
-    emit(group, materials, name) {
+    emit(group, materials, name, uvMetres = null) {
       for (const [slot, list] of parts) {
         const geo = list.length === 1 ? list[0] : mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
+        if (uvMetres?.[slot] > 0) worldUV(geo, uvMetres[slot]);
         const m = new THREE.Mesh(geo, matFor(materials, slot)); m.name = `${name}_${slot}`; m.receiveShadow = true; m.castShadow = slot !== 'water' && !slot.startsWith('road') && !slot.startsWith('ground');
         group.add(m);
       }
@@ -158,6 +174,8 @@ function openLot(lot, curb, dress, B, I) {
  * materials: { [slot]: Material | (hex) => Material }, the building slots plus the town's (see the top of this file).
  * seed: a number (default spec.seed). opts.device: 'phone' | 'desktop'; opts.library: { [id]: building spec } for lots
  * that refer by id; opts.focus: { x, z } for the first LOD pass (default the town's centre).
+ * opts.uvMetres: { <slot>: metres } gives those ground slots world-metre UVs (one texture tile per `metres`), for textured
+ * materials (e.g. the street kit's surfaces); without it every slot keeps its own UVs and the flat colours look as before.
  */
 export function buildTown(spec, materials = {}, seed = null, opts = {}) {
   const plan = planTown(spec, { library: opts.library });
@@ -193,7 +211,7 @@ export function buildTown(spec, materials = {}, seed = null, opts = {}) {
     const box = new THREE.BoxGeometry(wl.thickness, wl.height, L).applyMatrix4(M4((sg.x0 + sg.x1) / 2, wl.y + wl.height / 2, (sg.z0 + sg.z1) / 2, Math.atan2(sg.x1 - sg.x0, sg.z1 - sg.z0)));
     B.add(`wall_${wl.kind}`, box);
   }
-  B.emit(ground, materials, 'town'); I.emit(ground, materials);
+  B.emit(ground, materials, 'town', opts.uvMetres); I.emit(ground, materials);
 
   // objects the spec places (plan.objects): drawn when their kind has build(THREE); the rest are the game's to draw
   const objectsGroup = new THREE.Group(); objectsGroup.name = 'town_objects'; group.add(objectsGroup);
