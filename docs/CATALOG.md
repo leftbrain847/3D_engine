@@ -413,6 +413,17 @@ out-and-back flicks, but with this pad's thresholds (axisRatio 1.6, end point): 
 (ratio 2, peak, sided out-and-back), which stays in football_game. ▼ then ▼ again
 (drag, then drop or hide at a stash) comes from listing the release types before `drag` and the carried body last.
 
+I need to draw the pad and the stick → `src/pad_draw.js`
+```js
+const t = armTargets(nearby, hero, people, null, arms);
+drawPad(ctx, spots.pad, { arms, ready: armReady(t, arms), words: armWords(t, arms, WORDS), lit: padLitAt(last, now), word: padWordAt(fired, now) });
+drawStick(ctx, spots.stick, knob);   // knob: padKnob(dx, dy) while held, else null
+```
+Used by: nothing yet (uc's and fg's HUDs draw the same look locally). README: Flick pad. Limits: a 2D canvas overlay
+(no DOM wiring: the game binds pointers and calls `classifyFlick`); the glass grain needs a document or OffscreenCanvas.
+It draws every word it is given, so pass `armWords(...)`. Undercover's warmer flow colour isn't built in: pass a
+config with other `colors`. Marks follow Undercover's look; football's out-and-back tick sits a little differently.
+
 ## Picking
 I need a tap to mean a person or a spot on the ground → `src/pick.js`
 ```js
@@ -559,7 +570,7 @@ Ready to reuse as they are (how):
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
-- Drawing the flick pad and stick, and player-placed controls (football's `control_places.ts`) [E3 #18], auto
+- Player-placed controls (football's `control_places.ts`) [E3 #18], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
 - Minimap, HUD, log lines, pause sheet: game UI, not engine (fine to build locally).
 - Period weapons as held gear (rifle, pistol, sabre on a figure); rifle and pistol exist only as props.

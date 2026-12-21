@@ -179,6 +179,8 @@ the pad and a camera button spot (above the pad); `'stickLeft'` mirrors all thre
 `saveControlsSide(storage, side, controlsSideKey(gameId))`. A game passes its arms to `padArms`; `armTargets` picks
 what each arm would do from the game's offered actions, `armWords` the word drawn inside each arm that can act, and
 `classifyFlick` reads a touch (four ways; eight and out-and-back with `gesture` options). Details: docs/CATALOG.md.
+`src/pad_draw.js` draws them on a 2D canvas: `drawPad(ctx, spots.pad, { arms, ready, words, lit, word })` and
+`drawStick(ctx, spots.stick, knob)` (glass, arm words inside the arms that can act, the fired arm's streak).
 
 ### Vehicles
 ```js
