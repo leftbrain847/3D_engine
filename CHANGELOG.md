@@ -30,6 +30,10 @@
 - Town walls: an optional `walls` list in town specs (perimeter walls with gates, retaining walls), validated in plain
   words; `plan.walls` (only when present, so old specs plan byte for byte the same), blocked in the walk grid except at
   gates, drawn by buildTown as one merged box mesh per kind.
+- 1924 interiors: `tribunal` (judge's bench, witness box, counsel tables, dock, rail, gallery), `jail_cell` (cells
+  with bars, cot, bucket, a guard), `kitchen` (range with soup pot and frying pan, counter, table), `dining` (long table,
+  chairs, wine glasses, sideboard) and `balcony` (railing, chairs, bushes in planters). Older kinds and their words are
+  unchanged; the new words come after them in `interiors.rules`.
 
 ## 0.49.0 (2026-12-21)
 
