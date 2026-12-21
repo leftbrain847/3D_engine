@@ -1,0 +1,91 @@
+// Street moves from existing clips (src/moves.js, J's UAT #16): every action resolves to clips and actions that exist,
+// hits pick the fall away from where they came from, and on a 1924 figure the vault clears MOVES.vaultMax, the crouch-walk
+// carries the head lower than a walk, the drag-back keeps the drag's arms over backpedalling legs, and a slide into cover
+// ends in a crouch.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import * as THREE from 'three';
+import { readFigureAssets, makeFigure, teamCache } from '../src/figures.js';
+import { readMotionLibrary, createMotion } from '../src/motion.js';
+import { MOVES, MOVE_CLIPS, moveActions, withMoves, hitReaction } from '../src/moves.js';
+import { tailoredOutfit } from '../src/tailored.js';
+import { uniforms } from '../kits/1924/uniforms.js';
+import { footballKit, footballMotionTable } from '../kits/football/index.js';
+
+const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+const table = footballMotionTable(JSON.parse(await readFile(new URL(footballKit.motions.meta), 'utf8')));
+const assets = await readFigureAssets({ body: footballKit.figures.body, read, textures: false });
+const lib = await readMotionLibrary(footballKit.motions.gltf, table, { read });
+const dt = 1 / 60;
+const fig = () => makeFigure(assets, { spec: { kind: 'character', values: {} }, outfit: tailoredOutfit(uniforms.fatigues.fatigues, { colors: uniforms.palettes.fatigues }), team: teamCache(), level: 0 });
+const L = withMoves(lib, fig().skeleton);
+const wp = (f, n) => f.skeleton.bones.find((b) => b.name === n).getWorldPosition(new THREE.Vector3());
+
+test('withMoves: every move, its next and its upper action exist, over clips the library has; locomotion and takedowns come along', () => {
+  const A = L.table.actions;
+  for (const [name, a] of Object.entries(moveActions())) {
+    assert.ok(A[name], name);
+    for (const c of [a.clip, ...(a.blend || [])].filter(Boolean)) assert.ok(L.clips[c] && L.table.clips[c], `${name}: clip ${c}`);
+    if (a.next) assert.ok(A[a.next], `${name} -> ${a.next}`);
+    if (a.upper) assert.ok(A[a.upper], `${name} upper ${a.upper}`);
+  }
+  assert.ok(A.move && A.stand && A.drag, 'locomotion and takedowns added');
+  assert.equal(withMoves(L, null).table.actions.vault.clip, 'hurdle', 'a library that has both sets is not baked again (no skeleton needed)');
+  assert.throws(() => withMoves({ ...lib, clips: {} }, null), new RegExp(`no "${MOVE_CLIPS[0]}" clip`));
+});
+
+test('hitReaction: a light hit stumbles away; a hard one falls back from the front, forward from behind, away from the side', () => {
+  const on = { x: 0, z: 0, heading: 0 }; // facing +z; +x is his left
+  assert.equal(hitReaction({ x: 0, z: 2 }, on, { hard: true }), 'hit_fall_back');
+  assert.equal(hitReaction({ x: 0, z: -2 }, on, { hard: true }), 'hit_fall_forward');
+  assert.equal(hitReaction({ x: 2, z: 0 }, on, { hard: true }), 'hit_fall_right');
+  assert.equal(hitReaction({ x: -2, z: 0 }, on, { hard: true }), 'hit_fall_left');
+  assert.equal(hitReaction({ x: 2, z: 0.5 }, on), 'hit_stumble');
+  assert.equal(hitReaction({ x: -2, z: 0.5 }, on), 'hit_stumble_l');
+  assert.equal(hitReaction({ x: 2, z: 0 }, { x: 0, z: 0, heading: Math.PI / 2 }, { hard: true }), 'hit_fall_back', 'turned to face +x: the hit is ahead');
+});
+
+/** Play action at speed (m/s, always positive: the clip's own direction), the body moving forward, or back with dir -1. */
+function run(action, speed, frames, each, dir = 1) {
+  const f = fig(), m = createMotion(f, L, { facing: false }); let z = 0;
+  for (let k = 0; k < frames; k++) { m.setAction(action, { speed, heading: 0 }); z += dir * speed * dt; f.root.position.set(0, f.ground, z); m.update(dt); f.root.updateMatrixWorld(true); each?.(f, m, k); }
+  return { f, m };
+}
+
+test('vault: both feet come up past MOVES.vaultMax (the wall top it clears), then it runs on', () => {
+  let clear = 0;
+  const { m } = run('vault', 0, 70, (f) => { clear = Math.max(clear, Math.min(wp(f, 'LeftFoot').y, wp(f, 'RightFoot').y) - f.ground - 0.078); }); // soles: the ankle joint is 7.8 cm over the sole
+  assert.ok(clear >= MOVES.vaultMax, `feet clear ${clear.toFixed(2)} m`);
+  assert.equal(m.state.entries.at(-1).name, 'move');
+});
+
+test('crouch-walk: the head rides at least 10 cm lower than a walk at the same speed', () => {
+  const head = (action) => { const ys = []; run(action, 0.8, 150, (f, m, k) => { if (k > 60) ys.push(wp(f, 'Head').y - f.ground); }); return ys.reduce((a, b) => a + b) / ys.length; };
+  const walk = head('walk'), crouch = head('crouch_walk');
+  assert.ok(walk - crouch >= 0.1, `walk ${walk.toFixed(2)} m, crouch-walk ${crouch.toFixed(2)} m`);
+});
+
+test('drag-back: the hands stay where the drag holds them; each foot lifts to step and is planted while the body goes back over it', () => {
+  const r = { y: [], toe: [] };
+  run('drag_back', 0.67, 200, (f, m, k) => { if (k > 60) { r.y.push(wp(f, 'LeftHand').y - f.ground); const t = wp(f, 'LeftToeBase'); r.toe.push([t.y - f.ground, t.z]); } }, -1);
+  const drag = []; run('drag', 0, 120, (f, m, k) => { if (k > 60) drag.push(wp(f, 'LeftHand').y - f.ground); });
+  const mean = (a) => a.reduce((x, y) => x + y) / a.length;
+  assert.ok(Math.abs(mean(drag) - mean(r.y)) < 0.03, `hands at ${mean(r.y).toFixed(2)} m, the drag's ${mean(drag).toFixed(2)}`);
+  const low = Math.min(...r.toe.map((t) => t[0])), lift = Math.max(...r.toe.map((t) => t[0])) - low;
+  assert.ok(lift > 0.05, `the foot lifts ${lift.toFixed(3)} m to step`);
+  // the stance (the toe in the lowest third of its heights): it barely moves in the world while the body goes back at 0.67 m/s
+  const hs = r.toe.map((t) => t[0]).sort((a, b) => a - b), cut = hs[Math.floor(hs.length / 3)], drift = [];
+  for (let k = 1; k < r.toe.length; k++) if (r.toe[k][0] <= cut && r.toe[k - 1][0] <= cut) drift.push(Math.abs(r.toe[k][1] - r.toe[k - 1][1]) / dt);
+  const md = drift.reduce((a, b) => a + b, 0) / drift.length;
+  assert.ok(drift.length > 10 && md < 0.25, `a stance foot drifts ${md.toFixed(2)} m/s over ${drift.length} frames (the body moves 0.67)`);
+});
+
+test('slide into cover: down feet first, then up into a crouch', () => {
+  // asked once, as a game does when the action changes: the slide hands over to the rise, the rise to the crouch
+  const f = fig(), m = createMotion(f, L, { facing: false }); let low = Infinity;
+  f.root.position.set(0, f.ground, 0); m.setAction('slide_cover');
+  for (let k = 0; k < 360; k++) { m.update(dt); f.root.updateMatrixWorld(true); low = Math.min(low, wp(f, 'Hips').y - f.ground); }
+  assert.ok(low < 0.4, `hips down to ${low.toFixed(2)} m`);
+  assert.equal(m.state.entries.at(-1).name, 'crouch');
+});

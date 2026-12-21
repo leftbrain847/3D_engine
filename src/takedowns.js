@@ -108,12 +108,16 @@ const tdFront = {
 
 // drag: the dragger bent over behind the victim's head, hands under his arms, stepping backwards
 const drag = {
-  name: 'drag', duration: 1.2, loop: true, speed: 0.8,
+  name: 'drag', duration: 1.2, loop: true, speed: 0.67,
   keys: [
     { t: 0, ...FREE_STAND, hips: [0, 0.8, 0.02], pelvis: [40, 0, 0], back: [16, 0, 0], neck: [-24, 0, 0], head: [-14, 0, 0], kneeL: 40, kneeR: 40,
-      armL: [70, 10, 0], armR: [70, 10, 0], elbowL: [20, 0], elbowR: [20, 0], gripL: 0.8, gripR: 0.8, footL: ankle(0.15, -0.1), footR: ankle(-0.15, 0.2) },
-    { t: 0.6, hips: [0, 0.8, -0.02], footL: ankle(0.15, 0.2), footR: ankle(-0.15, -0.1) },
-    { t: 1.2, hips: [0, 0.8, 0.02], footL: ankle(0.15, -0.1), footR: ankle(-0.15, 0.2) },
+      armL: [70, 10, 0], armR: [70, 10, 0], elbowL: [20, 0], elbowR: [20, 0], gripL: 0.8, gripR: 0.8, footL: ankle(0.15, -0.14), footR: ankle(-0.15, 0.26) },
+    // walking backwards for real (J's UAT #16): each foot is planted while the body goes back over it (it slides forward
+    // in body space at the drag's speed: 0.4 m in its 0.6 s stance, 0.67 m/s) and swings back lifted; the feet half a cycle apart
+    { t: 0.3, hips: [0, 0.78, 0], footL: ankle(0.15, 0.06), footR: ankle(-0.15, 0.06, 0.08) },
+    { t: 0.6, hips: [0, 0.8, -0.02], footL: ankle(0.15, 0.26), footR: ankle(-0.15, -0.14) },
+    { t: 0.9, hips: [0, 0.78, 0], footL: ankle(0.15, 0.06, 0.08), footR: ankle(-0.15, 0.06) },
+    { t: 1.2, hips: [0, 0.8, 0.02], footL: ankle(0.15, -0.14), footR: ankle(-0.15, 0.26) },
   ],
 };
 const dragged = { name: 'dragged', duration: 1.2, loop: true, speed: 0.8, keys: [{ t: 0, ...DOWN_BACK, armL: [150, 20, 0], armR: [150, 20, 0], elbowL: [20, 0], elbowR: [20, 0], head: [10, 0, 6] }, { t: 1.2 }] };
