@@ -1,6 +1,6 @@
 // Headless stills and a render-cost number for the asset lab (tools/asset_lab.html), with no local web server:
 // Playwright answers every request from the repo.
-//   node scripts/asset_lab_shot.mjs --item lava [--out <dir>] [--size 512 | --phone] [--t 1.5] [--device phone] [--look tomb|engine] [--cost]
+//   node scripts/asset_lab_shot.mjs --item lava [--out <dir>] [--size 512 | --phone | --landscape] [--t 1.5] [--device phone] [--look tomb|engine] [--cost]
 // Writes <out>/<item>_<i>_<view name>.png for every view the item declares (each at its own t, or --t).
 // --cost: renders the first view SHOT.costFrames times, forcing the GPU to finish each frame, and prints the mean ms.
 // That number comes from SwiftShader (software GL on this machine's CPU): use it to compare items and catch
@@ -17,7 +17,7 @@ export const SHOT = { host: 'http://lab.local', size: 512, phone: [430, 932], //
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.bin': 'application/octet-stream', '.gltf': 'model/gltf+json', '.hdr': 'application/octet-stream' };
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
-const item = arg('item'), out = arg('out', '/tmp/asset_lab'), size = +arg('size', SHOT.size), [vw, vh] = process.argv.includes('--phone') ? SHOT.phone : [size, size], tArg = arg('t'), device = arg('device', 'phone'), look = arg('look', 'tomb');
+const item = arg('item'), out = arg('out', '/tmp/asset_lab'), size = +arg('size', SHOT.size), [vw, vh] = process.argv.includes('--phone') ? SHOT.phone : process.argv.includes('--landscape') ? [SHOT.phone[1], SHOT.phone[0]] : [size, size], tArg = arg('t'), device = arg('device', 'phone'), look = arg('look', 'tomb');
 if (!item) { console.error('usage: --item <key>'); process.exit(2); }
 mkdirSync(out, { recursive: true });
 

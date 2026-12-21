@@ -9,7 +9,8 @@
  * Open: plan.walkable rects (roads, sidewalks, open lots, the yard round each building). Blocked: everything else,
  * building footprints, and the plan's walls (plan.walls, if any) except at their gates. Each door opens a strip from
  * its outside step to door_depth metres into the building, so a route can end just inside a door.
- * Frame: metres as planTown (origin at the grid's north-west corner, +x east, +z south). The module also exports the
+ * Frame: metres as planTown (origin at the grid's north-west corner, +x east, +z south). A grid with x0 / z0 starts
+ * there instead (interior_walk.js makes such grids); the route functions work on either. The module also exports the
  * two functions as walkGrid and findPath; src/index.js re-exports only the town* names (lot.js has its own pair).
  */
 
@@ -55,8 +56,9 @@ export function townWalkGrid(plan, opts = {}) {
   return { cell: g, w, h, blocked, doors, walls, snap: C.snap };
 }
 
-const cellOf = (G, x, z) => [Math.floor(x / G.cell), Math.floor(z / G.cell)];
-const centre = (G, i, j) => ({ x: (i + 0.5) * G.cell, z: (j + 0.5) * G.cell });
+// a grid may start at (G.x0, G.z0) instead of the origin (an interior's grid is in the room's centred frame)
+const cellOf = (G, x, z) => [Math.floor((x - (G.x0 || 0)) / G.cell), Math.floor((z - (G.z0 || 0)) / G.cell)];
+const centre = (G, i, j) => ({ x: (G.x0 || 0) + (i + 0.5) * G.cell, z: (G.z0 || 0) + (j + 0.5) * G.cell });
 const open = (G, i, j) => i >= 0 && j >= 0 && i < G.w && j < G.h && !G.blocked[j * G.w + i];
 
 /** Can someone stand at (x, z)? */

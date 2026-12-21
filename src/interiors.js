@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PHONE } from './budget.js';
 import { CONTENT, registerInteriorKinds } from './content.js';
+import { interiorWalk } from './interior_walk.js';
 
 export { registerInteriorKinds };
 
@@ -288,7 +289,7 @@ function resolveSpots(kit, room, bounds) {
  * registered). spec: { w, d, h, floors?, variant?, doorX?, windows?, windowSides?,
  * palette?: [hex] instance tints for goods and crates, style?: tokens kept on group.userData, device?: 'phone'|'desktop' }.
  * materials: { [slot]: THREE.Material, default? }. rng: () => [0,1) or a seed.
- * Returns { group, bounds: [rect], door, spots, lights, furniture, stats }.
+ * Returns { group, bounds: [rect], door, spots, lights, furniture, walk (interior_walk.js), stats }.
  */
 export function buildInterior(kind, spec = {}, materials = {}, rng = 1, opts = {}) {
   const kinds = opts.kinds || CONTENT.interiors, K = kinds[kind];
@@ -379,7 +380,9 @@ export function buildInterior(kind, spec = {}, materials = {}, rng = 1, opts = {
   const door = { x: room.door.x, y: 0, z: room.door.z, heading: PI, width: doorW, height: room.door.height, inside: { ...room.door.inside }, outside: { ...room.door.outside } };
   const owned = materials.default ? [] : [fallback]; // the plain grey made above for this room alone
   // dispose(): geometries, InstancedMesh buffers, lights, and that grey; the game's materials and the shared lamp stay
-  return { group, bounds, door, spots, lights: lightList, furniture, stats, size: { w, d, h }, dispose: () => releaseGroup(group, owned) };
+  // the walk grid: floor, door gap, walls and solid furniture (interior_walk.js)
+  const walk = interiorWalk({ size: { w, d }, wall: t, door, furniture });
+  return { group, bounds, door, spots, lights: lightList, furniture, walk, stats, size: { w, d, h }, dispose: () => releaseGroup(group, owned) };
 }
 
 let _lamp = null;

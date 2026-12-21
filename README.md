@@ -213,6 +213,8 @@ room.dispose();                              // frees its geometries, InstancedM
 room.spots;                                  // [{ name, verb, x, y, z, heading, seat? }] verb: serve sit stand work pray sleep drink shop
 room.furniture;                              // [{ kind, box, top, seat? }] kinds like chair/stool/pew/counter/bed have verbs in defaultVerbs()
 room.lights;                                 // fixtures; only `INTERIOR.budget[device].lights` carry a real PointLight
+room.walk;                                   // interior_walk.js: { floor, door (gap, outside), walls, solids, grid } for townFindPath / collideCircle
+roomCameraFit(room.size, { aspect });        // room_camera.js: a camera that fits the room on a portrait or landscape phone
 ```
 The 1924 kit's kinds: shop, diner, bar, office (bank, city_hall, precinct, newspaper), home, church, workshop, tribunal,
 jail_cell, kitchen, dining, balcony.

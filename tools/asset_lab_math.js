@@ -14,6 +14,7 @@ export const ASSET_LAB = {
     motes: { title: 'Dust motes and embers' },
     stepping_stone: { title: 'Stepping stone (0.7 x 0.7)' },
     finished_rooms: { title: 'Undercover rooms as finished scenes (1924 kit)' },
+    room_fit: { title: 'Room framed for the screen, with its walk grid' },
     street_props: { title: 'Street props (street_1924 kit)' },
     street_vehicles: { title: '1924 vehicles and horses (street_1924 kit)' },
   },
