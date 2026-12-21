@@ -7,6 +7,7 @@ import { furnitureVerbs } from './verbs.js';
 import { colors } from './colors.js';
 import { schema } from './schema.js';
 import { presets } from './presets.js';
+import { uniforms } from './uniforms.js';
 
 export const kit1924 = {
   name: '1924',
@@ -16,5 +17,6 @@ export const kit1924 = {
   colors,
   schema,
   presets,
+  uniforms,
 };
 export default kit1924;

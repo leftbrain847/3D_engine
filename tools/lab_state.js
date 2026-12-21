@@ -5,6 +5,8 @@
 // before a key existed still opens. Lenses are real focal lengths on a full-frame camera (85 mm is a portrait lens),
 // because "looks like a photo" is judged against photos taken with real lenses.
 
+import { uniforms } from '../kits/1924/uniforms.js';
+
 export const LAB = {
   // camera framings: aim at a point on the figure (by bone), at a distance chosen so the subject fills the frame
   // the inspector's whole-body views first (yaw: degrees round from the front, toward their left), then close framings
@@ -88,7 +90,9 @@ export const LAB = {
     { id: 'aa_f_19', label: 'African American woman, 46', body: 'kicker', outfit: 'casual' },
     { id: 'hk_f_52', label: 'East Asian woman, 66 (eyes fitted)', body: 'kicker', outfit: 'casual' },
   ] },
-  outfits: ['none', 'jersey', 'helmet', 'casual'],
+  outfits: ['none', 'jersey', 'helmet', 'casual', ...Object.keys(uniforms.cuts)],
+  /** The 1924 uniforms (kits/1924/uniforms.js): an outfit named for a cut takes a palette and a rank ('cut': the cut's own). */
+  uniforms: { cuts: Object.keys(uniforms.cuts), palettes: ['cut', ...Object.keys(uniforms.palettes)], ranks: ['cut', ...Object.keys(uniforms.ranks)] },
   bg: { def: '#3a3d42' },
   // bias: × every rig's metered exposure (−0.15 EV): a portrait is exposed a little under the grey card so a key-lit
   // cheek (about 8% more direct light than the camera-facing card, plus the key's specular) stays near its measured
@@ -128,6 +132,8 @@ export const STATE_KEYS = {
   pose: { def: 'rest', parse: pick(['rest', 'idle']) },
   ...Object.fromEntries(Object.entries(LAB.techniques).map(([k, t]) => [k, { def: t.def, parse: pick(t.choices) }])),
   expr: { def: 'none', parse: pick(LAB.expressions) },
+  pal: { def: 'cut', parse: pick(LAB.uniforms.palettes) },
+  rank: { def: 'cut', parse: pick(LAB.uniforms.ranks) },
 };
 
 /** The default state. */
@@ -184,7 +190,7 @@ export function drawn(c, targets) {
 }
 
 /** Which keys need the figure rebuilt (not just the camera, lights or renderer changed). */
-export const REBUILD_KEYS = ['seed', 'body', 'sex', 'age', 'outfit', 'hair', 'strands', 'detail', 'lobes'];
+export const REBUILD_KEYS = ['seed', 'body', 'sex', 'age', 'outfit', 'hair', 'strands', 'detail', 'lobes', 'pal', 'rank'];
 export const needsRebuild = (a, b) => REBUILD_KEYS.some((k) => a[k] !== b[k]);
 
 /**

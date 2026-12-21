@@ -16,6 +16,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache, FIGURES, SKIN_REGIONS, setSkin } from '../src/figures.js';
 import { casualOutfit } from '../src/casual_outfit.js';
+import { tailoredOutfit } from '../src/tailored.js';
+import { uniforms } from '../kits/1924/uniforms.js';
 import { expressionWeights } from '../src/expressions.js';
 import { FACE_RENDER } from '../src/face_render.js';
 import { strandsPending, buildPendingStrands } from '../src/hair_strands.js';
@@ -221,7 +223,10 @@ function seedSpec() {
   return clampCharacter({ ...f, values: { ...(b.values || {}), ...f.values }, colors: { ...(b.colors || {}), ...f.colors }, choices: { ...(b.choices || {}), ...f.choices } }, CONTROLS);
 }
 let spec = globalThis.__labSpec ? { kind: 'character', version: 2, ...clampCharacter(globalThis.__labSpec, CONTROLS) } : seedSpec(); // __labSpec: a design set before load (render scripts), so the first build is that look
-const outfitFor = () => (S.outfit === 'none' ? null : S.outfit === 'casual' ? casualOutfit() : footballOutfit(withUniformDefaults({ headwear: S.outfit === 'helmet' ? 'helmet' : 'none' }), UI.uniform));
+// a 1924 uniform (kits/1924/uniforms.js): the cut, in the chosen palette and rank ('cut': the cut's own)
+const uniformFor = (id) => { const c = uniforms.cuts[id]; return tailoredOutfit(c, { colors: uniforms.palettes[S.pal === 'cut' ? c.palette : S.pal], rank: uniforms.ranks[S.rank === 'cut' ? c.rank : S.rank] }); };
+const outfitFor = () => (S.outfit === 'none' ? null : S.outfit === 'casual' ? casualOutfit() : uniforms.cuts[S.outfit] ? uniformFor(S.outfit) : footballOutfit(withUniformDefaults({ headwear: S.outfit === 'helmet' ? 'helmet' : 'none' }), UI.uniform));
+const teamKey = () => (uniforms.cuts[S.outfit] ? `${S.outfit}|${S.pal}|${S.rank}` : S.outfit); // a uniform's atlas and pieces hold its colours and rank
 const buildSpec = () => (S.hair === 'off' ? { ...spec, choices: { ...spec.choices, hair: 'none', beard: 'clean' } } : spec);
 
 let fig = null, twin = null, motion = null, motionTwin = null, buildMs = 0, built = null;
@@ -236,7 +241,7 @@ function disposeFigure(F) {
 }
 /** A figure for the current spec and settings; x0: where it stands (side by side). */
 function makeOne(x0, fullBody) {
-  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(S.outfit), names: [UI.uniform.name], device: S.detail, faceDetail: true, hairStrands: S.strands === 'on', skinLobes: S.lobes === 'auto' ? undefined : S.lobes === 'on', level: 0 });
+  const F = makeFigure(assets, { spec: buildSpec(), face: buildSpec(), outfit: outfitFor(), team: teamFor(teamKey()), names: [UI.uniform.name], device: S.detail, faceDetail: true, hairStrands: S.strands === 'on', skinLobes: S.lobes === 'auto' ? undefined : S.lobes === 'on', level: 0 });
   F.root.position.set(x0, F.ground, 0); F.x0 = x0;
   F.root.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.mat0 = m.material; } });
   if (fullBody) { const b = F.meshes.body, src = assets.meshes.body?.geometry; if (b && src && b.geometry.index !== src.index) { const g = b.geometry.clone(); g.setIndex(src.index); b.geometry = g; b.userData.owned = g; } }
@@ -652,6 +657,8 @@ const look = (() => {
   const bodies = segOf(LAB.bodies.map((b) => [b, b]), S.body, (b) => { setState({ body: b }); design.setSpec(seedSpec()); }); field(P, 'Body type', bodies);
   const sexes = segOf(Object.keys(LAB.sexes).map((k) => [k, k === 'f' ? 'Woman' : 'Man']), S.sex, (k) => { setState({ sex: k, ...(k === 'f' && LAB.dressed[S.outfit] ? { outfit: LAB.dressed[S.outfit] } : {}) }); design.setSpec(seedSpec()); }); field(P, 'Sex (seeded faces)', sexes);
   const outfits = segOf(LAB.outfits.map((o) => [o, o]), S.outfit, (o) => setState({ outfit: o })); field(P, 'Outfit', outfits);
+  const pals = segOf(LAB.uniforms.palettes.map((k) => [k, k === 'cut' ? 'Cut' : uniforms.palettes[k].label]), S.pal, (k) => setState({ pal: k })); field(P, 'Uniform palette', pals);
+  const ranks = segOf(LAB.uniforms.ranks.map((k) => [k, k === 'cut' ? 'Cut' : uniforms.ranks[k].label]), S.rank, (k) => setState({ rank: k })); field(P, 'Uniform rank', ranks);
   P.append(el('div', 'sec', 'Compare'));
   const refIn = el('input'); refIn.type = 'file'; refIn.accept = 'image/*'; field(P, 'Reference photo', refIn);
   const img = $('refimg'), box = $('refbox'); let refUrl = null, pinUrl = null;
@@ -672,7 +679,7 @@ const look = (() => {
   bPng.addEventListener('click', () => { const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = `closeup_${stateQuery(S).replace(/[&=]/g, '_') || 'default'}.png`; a.click(); });
   bLink.addEventListener('click', () => navigator.clipboard?.writeText(location.href)); out.append(bPng, bLink); P.append(out);
   function sync() {
-    frames2.sync(S.cam); lights.sync(S.light); bodies.sync(S.body); outfits.sync(S.outfit); for (const [k, g] of Object.entries(techs)) g.sync(S[k]);
+    frames2.sync(S.cam); lights.sync(S.light); bodies.sync(S.body); outfits.sync(S.outfit); pals.sync(S.pal); ranks.sync(S.rank); for (const [k, g] of Object.entries(techs)) g.sync(S[k]);
     mmIn.value = String(S.mm); mmOut.textContent = `${S.mm || LAB.cameras[S.cam].mm} mm`; orbitIn.value = String(S.orbit); tiltIn.value = String(S.tilt); zoomIn.value = String(S.zoom); turnIn.value = String(S.turn); expIn.value = String(S.exp); bgIn.value = S.bg;
   }
   return { sync, show };
