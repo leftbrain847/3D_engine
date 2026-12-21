@@ -93,12 +93,16 @@ test('buildTown draws the dressing where the grid blocks it, and builds and free
   assert.equal(propStats().live, live - 1, 'the crate went back to the prop cache');
 });
 
-test('kits register object kinds; trees are decoration until J turns them on', () => {
+test('kits register object kinds; park trees block round their trunks', () => {
   assert.equal(CONTENT.objects.stash_crate.solid, true);
   assert.equal(CONTENT.objects.wine_glass.solid, false);
   assert.throws(() => registerObjectKinds({ bad: { footprint: [0, 1] } }), /footprint/);
-  assert.equal(TOWN_DRESS.solid.tree, false);
-  const park = spec({ lots: [{ id: 'p', x: 0, z: 5, w: 6, d: 5, use: 'park' }] });
-  assert.equal(townSolids(planTown(park)).filter((s) => s.type === 'tree').length, 0);
-  assert.ok(townSolids(planTown(park), 7, { ...TOWN_DRESS, solid: { ...TOWN_DRESS.solid, tree: true } }).some((s) => s.type === 'tree'));
+  assert.equal(TOWN_DRESS.solid.tree, true);
+  const park = spec({ lots: [{ id: 'p', x: 0, z: 5, w: 6, d: 5, use: 'park' }] }), plan = planTown(park), G = townWalkGrid(plan);
+  const trees = townDressing(plan)[0].trees;
+  assert.ok(trees.length > 0 && G.solids.tree > 0);
+  for (const t of trees) {
+    assert.equal(townWalkable(G, t.x, t.z), false, 'a trunk is solid');
+    assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => townWalkable(G, t.x + dx, t.z + dz)), 'but people walk under the crown, a metre off');
+  }
 });

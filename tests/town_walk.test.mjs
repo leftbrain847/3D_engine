@@ -65,7 +65,7 @@ test('findPath is null when the goal is walled off, and the grid is deterministi
   // a park with bare ground all round it: nobody walks there from the road
   const spec = small({ lots: [...small().lots, { id: 'island', x: 8, z: 0, w: 2, d: 2, use: 'park' }], sidewalks: [{ id: 'walk', surface: 'plank', cells: Array.from({ length: 7 }, (_, x) => [x, 3]) }] });
   const plan = planTown(spec), G = walkGrid(plan);
-  assert.ok(townWalkable(G, 27, 3), 'the park itself is open');
+  assert.ok(townWalkable(G, 25.5, 1.5), 'the park itself is open'); // off the park's one tree trunk (trees are solid, UAT #15)
   assert.equal(findPath(G, { x: 3, z: 13.5 }, { x: 27, z: 3 }), null);
   assert.deepEqual(walkGrid(planTown(spec)).blocked, G.blocked);
   assert.deepEqual(findPath(G, { x: 1, z: 13.5 }, { x: 1, z: 13.5 }), [{ x: 1, z: 13.5 }]);

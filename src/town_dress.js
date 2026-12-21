@@ -23,7 +23,7 @@ export const TOWN_DRESS = {
   plaza: { base: 2.2, base_h: 0.35, column: 0.55, column_h: 2.6, cap: 0.9, cap_h: 0.25 },
   yard: { post_every: 2.4, post: 0.1, post_h: 1.0, rail_h: 0.85, rail_t: 0.06, gate: 2.4 },
   // which dressing blocks walking; a tree blocks round its trunk only (people walk under the crown)
-  solid: { tree: false, stall: true, monument: true, fence: true }, // tree: true waits on J (it changes an existing walk test's probe point; see undercover questions_for_j.md)
+  solid: { tree: true, stall: true, monument: true, fence: true },
   tree_reach: 0.3, // m round a trunk's centre that is solid (the trunk at its largest scale, plus a little)
 };
 
