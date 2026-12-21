@@ -157,3 +157,14 @@ test('lit arm, fired word, stick value, knob and cue', () => {
   assert.equal(P.onStick(s.stick.x + 60, s.stick.y, s), true);
   assert.equal(P.onStick(s.pad.x, s.pad.y, s), false);
 });
+
+test('robust inputs: no move, NaN, bad timestamps, partial gesture config, null people, a layout without landscape', () => {
+  assert.equal(P.flickWay(0, 0), null);
+  assert.equal(P.flickWay(NaN, NaN, { ...P.FLICK_PAD.gesture, eight: true }), null);
+  assert.equal(P.classifyFlick([{ x: 0, y: 0, at: NaN }, { x: 0, y: -80, at: NaN }]), null);
+  assert.equal(P.classifyFlick([{ x: 0, y: 0, at: 0 }, { x: 0, y: -10, at: 50 }], { eight: true }), null, 'min length kept');
+  assert.equal(P.classifyFlick([{ x: 0, y: 0, at: 0 }, { x: 60, y: -60, at: 100 }], { eight: true }), 'upRight');
+  assert.deepEqual(P.armTargets([{ type: 'drop' }], { x: 0, z: 0, heading: 0 }, null, null, ARMS).down, { type: 'drop' });
+  const flat = { stickFromSidePx: 82, stickFromBottomPx: 104, padFromSidePx: 80, padFromBottomPx: 104 };
+  assert.deepEqual(P.controlSpots(932, 430, flat).pad, { x: 80, y: 326 });
+});

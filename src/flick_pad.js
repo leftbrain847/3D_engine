@@ -46,6 +46,8 @@ export const FLICK_PAD = {
   // a flick: out at least flickMinPx within flickMaxMs, mostly along one axis. eight: read diagonals too (football).
   // back: an out-and-back (out at least flickMinPx, ending within backReturnShare of that from the start, in backMaxMs).
   gesture: { flickMinPx: 36, flickMaxMs: 320, axisRatio: 1.6, eight: false, back: false, backMaxMs: 450, backReturnShare: 0.5 },
+  glassReachPx: 4, // the glass cross reaches this far past outerR
+  stickGrab: 1.35, // a touch within the stick's radius x this grabs it
   frontDeg: 75, // a person-targeted arm takes the nearest valid person within this of where the hero faces
   carriedCost: 100, // m added for the body the hero is carrying: offered only when no other is near
 };
@@ -108,10 +110,10 @@ export function sideWords(text, side = DEFAULT_CONTROLS_SIDE) {
  * way up, the camera button straight above the pad; 'stickLeft' mirrors all three across the screen.
  */
 export function controlSpots(w, h, c = PAD_LAYOUT, side = DEFAULT_CONTROLS_SIDE, pad = FLICK_PAD) {
-  const l = w > h ? c.landscape : (c.portrait ?? c);
+  const l = w > h ? (c.landscape ?? c.portrait ?? c) : (c.portrait ?? c);
   const stick = { x: w - l.stickFromSidePx, y: h - l.stickFromBottomPx };
   const p = { x: l.padFromSidePx, y: h - l.padFromBottomPx };
-  const cam = c.camera ?? PAD_LAYOUT.camera, reach = pad.outerR + 4; // the glass reaches outerR + 4
+  const cam = c.camera ?? PAD_LAYOUT.camera, reach = pad.outerR + (pad.glassReachPx ?? 4); // the glass's edge
   const camera = { x: p.x, y: p.y - reach - cam.gapPx - cam.sizePx / 2, r: cam.sizePx / 2 };
   if (side !== 'stickLeft') return { stick, pad: p, camera };
   return { stick: { x: w - stick.x, y: stick.y }, pad: { x: w - p.x, y: p.y }, camera: { ...camera, x: w - camera.x } };
@@ -169,6 +171,7 @@ export const armReady = (targets, arms = PAD_ARMS) => Object.fromEntries(arms.ma
 
 /** Which way a move of dx, dy goes: one of the four, or with `eight` a diagonal; null when neither axis wins (four). */
 export function flickWay(dx, dy, G = FLICK_PAD.gesture) {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || (dx === 0 && dy === 0)) return null;
   const ax = Math.abs(dx), ay = Math.abs(dy);
   if (ax >= ay * G.axisRatio) return dx > 0 ? 'right' : 'left';
   if (ay >= ax * G.axisRatio) return dy > 0 ? 'down' : 'up';
@@ -180,9 +183,11 @@ export function flickWay(dx, dy, G = FLICK_PAD.gesture) {
  * A touch's samples [{x, y, at}] as a flick way, or null (a tap, a slow drag, a diagonal on a four-way pad). With
  * `back`, an up or down that returns near its start is 'upBack' / 'downBack'.
  */
-export function classifyFlick(samples, G = FLICK_PAD.gesture) {
+export function classifyFlick(samples, gesture = FLICK_PAD.gesture) {
   if (!samples || samples.length < 2) return null;
+  const G = { ...FLICK_PAD.gesture, ...gesture }; // a partial config keeps the other thresholds
   const a = samples[0], b = samples[samples.length - 1], ms = b.at - a.at;
+  if (!Number.isFinite(ms) || ms < 0) return null;
   if (G.back && ms <= G.backMaxMs) {
     let far = a, farD = 0;
     for (const s of samples) { const d = Math.hypot(s.x - a.x, s.y - a.y); if (d > farD) { far = s; farD = d; } }
@@ -225,7 +230,7 @@ export const personDown = (p) => !!p && (p.alive === false || p.conscious === fa
  * `where` (id -> {x, z, heading}) may give drawn places for the facing test.
  */
 export function armTargets(nearby, player, people = [], where = null, arms = PAD_ARMS, C = FLICK_PAD) {
-  const byId = new Map(people.map((p) => [p.id, p]));
+  const byId = new Map((people ?? []).map((p) => [p.id, p]));
   const out = {};
   for (const a of arms) {
     out[a.arm] = null;
@@ -287,4 +292,4 @@ export function stickCue(knob, radiusPx = PAD_STICK_LOOK.radiusPx, S = PAD_STICK
 }
 
 /** Is a touch at (x, y) on the stick (within its radius times `grab`)? */
-export const onStick = (x, y, spots, S = PAD_STICK_LOOK, grab = 1.35) => Math.hypot(x - spots.stick.x, y - spots.stick.y) <= S.radiusPx * grab;
+export const onStick = (x, y, spots, S = PAD_STICK_LOOK, grab = FLICK_PAD.stickGrab) => Math.hypot(x - spots.stick.x, y - spots.stick.y) <= S.radiusPx * grab;

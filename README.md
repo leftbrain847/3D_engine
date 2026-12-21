@@ -179,6 +179,7 @@ the pad and a camera button spot (above the pad); `'stickLeft'` mirrors all thre
 `saveControlsSide(storage, side, controlsSideKey(gameId))`. A game passes its arms to `padArms`; `armTargets` picks
 what each arm would do from the game's offered actions, `armWords` the word drawn inside each arm that can act, and
 `classifyFlick` reads a touch (four ways; eight and out-and-back with `gesture` options). Details: docs/CATALOG.md.
+
 ### Vehicles
 ```js
 import { makeVehicle, driveTo, driveInput, stepVehicles, makeTraffic, board, alight, wheelSpin, steerAngle } from './vendor/3d_engine/index.js';

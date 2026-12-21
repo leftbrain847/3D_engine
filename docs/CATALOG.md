@@ -408,8 +408,9 @@ const words = armWords(targets, arms, { drag: 'Drag', hide_body: 'Hide' });   //
 const way = classifyFlick(samples);                                           // 'up' | 'down' | 'left' | 'right' | null
 ```
 Used by: nothing yet (uc and fg carry local copies; uc adopts it in U3). README: Flick pad. Limits: pure, no drawing
-yet; a game supplies its arms and words. `gesture: { eight: true, back: true }` reads football's diagonals and
-out-and-back flicks; football's taps and stick flicks (`classifyGesture`) stay in football_game. ▼ then ▼ again
+yet; a game supplies its arms and words. `gesture: { eight: true, back: true }` adds diagonals and up/down
+out-and-back flicks, but with this pad's thresholds (axisRatio 1.6, end point): it is not football's `classifyGesture`
+(ratio 2, peak, sided out-and-back), which stays in football_game. ▼ then ▼ again
 (drag, then drop or hide at a stash) comes from listing the release types before `drag` and the carried body last.
 
 ## Picking
