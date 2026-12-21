@@ -2,6 +2,8 @@
 
 Game assets in `src/` shown in the asset lab (`tools/asset_lab.html`). Each row says where an asset came from and its
 licence. "Made here" means procedural geometry and textures written in this repo, no outside files.
+The street kit's Poly Haven models, surfaces and sky are credited in `kits/street_1924/CREDITS.md`; the football players'
+body and motions in `kits/football/CREDITS.md`.
 
 | Asset | Module | Source | Licence |
 |---|---|---|---|
