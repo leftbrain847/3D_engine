@@ -11,6 +11,12 @@
   clips `change_outfit`, `hide_body`, `untie`. `withTakedowns(lib, skeleton)` bakes them at runtime onto a motion
   library, additively (the library's own clips and actions win: football is unchanged).
 
+## Unreleased — world (session B)
+
+- Camera views (src/camera_views.js, src/camera_views_ui.js, from football_game): named presets from the game, Adjust
+  { zoom, heightM, subjectPct } from `CAM_ADJUST`, Custom 1-3 saved per game in localStorage with a defensive parse,
+  and the full-screen Adjust mode (subject label from the game). See README, Camera views.
+
 ## 0.49.0 (2026-12-21)
 
 - Restaurant staff (kits/1924/staff.js): chef and waiter, each over a plain tier (kitchen hand in all white, runner in
