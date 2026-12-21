@@ -455,6 +455,8 @@ export const KIT_THREE = {
   MeshStandardMaterial: THREE.MeshStandardMaterial, MeshPhysicalMaterial: THREE.MeshPhysicalMaterial, Mesh: THREE.Mesh, Group: THREE.Group,
   Vector2: THREE.Vector2, Vector3: THREE.Vector3, Quaternion: THREE.Quaternion, Matrix4: THREE.Matrix4, Color: THREE.Color, MathUtils: THREE.MathUtils,
   FrontSide: THREE.FrontSide, BackSide: THREE.BackSide, DoubleSide: THREE.DoubleSide,
+  // the street kit: props centred by their box, PBR surfaces
+  Box3: THREE.Box3, Texture: THREE.Texture, RepeatWrapping: THREE.RepeatWrapping, SRGBColorSpace: THREE.SRGBColorSpace,
 };
 
 /** The toolkit an outfit's hooks get: three's classes (KIT_THREE), the atlas drawing helpers and the shell paint. */

@@ -225,8 +225,20 @@ pot.userData.prop.footprint;                // { w, d, h } m
 disposeProp(pot);
 ```
 Used by: uc keeps its local `undercover/src/render/props3d.js` (U3 adopts these). README: 1924 props. Limits: 3 draws, 400 triangles
-each; no street props yet (barrels, crates, lamps, benches...: E1 #12); no occupied-town props (sandbags, barrier,
+each; street props are in the street kit (below); no occupied-town props (sandbags, barrier,
 sentry box, flagpole, barbed wire: E1 #12); toon-ish materials.
+
+## Street props, surfaces and sky (1924 streets)
+I need real street props (barrels, drum, barrel stove, crates, hand truck, ladder, stool, bench, street lamp, trash cans, manhole cover), PBR street and wall surfaces, or a sky → `kits/street_1924/` (opt-in kit, ~16 MB: `--kits=1924,street_1924`)
+```js
+const lamp = await loadStreetProp(THREE, 'street_lamp', { gltf: gltfUrl, phone: PHONE });   // gltfUrl from asset_urls.js
+lamp.position.set(x, 0, z); scene.add(lamp); lamp.userData.prop;   // { name, footprint: { w, d, h }, solid }
+const brick = await streetMaterial(THREE, 'red_brick_03', { texture: textureUrl, phone: PHONE, repeat: [4, 2] });
+STREET_TEXTURES.sky;                                                  // an .hdr for RGBELoader + PMREM
+```
+Used by: nobody yet (moved from world_builder 2026-12-21; wb still has its own copy). Limits: Poly Haven CC0 models
+with 1k textures (phone copies 256 px; surfaces 512 px); 600 to 33,000 triangles each, so instance them and keep them
+near the camera on a phone. Credits in `kits/street_1924/CREDITS.md`.
 
 ## Furniture
 I need modern furniture with states (on, dirty, broken, fire, water) → `src/furniture.js` + `kits/modern/`
@@ -430,8 +442,6 @@ README: Kits. Rule: `src/` never names an era; era content lives in `kits/<name>
 
 ## Not in the engine yet
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
-- Street props from world_builder: barrels, barrel stove, crates, hand truck, ladder, stool, bench, street lamp, trash
-  can, manhole cover; street textures and a sky [E1 #12].
 - Horses (street horse with its gait, cart horses, mounted officers) and street truck/vehicle meshes [E1 #12].
 - Occupied-town props: sandbag wall, checkpoint barrier, sentry box, flagpole with flag, barbed wire on wall tops [E1 #12].
 - Solid objects in the walk grid with per-type footprints (trees, props, furniture, vehicles) [E1 #15].
