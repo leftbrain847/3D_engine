@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.49.0 (2026-12-21)
+
+- Restaurant staff (kits/1924/staff.js): chef and waiter, each over a plain tier (kitchen hand in all white, runner in
+  all black: button-down shirt and dress trousers, no jacket), five palettes. See README, Restaurant staff.
+- Tailored work dress (src/tailored.js): toque, cotton cloth, double-breasted fronts, cloth buttons, checked trousers,
+  long apron, bow tie, neckerchief, and cuts without shoulder boards. The gear key now includes the apron and boards.
+- gear.js: `panelShell` (a hanging panel, for the apron) and a `check` pattern in `garmentMaterial`.
+- The close-up lab offers the four staff looks and their palettes.
+
 ## 0.48.1 (2026-12-21)
 
 - Uniforms: the general's (blue) dress uniform wears no sash. A cut field `sash: false` leaves the rank's sash off

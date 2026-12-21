@@ -17,7 +17,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigureAssets, makeFigure, teamCache, FIGURES, SKIN_REGIONS, setSkin } from '../src/figures.js';
 import { casualOutfit } from '../src/casual_outfit.js';
 import { tailoredOutfit } from '../src/tailored.js';
-import { uniforms } from '../kits/1924/uniforms.js';
+import { uniforms as soldiers } from '../kits/1924/uniforms.js';
+import { staff } from '../kits/1924/staff.js';
+// the uniforms and the staff dress, one table of cuts and palettes (staff cuts name no rank)
+const uniforms = { cuts: { ...soldiers.cuts, ...staff.cuts }, palettes: { ...soldiers.palettes, ...staff.palettes }, ranks: soldiers.ranks };
 import { expressionWeights } from '../src/expressions.js';
 import { FACE_RENDER } from '../src/face_render.js';
 import { strandsPending, buildPendingStrands } from '../src/hair_strands.js';
@@ -224,7 +227,7 @@ function seedSpec() {
 }
 let spec = globalThis.__labSpec ? { kind: 'character', version: 2, ...clampCharacter(globalThis.__labSpec, CONTROLS) } : seedSpec(); // __labSpec: a design set before load (render scripts), so the first build is that look
 // a 1924 uniform (kits/1924/uniforms.js): the cut, in the chosen palette and rank ('cut': the cut's own)
-const uniformFor = (id) => { const c = uniforms.cuts[id]; return tailoredOutfit(c, { colors: uniforms.palettes[S.pal === 'cut' ? c.palette : S.pal], rank: uniforms.ranks[S.rank === 'cut' ? c.rank : S.rank] }); };
+const uniformFor = (id) => { const c = uniforms.cuts[id]; return tailoredOutfit(c, { colors: uniforms.palettes[S.pal === 'cut' ? c.palette : S.pal], rank: S.rank === 'cut' ? (c.rank ? uniforms.ranks[c.rank] : undefined) : uniforms.ranks[S.rank] }); };
 const outfitFor = () => (S.outfit === 'none' ? null : S.outfit === 'casual' ? casualOutfit() : uniforms.cuts[S.outfit] ? uniformFor(S.outfit) : footballOutfit(withUniformDefaults({ headwear: S.outfit === 'helmet' ? 'helmet' : 'none' }), UI.uniform));
 const teamKey = () => (uniforms.cuts[S.outfit] ? `${S.outfit}|${S.pal}|${S.rank}` : S.outfit); // a uniform's atlas and pieces hold its colours and rank
 const buildSpec = () => (S.hair === 'off' ? { ...spec, choices: { ...spec.choices, hair: 'none', beard: 'clean' } } : spec);

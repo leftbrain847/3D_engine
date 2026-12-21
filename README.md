@@ -318,6 +318,16 @@ const fig = makeFigure(assets, { spec, outfit, team: teamCache() }); // one team
   uniform cloth doesn't swing (no cloth sim), so the pockets and boards stay on the tunic.
 - In the lab: `tools/closeup_lab.html?cam=front&outfit=general&pal=white&rank=president` (`pal`, `rank`: `cut` for the cut's own).
 
+#### Restaurant staff
+`kit1924.staff` (`kits/1924/staff.js`) dresses the kitchen and the dining room with the same `tailoredOutfit` (no rank):
+`tailoredOutfit(staff.cuts.chef, { colors: staff.palettes.kitchen })`. Each side has a dressed tier and a plain one
+(`staff.sides`): the chef (toque, white double-breasted jacket with cloth buttons, neckerchief, checked trousers, long
+apron) over a kitchen hand in an all-white button-down shirt and trousers; the waiter (short white jacket, bow tie,
+gold buttons, black trousers, long apron) over a runner in all black. Cut fields for work dress: `cap: 'toque'`,
+`cloth: 'cotton'`, `boards: false`, `breast: 'double'`, `buttonColor`, `check` (checked trousers), `apron`, `bowTie`,
+`kerchief`. The apron is a hanging panel (`gear.js panelShell`) that spans the legs, wraps the hips and moves with
+the skin behind it. In the lab: `outfit=chef`, `kitchen_hand`, `waiter` or `runner`.
+
 ### Faces
 ```js
 import { faceSpec, faceKey } from './vendor/3d_engine/index.js';
