@@ -207,6 +207,8 @@ room.spots;                                  // [{ name, verb, x, y, z, heading,
 room.furniture;                              // [{ kind, box, top, seat? }] kinds like chair/stool/pew/counter/bed have verbs in defaultVerbs()
 room.lights;                                 // fixtures; only `INTERIOR.budget[device].lights` carry a real PointLight
 ```
+The 1924 kit's kinds: shop, diner, bar, office (bank, city_hall, precinct, newspaper), home, church, workshop, tribunal,
+jail_cell, kitchen, dining, balcony.
 Room frame: floor at y = 0, centred on the origin, entrance in the +z (facade) wall. `spec.floors > 1` adds stairs. Knobs (sizes, clearances, triangle and light budgets per device and kind) live in `INTERIOR`. A spot is an approach point on the floor, reachable from the door; `seat` is where the body goes. Stage spots in a bar are `raised` (on the stage, not reachable by walking).
 
 ### 1924 props

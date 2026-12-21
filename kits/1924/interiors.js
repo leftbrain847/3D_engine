@@ -1,5 +1,6 @@
 // 1924 interior kinds for interiors.js: a shop, a diner, a bar with a stage, an office (bank, city hall, precinct and
-// newspaper variants), a home, a church with pews and a workshop, plus the words that pick them (interiorFor).
+// newspaper variants), a home, a church with pews, a workshop, a tribunal (courtroom), a jail cell block, a residence
+// kitchen, a dining room and a balcony, plus the words that pick them (interiorFor).
 // Layouts get the engine's toolkit T (interiors.js documents it) and place furniture in region r; they import nothing.
 // Keep each layout's calls to kit.rng() in order: the same seed must give the same room.
 const PI = Math.PI;
@@ -209,6 +210,155 @@ export const layouts = {
     }
     kit.spot('foreman', 'stand', { x: 0, y: 0, z: r.z1 - 0.2 }, PI);
   },
+
+  // A cell block: cells side by side along the back wall, each a cot, a bucket, and a front of bars with a gap
+  // (the open cell door); a guard's spot outside. Bars between cells too. Small rooms get one cell.
+  jail_cell(kit, r, room, spec, T) {
+    const W = r.x1 - r.x0, D = r.z1 - r.z0;
+    const cd = Math.min(2.6, Math.max(1.4, D - 0.9)), zb = r.z0 + cd, top = Math.min(2.4, room.h - 0.1);
+    const n = Math.max(1, Math.min(4, Math.floor(W / 2.8))), cw = W / n, bars = [];
+    const rail = (x0, x1, z) => { for (let x = x0 + 0.06; x < x1 - 0.03; x += 0.13) bars.push(T.cyl(0.012, top - 0.1, x, 0.05, z, 4)); bars.push(T.box(x1 - x0, 0.05, 0.05, (x0 + x1) / 2, top - 0.05, z), T.box(x1 - x0, 0.05, 0.05, (x0 + x1) / 2, 0.025, z)); };
+    for (let i = 0; i < n; i++) {
+      const x0 = r.x0 + i * cw, x1 = x0 + cw, gap = Math.min(0.9, cw - 0.8);
+      // front bars, the open door gap at the cell's right end
+      rail(x0, x1 - gap - 0.05, zb); kit.solid('bars', (x0 + x1 - gap - 0.05) / 2, zb, 0, x1 - gap - 0.05 - x0, 0.06, top);
+      if (i < n - 1) { bars.push(T.box(0.05, top, cd, x1, top / 2, r.z0 + cd / 2)); kit.solid('bars', x1, r.z0 + cd / 2, 0, 0.06, cd, top); }
+      // cot along the back wall, a bucket in the other corner
+      const cl = Math.min(1.9, cw - 0.75), cx = x0 + 0.1 + cl / 2, cz = r.z0 + 0.4;
+      kit.add('metal', T.merge([T.box(cl, 0.05, 0.75, cx, 0.42, cz), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => T.box(0.04, 0.42, 0.04, cx + a * (cl / 2 - 0.03), 0.21, cz + b * 0.33))]));
+      kit.add('fabric', T.box(cl - 0.06, 0.08, 0.7, cx, 0.48, cz));
+      const cot = kit.solid('cot', cx, cz, 0, cl, 0.75, 0.52, { seat: { x: cx, y: 0.5, z: cz } });
+      kit.spot(`cot_${i}`, 'sleep', cot.seat, 0, { furniture: cot, from: 0 });
+      const bx = x1 - 0.3, bz = r.z0 + 0.3;
+      if (T.fits(kit, r, T.footprint(bx, bz, 0, 0.32, 0.32), 0.02)) { kit.add('metal', T.cyl(0.15, 0.32, bx, 0, bz, 8)); kit.solid('bucket', bx, bz, 0, 0.32, 0.32, 0.32); }
+      kit.spot(`cell_${i}`, 'stand', { x: x1 - gap / 2 - 0.05, y: 0, z: r.z0 + cd * 0.7 }, PI);
+    }
+    kit.add('metal', T.merge(bars));
+    kit.spot('guard', 'stand', { x: r.x0 + cw - 0.5, y: 0, z: Math.min(zb + 0.9, room.iz - 0.4) }, PI);
+  },
+
+  // A courtroom: the judge's bench at the back, a witness box beside it, counsel tables, the dock, a rail with a gate
+  // gap across the room and gallery benches behind it.
+  tribunal(kit, r, room, spec, T) {
+    const W = r.x1 - r.x0, D = r.z1 - r.z0;
+    const bl = Math.min(2.6, W - 1.8), bz = r.z0 + 0.95, bh = 1.15;
+    kit.add('wood', T.merge([T.box(bl, bh, 0.7, 0, bh / 2, bz), T.box(bl + 0.6, 0.25, 1.6, 0, 0.125, bz - 0.25)]));
+    kit.add('trim', T.box(bl + 0.06, 0.05, 0.78, 0, bh + 0.025, bz));
+    kit.solid('judge_bench', 0, bz, 0, bl, 0.7, bh);
+    T.chair(kit, 'judge', 0, r.z0 + 0.3, 0, 'sit');
+    // witness box to the side of the bench
+    const wx = Math.min(bl / 2 + 0.9, r.x1 - 0.5);
+    if (T.fits(kit, r, T.footprint(wx, bz, 0, 0.8, 0.8))) { kit.add('wood', T.box(0.8, 1.0, 0.8, wx, 0.5, bz)); kit.solid('witness_box', wx, bz, 0, 0.8, 0.8, 1.0); kit.spot('witness', 'stand', { x: wx, y: 0, z: bz + 0.75 }, PI); }
+    // counsel tables facing the bench
+    const tz = bz + 1.7;
+    for (const s of [-1, 1]) {
+      const tx = s * Math.min(1.4, W / 2 - 0.9);
+      if (!T.fits(kit, r, T.footprint(tx, tz + 0.25, 0, 1.3, 1.3))) continue;
+      T.table(kit, tx, tz, 1.2, 0.6); T.chair(kit, `counsel_${s < 0 ? 'l' : 'r'}`, tx, tz + 0.55, PI, 'work');
+    }
+    // the dock: low rails on three sides, open at the back
+    const dx = r.x1 - 0.8, dz = tz + 1.5, rails = [];
+    if (W > 5 && T.fits(kit, r, T.footprint(dx, dz, 0, 1.3, 1.3))) {
+      rails.push(T.box(1.3, 1.0, 0.06, dx, 0.5, dz - 0.62), T.box(0.06, 1.0, 1.24, dx - 0.62, 0.5, dz), T.box(0.06, 1.0, 1.24, dx + 0.62, 0.5, dz));
+      kit.solid('dock', dx, dz - 0.62, 0, 1.3, 0.06, 1.0); kit.solid('dock', dx - 0.62, dz, 0, 0.06, 1.24, 1.0); kit.solid('dock', dx + 0.62, dz, 0, 0.06, 1.24, 1.0);
+      kit.spot('accused', 'stand', { x: dx, y: 0, z: dz }, PI);
+    }
+    // the bar rail with a gate gap in the middle, then gallery benches facing the bench
+    const zr = Math.max(dz + 1.5, tz + 1.4);
+    if (zr + 0.4 < r.z1) for (const s of [-1, 1]) {
+      const x0 = s < 0 ? r.x0 : 0.5, x1 = s < 0 ? -0.5 : r.x1, len = x1 - x0;
+      if (len < 0.3) continue;
+      const np = Math.max(2, Math.ceil(len / 0.3));
+      rails.push(T.box(len, 0.05, 0.06, (x0 + x1) / 2, 0.9, zr), ...Array.from({ length: np }, (_, i) => T.box(0.03, 0.88, 0.03, x0 + 0.02 + (i / (np - 1)) * (len - 0.04), 0.44, zr)));
+      kit.solid('rail', (x0 + x1) / 2, zr, 0, len, 0.06, 0.95);
+    }
+    if (rails.length) kit.add('wood', T.merge(rails));
+    const gl = Math.min(4.2, W / 2 - 0.9);
+    let row = 0;
+    if (gl >= 1.2) for (let z = zr + 0.9; z + 0.3 <= r.z1; z += 1.05, row++) for (const s of [-1, 1]) {
+      const x = s * (0.45 + gl / 2), b = T.bench(kit, x, z, PI, gl, 'wood', 0.9), k = Math.max(1, Math.floor(gl / 0.65));
+      for (let i = 0; i < k; i++) kit.spot(`gallery_${row}_${s < 0 ? 'l' : 'r'}_${i}`, 'sit', { x: x - gl / 2 + (i + 0.5) * (gl / k), y: 0.47, z }, PI, { furniture: b, from: PI });
+    }
+    kit.spot('bailiff', 'stand', { x: r.x0 + 0.5, y: 0, z: bz + 0.9 }, PI / 2);
+  },
+
+  // A residence kitchen: a range against the back wall with a soup pot and a frying pan on it, a work counter along a
+  // side wall, a small table with two chairs.
+  kitchen(kit, r, room, spec, T) {
+    const s = kit.rng() < 0.5 ? -1 : 1; // counter side
+    const sx = s < 0 ? r.x1 - 0.6 : r.x0 + 0.6, sz = r.z0 + 0.35;
+    kit.add('metal', T.merge([T.box(1.1, 0.85, 0.65, sx, 0.425, sz), T.box(1.1, 0.5, 0.06, sx, 1.1, sz - 0.3), T.cyl(0.07, room.h - 0.85, sx + 0.35, 0.85, sz - 0.2)]));
+    // soup pot (with soup) and frying pan on the hob
+    kit.add('metal', T.merge([T.cyl(0.14, 0.22, sx - 0.25, 0.85, sz + 0.05, 10), T.cyl(0.13, 0.04, sx + 0.12, 0.85, sz + 0.08, 10), T.box(0.22, 0.02, 0.03, sx + 0.36, 0.87, sz + 0.08)]));
+    kit.add('goods', T.cyl(0.13, 0.01, sx - 0.25, 1.05, sz + 0.05, 10));
+    kit.solid('stove', sx, sz, 0, 1.1, 0.65, 0.85);
+    kit.spot('cook', 'work', { x: sx, y: 0, z: sz + 0.85 }, PI);
+    // counter along the side wall
+    const cl = Math.min(2.4, r.z1 - r.z0 - 1.2), cx = s < 0 ? r.x0 + 0.3 : r.x1 - 0.3, cz = r.z0 + 0.1 + cl / 2;
+    if (cl > 0.8 && T.fits(kit, r, T.footprint(cx, cz, PI / 2, cl, 0.6))) {
+      T.counter(kit, cx, cz, PI / 2, cl, 0.6, 0.9);
+      kit.spot('counter', 'work', { x: cx - s * 0.75, y: 0, z: cz }, s * PI / 2);
+    }
+    const tx = (r.x0 + r.x1) / 2, tz = Math.max(sz + 0.35 + 1.2, (r.z0 + r.z1) / 2 + 0.3);
+    if (T.fits(kit, r, T.footprint(tx, tz, 0, 2.2, 0.8), 0.15)) {
+      T.table(kit, tx, tz, 0.8, 0.8);
+      T.chair(kit, 'table_a', tx - 0.62, tz, PI / 2); T.chair(kit, 'table_b', tx + 0.62, tz, -PI / 2);
+    }
+  },
+
+  // A residence dining room: a long table with chairs down both sides and at the ends, wine glasses laid at each
+  // place, and a sideboard against the back wall where the server stands.
+  dining(kit, r, room, spec, T) {
+    const sbl = Math.min(1.8, r.x1 - r.x0 - 1.0), sbz = r.z0 + 0.25;
+    if (sbl > 0.6) {
+      kit.add('wood', T.box(sbl, 0.9, 0.45, 0, 0.45, sbz)); kit.solid('sideboard', 0, sbz, 0, sbl, 0.45, 0.9);
+      kit.spot('server', 'serve', { x: 0, y: 0, z: sbz + 0.7 }, PI);
+    }
+    const tl = Math.max(0.9, Math.min(3.2, r.z1 - r.z0 - 2.8)), tw = 0.95, tz = (sbz + 0.6 + 0.9 + r.z1) / 2;
+    if (!T.fits(kit, r, T.footprint(0, tz, 0, tw + 1.3, tl + 1.1), 0.05)) return;
+    T.table(kit, 0, tz, tw, tl);
+    const per = Math.max(1, Math.floor(tl / 0.65)), glasses = [];
+    for (const s of [-1, 1]) for (let i = 0; i < per; i++) {
+      const z = tz - tl / 2 + (i + 0.5) * (tl / per);
+      T.chair(kit, `seat_${s < 0 ? 'l' : 'r'}_${i}`, s * (tw / 2 + 0.2), z, -s * PI / 2);
+      glasses.push([s * (tw / 2 - 0.18), z - 0.12]);
+    }
+    T.chair(kit, 'seat_head', 0, tz - tl / 2 - 0.2, 0); glasses.push([0.12, tz - tl / 2 + 0.18]);
+    T.chair(kit, 'seat_foot', 0, tz + tl / 2 + 0.2, PI); glasses.push([-0.12, tz + tl / 2 - 0.18]);
+    // wine glasses: foot, stem, bowl
+    kit.add('glass', T.merge(glasses.flatMap(([x, z]) => [T.cyl(0.035, 0.006, x, 0.76, z, 6), T.cyl(0.004, 0.08, x, 0.766, z, 4), T.cyl(0.035, 0.09, x, 0.846, z, 6)])));
+  },
+
+  // A balcony room: a railing along the back and sides (the open edge), a small round table with chairs, and bushes in
+  // planters in the back corners.
+  balcony(kit, r, room, spec, T) {
+    const rails = [], post = (x, z) => rails.push(T.box(0.04, 0.95, 0.04, x, 0.475, z));
+    const bz = r.z0 + 0.05, bl = r.x1 - r.x0;
+    rails.push(T.box(bl, 0.06, 0.08, 0, 1.0, bz)); for (let x = r.x0 + 0.05; x <= r.x1 - 0.04; x += 0.2) post(x, bz);
+    kit.solid('railing', 0, bz, 0, bl, 0.1, 1.0);
+    for (const s of [-1, 1]) {
+      const x = s < 0 ? r.x0 + 0.05 : r.x1 - 0.05, l = r.z1 - bz - 0.1;
+      rails.push(T.box(0.08, 0.06, l, x, 1.0, bz + 0.05 + l / 2)); for (let z = bz + 0.25; z <= r.z1 - 0.04; z += 0.2) post(x, z);
+      kit.solid('railing', x, bz + 0.05 + l / 2, 0, 0.1, l, 1.0);
+    }
+    kit.add('metal', T.merge(rails));
+    // planters with bushes in the back corners
+    for (const s of [-1, 1]) {
+      const px = s < 0 ? r.x0 + 0.5 : r.x1 - 0.5, pz = r.z0 + 0.5;
+      if (!T.fits(kit, r, T.footprint(px, pz, 0, 0.7, 0.7), 0)) continue;
+      kit.add('wood', T.box(0.7, 0.4, 0.7, px, 0.2, pz));
+      kit.put('goods', px, 0.4, pz, kit.rng(), [0.62, 0.45, 0.6], 0x2f4f3a); kit.put('goods', px + 0.05, 0.75, pz - 0.03, kit.rng(), [0.42, 0.3, 0.42], 0x3f6e4a);
+      kit.solid('bushes', px, pz, 0, 0.7, 0.7, 1.05);
+    }
+    // a round table with two to four chairs
+    const tz = Math.min(r.z0 + 1.9, (r.z0 + r.z1) / 2), seats = (r.x1 - r.x0) > 5 ? 4 : 2;
+    if (T.fits(kit, r, T.footprint(0, tz, 0, 1.9, 1.9), 0.05)) {
+      T.table(kit, 0, tz, 0.7, 0.7, true);
+      const order = [PI / 2, -PI / 2, 0, PI];
+      for (let i = 0; i < seats; i++) { const h = order[i], f = T.fwd(h); T.chair(kit, `chair_${i}`, -f.x * 0.6, tz - f.z * 0.6, h); }
+    }
+    kit.spot('view', 'stand', { x: (r.x0 + r.x1) / 2 + 1.2 > r.x1 - 0.4 ? 0 : 1.2, y: 0, z: r.z0 + 0.55 }, PI);
+  },
 };
 
 export const interiors = {
@@ -220,6 +370,11 @@ export const interiors = {
     home: { layout: layouts.home, tris: 20000 },
     church: { layout: layouts.church, tris: 30000, windowSides: ['left', 'right'], window: { sill: 1.2, top: 3.6, w: 0.8 } },
     workshop: { layout: layouts.workshop, tris: 30000, windowSides: ['front', 'left', 'right'] },
+    tribunal: { layout: layouts.tribunal, tris: 30000, windowSides: ['left', 'right'] },
+    jail_cell: { layout: layouts.jail_cell, tris: 30000, windowSides: ['back'], window: { w: 0.5, sill: 1.8, top: 2.3 } },
+    kitchen: { layout: layouts.kitchen, tris: 20000 },
+    dining: { layout: layouts.dining, tris: 20000, windowSides: ['front', 'left'] },
+    balcony: { layout: layouts.balcony, tris: 20000, windowSides: ['front', 'left', 'right'], window: { w: 1.4, sill: 0.6 } },
   },
   // what people do at the spots these layouts make
   verbs: ['serve', 'sit', 'stand', 'work', 'pray', 'sleep', 'drink', 'shop'],
@@ -235,6 +390,12 @@ export const interiors = {
     { words: ['home', 'house', 'flat', 'tenement', 'room', 'apartment'], kind: 'home' },
     { words: ['office', 'clerk', 'admin'], kind: 'office' },
     { words: ['work', 'industry', 'factory', 'ironworks', 'warehouse', 'workshop', 'mill', 'garage'], kind: 'workshop' },
+    // added later: after the rules above so places they already matched keep their kind
+    { words: ['tribunal', 'courtroom', 'trial'], kind: 'tribunal' },
+    { words: ['jail', 'cell', 'lockup', 'prison'], kind: 'jail_cell' },
+    { words: ['kitchen', 'scullery'], kind: 'kitchen' },
+    { words: ['dining', 'dining_room'], kind: 'dining' },
+    { words: ['balcony', 'terrace', 'veranda'], kind: 'balcony' },
   ],
   fallback: 'shop',
 };
