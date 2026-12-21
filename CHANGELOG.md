@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.48.1 (2026-12-21)
+
+- Uniforms: the general's dress jacket has no skirt (it ends just under the belt, no panel hanging over the seat). A cut
+  field `skirt: false` does this for any jacket (`TAILORED.tunic.hem.short`); the other cuts are unchanged.
+
 ## 0.48.0 (2026-12-20)
 
 - Uniforms (src/tailored.js, kits/1924/uniforms.js): four 1920s cuts (cadet parade, officer service, general's dress,

@@ -10,8 +10,9 @@
 // A cut (a kit's data, no code):
 //   { tunic: 'shirt' | 'jacket', collar: 'turndown' | 'open' | 'standing', collarColor?: slot, trousers: 'straight' |
 //     'bloused', stripe?: slot, feet: 'shoes' | 'boots', cap: 'peaked' | 'soft' | 'none', gloves?: bool,
-//     belt: slot | null, pockets: 0 | 2 | 4, buttons: n, cloth: 'serge' | 'gabardine' | 'drill' }
-//   trousers 'slim' taper from the knee to a narrow hem; a jacket stands off the body and its belt draws it in
+//     belt: slot | null, pockets: 0 | 2 | 4, buttons: n, cloth: 'serge' | 'gabardine' | 'drill', skirt?: bool }
+//   trousers 'slim' taper from the knee to a narrow hem; a jacket stands off the body and its belt draws it in;
+//   skirt: false cuts a jacket off just under its belt (no skirt hanging over the seat)
 // colours: { primary (tunic, cap crown), secondary (trousers), accent (cap band, piping, stripe, chevrons), metal
 //   (buttons, braid, buckle, badges), leather (belt, shoes, boots, peak) } as '#rrggbb'
 // a rank (a kit's data; every field optional): { chevrons, bar, stars, big, gold, batons, sun, cuff, wide, capBraid,
@@ -31,7 +32,7 @@ export const TAILORED = {
     shirt: { sleeve: 3 },
     cuff: 0.9,                  // the cuff, as a fraction down the forearm (elbow 0, wrist 1)
     near: 0.012, // m: a shell's point finds the tunic's nearest point within this (the body's triangles are about 1 cm)
-    hem: { shirt: 0.015, jacket: -0.085 }, // hemBelowHip (CASUAL.shirt): a shirt ends under the belt, a jacket's skirt over the seat (cut level above the crotch)
+    hem: { shirt: 0.015, jacket: -0.085, short: 0.05 }, // hemBelowHip (CASUAL.shirt): a shirt ends under the belt, a jacket's skirt over the seat (cut level above the crotch); a short jacket (cut skirt: false) just under its belt
     // the tunic's neck opening (CASUAL.shirt neck, neckTop): the collar shells (TAILORED.collar) stand round it
     collars: {
       turndown: { neck: { side: 0.062, front: 0.07, back: 0.058, below: 0.1 }, neckTop: { front: 0.004, side: 0.022, back: 0.028 } },
@@ -212,13 +213,19 @@ function frontZ(poly, x) {
 
 /** A cut with every missing field filled. */
 export function tailoredCut(cut = {}) {
-  return { tunic: 'shirt', collar: 'turndown', collarColor: null, trousers: 'straight', stripe: null, feet: 'shoes', cap: 'peaked', gloves: false, belt: 'leather', pockets: 2, buttons: 4, cloth: 'serge', ...cut };
+  return { tunic: 'shirt', collar: 'turndown', collarColor: null, trousers: 'straight', stripe: null, feet: 'shoes', cap: 'peaked', gloves: false, belt: 'leather', pockets: 2, buttons: 4, cloth: 'serge', skirt: true, ...cut };
+}
+
+/** Where a cut's tunic ends (m over the hip joint): its tunic's hem, or just under the belt for a jacket with no skirt. */
+export function hemOf(c) {
+  const H = TAILORED.tunic.hem;
+  return c.tunic === 'jacket' && c.skirt === false ? H.short : H[c.tunic] ?? H.shirt;
 }
 
 /** The settings CASUAL's garments run with for a cut. */
 function settingsFor(c) {
   const TT = TAILORED.tunic, TR = TAILORED.trousers, K = TAILORED.cloth[c.cloth] || TAILORED.cloth.serge;
-  const shirt = merge(merge(CASUAL.shirt, TT.shirt), { ease: K.ease, sleeveEase: K.sleeveEase, thick: K.thick, hemBelowHip: TT.hem[c.tunic] ?? TT.hem.shirt, ...TT.collars[c.collar] });
+  const shirt = merge(merge(CASUAL.shirt, TT.shirt), { ease: K.ease, sleeveEase: K.sleeveEase, thick: K.thick, hemBelowHip: hemOf(c), ...TT.collars[c.collar] });
   const legs = TR[c.trousers] || TR.straight;
   const jeans = merge(CASUAL.jeans, legs);
   return { ...CASUAL, shirt, jeans };
@@ -639,7 +646,7 @@ export function tailoredAtlas(cut, colors, rank) {
 /** The prints for one body (ctx: its gear context): front details and the rank's marks. cells: atlas cells by key. */
 export function tailoredPrints(cut, rank, cells, ctx) {
   const c = tailoredCut(cut), r = rankParts(rank), S = TAILORED.slots, P = TAILORED.prints, out = [];
-  const n = ctx.j('Neck'), hem = ctx.j('Hips').y + (TAILORED.tunic.hem[c.tunic] ?? 0), sp = ctx.j('Spine1'), z = ctx.j('Spine').z;
+  const n = ctx.j('Neck'), hem = ctx.j('Hips').y + hemOf(c), sp = ctx.j('Spine1'), z = ctx.j('Spine').z;
   const top = n.y + (c.collar === 'open' ? 0 : 0.01);
   const front = (key, x, y, w, h) => cells[key] && out.push({ slot: S.tunic, frame: 'front', at: [x, y], size: [w, h], cell: cells[key], z });
   front('front', 0, (top + hem) / 2, P.front.w, top - hem);
@@ -830,7 +837,7 @@ export function sashEnds(ctx) { const Sh = TAILORED.sash, ax = ctx.j('LeftArm').
 
 /** Buttons down the placket and on the pocket flaps: [{ at: [x, y, z] }] (rest metres), as the front print draws them. */
 export function buttonPlaces(cut, ctx) {
-  const c = tailoredCut(cut), n = ctx.j('Neck'), hem = ctx.j('Hips').y + (TAILORED.tunic.hem[c.tunic] ?? 0), P = TAILORED.pockets, out = [];
+  const c = tailoredCut(cut), n = ctx.j('Neck'), hem = ctx.j('Hips').y + hemOf(c), P = TAILORED.pockets, out = [];
   const top = c.collar === 'open' ? 0.66 : 0.96, yTop = n.y + (c.collar === 'open' ? 0 : 0.01);
   for (let k = 0; k < c.buttons; k++) { const v = top - 0.03 - (k * (top - 0.12)) / Math.max(1, c.buttons - 1), y = hem + v * (yTop - hem); out.push({ at: [0, y, tunicFrontZ(c, ctx, 0, y)], lift: 0 }); }
   const kinds = c.pockets >= 4 ? ['chest', 'lower'] : c.pockets >= 2 ? ['chest'] : [];
