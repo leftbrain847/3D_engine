@@ -395,8 +395,22 @@ const stick = createStick(); stick.start(x, y); stick.move(x, y); stick.end();
 const v = stick.value();
 if (v.active) { const d = stickToWorld(v, cameraYaw); steer(me, d.x, d.z, d.speed); }
 ```
-Used by: wb. README: Move stick. Limits: the flick pad (▲▼◀▶ with arm words, side swap, camera button slot) is not in
-the engine yet: it lives in `undercover/src/render/flick_pad.js` and football's `two_thumbs.ts` (E3 #18).
+Used by: wb. README: Move stick. Limits: a floating stick, no pad (the flick pad is below).
+
+I need a fixed stick on one side and a flick pad on the other (▲▼◀▶ with arm words, a left/right side swap saved per
+device, a camera button slot above the pad) → `src/flick_pad.js`
+```js
+const arms = padArms([{ arm: 'up', label: 'Tackle', types: ['knockout'] }, { arm: 'down', label: 'Engage', types: ['hide_body', 'drop', 'drag'] }]);
+const side = loadControlsSide(localStorage, controlsSideKey('undercover'));   // 'stickRight' | 'stickLeft'
+const spots = controlSpots(innerWidth, innerHeight, PAD_LAYOUT, side);       // { stick, pad, camera }
+const targets = armTargets(nearby, hero, people, null, arms);                 // per arm: the action it would do now
+const words = armWords(targets, arms, { drag: 'Drag', hide_body: 'Hide' });   // { up: 'Tackle', down: 'Hide' }
+const way = classifyFlick(samples);                                           // 'up' | 'down' | 'left' | 'right' | null
+```
+Used by: nothing yet (uc and fg carry local copies; uc adopts it in U3). README: Flick pad. Limits: pure, no drawing
+yet; a game supplies its arms and words. `gesture: { eight: true, back: true }` reads football's diagonals and
+out-and-back flicks; football's taps and stick flicks (`classifyGesture`) stay in football_game. ▼ then ▼ again
+(drag, then drop or hide at a stash) comes from listing the release types before `drag` and the carried body last.
 
 ## Picking
 I need a tap to mean a person or a spot on the ground → `src/pick.js`
@@ -544,7 +558,7 @@ Ready to reuse as they are (how):
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
-- The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto
+- Drawing the flick pad and stick, and player-placed controls (football's `control_places.ts`) [E3 #18], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
 - Minimap, HUD, log lines, pause sheet: game UI, not engine (fine to build locally).
 - Period weapons as held gear (rifle, pistol, sabre on a figure); rifle and pistol exist only as props.

@@ -172,6 +172,13 @@ const { bx, by, kx, ky, active } = stick.view();   // draw the base and the knob
 explorer.ghost = true;                 // through walls, people and bounds; the crowd ignores it
 ```
 
+
+### Flick pad
+`src/flick_pad.js` (pure, from Undercover and football_game): `controlSpots(w, h, PAD_LAYOUT, side)` gives the stick,
+the pad and a camera button spot (above the pad); `'stickLeft'` mirrors all three and is saved per device with
+`saveControlsSide(storage, side, controlsSideKey(gameId))`. A game passes its arms to `padArms`; `armTargets` picks
+what each arm would do from the game's offered actions, `armWords` the word drawn inside each arm that can act, and
+`classifyFlick` reads a touch (four ways; eight and out-and-back with `gesture` options). Details: docs/CATALOG.md.
 ### Vehicles
 ```js
 import { makeVehicle, driveTo, driveInput, stepVehicles, makeTraffic, board, alight, wheelSpin, steerAngle } from './vendor/3d_engine/index.js';

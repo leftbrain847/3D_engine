@@ -9,6 +9,7 @@ export * from './camera_views_ui.js';
 export * from './pick.js';
 export * from './nav.js';
 export * from './stick.js';
+export * from './flick_pad.js';
 export * from './verbs.js';
 export * from './interiors.js';
 export * from './interior_walk.js';
