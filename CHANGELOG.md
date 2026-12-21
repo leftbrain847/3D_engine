@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (takedowns, crowds, outfit swaps)
+
+- Crowds (src/crowd.js, from football_game's lean-lod): `createCrowd` preloads people in ticks under a loading screen,
+  then picks detail by screen size under one triangle budget and builds missing levels within a per-frame budget;
+  `standInGeometry()` is the cheap far stand-in. Knobs in `CROWD` (phone: 24 people, 6 ms a frame, 260k triangles).
+
 ## 0.49.0 (2026-12-21)
 
 - Restaurant staff (kits/1924/staff.js): chef and waiter, each over a plain tier (kitchen hand in all white, runner in
