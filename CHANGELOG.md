@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Textured town ground (UAT 2026-12-21): `buildTown(..., { uvMetres: { slot: metres } })` gives the listed ground slots world-metre UVs
+  (`worldUV` in src/towns.js) so textured materials tile at a real size. Default: unchanged flat colours.
+
 - Surface height (UAT 2026-12-21): `townSurfaceY(grid, x, z)` gives the walkable ground's height (roads 0, sidewalks, open lots and
   building floors one curb up) from the walk grid's new `level` layer, so people stop sinking into raised ground.
 

@@ -237,3 +237,16 @@ test('town dispose frees every geometry and every InstancedMesh', () => {
   assert.equal([...geos].filter((g) => !fired.has(g)).length, 0, 'every geometry disposed');
   assert.equal([...ims].filter((m) => !fired.has(m)).length, 0, 'every InstancedMesh disposed');
 });
+
+// UAT 2026-12-21: the town drew flat colours. opts.uvMetres gives chosen ground slots world-metre UVs for textured materials.
+test('opts.uvMetres: listed ground slots get one texture tile per N metres; the rest keep their UVs (flat colour default unchanged)', () => {
+  const spec = small(), meshOf = (t, slot) => { let m = null; t.group.traverse((o) => { if (o.isMesh && o.name === `town_${slot}`) m = o; }); return m; };
+  const flat = buildTown(spec, {}, 1, { device: 'phone' }), tex = buildTown(spec, {}, 1, { device: 'phone', uvMetres: { road_cobble: 4, walk_plank: 2 } });
+  const road = meshOf(tex, 'road_cobble'), pos = road.geometry.attributes.position, uv = road.geometry.attributes.uv;
+  assert.ok(pos.count > 0);
+  for (let i = 0; i < pos.count; i++) { assert.ok(Math.abs(uv.getX(i) - pos.getX(i) / 4) < 1e-6 && Math.abs(uv.getY(i) - pos.getZ(i) / 4) < 1e-6, 'top faces: x and z over 4 m'); }
+  const walk = meshOf(tex, 'walk_plank'), wp = walk.geometry.attributes.position, wuv = walk.geometry.attributes.uv;
+  for (let i = 0; i < wp.count; i++) assert.ok(Number.isFinite(wuv.getX(i)) && Number.isFinite(wuv.getY(i)));
+  const a = meshOf(flat, 'road_cobble').geometry.attributes.uv, b = meshOf(buildTown(spec, {}, 1, { device: 'phone', uvMetres: { walk_plank: 2 } }), 'road_cobble').geometry.attributes.uv;
+  assert.deepEqual(Array.from(a.array), Array.from(b.array), 'an unlisted slot keeps its own UVs');
+});
