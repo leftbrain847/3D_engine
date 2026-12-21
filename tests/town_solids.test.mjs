@@ -103,6 +103,15 @@ test('kits register object kinds; park trees block round their trunks', () => {
   assert.ok(trees.length > 0 && G.solids.tree > 0);
   for (const t of trees) {
     assert.equal(townWalkable(G, t.x, t.z), false, 'a trunk is solid');
-    assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => townWalkable(G, t.x + dx, t.z + dz)), 'but people walk under the crown, a metre off');
+    assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => townWalkable(G, t.x + dx, t.z + dz) || trees.some((o) => o !== t && Math.hypot(o.x - t.x - dx, o.z - t.z - dz) < 1)), 'but people walk under the crown, a metre off on every side (unless another trunk is there)');
   }
+  // no route threads through a trunk: sample every leg of a route across the park
+  const across = townFindPath(G, { x: 0.8, z: 15.8 }, { x: 17.2, z: 29.2 });
+  assert.ok(across);
+  for (let k = 1; k < across.length; k++) for (let s = 0; s <= 40; s++) {
+    const a = across[k - 1], b = across[k], px = a.x + (b.x - a.x) * s / 40, pz = a.z + (b.z - a.z) * s / 40;
+    for (const t of trees) assert.ok(Math.hypot(px - t.x, pz - t.z) >= TOWN_DRESS.park.trunk.r * 1.25 - 0.01, 'the route clears every trunk');
+  }
+  // the per-type switch still turns trees off
+  assert.equal(townSolids(plan, 7, { ...TOWN_DRESS, solid: { ...TOWN_DRESS.solid, tree: false } }).filter((s) => s.type === 'tree').length, 0);
 });
