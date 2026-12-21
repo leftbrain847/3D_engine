@@ -230,8 +230,7 @@ const cells = blockSolids(grid, [{ type: 'truck', shape: 'rect', x, z, w: 2, d: 
 townSolids(plan);                                    // everything the grid blocks besides footprints and walls
 ```
 Used by: nobody yet (uc has its own). Limits: park trees don't block yet (`TOWN_DRESS.solid.tree` is false until J
-OKs the walk test change it needs; undercover questions_for_j.md); one level. Inside interiors use `room.bounds`
-(rect only) until E1 #7.
+OKs the walk test change it needs; undercover questions_for_j.md); one level. Inside a room, `room.walk.grid` (Interiors); `blockSolids` works on either grid.
 
 ## Buildings
 I need a building from a spec (floors, roof, real window openings, storefront, sign, door, interior kind) → `src/buildings.js`
