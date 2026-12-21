@@ -13,4 +13,13 @@ where `tools/street/` downloaded it; phone copies made by `tools/phone_assets.py
   painted_plaster_wall, distressed_painted_planks, blue_painted_planks, worn_planks, old_planks_02, dirt, rusty_metal_02
 - Sky (`assets/hdri/sky.hdr`): kloofendal_48d_partly_cloudy_puresky (HDRI, downloaded at 2k, shipped at 1k)
 
+## Quaternius (CC0), https://quaternius.com
+- Horse (`assets/animals/horse/`): the Horse from the "Ultimate Animated Animals" pack, CC0 1.0 per the pack's License.txt;
+  clips Walk and Idle kept, trimmed and quantized by world_builder's tools/street/horse.py. No textures, so its phone
+  copy `horse.s.gltf` is the same file. The trot is made at load from the walk (`horse.js` `shiftClip`).
+
+## Made here
+- The car, truck and horse cart meshes (`vehicles3d.js`) and the horse's harness and saddle (`horse.js`): procedural
+  primitives, moved from world_builder web/street_vehicles.js and web/street_truck.js.
+
 Not moved: the trash bag (queue 0.0.06: no trash bag), cardboard box and fire hydrant (not on the list).

@@ -270,8 +270,17 @@ board(car, me, true); driveTo(car, 40, 12);
 stepVehicles(vehicles, dt, { bounds, obstacles: buildingRects, agents: people });
 mesh.position.set(car.x, car.y, car.z); mesh.rotation.y = car.heading;
 ```
-Used by: wb. README: Vehicles. Limits: physics and rules only, no meshes in the engine yet (world_builder's
-street truck, street vehicles and horse with its gait are being moved in: E1 #12). Mounted riders: not yet.
+Meshes and horses → `kits/street_1924/vehicles3d.js`, `kits/street_1924/horse.js`
+```js
+const m = makeVehicleMesh(T, car.type, { color: car.color });   // T = { THREE, mergeGeometries }; 'car' | 'truck' | 'cart'
+for (const w of m.userData.wheels) w.rotation.x = wheelSpin(car, dt); for (const w of m.userData.front) w.rotation.y = steerAngle(car);
+const model = prepareHorse(T, await gltfUrl(HORSE.url));         // T also needs SkeletonUtils, mergeVertices
+const h = makeHorse(T, model, { color: 'bay', tack: 'harness' }); h.root.position.z = CARS.cart.horseAt - model.centre; m.add(h.root);
+h.update(dt, car.speed);                                          // idle / walk / trot from the ground speed
+```
+Used by: wb (physics; its own copy of the meshes). README: Vehicles. Limits: the truck mesh is ~30k triangles (spoked
+wheels), so keep few near the camera on a phone; a saddled horse (`tack: 'saddle'`) gives a `seat` anchor for a rider,
+but there is no seated-rider pose for figures yet; the horse is low-poly (Quaternius) with walk, trot and idle only.
 
 ## Ladders
 I need climbing onto a roof and back → `src/ladders.js`
@@ -450,7 +459,7 @@ README: Kits. Rule: `src/` never names an era; era content lives in `kits/<name>
 
 ## Not in the engine yet
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
-- Horses (street horse with its gait, cart horses, mounted officers) and street truck/vehicle meshes [E1 #12].
+- A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
 - Occupied-town props: sandbag wall, checkpoint barrier, sentry box, flagpole with flag, barbed wire on wall tops [E1 #12].
 - Solid objects in the walk grid with per-type footprints (trees, props, furniture, vehicles) [E1 #15].
 - Interiors framed for a portrait phone [E1 #6] and walkable interiors (floor, door gap, walls, solid furniture as a
