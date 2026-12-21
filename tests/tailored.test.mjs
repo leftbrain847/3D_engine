@@ -11,7 +11,7 @@ import { bodyProfile, GEAR } from '../src/gear.js';
 import { footballKit } from '../kits/football/index.js';
 import { kit1924 } from '../kits/1924/index.js';
 import { uniforms } from '../kits/1924/uniforms.js';
-import { TAILORED, tailoredOutfit, tailoredGarments, tailoredMaterial, tailoredAtlas, tailoredPrints, boardPlaces, rankParts, tailoredCut, capFrame, capMesh, buttonPlaces } from '../src/tailored.js';
+import { TAILORED, tailoredOutfit, tailoredGarments, tailoredMaterial, tailoredAtlas, tailoredPrints, boardPlaces, rankParts, tailoredCut, capFrame, capMesh, buttonPlaces, tailoredPieces, sashEnds } from '../src/tailored.js';
 import { CASUAL, casualGarments } from '../src/casual_outfit.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -140,21 +140,21 @@ test('the cap fits each head like a waistband: its band on the head\'s own secti
       for (let i = 0; i < pos.count; i++) {
         if (slot.getX(i) === 2) continue; // the peak reaches out over the brow by design
         const x = pos.getX(i) - F.cx, z = pos.getZ(i) - F.cz, y = pos.getY(i), th = Math.atan2(x, z), r = Math.hypot(x, z); n++;
-        if (y < F.yb(th) + 0.008) continue; // the band's bottom edge rests on the skin
+        if (y < F.yb(th) + 0.008 || r < 0.01) continue; // the band's bottom edge rests on the skin; at the top's middle a direction means nothing
         if (head.some(([sy, sth, sr]) => Math.abs(sy - y) < 0.004 && Math.abs(Math.atan2(Math.sin(sth - th), Math.cos(sth - th))) < 0.08 && sr > r + 0.001)) bad++;
       }
       assert.ok(bad / n < 0.02, `${tag} ${kind}: ${bad} of ${n} cap points inside the head`);
       // the band hugs the head: within 2 cm of its section all round (not a loose ring; at the sides it rests on the ears' tops)
       for (const th of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-        const y = F.yb(th) + 0.02, gap = F.R(th) - F.skullR(y, th);
+        const y = F.yb(th) + 0.01, gap = F.R(th) - F.skullR(y, th);
         assert.ok(gap > -0.002 && gap < 0.02, `${tag} ${kind}: band gap ${gap.toFixed(4)} at ${th.toFixed(2)}`);
       }
-      // its bottom on the forehead: a third to a half of the way down from the skull's top to the Head joint
+      // its bottom high on the head: a tenth to a third of the way down from the skull's top to the Head joint
       const at = (F.top - F.y0) / (F.top - b.joints.Head.y);
-      assert.ok(at > 0.3 && at < 0.5, `${tag}: band at ${F.y0.toFixed(3)} (${at.toFixed(2)} down; head joint ${b.joints.Head.y.toFixed(3)}, top ${F.top.toFixed(3)})`);
-      // and not too tall: the cap's front, from the band's bottom to its crown, under 0.38 x the head's height (chin to crown)
+      assert.ok(at > 0.1 && at < 0.33, `${tag}: band at ${F.y0.toFixed(3)} (${at.toFixed(2)} down; head joint ${b.joints.Head.y.toFixed(3)}, top ${F.top.toFixed(3)})`);
+      // and low: the cap's front, from the band's bottom to its crown, under 0.2 x the head's height (chin to crown)
       const front = g.userData.crownTop(0) - F.yb(0);
-      assert.ok(front < 0.38 * fit.size[1], `${tag} ${kind}: ${front.toFixed(3)} m tall in front (head ${fit.size[1].toFixed(3)})`);
+      assert.ok(front < 0.2 * fit.size[1], `${tag} ${kind}: ${front.toFixed(3)} m tall in front (head ${fit.size[1].toFixed(3)})`);
     }
   }
 });
@@ -179,5 +179,26 @@ test('collars stand off the neck, buttons sit on the tunic\'s front', async () =
     assert.equal(placket.length, uniforms.cuts[id].buttons, id);
     for (let k = 1; k < placket.length; k++) assert.ok(placket[k].at[1] < placket[k - 1].at[1], `${id}: buttons run down`);
     for (const p of placket) { const skinZ = ctx.profile.at(p.at[1]).z1; assert.ok(p.at[2] > skinZ && p.at[2] < skinZ + 0.08, `${id}: a button at ${p.at.map((v) => v.toFixed(3))} (skin front ${skinZ.toFixed(3)})`); }
+  }
+});
+
+test('no button shows through the sash: buttons under the ribbon are left off, the rest kept', async () => {
+  const a = await assetsP, b = bodyFor(a, { kind: 'character', values: {} });
+  const bi = Object.fromEntries(a.skeleton.bones.map((x, i) => [x.name, i])), ctx = { ...b.ctx, profile: bodyProfile(b.geos.body, bi, LIMBS) };
+  const cut = { ...uniforms.cuts.officer, cap: 'none' }, Bt = TAILORED.buttons, per = new THREE.SphereGeometry(Bt.r, Bt.seg, Bt.seg / 2, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed().attributes.position.count;
+  const count = (rank) => tailoredPieces(cut, uniforms.palettes.sand, rank, null, null, 'near', null, ctx).find((x) => x.name === 'buttons').meshes[0].geometry.attributes.position.count / per;
+  const all = buttonPlaces(cut, ctx).length, [[ax, ay], [bx, by]] = sashEnds(ctx), L = Math.hypot(bx - ax, by - ay);
+  const under = buttonPlaces(cut, ctx).filter((p) => Math.abs(((p.at[0] - ax) * (by - ay) - (p.at[1] - ay) * (bx - ax)) / L) < TAILORED.sash.w / 2 + Bt.r).length;
+  assert.ok(under >= 1 && under < all, `some buttons (${under} of ${all}) lie under the sash`);
+  assert.equal(count(uniforms.ranks.president), all - under, 'with a sash');
+  assert.equal(count({ ...uniforms.ranks.president, sash: 0 }), all, 'without one');
+});
+
+test('the breast medal stays clear of the sash, across height, weight and sex', async () => {
+  const a = await assetsP, M = TAILORED.prints.medal, half = TAILORED.sash.w / 2 + Math.SQRT2 * M.s / 2;
+  for (const gender of [0, 1]) for (const height of [-1, 0, 1]) for (const weight of [0, 1.5]) {
+    const ctx = bodyFor(a, { kind: 'character', values: { gender, height, weight } }).ctx, [[ax, ay], [bx, by]] = sashEnds(ctx), L = Math.hypot(bx - ax, by - ay);
+    const y = ctx.j('Spine1').y + M.y + 0.1, d = Math.abs(((M.x - ax) * (by - ay) - (y - ay) * (bx - ax)) / L);
+    assert.ok(d > half, `sex ${gender} height ${height} weight ${weight}: the medal ${d.toFixed(3)} m from the sash's middle (needs ${half.toFixed(3)})`);
   }
 });
