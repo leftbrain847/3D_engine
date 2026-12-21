@@ -6,6 +6,7 @@ export * from './scene_pass.js';
 export * from './camera.js';
 export * from './camera_views.js';
 export * from './camera_views_ui.js';
+export * from './auto_cam.js';
 export * from './pick.js';
 export * from './nav.js';
 export * from './stick.js';

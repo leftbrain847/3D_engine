@@ -126,6 +126,14 @@ node scripts/vendor.mjs ../my_game --kits=soccer
 ```
 Only the kits named are copied (src/ loads none itself). An unknown name is refused with the list of kits. VERSION.json records `kits` (copied) and `kitsLeftOut`, and `check_vendor` checks that every `kits/<name>/` folder is one of them. A left-out kit keeps only stub modules with the same exports (no assets): importing one throws `3d_engine: kit 'football' was not vendored into this game ...` with the line to add, instead of a missing-file error.
 
+### Auto camera
+
+`src/auto_cam.js` (pure; from tomb_run's AUTO_CAM_CFG): `roadAxes(plan)` turns planTown's road tiles into one
+centreline per street and its crossings; `createAutoCam()` follows the street the hero moves along (ease 0.45 s), returns 2 s after the
+last `touch`, scales the camera distance up with speed (x1 walking, x1.45 sprinting), snaps 90° to the side street on a
+quick `swipe` at a crossroads (a slow drag lingers) and blends toward a focus point the game passes each frame.
+Settings: `AUTO_CAM`.
+
 ### Camera views
 
 Named presets, an Adjust layer and three saved Custom views (src/camera_views.js, pure; src/camera_views_ui.js, the
