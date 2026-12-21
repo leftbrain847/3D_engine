@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Locomotion for anyone (src/locomotion.js, UAT #17): `withLocomotion(lib, skeleton)` adds `stand`, `walk`, `jog`, `run`,
+  `sprint`, `move` (blended by speed) and `backpedal` to the football library for any figure, with the captured
+  clips' hunched shoulders settled (about 5 cm higher than at rest before, within 1.5 cm after). Planted knees keep
+  `MOTION.plant.minKnee` (8°) of bend in every game: from a jog up, the planted leg used to lock straight (1.7°).
+
 ## 0.50.0 (2026-12-21)
 
 - Fatigues (kits/1924/uniforms.js): `uniforms.fatigues.fatigues` (the hero: light green t-shirt tucked into the privates' bloused
