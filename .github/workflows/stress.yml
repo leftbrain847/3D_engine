@@ -1,0 +1,42 @@
+# Nightly stress run of the two checks that failed at random on CI (2026-12-21): the no-alloc retained-heap check and
+# the skin-aging time budget. Runs each 20 times on a fresh runner, separate from PRs, so we learn how often they fail
+# and keep a heap snapshot when the retained-heap check does. Same tests and limits as ci.yml: nothing is loosened.
+name: stress
+on:
+  schedule:
+    - cron: '23 8 * * *' # 3:23 AM ET
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci || npm install
+      - name: Run the flaky checks 20 times
+        shell: bash
+        env:
+          NO_ALLOC_SNAPSHOT_DIR: ${{ runner.temp }}/heap
+          ROUNDS: '20'
+        run: |
+          files="tests/boomerang.test.mjs tests/flame.test.mjs tests/gems.test.mjs tests/liquid.test.mjs tests/motes.test.mjs tests/whip_rope.test.mjs tests/skin_age.test.mjs"
+          failed=0
+          for i in $(seq 1 "$ROUNDS"); do
+            if node --test $files > "$RUNNER_TEMP/round_$i.log" 2>&1; then echo "round $i: pass"
+            else failed=$((failed + 1)); echo "round $i: FAIL"; awk '/retained heap grew|aging solve|not ok/ && n++ < 5' "$RUNNER_TEMP/round_$i.log"; fi
+          done
+          echo "### Stress: $failed of $ROUNDS rounds failed" >> "$GITHUB_STEP_SUMMARY"
+          awk '/retained heap grew|aging solve/' "$RUNNER_TEMP"/round_*.log | sort | uniq -c | awk 'NR <= 20' >> "$GITHUB_STEP_SUMMARY"
+          [ "$failed" -eq 0 ]
+      - name: Keep heap snapshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stress-heap-snapshots-${{ github.run_id }}
+          path: ${{ runner.temp }}/heap
+          if-no-files-found: ignore

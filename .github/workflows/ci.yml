@@ -14,7 +14,17 @@ jobs:
           persist-credentials: false
       - name: Node tests
         if: hashFiles('package.json') != ''
+        env:
+          # tests/no_alloc.mjs writes a heap snapshot here when its retained-heap check fails (diagnosis only)
+          NO_ALLOC_SNAPSHOT_DIR: ${{ runner.temp }}/heap
         run: npm ci || npm install; npm test --if-present
+      - name: Keep heap snapshots from a failed retained-heap check
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heap-snapshots-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/heap
+          if-no-files-found: ignore
       - name: Plain JS tests
         if: hashFiles('package.json') == '' && hashFiles('**/*.test.js', '**/*.test.mjs') != ''
         run: node --test
