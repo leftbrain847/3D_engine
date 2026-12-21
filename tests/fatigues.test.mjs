@@ -10,7 +10,8 @@ import { uniforms } from '../kits/1924/uniforms.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const assetsP = loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
-const wear = (n) => tailoredOutfit(uniforms.cuts[n], { colors: uniforms.palettes[uniforms.cuts[n].palette] });
+const cut = (n) => uniforms.fatigues[n] || uniforms.cuts[n];
+const wear = (n) => tailoredOutfit(cut(n), { colors: uniforms.palettes[cut(n).palette] });
 
 test('fatigues and prisoner: camo trousers (the privates\' bloused leg), boots, the prisoner faded', () => {
   const f = wear('fatigues'), p = wear('prisoner'), S = TAILORED.slots;

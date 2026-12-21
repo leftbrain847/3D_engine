@@ -29,10 +29,6 @@ export const uniforms = {
     cadet: { label: 'Cadet, parade', tunic: 'jacket', collar: 'turndown', trousers: 'slim', feet: 'shoes', cap: 'peaked', gloves: true, belt: 'leather', pockets: 2, buttons: 5, cloth: 'serge', palette: 'khaki', rank: 'sergeant' },
     officer: { label: 'Head of state, white dress', tunic: 'jacket', collar: 'open', trousers: 'slim', feet: 'shoes', cap: 'peaked', gloves: false, belt: 'leather', pockets: 4, buttons: 4, cloth: 'gabardine', palette: 'sand', rank: 'president' },
     general: { label: 'General, dress', tunic: 'jacket', sash: false, collar: 'standing', collarColor: 'metal', trousers: 'slim', stripe: 'accent', feet: 'shoes', cap: 'peaked', gloves: false, belt: 'metal', pockets: 0, buttons: 6, cloth: 'serge', palette: 'navy', rank: 'generalissimo' },
-    // the hero's fatigues (J, 2026-12-21): a light green t-shirt tucked into the privates' camo trousers, bloused into mid-calf boots
-    fatigues: { label: 'Fatigues (hero)', tunic: 'tee', collar: 'crew', trousers: 'bloused', camo: 'accent', feet: 'boots', cap: 'none', gloves: false, belt: 'leather', pockets: 0, buttons: 0, cloth: 'drill', boards: false, palette: 'fatigues', rank: 'private' },
-    // the prisoner's: the same, worn (faded palette). Not yet: tears, the bandaged arm in a sling
-    prisoner: { label: 'Prisoner (worn fatigues)', tunic: 'tee', collar: 'crew', trousers: 'bloused', camo: 'accent', feet: 'boots', cap: 'none', gloves: false, belt: 'leather', pockets: 0, buttons: 0, cloth: 'drill', boards: false, palette: 'prisoner', rank: 'private' },
     field: { label: 'Enlisted, field', tunic: 'shirt', collar: 'turndown', trousers: 'bloused', feet: 'boots', cap: 'soft', gloves: true, belt: 'leather', pockets: 2, buttons: 4, cloth: 'drill', palette: 'olive', rank: 'corporal' },
   },
   /** Lowest to highest. Enlisted: chevrons; officers: stars on boards, cuff rings, cap braid; generals: gold boards,
@@ -53,5 +49,13 @@ export const uniforms = {
     president: { label: 'President-General', gold: 1, sun: 1, cuff: 4, wide: 1, capBraid: 3, leaves: 1, cords: 1, sash: 1, sashColor: C.red, sashStripe: C.white, medal: 1 },
   },
 
+  /** Fatigues (J, 2026-12-21): not service uniforms (no cap, rank or boards), so kept apart from `cuts`; cuts for
+   * tailoredOutfit all the same: fig.setOutfit(tailoredOutfit(uniforms.fatigues.fatigues, { colors: uniforms.palettes.fatigues })). */
+  fatigues: {
+    // the hero's fatigues (J, 2026-12-21): a light green t-shirt tucked into the privates' camo trousers, bloused into mid-calf boots
+    fatigues: { label: 'Fatigues (hero)', tunic: 'tee', collar: 'crew', trousers: 'bloused', camo: 'accent', feet: 'boots', cap: 'none', gloves: false, belt: 'leather', pockets: 0, buttons: 0, cloth: 'drill', boards: false, palette: 'fatigues', rank: 'private' },
+    // the prisoner's: the same, worn (faded palette). Not yet: tears, the bandaged arm in a sling
+    prisoner: { label: 'Prisoner (worn fatigues)', tunic: 'tee', collar: 'crew', trousers: 'bloused', camo: 'accent', feet: 'boots', cap: 'none', gloves: false, belt: 'leather', pockets: 0, buttons: 0, cloth: 'drill', boards: false, palette: 'prisoner', rank: 'private' },
+  },
 };
 

@@ -2,9 +2,9 @@
 
 ## Unreleased (takedowns, crowds, outfit swaps)
 
-- Fatigues (kits/1924/uniforms.js): cuts `fatigues` (the hero: light green t-shirt tucked into the privates' bloused
-  camo trousers, belt, black boots) and `prisoner` (the same, faded palette), worn with
-  `fig.setOutfit(tailoredOutfit(uniforms.cuts.fatigues, { colors: uniforms.palettes.fatigues }))`. Tailored cuts gain
+- Fatigues (kits/1924/uniforms.js): `uniforms.fatigues.fatigues` (the hero: light green t-shirt tucked into the privates' bloused
+  camo trousers, belt, black boots) and `.prisoner` (the same, faded palette), tailored cuts kept apart from the service `cuts`, worn with
+  `fig.setOutfit(tailoredOutfit(uniforms.fatigues.fatigues, { colors: uniforms.palettes.fatigues }))`. Tailored cuts gain
   `tunic: 'tee'`, `collar: 'crew'` and `camo: slot`; gear.js `garmentMaterial` gains a `camo` pattern. Boots now reach
   mid-calf (0.27 m) and the bloused hem tucks into them (0.24 m), for the privates' field cut too. Not yet: the
   prisoner's tears and the bandaged arm in a sling.
