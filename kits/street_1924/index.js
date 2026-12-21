@@ -7,8 +7,12 @@ import { STREET_TEXTURES, streetTexturePaths, streetMaterial } from './textures.
 import { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal } from './vehicles3d.js';
 import { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel } from './horse.js';
 
+/** The props as town object kinds: footprint, height and solid (buildTown doesn't draw them: they load async; loadStreetProp). */
+export const streetObjectKinds = () => Object.fromEntries(Object.entries(STREET_PROPS.props).map(([n, p]) => [n, { footprint: [p.size[0], p.size[2]], height: p.size[1], solid: p.solid }]));
+
 export const street1924Kit = {
   name: 'street_1924',
+  objects: streetObjectKinds(),
   street: {
     props: STREET_PROPS, propUrl: streetPropUrl, pickProp: pickStreetProp, loadProp: loadStreetProp,
     textures: STREET_TEXTURES, texturePaths: streetTexturePaths, material: streetMaterial,

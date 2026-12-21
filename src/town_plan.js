@@ -9,6 +9,8 @@
  *   plan.graph;       // { nodes: [{ id, x, z, cell }], edges: [[a, b, metres]] } road cells, straight runs collapsed
  *   plan.issues;      // [{ path, message, cells?, lot? }] the same list validate() gives for the town
  *   plan.walls;       // only when the spec has walls: [{ id, kind, height, thickness, cells, segments: [{ x0, z0, x1, z1 }], gates }]
+ *   plan.objects;     // only when the spec has objects: [{ id, kind, x, z, y, heading, w, d, h, solid }] (props, parked vehicles)
+ *   townDressing(plan), townSolids(plan)   // town_dress.js: open lots' trees, stalls, monument, fence; what blocks walking
  *
  * Frame: metres, origin at the grid's north-west corner; cell (x, z) spans [x * cell, (x + 1) * cell] on both axes.
  * +x is east, +z is south. Headings follow nav.js: 0 faces +z (south), PI/2 faces +x (east).
@@ -17,6 +19,7 @@
  * A door is good when the first cell outside the lot in front of it is road or sidewalk.
  */
 import { BUILDING_LIMITS, TOWN_OPTIONS, clampToSchema, withDefaults, validate as validateSpec } from './specs.js';
+import { objectKindOf } from './town_dress.js';
 
 /** Plan knobs. y levels come from the spec's street.curb; these are the rest. */
 export const TOWN_PLAN = {
@@ -209,7 +212,17 @@ function normalize(spec, library, issues) {
     });
     walls.push({ id, kind, height, pts, cells, gates, index: i });
   });
-  return { s, G, street, roads, walks, lots, places, lib, walls, hasWalls: s.walls !== undefined && Array.isArray(s.walls) && s.walls.length > 0 };
+  const objects = [];
+  if (s.objects !== undefined) list('objects').forEach((o, i) => {
+    const path = `objects.${i}`; if (!isObj(o)) { issues.push({ path, message: `Object ${i + 1} should be a group of settings ({ kind, at: [x, z], heading }).` }); return; }
+    const id = o.id ?? `object_${i + 1}`; if (o.id !== undefined) uniq(path, o.id, 'object');
+    const k = objectKindOf(o.kind);
+    if (!k) { issues.push({ path: `${path}.kind`, message: `Object "${id}" is a ${JSON.stringify(o.kind)}, which no kit has registered. Register it (registerObjectKinds) or pick a registered object or vehicle kind.` }); return; }
+    if (!Array.isArray(o.at) || o.at.length !== 2 || !o.at.every(Number.isFinite)) { issues.push({ path: `${path}.at`, message: `Object "${id}" needs at: [x, z] in metres.` }); return; }
+    const heading = Number.isFinite(o.heading) ? o.heading : 0;
+    objects.push({ id, kind: o.kind, x: o.at[0], z: o.at[1], heading, w: k.w, d: k.d, h: k.h, solid: k.solid, index: i });
+  });
+  return { s, G, street, roads, walks, lots, places, lib, walls, objects, hasWalls: s.walls !== undefined && Array.isArray(s.walls) && s.walls.length > 0, hasObjects: s.objects !== undefined && Array.isArray(s.objects) && s.objects.length > 0 };
 }
 
 /** A wall's centre line in metres, cut where its gates are: segments, and each gate's centre and rect. */
@@ -240,7 +253,7 @@ export function wallGeometry(pts, gates, cell, thickness) {
  * opts.library: { [id]: building spec } for lots that refer to buildings by id (the town's own `buildings` win).
  */
 export function planTown(spec, opts = {}) {
-  const issues = [], N = normalize(spec || {}, opts.library, issues), { G, street, roads, walks, lots, places, walls } = N;
+  const issues = [], N = normalize(spec || {}, opts.library, issues), { G, street, roads, walks, lots, places, walls, objects } = N;
   const cell = G.cell, curb = street.curb, key = (x, z) => z * G.w + x, inGrid = (x, z) => x >= 0 && z >= 0 && x < G.w && z < G.h;
   const tiles = new Array(G.w * G.h).fill(T_EMPTY), owner = new Array(G.w * G.h).fill(null), surface = new Array(G.w * G.h).fill(null);
   const outside = [];
@@ -368,6 +381,16 @@ export function planTown(spec, opts = {}) {
     else if (pl.building) for (const r of rectMinus(pl.rect, pl.building.rect)) W.push({ ...r, y: curb, kind: 'yard', lot: pl.id });
   }
 
+  // the objects the spec places (open-lot dressing comes from the lots and the seed: townDressing(plan))
+  const planObjects = [];
+  for (const o of objects) {
+    const inside = o.x >= 0 && o.z >= 0 && o.x < G.w * cell && o.z < G.h * cell;
+    if (!inside) { issues.push({ path: `objects.${o.index}.at`, message: `Object "${o.id}" at (${fmt(o.x)}, ${fmt(o.z)}) m is off the ${fmt(G.w * cell)} × ${fmt(G.h * cell)} m town. Move it inside.` }); continue; }
+    const fp = footprints.find((f) => o.x > f.minX && o.x < f.maxX && o.z > f.minZ && o.z < f.maxZ);
+    if (fp) issues.push({ path: `objects.${o.index}.at`, lot: fp.lot, message: `Object "${o.id}" (${o.kind}) stands inside the building on ${nameOf({ id: fp.lot }).toLowerCase()}. Put it in the street or a yard.` });
+    const { index, ...rest } = o; planObjects.push({ ...rest, y: tiles[key(Math.floor(o.x / cell), Math.floor(o.z / cell))] === T_ROAD ? 0 : curb });
+  }
+
   // road graph: a node per road cell that ends, turns or branches; straight runs between them become one edge
   const graph = roadGraph(tiles, G, T_ROAD);
   const surfaces = {};
@@ -383,6 +406,7 @@ export function planTown(spec, opts = {}) {
     lots: planLots, places: places.map((p) => ({ id: p.id, name: p.name, lot: p.lot, tags: p.tags, door: planLots.find((l) => l.id === p.lot)?.building?.door ?? null })),
     doors, footprints, walkable: W, graph, road_pieces: roadParts.parts.length,
     ...(N.hasWalls ? { walls: planWalls } : {}),
+    ...(N.hasObjects ? { objects: planObjects } : {}),
     issues,
   };
 }
