@@ -181,6 +181,8 @@ what each arm would do from the game's offered actions, `armWords` the word draw
 `classifyFlick` reads a touch (four ways; eight and out-and-back with `gesture` options). Details: docs/CATALOG.md.
 `src/pad_draw.js` draws them on a 2D canvas: `drawPad(ctx, spots.pad, { arms, ready, words, lit, word })` and
 `drawStick(ctx, spots.stick, knob)` (glass, arm words inside the arms that can act, the fired arm's streak).
+`src/control_places.js` lets the player move them: `resolvePlaces(saved, w, h, follow, side)` and `dropControl(...)`
+keep each inside the safe area, apart, stored per orientation as screen fractions.
 
 ### Vehicles
 ```js

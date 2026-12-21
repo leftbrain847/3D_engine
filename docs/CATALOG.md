@@ -407,8 +407,8 @@ const targets = armTargets(nearby, hero, people, null, arms);                 //
 const words = armWords(targets, arms, { drag: 'Drag', hide_body: 'Hide' });   // { up: 'Tackle', down: 'Hide' }
 const way = classifyFlick(samples);                                           // 'up' | 'down' | 'left' | 'right' | null
 ```
-Used by: nothing yet (uc and fg carry local copies; uc adopts it in U3). README: Flick pad. Limits: pure, no drawing
-yet; a game supplies its arms and words. `gesture: { eight: true, back: true }` adds diagonals and up/down
+Used by: nothing yet (uc and fg carry local copies; uc adopts it in U3). README: Flick pad. Limits: pure (drawing:
+`src/pad_draw.js` below); a game supplies its arms and words. `gesture: { eight: true, back: true }` adds diagonals and up/down
 out-and-back flicks, but with this pad's thresholds (axisRatio 1.6, end point): it is not football's `classifyGesture`
 (ratio 2, peak, sided out-and-back), which stays in football_game. ▼ then ▼ again
 (drag, then drop or hide at a stash) comes from listing the release types before `drag` and the carried body last.
@@ -423,6 +423,17 @@ Used by: nothing yet (uc's and fg's HUDs draw the same look locally). README: Fl
 (no DOM wiring: the game binds pointers and calls `classifyFlick`); the glass grain needs a document or OffscreenCanvas.
 It draws every word it is given, so pass `armWords(...)`. Undercover's warmer flow colour isn't built in: pass a
 config with other `colors`. Marks follow Undercover's look; football's out-and-back tick sits a little differently.
+
+I need players to move their controls (drag a control anywhere, kept per orientation, never overlapping) →
+`src/control_places.js`
+```js
+let saved = parsePlaces(localStorage.getItem('my-game.places'));                // per device; junk reads as defaults
+const at = resolvePlaces(saved, innerWidth, innerHeight, null, side);            // { pad, stick, camera } in px
+const next = dropControl(saved, 'camera', { x, y }, innerWidth, innerHeight, null, side);   // null: no room there
+```
+Used by: nothing yet (fg's `control_places.ts` is the original; its own cases run here with its config). README: Flick
+pad. Limits: pure placement; the game draws a "placing" mode and stores the JSON. A game names its controls and their
+default spots in the config (`layouts`: 'pad', 'stick', 'follow' or { above: id }), e.g. football's run and pass layouts.
 
 ## Picking
 I need a tap to mean a person or a spot on the ground → `src/pick.js`
@@ -570,7 +581,6 @@ Ready to reuse as they are (how):
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
-- Player-placed controls (football's `control_places.ts`) [E3 #18], auto
-  camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
+- Auto camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
 - Minimap, HUD, log lines, pause sheet: game UI, not engine (fine to build locally).
 - Period weapons as held gear (rifle, pistol, sabre on a figure); rifle and pistol exist only as props.
