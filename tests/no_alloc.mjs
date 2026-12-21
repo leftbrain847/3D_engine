@@ -58,8 +58,10 @@ export async function assertNoAlloc(fn, label = 'update', { floatWrites = 0 } = 
   // keeps what was held (CI uploads it). Diagnosis only: the limit and the pass/fail are the same with or without it.
   let snap = '';
   if (!(retained < o.maxRetainedBytes) && process.env.NO_ALLOC_SNAPSHOT_DIR) {
-    mkdirSync(process.env.NO_ALLOC_SNAPSHOT_DIR, { recursive: true });
-    snap = `; heap snapshot: ${v8.writeHeapSnapshot(join(process.env.NO_ALLOC_SNAPSHOT_DIR, `${label.replace(/[^a-z0-9_]/gi, '_')}-${Date.now()}.heapsnapshot`))}`;
+    try { // a snapshot that can't be written (full disk) must not replace the real failure message below
+      mkdirSync(process.env.NO_ALLOC_SNAPSHOT_DIR, { recursive: true });
+      snap = `; heap snapshot: ${v8.writeHeapSnapshot(join(process.env.NO_ALLOC_SNAPSHOT_DIR, `${label.replace(/[^a-z0-9_]/gi, '_')}-${Date.now()}.heapsnapshot`))}`;
+    } catch (e) { snap = `; heap snapshot failed: ${e.message}`; }
   }
   assert.ok(retained < o.maxRetainedBytes, `${label}: retained heap grew ${retained} bytes after GC (by space: ${JSON.stringify(bySpace)})${snap}`);
 }

@@ -19,6 +19,7 @@ jobs:
           persist-credentials: false
       - run: npm ci || npm install
       - name: Run the flaky checks 20 times
+        shell: bash
         env:
           NO_ALLOC_SNAPSHOT_DIR: ${{ runner.temp }}/heap
           ROUNDS: '20'
@@ -27,10 +28,10 @@ jobs:
           failed=0
           for i in $(seq 1 "$ROUNDS"); do
             if node --test $files > "$RUNNER_TEMP/round_$i.log" 2>&1; then echo "round $i: pass"
-            else failed=$((failed + 1)); echo "round $i: FAIL"; grep -E "retained heap grew|aging solve|not ok" "$RUNNER_TEMP/round_$i.log" | head -5; fi
+            else failed=$((failed + 1)); echo "round $i: FAIL"; awk '/retained heap grew|aging solve|not ok/ && n++ < 5' "$RUNNER_TEMP/round_$i.log"; fi
           done
           echo "### Stress: $failed of $ROUNDS rounds failed" >> "$GITHUB_STEP_SUMMARY"
-          awk "/retained heap grew|aging solve/" "$RUNNER_TEMP"/round_*.log | sort | uniq -c | head -20 >> "$GITHUB_STEP_SUMMARY"
+          awk '/retained heap grew|aging solve/' "$RUNNER_TEMP"/round_*.log | sort | uniq -c | awk 'NR <= 20' >> "$GITHUB_STEP_SUMMARY"
           [ "$failed" -eq 0 ]
       - name: Keep heap snapshots
         if: failure()
