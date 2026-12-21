@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Crowd skin (src/crowd_skin.js, UAT #13): `crowdSkin(seed)` draws each person's tan shade from one shared range
+  (`CROWD_SKIN`), seed only; `makeFigure(..., { skinTint })` multiplies the tone texture by it (one material per shade).
+  `crowdFace(seed)` gives close-up faces from the same profile.
 - Street moves (src/moves.js, UAT #16): `withMoves` adds vault, crouch, crouch-walk, slide into cover, drag-back and
   hit reactions (`hitReaction`) from existing clips. The takedown `drag` clip now steps backwards (feet lift and plant,
   0.67 m/s) instead of shuffling in place.

@@ -38,7 +38,8 @@ fig.update(camera.position);            // detail level by distance (0 near, 1 m
 ```
 Used by: fg (players), uc (the whole cast), wb (character specs/sliders). README: Characters, Football players.
 Limits: one body asset (it lives in `kits/football/assets/players/`, so vendor the football kit even for a non-sports
-game). Skin is three textures (light, medium, dark) plus a face's tone shift; no shared tone range yet (E2 #13).
+game). Skin is three textures (light, medium, dark) plus a face's tone shift; for a crowd from one population, use
+the shared tone range below (`crowdSkin`).
 `readFigureAssets` takes bytes (no request code, for app-store builds); `loadFigureAssets` fetches URLs.
 
 ## Faces
@@ -115,7 +116,16 @@ const load = crowd.preload(camera);        // under a loading screen: each frame
 crowd.update(camera);                      // each frame: levels by screen size under CROWD.trisBudget
 ```
 Used by: uc (`CROWD`, `pickCrowdLevels`, `runSlice`). README: Crowds. Limits: phone budget 260k triangles for all
-people; stand-ins are ~60-triangle shapes; no per-person skin range yet (E2 #13).
+people; stand-ins are ~60-triangle shapes.
+
+I need everyone in a crowd to have their own skin shade from one shared range (nothing tied to side or role) → `src/crowd_skin.js`
+```js
+const s = crowdSkin(person.seed);                             // -> { skin: 'medium', tint, t, shade }
+const fig = makeFigure(assets, { spec, outfit, team, skin: s.skin, skinTint: s.tint });
+const face = crowdFace(person.seed);                           // a close-up face from the same nation's profile
+```
+Limits: the range is one population (`CROWD_SKIN`: light to deep tan); one material per shade (same shader program);
+`crowdFace` keeps faces.js's own skin colour for the face.
 
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
@@ -479,7 +489,6 @@ Build these **here**, not in a game. Lane and UAT item in brackets (undercover `
   walk grid) [E1 #7].
 - A wall climb (reach, pull up, over) [E2 #16].
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
-- A shared skin-tone range with per-person seeded variation for crowds [E2 #13].
 - The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
 - Minimap, HUD, log lines, pause sheet: game UI, not engine (fine to build locally).
