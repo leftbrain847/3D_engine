@@ -141,6 +141,11 @@ injectCameraAdjustCss(document);
 const ui = mountCameraAdjust(hud, { views: () => views, save: (i, a) => { views = saveCustomView(views, i, { preset, yawDeg, ...a }, C); saveCustomViews(localStorage, views, C); }, done: () => ui.close(), change: applyLive }, C);
 ```
 
+Fixed ranges (Undercover #20, football's model): `cameraViewsConfig({ ..., ranges: { zoom: [0.5, 2.5], heightM: [-1.5, 12],
+subjectPct: [20, 80, 33] } })` makes the game's numbers the sliders' whole travel; `adjustRanges(C)` returns them. Zoom
+multiplies the chosen camera's distance and height adds metres, so the ranges hold whichever camera the player starts
+from.
+
 Adjust (`CAM_ADJUST`): zoom 0.1-3x the preset's distance, height -30..150 m, subject 0-100 % (default 33); the zoom
 and height sliders show the first third of their range, a saved value is held to the full range. The full-screen
 mode: zoom on the left, subject and height on the right, each value printed above its slider, Done and

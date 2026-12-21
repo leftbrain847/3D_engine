@@ -50,10 +50,31 @@ export const CAMERA_VIEWS = {
   adjust: CAM_ADJUST,
 };
 
-/** A game's config: the defaults with the game's presets, subject label, id (the storage key) and overrides. */
+/**
+ * A game's fixed Adjust ranges as the sliders show them (Undercover #20, football's model): { zoom: [min, max],
+ * heightM: [min, max], subjectPct: [min, max, default] }, each optional. Zoom is a multiple of the chosen camera's
+ * distance and height metres added to it, so the same ranges hold whichever camera the player starts from. Given ranges
+ * are the sliders' whole travel (sliderFraction 1): the game's numbers are what the player gets.
+ */
+export function cameraRanges(r = {}) {
+  const out = { sliderFraction: 1 };
+  const pair = (v, name) => {
+    if (!Array.isArray(v) || v.length < 2 || !v.every(Number.isFinite) || !(v[0] < v[1])) throw new Error(`cameraRanges: ${name} needs [min, max] with min < max`);
+    return v;
+  };
+  if (r.zoom) { const [min, max] = pair(r.zoom, 'zoom'); out.zoom = { ...CAM_ADJUST.zoom, min, max }; }
+  if (r.heightM) { const [min, max] = pair(r.heightM, 'heightM'); out.height = { ...CAM_ADJUST.height, min, max }; }
+  if (r.subjectPct) {
+    const [min, max, d = CAM_ADJUST.subject.default] = pair(r.subjectPct, 'subjectPct');
+    out.subject = { ...CAM_ADJUST.subject, min, max, default: clampTo(d, min, max) };
+  }
+  return out;
+}
+
+/** A game's config: the defaults with the game's presets, subject label, id (the storage key), fixed `ranges` (see cameraRanges) and overrides. */
 export function cameraViewsConfig(game = {}) {
-  const { id = 'game', adjust, ...rest } = game;
-  const A = { ...CAM_ADJUST, ...(adjust || {}) };
+  const { id = 'game', adjust, ranges, ...rest } = game;
+  const A = { ...CAM_ADJUST, ...(ranges ? cameraRanges(ranges) : {}), ...(adjust || {}) };
   const C = { ...CAMERA_VIEWS, ...rest, adjust: A };
   C.key = `${C.keyPrefix}${id}.v${C.version}`;
   return C;
@@ -79,6 +100,9 @@ export const isDefaultAdjust = (o, C = DEFAULT_CFG) => {
 export function sliderRange(r, C = DEFAULT_CFG) {
   return { min: r.min, max: r.min + (r.max - r.min) * C.adjust.sliderFraction, step: r.step };
 }
+
+/** The ranges the Adjust sliders show: { zoom, heightM, subjectPct }, each { min, max, step }. Fixed by the config alone. */
+export const adjustRanges = (C = DEFAULT_CFG) => ({ zoom: sliderRange(C.adjust.zoom, C), heightM: sliderRange(C.adjust.height, C), subjectPct: C.adjust.subject });
 
 /** The value a slider at `t` (0 bottom .. 1 top) stands for. */
 export function sliderValue(r, t, C = DEFAULT_CFG) {

@@ -13,7 +13,7 @@
  *   ui.open(viewAdjust(pickedView(views), C));
  */
 import {
-  CAMERA_VIEWS, cameraViewsConfig, clampTo, sliderRange, zoomText, heightText, subjectText, saveButtonLabel,
+  CAMERA_VIEWS, cameraViewsConfig, clampTo, sliderRange, adjustRanges, zoomText, heightText, subjectText, saveButtonLabel,
   parseStoredCustomViews, storedCustomViews, emptyCustomViews,
 } from './camera_views.js';
 
@@ -74,7 +74,7 @@ export function mountCameraAdjust(parent, hooks, C = CAMERA_VIEWS) {
   let cur = null;
   const outs = { zoom: el('output', 'ca-out'), heightM: el('output', 'ca-out'), subjectPct: el('output', 'ca-out') };
   const fmt = { zoom: (v) => zoomText(v, C), heightM: (v) => heightText(v, C), subjectPct: (v) => subjectText(v, C) };
-  const ranges = { zoom: sliderRange(A.zoom, C), heightM: sliderRange(A.height, C), subjectPct: A.subject };
+  const ranges = adjustRanges(C);
   const inputs = {};
   const show = () => {
     if (!cur) return;
