@@ -124,6 +124,30 @@ node scripts/vendor.mjs ../my_game --kits=soccer
 ```
 Only the kits named are copied (src/ loads none itself). An unknown name is refused with the list of kits. VERSION.json records `kits` (copied) and `kitsLeftOut`, and `check_vendor` checks that every `kits/<name>/` folder is one of them. A left-out kit keeps only stub modules with the same exports (no assets): importing one throws `3d_engine: kit 'football' was not vendored into this game ...` with the line to add, instead of a missing-file error.
 
+### Camera views
+
+Named presets, an Adjust layer and three saved Custom views (src/camera_views.js, pure; src/camera_views_ui.js, the
+browser side). Ported from football_game (camera_adjust.ts, custom_views.ts and their client screens; the decisions
+are in its docs/decisions/camera.md). The game supplies its presets, the subject's label and its id:
+
+```js
+const C = cameraViewsConfig({ id: 'undercover', presets: { close: 'Close', far: 'Far' }, subjectLabel: 'Agent' });
+let views = loadCustomViews(localStorage, C);           // key 3d-engine.camera-views.undercover.v1; broken = empty
+const pos = overrideCamera(presetPos, presetLook, viewAdjust(pickedView(views), C), C); // zoom, then height
+camera.projectionMatrix.elements[9] += subjectProjectionShift(adjust.subjectPct, C);   // subject % up the screen
+injectCameraAdjustCss(document);
+const ui = mountCameraAdjust(hud, { views: () => views, save: (i, a) => { views = saveCustomView(views, i, { preset, yawDeg, ...a }, C); saveCustomViews(localStorage, views, C); }, done: () => ui.close(), change: applyLive }, C);
+```
+
+Adjust (`CAM_ADJUST`): zoom 0.1-3x the preset's distance, height -30..150 m, subject 0-100 % (default 33); the zoom
+and height sliders show the first third of their range, a saved value is held to the full range. The full-screen
+mode: zoom on the left, subject and height on the right, each value printed above its slider, Done and
+"Save to / Overwrite Custom 1-3" at the bottom, "Saved to Custom N" after a save; it stops taps reaching the game and
+puts `cam-adjust-on` on the HUD root while open. Stored views are read back defensively (`parseCustomViews`): another
+version or shape is nothing saved, a broken slot is empty, a turn is held within `maxYawDeg`, a pick of an empty slot
+is dropped. `nextView` cycles the presets then each used slot; `openingView(stored, preset, square)` ignores the pick
+for a guided run. Presentation only. Tests: tests/camera_views.test.mjs.
+
 ### Move stick
 ```js
 import { createStick, stickToWorld, steer, STICK, NAV } from './vendor/3d_engine/index.js';

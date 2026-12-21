@@ -6,6 +6,12 @@
   then picks detail by screen size under one triangle budget and builds missing levels within a per-frame budget;
   `standInGeometry()` is the cheap far stand-in. Knobs in `CROWD` (phone: 24 people, 6 ms a frame, 260k triangles).
 
+## Unreleased — world (session B)
+
+- Camera views (src/camera_views.js, src/camera_views_ui.js, from football_game): named presets from the game, Adjust
+  { zoom, heightM, subjectPct } from `CAM_ADJUST`, Custom 1-3 saved per game in localStorage with a defensive parse,
+  and the full-screen Adjust mode (subject label from the game). See README, Camera views.
+
 ## 0.49.0 (2026-12-21)
 
 - Restaurant staff (kits/1924/staff.js): chef and waiter, each over a plain tier (kitchen hand in all white, runner in
