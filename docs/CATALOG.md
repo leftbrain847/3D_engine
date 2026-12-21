@@ -421,6 +421,8 @@ drawStick(ctx, spots.stick, knob);   // knob: padKnob(dx, dy) while held, else n
 ```
 Used by: nothing yet (uc's and fg's HUDs draw the same look locally). README: Flick pad. Limits: a 2D canvas overlay
 (no DOM wiring: the game binds pointers and calls `classifyFlick`); the glass grain needs a document or OffscreenCanvas.
+It draws every word it is given, so pass `armWords(...)`. Undercover's warmer flow colour isn't built in: pass a
+config with other `colors`. Marks follow Undercover's look; football's out-and-back tick sits a little differently.
 
 ## Picking
 I need a tap to mean a person or a spot on the ground → `src/pick.js`

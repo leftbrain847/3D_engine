@@ -9,16 +9,18 @@
  */
 import { FLICK_PAD, PAD_ARMS, PAD_STICK_LOOK } from './flick_pad.js';
 
-const grains = new WeakMap(); // ctx -> pattern (or null): a fixed-hash grain tile, made once per context
+const grains = new WeakMap(); // ctx -> Map(alpha -> pattern or null): a fixed-hash grain tile, made once per context and alpha
 
 function grainOf(x, alpha) {
-  if (grains.has(x)) return grains.get(x);
+  const byAlpha = grains.get(x) ?? new Map();
+  grains.set(x, byAlpha);
+  if (byAlpha.has(alpha)) return byAlpha.get(alpha);
   let t = null;
   const doc = x.canvas?.ownerDocument;
   if (doc?.createElement) { t = doc.createElement('canvas'); t.width = t.height = 64; }
   else if (typeof OffscreenCanvas !== 'undefined') t = new OffscreenCanvas(64, 64);
   const g = t?.getContext?.('2d');
-  if (!g || !x.createPattern) { grains.set(x, null); return null; }
+  if (!g || !x.createPattern) { byAlpha.set(alpha, null); return null; }
   const img = g.createImageData(64, 64);
   for (let i = 0; i < 64 * 64; i++) {
     const h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
@@ -27,7 +29,7 @@ function grainOf(x, alpha) {
   }
   g.putImageData(img, 0, 0);
   const p = x.createPattern(t, 'repeat');
-  grains.set(x, p);
+  byAlpha.set(alpha, p);
   return p;
 }
 
@@ -69,7 +71,8 @@ export function armWordSpots(a, word, c = FLICK_PAD) {
 /**
  * The pad at `centre`. ready: { arm: truthy } where the arm can act (the rest dim; all dim when none can). lit: { arm, t }
  * the arm that just fired; word: the fired word over the pad (or null); words: { arm: word } drawn inside those arms;
- * labels: every arm's label beside it (a help card); arms: the game's padArms.
+ * labels: every arm's label beside it (a help card); arms: the game's padArms. It draws whatever `words` it is given:
+ * pass armWords(...), which leaves out arms that can't act.
  */
 export function drawPad(x, centre, { ready = {}, lit = null, word = null, labels = false, words = null, alpha = 1, arms = PAD_ARMS } = {}, c = FLICK_PAD) {
   const C = c.colors, L = c.outerR + 4, B = c.barHalfW, any = arms.some((a) => ready[a.arm]);
