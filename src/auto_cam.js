@@ -4,7 +4,7 @@
  * point the game gives each frame. Pure: no three.js, no DOM, no clock (the game passes `now` in ms and `dt` in s).
  *
  * From tomb_run's AUTO_CAM_CFG (2026-12-18: ease 0.45 s, look-ahead, auto returns 2 s after the last touch), with the
- * route replaced by the town plan's road axes (planTown's graph: straight runs between ends, turns and crossings).
+ * route replaced by the town's streets (roadAxes: one centreline per street from planTown's road tiles, and crossings).
  *
  *   const axes = roadAxes(plan);                      // once per town
  *   const cam = createAutoCam({ yaw });
@@ -22,6 +22,7 @@ export const AUTO_CAM = {
   tauS: 0.45, // ease time constant for yaw, pull-back and focus (tomb_run)
   idleReturnS: 2, // auto takes the view back this long after the last manual input (tomb_run)
   movingMps: 0.3, // slower than this the hero is standing: the yaw holds
+  streets: { minRunCells: 4, minAspect: 2, overlapShare: 0.5 }, // roadAxes: what counts as a street, not a road's width
   street: {
     reachM: 6, // an axis this close to the hero counts (half a road's width plus sidewalk)
     alignCos: Math.cos(Math.PI / 4), // the hero moves along an axis when his velocity is within 45° of it
@@ -29,8 +30,8 @@ export const AUTO_CAM = {
     lookAheadShare: 0.35, // ...by this share of it (the hero stays near the subject line)
   },
   pull: { walkMps: 1.4, sprintMps: 5.5, maxExtra: 0.45 }, // distance x (1 + maxExtra) at sprint, x 1 at a walk
-  swipe: { fastPxPerS: 700, minPx: 40, crossM: 7 }, // a quick swipe at least minPx, within crossM of a crossing, snaps
-  focus: { look: 0.5, yaw: 0.35, maxM: 30 }, // how far toward the focus the look point and the yaw go; farther focus ignored
+  swipe: { fastPxPerS: 700, minPx: 40, crossM: 7, releaseRad: 0.2 }, // a quick swipe at least minPx, within crossM of a crossing, snaps; the snap ends once the hero walks within releaseRad of it
+  focus: { look: 0.5, yaw: 0.35, maxM: 30, minM: 1.5 }, // how far toward the focus the look point and the yaw go; farther than maxM or nearer than minM is ignored
 };
 
 const TAU = Math.PI * 2;
@@ -38,30 +39,51 @@ const TAU = Math.PI * 2;
 export const yawGap = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 /** The camera yaw that looks the way (dx, dz) points. */
 export const yawAlong = (dx, dz) => Math.atan2(dx, dz) + Math.PI;
-const ease = (dt, tau) => 1 - Math.exp(-Math.max(0, dt) / Math.max(1e-6, tau));
+const ease = (dt, tau) => (Number.isFinite(dt) ? 1 - Math.exp(-Math.max(0, dt) / Math.max(1e-6, tau)) : 0);
 
 /**
- * The town's road axes from planTown's graph: segs [{ x0, z0, x1, z1, ux, uz, len }] (straight runs) and crossings
- * [{ x, z, degree }] (nodes where three or more runs meet, or a run turns).
+ * The town's streets from planTown's road tiles: segs [{ x0, z0, x1, z1, ux, uz, len, width }] (one centreline per
+ * street, however many cells wide) and crossings [{ x, z, degree }] where an east-west and a north-south street meet
+ * (degree: how many arms leave it; 2 is a corner). A run shorter than `minRunCells`, or a band less than `minAspect`
+ * times as long as it is wide, is a road's width, not a street.
  */
-export function roadAxes(plan) {
-  const nodes = plan?.graph?.nodes ?? [], edges = plan?.graph?.edges ?? [];
-  const segs = [], deg = new Map(), dirs = new Map();
-  for (const [a, b] of edges) {
-    const p = nodes[a], q = nodes[b];
-    if (!p || !q) continue;
-    const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz);
-    if (len < 1e-6) continue;
-    segs.push({ x0: p.x, z0: p.z, x1: q.x, z1: q.z, ux: dx / len, uz: dz / len, len });
-    for (const [n, u] of [[a, [dx / len, dz / len]], [b, [-dx / len, -dz / len]]]) {
-      deg.set(n, (deg.get(n) ?? 0) + 1);
-      (dirs.get(n) ?? dirs.set(n, []).get(n)).push(u);
+export function roadAxes(plan, C = AUTO_CAM) {
+  const G = plan?.grid, tiles = plan?.tiles;
+  if (!G || !Array.isArray(tiles)) return { segs: [], crossings: [] };
+  const road = (x, z) => x >= 0 && z >= 0 && x < G.w && z < G.h && tiles[z * G.w + x] === 'road';
+  const S = C.streets, cell = G.cell;
+  // bands of runs: along = the run's axis, across = the other; runs in neighbouring lines that overlap merge
+  const bands = (lines, len, at) => {
+    const out = [];
+    let open = [];
+    for (let i = 0; i < lines; i++) {
+      const runs = [];
+      for (let j = 0; j < len; ) {
+        if (!at(j, i)) { j++; continue; }
+        let k = j; while (k < len && at(k, i)) k++;
+        if (k - j >= S.minRunCells) runs.push([j, k]);
+        j = k;
+      }
+      const next = [];
+      for (const [a, b] of runs) {
+        const prev = open.find((o) => o.end === i && Math.min(o.b, b) - Math.max(o.a, a) >= S.overlapShare * Math.min(o.b - o.a, b - a));
+        if (prev) { prev.a = Math.min(prev.a, a); prev.b = Math.max(prev.b, b); prev.end = i + 1; next.push(prev); }
+        else { const o = { a, b, start: i, end: i + 1 }; out.push(o); next.push(o); }
+      }
+      open = next;
     }
-  }
+    return out.filter((o) => (o.b - o.a) >= S.minAspect * (o.end - o.start));
+  };
+  const ew = bands(G.h, G.w, (x, z) => road(x, z)).map((o) => ({ minX: o.a * cell, maxX: o.b * cell, minZ: o.start * cell, maxZ: o.end * cell, kind: 'ew' }));
+  const ns = bands(G.w, G.h, (z, x) => road(x, z)).map((o) => ({ minX: o.start * cell, maxX: o.end * cell, minZ: o.a * cell, maxZ: o.b * cell, kind: 'ns' }));
+  const segs = [];
+  for (const b of ew) { const z = (b.minZ + b.maxZ) / 2, len = b.maxX - b.minX; segs.push({ x0: b.minX, z0: z, x1: b.maxX, z1: z, ux: 1, uz: 0, len, width: b.maxZ - b.minZ }); }
+  for (const b of ns) { const x = (b.minX + b.maxX) / 2, len = b.maxZ - b.minZ; segs.push({ x0: x, z0: b.minZ, x1: x, z1: b.maxZ, ux: 0, uz: 1, len, width: b.maxX - b.minX }); }
   const crossings = [];
-  for (const [n, d] of deg) {
-    const u = dirs.get(n), turns = d === 2 && Math.abs(u[0][0] * u[1][0] + u[0][1] * u[1][1]) < 0.5;
-    if (d >= 3 || turns) crossings.push({ x: nodes[n].x, z: nodes[n].z, degree: d });
+  for (const h of ew) for (const v of ns) {
+    if (h.maxX < v.minX || h.minX > v.maxX || v.maxZ < h.minZ || v.minZ > h.maxZ) continue;
+    const degree = (h.minX < v.minX - 1e-6) + (h.maxX > v.maxX + 1e-6) + (v.minZ < h.minZ - 1e-6) + (v.maxZ > h.maxZ + 1e-6);
+    if (degree >= 2) crossings.push({ x: (v.minX + v.maxX) / 2, z: (h.minZ + h.maxZ) / 2, degree });
   }
   return { segs, crossings };
 }
@@ -79,7 +101,7 @@ function onSeg(s, x, z) {
  */
 export function streetAlong(axes, hero, C = AUTO_CAM) {
   const sp = Math.hypot(hero.vx ?? 0, hero.vz ?? 0);
-  if (sp < C.movingMps || !axes?.segs?.length) return null;
+  if (!(sp >= C.movingMps) || !axes?.segs?.length) return null;
   const vx = hero.vx / sp, vz = hero.vz / sp;
   let best = null;
   for (const s of axes.segs) {
@@ -125,6 +147,7 @@ export function snapYaw(yaw, dxPx) {
 export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
   const C = config;
   const S = { yaw, lastInputAt: -Infinity, snap: null, pull: 1, look: null, mode: 'auto' };
+  const autoAt = (now) => now - S.lastInputAt >= C.idleReturnS * 1000;
   return {
     get yaw() { return S.yaw; },
     set yaw(v) { S.yaw = v; },
@@ -133,15 +156,16 @@ export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
     /** Any manual camera input at `now` ms: auto holds off for idleReturnS. */
     touch(now) { S.lastInputAt = now; S.snap = null; },
     /** Is auto driving the view at `now`? */
-    auto(now) { return now - S.lastInputAt >= C.idleReturnS * 1000; },
+    auto: autoAt,
     /**
      * A camera swipe ended (dxPx horizontal px, ms long). Quick, at a crossroads: the view eases 90° to the side street
      * and auto follows from there ('snap'). Otherwise a drag: the game turned the camera itself, and it lingers there
-     * until idleReturnS passes ('drag').
+     * until idleReturnS passes ('drag'). yawAtStart: the yaw when the finger went down (the game turns cam.yaw live as
+     * it drags, so snapping from the dragged yaw would overshoot to 180°).
      */
-    swipe(dxPx, ms, hero, axes, now) {
+    swipe(dxPx, ms, hero, axes, now, yawAtStart = S.yaw) {
       if (swipeKind(dxPx, ms, C) === 'fast' && crossingNear(axes, hero, C.swipe.crossM)) {
-        S.snap = { yaw: snapYaw(S.yaw, dxPx), at: now };
+        S.snap = { yaw: snapYaw(yawAtStart, dxPx), at: now };
         S.lastInputAt = -Infinity;
         return 'snap';
       }
@@ -150,22 +174,23 @@ export function createAutoCam({ yaw = 0, config = AUTO_CAM } = {}) {
     },
     /** One frame. Returns { yaw, distanceScale, look, mode }. */
     step(dt, now, hero, axes, focus = null) {
+      if (!hero || !Number.isFinite(hero.x) || !Number.isFinite(hero.z)) return { yaw: S.yaw, distanceScale: S.pull, look: S.look ? { ...S.look } : null, mode: S.mode };
       const k = ease(dt, C.tauS), speed = Math.hypot(hero.vx ?? 0, hero.vz ?? 0);
       const street = streetAlong(axes, hero, C);
       let want = null;
       if (S.snap) {
         want = S.snap.yaw;
         // the snap holds until the hero walks off the crossroads along the new street (or stops being near one)
-        if (!crossingNear(axes, hero, C.swipe.crossM) || (street && Math.abs(yawGap(yawAlong(street.ux, street.uz), S.snap.yaw)) < 0.2)) S.snap = null;
+        if (!crossingNear(axes, hero, C.swipe.crossM) || (street && Math.abs(yawGap(yawAlong(street.ux, street.uz), S.snap.yaw)) < C.swipe.releaseRad)) S.snap = null;
         S.mode = 'snap';
-      } else if (this.auto(now)) {
+      } else if (autoAt(now)) {
         S.mode = 'auto';
         if (street) want = yawAlong(street.ux, street.uz);
       } else S.mode = 'manual';
       // the look point: a little ahead along the street, then toward the focus
       let lx = hero.x, lz = hero.z;
       if (street) { const a = C.street.lookAheadM * C.street.lookAheadShare; lx += street.ux * a; lz += street.uz * a; }
-      const f = focus && Number.isFinite(focus.x) && Number.isFinite(focus.z) && Math.hypot(focus.x - hero.x, focus.z - hero.z) <= C.focus.maxM ? focus : null;
+      const f = focus && Number.isFinite(focus.x) && Number.isFinite(focus.z) && Math.hypot(focus.x - hero.x, focus.z - hero.z) <= C.focus.maxM && Math.hypot(focus.x - hero.x, focus.z - hero.z) >= C.focus.minM ? focus : null;
       if (f) {
         lx += (f.x - lx) * C.focus.look; lz += (f.z - lz) * C.focus.look;
         if (want !== null && S.mode !== 'manual') { const fy = yawAlong(f.x - hero.x, f.z - hero.z); want += yawGap(fy, want) * C.focus.yaw; }

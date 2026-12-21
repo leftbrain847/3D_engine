@@ -128,8 +128,8 @@ Only the kits named are copied (src/ loads none itself). An unknown name is refu
 
 ### Auto camera
 
-`src/auto_cam.js` (pure; from tomb_run's AUTO_CAM_CFG): `roadAxes(plan)` turns planTown's road graph into straight
-runs and crossings; `createAutoCam()` follows the street the hero moves along (ease 0.45 s), returns 2 s after the
+`src/auto_cam.js` (pure; from tomb_run's AUTO_CAM_CFG): `roadAxes(plan)` turns planTown's road tiles into one
+centreline per street and its crossings; `createAutoCam()` follows the street the hero moves along (ease 0.45 s), returns 2 s after the
 last `touch`, scales the camera distance up with speed (x1 walking, x1.45 sprinting), snaps 90° to the side street on a
 quick `swipe` at a crossroads (a slow drag lingers) and blends toward a focus point the game passes each frame.
 Settings: `AUTO_CAM`.

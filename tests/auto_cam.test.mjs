@@ -8,23 +8,47 @@ import * as A from '../src/auto_cam.js';
 import * as engine from '../src/index.js';
 import { planTown } from '../src/town_plan.js';
 
-// a plus-shaped town: an east-west street along z = 0 and a north-south one along x = 0, crossing at the origin
-const PLUS = { graph: { nodes: [{ x: -40, z: 0 }, { x: 0, z: 0 }, { x: 40, z: 0 }, { x: 0, z: -40 }, { x: 0, z: 40 }], edges: [[0, 1, 40], [1, 2, 40], [3, 1, 40], [1, 4, 40]] } };
-const axes = A.roadAxes(PLUS);
+// a plus-shaped town of 2 m cells, 2-cell-wide roads: an east-west street along z = 0 and a north-south one along x = 0,
+// crossing at the origin (the grid is offset so the crossing sits at 0, 0)
+function plusPlan() {
+  const w = 40, h = 40, tiles = Array(w * h).fill('lot');
+  for (let i = 0; i < w; i++) for (const j of [19, 20]) { tiles[j * w + i] = 'road'; tiles[i * w + j] = 'road'; }
+  return { grid: { cell: 2, w, h }, tiles };
+}
+const shift = (a) => ({ segs: a.segs.map((g) => ({ ...g, x0: g.x0 - 40, x1: g.x1 - 40, z0: g.z0 - 40, z1: g.z1 - 40 })), crossings: a.crossings.map((c) => ({ ...c, x: c.x - 40, z: c.z - 40 })) });
+const axes = shift(A.roadAxes(plusPlan()));
 const EAST = A.yawAlong(1, 0), NORTH = A.yawAlong(0, -1), SOUTH = A.yawAlong(0, 1);
 const near = (a, b, eps = 0.02) => Math.abs(A.yawGap(a, b)) < eps;
 const run = (cam, s, hero, opts = {}) => { let v; for (let t = 0; t < s; t += 1 / 60) v = cam.step(1 / 60, (opts.t0 ?? 0) + t * 1000, hero, axes, opts.focus ?? null); return v; };
 
 test('exported from the engine index', () => { assert.equal(engine.createAutoCam, A.createAutoCam); assert.equal(engine.roadAxes, A.roadAxes); });
 
-test('road axes from the town plan: straight runs and the crossing', () => {
-  assert.equal(axes.segs.length, 4);
+const PRESETS = new URL('../kits/1924/presets/', import.meta.url);
+const loadP = (n) => JSON.parse(readFileSync(new URL(`${n}.json`, PRESETS)));
+const LIB = Object.fromEntries(loadP('index').building.map((n) => { const s = loadP(n); return [s.id, s]; }));
+const planOf = (n) => planTown(loadP(n), { library: LIB });
+
+test('road axes: one centreline per street, however wide, and only real crossings', () => {
+  assert.equal(axes.segs.length, 2);
   assert.deepEqual(axes.crossings, [{ x: 0, z: 0, degree: 4 }]);
-  const dir = new URL('../kits/1924/presets/', import.meta.url), load = (n) => JSON.parse(readFileSync(new URL(`${n}.json`, dir)));
-  const index = load('index'), LIB = Object.fromEntries(index.building.map((n) => { const s = load(n); return [s.id, s]; }));
-  const real = A.roadAxes(planTown(load('boomtown'), { library: LIB }));
-  assert.ok(real.segs.length >= 2 && real.segs.every((s) => Math.abs(s.ux) === 1 || Math.abs(s.uz) === 1), 'axis-aligned runs');
-  assert.ok(real.crossings.length >= 1, 'Boomtown has a crossroads or a turn');
+  for (const g of axes.segs) assert.equal(g.width, 4);
+  // Boomtown: one straight 2-wide street, no crossroads (graph nodes would have made 52 "crossings")
+  const boom = A.roadAxes(planOf('boomtown'));
+  assert.equal(boom.segs.length, 1); assert.equal(boom.crossings.length, 0);
+  assert.equal(boom.segs[0].uz, 0); assert.equal(boom.segs[0].width, 6);
+  // the crossroads preset: two streets, one four-way crossing in the middle
+  const cr = A.roadAxes(planOf('crossroads'));
+  assert.equal(cr.segs.length, 2); assert.equal(cr.crossings.length, 1); assert.equal(cr.crossings[0].degree, 4);
+  // a 3-cell-wide road is still one street (its width runs are not streets of their own)
+  const p = plusPlan(); for (let i = 0; i < 40; i++) p.tiles[21 * 40 + i] = 'road';
+  const wide = A.roadAxes(p); assert.equal(wide.segs.length, 2); assert.equal(wide.crossings.length, 1);
+  assert.deepEqual(A.roadAxes(null), { segs: [], crossings: [] });
+});
+
+test('a quick swipe mid-street on Boomtown is a drag, never a snap into the buildings', () => {
+  const ax = A.roadAxes(planOf('boomtown')), s = ax.segs[0];
+  const cam = A.createAutoCam({ yaw: A.yawAlong(1, 0) });
+  for (const x of [5, 20, 39, 60, 75]) assert.equal(cam.swipe(150, 100, { x, z: s.z0, vx: 1.4, vz: 0 }, ax, 0), 'drag', `x ${x}`);
 });
 
 test('follows the street, not the stick wobble; eases with tau 0.45 s', () => {
@@ -94,4 +118,38 @@ test("blends toward the game's focus point; far or missing focus is ignored", ()
   const far = run(A.createAutoCam({ yaw: EAST }), 4, hero, { focus: { x: 200, z: 200 } });
   assert.ok(near(far.yaw, plain.yaw, 1e-9));
   assert.ok(plain.look.x > hero.x, 'look point leads along the street');
+});
+
+test('a swipe the game already turned the camera for still snaps 90°, not 180°', () => {
+  const hero = { x: 1, z: 0, vx: 1.4, vz: 0 };
+  for (const px of [100, 150, 250]) {
+    const cam = A.createAutoCam({ yaw: EAST });
+    const yaw0 = cam.yaw; cam.yaw -= px * 0.008; // Undercover's live drag: 0.008 rad per px
+    assert.equal(cam.swipe(px, 120, hero, axes, 0, yaw0), 'snap');
+    const v = run(cam, 3, hero);
+    assert.ok(near(v.yaw, SOUTH), `${px} px: ${v.yaw}`);
+  }
+});
+
+test('the snap hands back as soon as the hero walks the new street, even inside the crossing', () => {
+  const cam = A.createAutoCam({ yaw: EAST });
+  cam.swipe(120, 100, { x: 1, z: 0, vx: 1.4, vz: 0 }, axes, 0);
+  const v = run(cam, 1, { x: 0, z: 1, vx: 0, vz: 1.4 });
+  assert.ok(A.crossingNear(axes, { x: 0, z: 1 }), 'still inside the crossing');
+  assert.equal(v.mode, 'auto');
+});
+
+test('NaN time or position never poisons the camera; a focus on the hero is ignored', () => {
+  const cam = A.createAutoCam({ yaw: EAST });
+  const hero = { x: -20, z: 0, vx: 3, vz: 0 };
+  let v = cam.step(NaN, 0, hero, axes);
+  assert.ok(Number.isFinite(v.yaw) && Number.isFinite(v.distanceScale));
+  v = cam.step(1 / 60, 16, { x: NaN, z: 0, vx: NaN, vz: 0 }, axes);
+  assert.ok(Number.isFinite(v.yaw) && Number.isFinite(v.look.x));
+  v = run(cam, 3, hero);
+  assert.ok(Number.isFinite(v.yaw) && Number.isFinite(v.look.x) && near(v.yaw, EAST));
+  const onHero = run(A.createAutoCam({ yaw: EAST }), 3, hero, { focus: { x: -20.2, z: 0.1 } });
+  assert.ok(near(onHero.yaw, EAST));
+  const { step } = A.createAutoCam({ yaw: EAST }); // destructured, as a game might
+  assert.doesNotThrow(() => step(1 / 60, 0, hero, axes));
 });
