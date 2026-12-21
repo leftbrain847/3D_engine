@@ -114,8 +114,8 @@ test('the bake: normals follow, the crease attribute is set, and the solve keeps
   agingField(base, a);
   for (let k = 0; k < 3; k++) { const c = process.cpuUsage(), t0 = performance.now(); agingField(base, a); const u = process.cpuUsage(c); ms.push(Math.min((u.user + u.system) / 1000, performance.now() - t0)); }
   ms.sort((p, q) => p - q);
-  // 600 ms (was 450, J's OK 2026-12-21): warm it's about 210-270 ms here, but shared CI runners measured 453 and 481 ms on
-  // unchanged code, so 450 failed at random. 600 still catches a solve that gets twice as slow.
+  // 600 ms (was 450, J's OK 2026-12-21): warm it's about 210-320 ms locally, but shared CI runners measured 453 and 481 ms on
+  // unchanged code, so 450 failed at random. 600 still catches a solve that gets twice as slow on CI runners.
   assert.ok(ms[1] < 600, `aging solve ${ms[1].toFixed(0)} ms`);
 });
 
