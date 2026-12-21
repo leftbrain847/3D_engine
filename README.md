@@ -301,7 +301,6 @@ const fig = makeFigure(assets, { spec, outfit, team: teamCache() }); // one team
   `TAILORED`'s settings, plus cloth shells over the tunic that bend with it: the collar standing off the neck (turndown
   with its leaf, standing, or an open coat's collar and rolled lapels over a shirt collar and tie), shoulder boards, patch
   pockets with flaps, a sash, the belt, gloves and boot shafts. Trousers are straight, slim (tapered) or bloused.
-  A jacket's skirt hangs over the seat; a cut with `skirt: false` (the general's) ends just under its belt.
   Every shell stays its lift outside the tunic's finished surface (the shirt's curtain and smoothing move the tunic off
   the skin over the sternum and under a bust). The sash is a satin slab as thick as a shoulder board, squared at its
   edges, resting on the lapels, pockets and belt; no pocket, lapel or button is built under it.

@@ -11,7 +11,7 @@ import { bodyProfile, GEAR } from '../src/gear.js';
 import { footballKit } from '../kits/football/index.js';
 import { kit1924 } from '../kits/1924/index.js';
 import { uniforms } from '../kits/1924/uniforms.js';
-import { TAILORED, tailoredOutfit, tailoredGarments, tailoredMaterial, tailoredAtlas, tailoredPrints, boardPlaces, rankParts, tailoredCut, hemOf, capFrame, capMesh, buttonPlaces, tailoredPieces, sashEnds } from '../src/tailored.js';
+import { TAILORED, tailoredOutfit, tailoredGarments, tailoredMaterial, tailoredAtlas, tailoredPrints, boardPlaces, rankParts, tailoredCut, capFrame, capMesh, buttonPlaces, tailoredPieces, sashEnds } from '../src/tailored.js';
 import { CASUAL, casualGarments } from '../src/casual_outfit.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -221,20 +221,4 @@ test('the sash rests on top: no tunic, lapel, pocket or belt shows through its f
     }
     assert.equal(through.length, 0, `${JSON.stringify(values)}: cloth level with or in front of the sash at ${through.slice(0, 5).join(' ')}`);
   }
-});
-
-test('a jacket cut with skirt: false ends just under its belt (the general), the others keep their skirt over the seat', async () => {
-  const a = await assetsP, spec = { kind: 'character', values: {} }, S = TAILORED.slots;
-  assert.equal(uniforms.cuts.general.skirt, false);
-  const lowest = (id) => {
-    const o = outfitOf(id), g = gearFor(a, spec, o).body.gear, P = g.attributes.position, sl = g.attributes.gslot.array;
-    let y = Infinity; for (let i = 0; i < P.count; i++) if (sl[i] === S.tunic && Math.abs(P.getX(i)) < 0.08) y = Math.min(y, P.getY(i));
-    return y;
-  };
-  const hip = bodyFor(a, spec).ctx.j('Hips').y, B = TAILORED.belt;
-  assert.equal(hemOf(tailoredCut(uniforms.cuts.general)), TAILORED.tunic.hem.short);
-  assert.ok(TAILORED.tunic.hem.short < B.aboveHip.jacket - B.width / 2, 'the short hem is under the belt');
-  const gen = lowest('general') - hip, off = lowest('officer') - hip;
-  assert.ok(gen > 0.02, `the general's front ends over the hip joint: ${gen.toFixed(3)}`);
-  assert.ok(off < -0.05, `the officer's skirt still hangs over the seat: ${off.toFixed(3)}`);
 });
