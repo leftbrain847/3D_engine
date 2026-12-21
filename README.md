@@ -548,6 +548,7 @@ town.stats;       // { tris, full_tris, budget, device, buildings, templates, de
 town.signs;       // sign anchors in town space: draw the lettering there
 ```
 - **Walls** (optional `walls: [{ id?, kind: 'perimeter' | 'retaining', points: [[x, z], ...], height, gates: [{ at: [x, z], width }] }]`): the wall runs through its points' cell centres; `height` and gate `width` are metres (`TOWN_OPTIONS.wall_height`, `gate_width`), a gate's `at` must be a cell on the wall. Checks: kind, points, height, gates on the wall, off the grid, through a building lot. `plan.walls` (only when the spec has walls, so older plans are unchanged) gives each wall's segments cut at its gates; the walk grid blocks them except at gates, and `buildTown` draws them as boxes, one merged mesh per kind. Thickness and default heights live in `TOWN_PLAN.wall`.
+- **Boomtown** (`kits/1924/presets/boomtown.json`): a walled 1924 oil-boom town: main street through a perimeter wall with a gate at each end, a retaining wall on the north edge, bank, saloon, hotel, jail, church, diner, two tenements, a market, a square and a stable yard.
 - **Walk grid** (`src/town_walk.js`, pure): `townWalkGrid(plan, opts?)` gives `{ cell, w, h, blocked: Uint8Array }` at `TOWN_WALK.res` m from the plan's walkable rects, with footprints blocked and each door open a little way in; `townFindPath(grid, {x, z}, {x, z})` is an A* route on it (`[{x, z}]`, corners only) or `null` when there is no way. Ported from world_builder's town plan.
 
 Knobs live in `TOWN` (colours, the per-device `budget: { tris, lod_distance }`, `lod.refocus`, park, market, plaza, yard and water dressing) and `TOWN_PLAN`; the choices lists in `TOWN_OPTIONS` (specs.js).
@@ -623,7 +624,7 @@ An author tool for J (player-facing polish comes later). Pick a preset or start 
 
 ## Town designer
 ```
-# open http://localhost:8000/tools/studio.html?kind=town              (&preset=main_street|crossroads, &view=3d)
+# open http://localhost:8000/tools/studio.html?kind=town              (&preset=main_street|crossroads|boomtown, &view=3d)
 ```
 Pick **Town** as the kind. The view shows a top-down **Map** or the **3D** preview (the game's own `buildTown`), toggled top right; on a phone it sits on top with the panel below, on a wide screen side by side.
 - **Tools** (strip along the bottom of the map): **Road** and **Walk** paint cells as you drag (the surface is in the Brush panel), **Lot** drags out a new lot, **Erase** clears road and sidewalk (and removes a lot it touches), **Pick** taps a lot to edit it and drags a picked lot to move it; dragging empty ground pans. Two fingers pinch to zoom and pan with any tool (a mouse wheel zooms). Fit frames the town.

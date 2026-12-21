@@ -1,0 +1,612 @@
+{
+ "$comment": "Boomtown, 1924: an oil-boom main street inside a stone perimeter wall with a gate at each end of the road, cut into a hillside held back by a retaining wall on the north edge. Bank, saloon, hotel, jail, church, diner, two tenements (one shared template), a market and a stable yard.",
+ "kind": "town",
+ "version": 2,
+ "id": "boomtown",
+ "name": "Boomtown",
+ "seed": 1924,
+ "grid": {
+  "cell": 3,
+  "w": 26,
+  "h": 20
+ },
+ "street": {
+  "surface": "dirt",
+  "walk_surface": "plank",
+  "curb": 0.15,
+  "ground": "dirt"
+ },
+ "roads": [
+  {
+   "id": "main_st",
+   "surface": "dirt",
+   "width": 2,
+   "points": [
+    [
+     0,
+     9
+    ],
+    [
+     25,
+     9
+    ]
+   ]
+  }
+ ],
+ "sidewalks": [
+  {
+   "id": "north_walk",
+   "surface": "plank",
+   "cells": [
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     8,
+     8
+    ],
+    [
+     9,
+     8
+    ],
+    [
+     10,
+     8
+    ],
+    [
+     11,
+     8
+    ],
+    [
+     12,
+     8
+    ],
+    [
+     13,
+     8
+    ],
+    [
+     14,
+     8
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     16,
+     8
+    ],
+    [
+     17,
+     8
+    ],
+    [
+     18,
+     8
+    ],
+    [
+     19,
+     8
+    ],
+    [
+     20,
+     8
+    ],
+    [
+     21,
+     8
+    ],
+    [
+     22,
+     8
+    ],
+    [
+     23,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "south_walk",
+   "surface": "plank",
+   "cells": [
+    [
+     2,
+     11
+    ],
+    [
+     3,
+     11
+    ],
+    [
+     4,
+     11
+    ],
+    [
+     5,
+     11
+    ],
+    [
+     6,
+     11
+    ],
+    [
+     7,
+     11
+    ],
+    [
+     8,
+     11
+    ],
+    [
+     9,
+     11
+    ],
+    [
+     10,
+     11
+    ],
+    [
+     11,
+     11
+    ],
+    [
+     12,
+     11
+    ],
+    [
+     13,
+     11
+    ],
+    [
+     14,
+     11
+    ],
+    [
+     15,
+     11
+    ],
+    [
+     16,
+     11
+    ],
+    [
+     17,
+     11
+    ],
+    [
+     18,
+     11
+    ],
+    [
+     19,
+     11
+    ],
+    [
+     20,
+     11
+    ],
+    [
+     21,
+     11
+    ],
+    [
+     22,
+     11
+    ],
+    [
+     23,
+     11
+    ]
+   ]
+  }
+ ],
+ "lots": [
+  {
+   "id": "bank_lot",
+   "x": 2,
+   "z": 2,
+   "w": 4,
+   "d": 6,
+   "use": "building",
+   "building": "first_national_bank",
+   "facing": "south"
+  },
+  {
+   "id": "saloon_lot",
+   "x": 6,
+   "z": 2,
+   "w": 4,
+   "d": 6,
+   "use": "building",
+   "building": "boom_saloon",
+   "facing": "south"
+  },
+  {
+   "id": "hotel_lot",
+   "x": 10,
+   "z": 2,
+   "w": 4,
+   "d": 6,
+   "use": "building",
+   "building": "boom_hotel",
+   "facing": "south"
+  },
+  {
+   "id": "tenement_lot",
+   "x": 14,
+   "z": 2,
+   "w": 3,
+   "d": 6,
+   "use": "building",
+   "building": "elm_street_tenement",
+   "facing": "south"
+  },
+  {
+   "id": "diner_lot",
+   "x": 17,
+   "z": 2,
+   "w": 4,
+   "d": 6,
+   "use": "building",
+   "building": "route_diner",
+   "facing": "south"
+  },
+  {
+   "id": "boarding_lot",
+   "x": 21,
+   "z": 2,
+   "w": 3,
+   "d": 6,
+   "use": "building",
+   "building": "elm_street_tenement",
+   "facing": "south"
+  },
+  {
+   "id": "jail_lot",
+   "x": 2,
+   "z": 12,
+   "w": 4,
+   "d": 6,
+   "use": "building",
+   "building": "boom_jail",
+   "facing": "north"
+  },
+  {
+   "id": "church_lot",
+   "x": 6,
+   "z": 12,
+   "w": 4,
+   "d": 6,
+   "use": "building",
+   "building": "first_church",
+   "facing": "north"
+  },
+  {
+   "id": "market_lot",
+   "x": 10,
+   "z": 12,
+   "w": 6,
+   "d": 4,
+   "use": "market"
+  },
+  {
+   "id": "square_lot",
+   "x": 16,
+   "z": 12,
+   "w": 3,
+   "d": 3,
+   "use": "plaza"
+  },
+  {
+   "id": "stable_yard",
+   "x": 19,
+   "z": 12,
+   "w": 5,
+   "d": 6,
+   "use": "yard"
+  }
+ ],
+ "places": [
+  {
+   "id": "bank",
+   "name": "First National Bank",
+   "lot": "bank_lot",
+   "tags": [
+    "money",
+    "work"
+   ]
+  },
+  {
+   "id": "saloon",
+   "name": "Gusher Saloon",
+   "lot": "saloon_lot",
+   "tags": [
+    "drink",
+    "gossip"
+   ]
+  },
+  {
+   "id": "hotel",
+   "name": "Derrick Hotel",
+   "lot": "hotel_lot",
+   "tags": [
+    "home",
+    "rest"
+   ]
+  },
+  {
+   "id": "jail",
+   "name": "Town Jail",
+   "lot": "jail_lot",
+   "tags": [
+    "police",
+    "work"
+   ]
+  },
+  {
+   "id": "church",
+   "name": "First Church",
+   "lot": "church_lot",
+   "tags": [
+    "faith"
+   ]
+  },
+  {
+   "id": "diner",
+   "name": "Route Diner",
+   "lot": "diner_lot",
+   "tags": [
+    "food",
+    "gossip"
+   ]
+  },
+  {
+   "id": "market",
+   "name": "Boomtown Market",
+   "lot": "market_lot",
+   "tags": [
+    "food",
+    "trade"
+   ]
+  },
+  {
+   "id": "stable",
+   "name": "Livery Stable",
+   "lot": "stable_yard",
+   "tags": [
+    "work"
+   ]
+  }
+ ],
+ "walls": [
+  {
+   "id": "town_wall",
+   "kind": "perimeter",
+   "points": [
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     18
+    ],
+    [
+     24,
+     18
+    ],
+    [
+     24,
+     1
+    ]
+   ],
+   "height": 3.2,
+   "gates": [
+    {
+     "at": [
+      1,
+      9
+     ],
+     "width": 8
+    },
+    {
+     "at": [
+      24,
+      9
+     ],
+     "width": 8
+    }
+   ]
+  },
+  {
+   "id": "hill_wall",
+   "kind": "retaining",
+   "points": [
+    [
+     1,
+     1
+    ],
+    [
+     24,
+     1
+    ]
+   ],
+   "height": 2.4
+  }
+ ],
+ "buildings": {
+  "boom_saloon": {
+   "kind": "building",
+   "version": 1,
+   "id": "boom_saloon",
+   "name": "Gusher Saloon",
+   "seed": 1924,
+   "footprint": {
+    "w": 11,
+    "d": 16
+   },
+   "floors": 2,
+   "ground_height": 4,
+   "floor_height": 3.1,
+   "wall": "clapboard",
+   "trim": "cream",
+   "roof": {
+    "shape": "flat",
+    "pitch": 30,
+    "ridge": "across",
+    "parapet": 0.8,
+    "overhang": 0,
+    "color": "brown"
+   },
+   "facade": {
+    "bays": 3,
+    "side_bays": 4,
+    "back_windows": false,
+    "window_style": "sash",
+    "storefront": true,
+    "cornice": "simple",
+    "door_side": "front",
+    "door_bay": 2,
+    "door_width": 1.4,
+    "awning": {
+     "on": true,
+     "color": "oxblood",
+     "stripe": "cream",
+     "depth": 1.4
+    },
+    "sign": {
+     "text": "SALOON",
+     "color": "cream",
+     "board": "black"
+    }
+   },
+   "interior": {
+    "kind": "bar",
+    "variant": "none"
+   }
+  },
+  "boom_hotel": {
+   "kind": "building",
+   "version": 1,
+   "id": "boom_hotel",
+   "name": "Derrick Hotel",
+   "seed": 1924,
+   "footprint": {
+    "w": 11,
+    "d": 17
+   },
+   "floors": 3,
+   "ground_height": 4,
+   "floor_height": 3.1,
+   "wall": "brick",
+   "trim": "cream",
+   "roof": {
+    "shape": "flat",
+    "pitch": 30,
+    "ridge": "across",
+    "parapet": 0.8,
+    "overhang": 0,
+    "color": "slate"
+   },
+   "facade": {
+    "bays": 3,
+    "side_bays": 4,
+    "back_windows": false,
+    "window_style": "sash",
+    "storefront": false,
+    "cornice": "bracketed",
+    "door_side": "front",
+    "door_bay": 2,
+    "door_width": 1.4,
+    "awning": {
+     "on": false,
+     "color": "navy",
+     "stripe": "navy",
+     "depth": 1.2
+    },
+    "sign": {
+     "text": "HOTEL",
+     "color": "cream",
+     "board": "forest"
+    }
+   },
+   "interior": {
+    "kind": "home",
+    "variant": "none"
+   }
+  },
+  "boom_jail": {
+   "kind": "building",
+   "version": 1,
+   "id": "boom_jail",
+   "name": "Town Jail",
+   "seed": 1924,
+   "footprint": {
+    "w": 10,
+    "d": 14
+   },
+   "floors": 1,
+   "ground_height": 3.6,
+   "floor_height": 3.1,
+   "wall": "stone",
+   "trim": "white",
+   "roof": {
+    "shape": "flat",
+    "pitch": 30,
+    "ridge": "across",
+    "parapet": 0.8,
+    "overhang": 0,
+    "color": "slate"
+   },
+   "facade": {
+    "bays": 3,
+    "side_bays": 4,
+    "back_windows": false,
+    "window_style": "paired",
+    "storefront": false,
+    "cornice": "simple",
+    "door_side": "front",
+    "door_bay": 2,
+    "door_width": 1.4,
+    "awning": {
+     "on": false,
+     "color": "navy",
+     "stripe": "navy",
+     "depth": 1.2
+    },
+    "sign": {
+     "text": "JAIL",
+     "color": "cream",
+     "board": "black"
+    }
+   },
+   "interior": {
+    "kind": "office",
+    "variant": "precinct"
+   }
+  }
+ }
+}

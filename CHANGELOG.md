@@ -34,6 +34,8 @@
   with bars, cot, bucket, a guard), `kitchen` (range with soup pot and frying pan, counter, table), `dining` (long table,
   chairs, wine glasses, sideboard) and `balcony` (railing, chairs, bushes in planters). Older kinds and their words are
   unchanged; the new words come after them in `interiors.rules`.
+- Boomtown (kits/1924/presets/boomtown.json): a walled 1924 town preset with two gates on main street, a retaining wall,
+  and saloon, hotel and jail buildings of its own beside the library's bank, church, diner and tenement.
 
 ## 0.49.0 (2026-12-21)
 
