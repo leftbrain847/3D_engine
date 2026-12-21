@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { PROPS, PROP_NAMES, buildProp, disposeProp, propStats } from '../kits/1924/props.js';
 import { kit1924 } from '../kits/1924/index.js';
 
-const WANT = ['stash_crate', 'closet', 'bushes', 'soup_pot', 'wine_glass', 'rifle', 'pistol', 'cell_key', 'frying_pan', 'poison_vial', 'firecracker'];
+const WANT = ['stash_crate', 'closet', 'bushes', 'soup_pot', 'wine_glass', 'rifle', 'pistol', 'cell_key', 'frying_pan', 'poison_vial', 'firecracker',
+  'sandbag_wall', 'checkpoint_barrier', 'sentry_box', 'flagpole', 'barbed_wire'];
 const cost = (g) => { let draws = 0, tris = 0; g.traverse((o) => { if (o.isMesh) { draws++; tris += o.geometry.attributes.position.count / 3; } }); return { draws, tris }; };
 
 test('the kit lists every 1924 prop, each with a size and colours', () => {

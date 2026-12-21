@@ -1,5 +1,6 @@
 // 1924 props: small low-poly pieces for rooms and plots (stash crate, closet, bushes, soup pot, wine glass, rifle,
-// pistol, cell key, frying pan, poison vial, firecracker). No imports from src/ or three: the game passes THREE.
+// pistol, cell key, frying pan, poison vial, firecracker) and an occupied town's street pieces (sandbag wall,
+// checkpoint barrier, sentry box, flagpole with flag, barbed wire for wall tops). No imports from src/ or three: the game passes THREE.
 //
 //   buildProp(THREE, name, opts?) -> THREE.Group   origin at the floor (or table top) under the prop's centre,
 //       front facing +z, long props (rifle, pistol, key, pan) lying along +x. group.userData.prop = { name, footprint }
@@ -31,6 +32,12 @@ export const PROPS = {
   frying_pan: { size: [0.5, 0.06, 0.28], colors: { metal: C.black } },
   poison_vial: { size: [0.04, 0.11, 0.04], colors: { glass: C.green, cork: C.sand } },
   firecracker: { size: [0.04, 0.17, 0.04], colors: { paper: C.red, fuse: C.cream } },
+  // an occupied town (UAT #12, 2026-12-21): checkpoints and guard posts from basic pieces
+  sandbag_wall: { size: [2.0, 0.9, 0.6], colors: { sack: C.sand, sack2: '#bba57c' }, rows: 3, perRow: 4 }, // bags staggered, top row one fewer
+  checkpoint_barrier: { size: [3.2, 1.1, 0.3], colors: { wood: C.brown, paint: C.white, stripe: C.red }, stripes: 8, pole: 0.09 }, // a striped pole on two posts, raised by its counterweight
+  sentry_box: { size: [1.1, 2.4, 1.1], colors: { wood: C.forest, trim: C.cream, roof: C.charcoal }, wall: 0.05, door: 0.7 }, // open at the front (+z)
+  flagpole: { size: [1.4, 6.0, 0.3], colors: { pole: C.white, flag: C.red, flag2: C.cream }, flag: [1.2, 0.8], pole: 0.05 }, // the flag flies toward +x from the top
+  barbed_wire: { size: [2.0, 0.45, 0.3], colors: { metal: C.tar }, strands: 3, barbs: 5 }, // one 2 m run of angle posts and strands, for a wall top (repeat it)
 };
 export const PROP_NAMES = Object.keys(PROPS).filter((k) => PROPS[k].size);
 /** Which props block walking when a town spec places them (UAT #15): hand-sized things and wire on a wall top don't. */
@@ -128,6 +135,49 @@ const SHAPES = {
   firecracker([w, h]) {
     const r = w / 2;
     return { paper: [cyl(r, r, h * 0.8, 0, 0, 0, 8)], fuse: [cyl(0.003, 0.003, h * 0.2, 0.004, h * 0.8, 0, 4)] };
+  },
+  // --- the occupied town ---
+  sandbag_wall([w, h, d]) {
+    const P = PROPS.sandbag_wall, rh = h / P.rows, bw = w / P.perRow, out = { sack: [], sack2: [] };
+    for (let r = 0; r < P.rows; r++) {
+      const n = P.perRow - (r % 2), x0 = -w / 2 + bw / 2 + (r % 2) * bw / 2;
+      for (let i = 0; i < n; i++) (((i + r) % 2) ? out.sack2 : out.sack).push(blob(bw / 2 - 0.01, rh / 2, d / 2 - 0.02 * (r % 2), x0 + i * bw, rh / 2 + r * rh, 0));
+    }
+    return out;
+  },
+  checkpoint_barrier([w, h, d]) {
+    const P = PROPS.checkpoint_barrier, t = P.pole, post = 0.16, y = h - t, len = w - post, seg = len / P.stripes, out = { wood: [], paint: [], stripe: [] };
+    out.wood.push(box(post, h, post, -w / 2 + post / 2, h / 2, 0), box(post * 0.8, h * 0.9, post * 0.8, w / 2 - post * 0.4, h * 0.45, 0)); // hinge post, rest post
+    out.wood.push(box(0.3, 0.22, d, -w / 2 + 0.15, y - 0.18, 0)); // the counterweight at the hinge
+    for (let i = 0; i < P.stripes; i++) (i % 2 ? out.stripe : out.paint).push(box(seg, t, t, -w / 2 + post + seg * (i + 0.5), y + t / 2 - 0.0, 0));
+    return out;
+  },
+  sentry_box([w, h, d]) {
+    const P = PROPS.sentry_box, t = P.wall, body = h - 0.3, side = (w - P.door) / 2;
+    return {
+      wood: [box(w, body, t, 0, body / 2, -d / 2 + t / 2), box(t, body, d, -w / 2 + t / 2, body / 2, 0), box(t, body, d, w / 2 - t / 2, body / 2, 0),
+        box(side, body, t, -w / 2 + side / 2, body / 2, d / 2 - t / 2), box(side, body, t, w / 2 - side / 2, body / 2, d / 2 - t / 2)],
+      trim: [box(w, 0.08, d, 0, 0.04, 0), box(w, 0.08, t, 0, body - 0.04, d / 2 - t / 2), box(w * 0.5, 0.06, t * 1.4, 0, body * 0.62, -d / 2 + t * 0.7)],
+      roof: [box(w, 0.06, d, 0, body + 0.03, 0), cyl(Math.min(w, d) / 2, 0, 0.24, 0, body + 0.06, 0, 4)],
+    };
+  },
+  flagpole([w, h]) {
+    const P = PROPS.flagpole, r = P.pole, [fw, fh] = P.flag, top = h - 0.12, x0 = -w / 2 + 0.15; // the base is 0.3 m square
+    return {
+      pole: [cyl(r * 1.2, r * 0.7, top, x0, 0, 0, 8), box(0.3, 0.12, 0.3, x0, 0.06, 0), cyl(r * 1.4, 0, 0.12, x0, top, 0, 6)], // base, pole, finial
+      flag: [box(fw, fh / 2, 0.02, x0 + r + fw / 2, top - fh / 4, 0)],
+      flag2: [box(fw, fh / 2, 0.02, x0 + r + fw / 2, top - fh * 3 / 4, 0)],
+    };
+  },
+  barbed_wire([w, h, d]) {
+    const P = PROPS.barbed_wire, out = { metal: [] }, post = 0.035;
+    for (const x of [-w / 2 + post / 2, w / 2 - post / 2]) out.metal.push(box(post, h, post, x, h / 2, 0), box(post, 0.03, d, x, h - 0.015, 0));
+    for (let s = 0; s < P.strands; s++) {
+      const y = h * (0.35 + 0.6 * s / Math.max(1, P.strands - 1)) - 0.02, z = (s - (P.strands - 1) / 2) * (d - 0.06) / Math.max(1, P.strands - 1); // barbs reach 2.5 cm either side
+      out.metal.push(cyl(0.004, 0.004, w, -w / 2, y, z, 3, 'x'));
+      for (let b = 0; b < P.barbs; b++) out.metal.push(box(0.01, 0.05, 0.05, -w / 2 + (b + 0.5) * w / P.barbs, y, z));
+    }
+    return out;
   },
 };
 

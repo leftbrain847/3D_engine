@@ -211,7 +211,7 @@ Objects: `registerObjectKinds({ crate: { footprint: [w, d], height, solid, build
 props, the street kit its street props); `buildTown` draws objects whose kind has `build`, the game draws the rest
 from `plan.objects`.
 Used by: wb (its own older copy), uc (local `undercover/src/town/town_plan.js` and `undercover/src/render/town3d.js`, to be replaced in U3).
-README: Towns, Town designer. Limits: walls are plain boxes (no barbed wire, sandbags, checkpoints yet: E1 #12);
+README: Towns, Town designer. Limits: walls are plain boxes (dress them with the 1924 props: barbed_wire, sandbag_wall, checkpoint_barrier);
 props and parked vehicles go in the spec's `objects` and block walking (see Walk grid); no sky dome outside stadiums (E1 #12).
 Phone budget 90k triangles for the town.
 
@@ -271,15 +271,17 @@ walk grid is one floor (stairs are solid); a portrait phone is filled both ways 
 than wide (`phoneRoomShape`), otherwise the fit fills the room's limiting side (85 %+) and leaves bands.
 
 ## Props (1924)
-I need small period props → `kits/1924/props.js`
+I need small period props, or an occupied town's checkpoint pieces → `kits/1924/props.js`
 ```js
 const pot = buildProp(THREE, 'soup_pot');  // stash_crate closet bushes soup_pot wine_glass rifle pistol cell_key frying_pan poison_vial firecracker
+const gate = buildProp(THREE, 'checkpoint_barrier', { colors: { stripe: '#23324a' } });   // sandbag_wall checkpoint_barrier sentry_box flagpole barbed_wire
 pot.userData.prop.footprint;                // { w, d, h } m
 disposeProp(pot);
 ```
 Used by: uc keeps its local `undercover/src/render/props3d.js` (U3 adopts these). README: 1924 props. Limits: 3 draws, 400 triangles
-each; street props are in the street kit (below); no occupied-town props (sandbags, barrier,
-sentry box, flagpole, barbed wire: E1 #12); toon-ish materials.
+each; street props are in the street kit (below); barbed wire is a 2 m run: repeat it along a wall
+top at the wall's height; the flag is a flat two-band board (no cloth); flat-shaded materials. Preview:
+`tools/asset_lab.html?item=occupied_town`.
 
 ## Street props, surfaces and sky (1924 streets)
 I need real street props (barrels, drum, barrel stove, crates, hand truck, ladder, stool, bench, street lamp, trash cans, manhole cover), PBR street and wall surfaces, or a sky → `kits/street_1924/` (opt-in kit, ~16 MB: `--kits=1924,street_1924`)
@@ -541,7 +543,6 @@ Ready to reuse as they are (how):
 ## Not in the engine yet
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
-- Occupied-town props: sandbag wall, checkpoint barrier, sentry box, flagpole with flag, barbed wire on wall tops [E1 #12].
 - Park trees blocking the walk grid (built, off until J OKs it) [E1 #15].
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
 - The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto

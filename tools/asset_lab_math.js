@@ -16,6 +16,7 @@ export const ASSET_LAB = {
     finished_rooms: { title: 'Undercover rooms as finished scenes (1924 kit)' },
     room_fit: { title: 'Room framed for the screen, with its walk grid' },
     reuse_1924: { title: 'Reuse for 1924: lantern, cigar ember, smoke, spills' },
+    occupied_town: { title: 'Occupied town: sandbags, checkpoint, sentry box, flag, wire' },
     street_props: { title: 'Street props (street_1924 kit)' },
     street_vehicles: { title: '1924 vehicles and horses (street_1924 kit)' },
   },
