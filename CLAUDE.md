@@ -1,5 +1,7 @@
 # Rules for this repo
 
+**Before writing any 3D code in another repo, read docs/CATALOG.md**, and build missing pieces here in the engine (see docs/START_A_GAME.md for when a local piece is OK). A PR that adds or changes a capability updates its CATALOG.md entry in the same PR.
+
 ## First: repo settings (unless project.yml has `settings_done: true`)
 GitHub copies files, not settings, so J sets these by hand once per repo. At the start of any session, unless `project.yml` says `settings_done: true`, post this checklist to J **before other work**, as tappable links with this repo's real owner/name filled in for `REPO`, then keep working. When J confirms, set `settings_done: true` in the next PR. Check what you can first (`gh api repos/REPO/rulesets`, `gh api repos/REPO --jq .visibility`) and only list what's still missing.
 - **Visibility:** public unless J says otherwise. Private repos draw on the free plan's monthly Actions minutes, which J has run out of before (Nov 2026), leaving CI and nightly jobs dead until the reset; public repos' Actions are free.

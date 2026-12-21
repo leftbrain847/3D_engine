@@ -1,0 +1,433 @@
+# Catalog: I need X → use Y
+
+Read this before writing any 3D code in a game repo. If what you need is here, vendor the engine and call it. If it is
+under **Not in the engine yet**, build it here in 3D_engine (a small PR with a test), then re-vendor. Build it in the
+game only when it is truly game-specific (see `docs/START_A_GAME.md`).
+
+Every import below is from the vendored copy: `./vendor/3d_engine/index.js` (src) or `./vendor/3d_engine/kits/<kit>/...`.
+"Used by" is what each game actually imports today (checked 2026-12-21): **wb** world_builder (engine 0.30),
+**fg** football_game (0.47), **uc** undercover (0.49), **tr** tomb_run (pieces were built for it; it does not vendor
+the engine yet). The full API notes are in the README section named in each entry.
+
+Keep this file current: a PR that adds or changes a capability updates its entry here in the same PR
+(`tests/docs.test.mjs` fails if a module in `src/index.js` is missing from this file).
+
+## Contents
+People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
+[casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) ·
+[motion](#motion) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
+World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [interiors](#interiors) ·
+[props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
+[ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
+Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
+[picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
+[wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera)
+Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
+Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
+[Not in the engine yet](#not-in-the-engine-yet)
+
+---
+
+## People and bodies
+I need a realistic person (MakeHuman CC0 body, sliders for every feature) → `src/figures.js`, `src/characters.js`, `src/character_controls.js`
+```js
+const assets = await readFigureAssets({ body: 'players/body.gltf', read, skins: { light, medium, dark }, normal }); // or loadFigureAssets(footballKit.figures)
+const fig = makeFigure(assets, { spec, face, outfit, team: teamCache(), skin: 'medium', device: 'phone' });
+fig.root.position.set(x, fig.ground, z); scene.add(fig.root);
+fig.update(camera.position);            // detail level by distance (0 near, 1 mid, 2 far)
+```
+Used by: fg (players), uc (the whole cast), wb (character specs/sliders). README: Characters, Football players.
+Limits: one body asset (it lives in `kits/football/assets/players/`, so vendor the football kit even for a non-sports
+game). Skin is three textures (light, medium, dark) plus a face's tone shift; no shared tone range yet (E2 #13).
+`readFigureAssets` takes bytes (no request code, for app-store builds); `loadFigureAssets` fetches URLs.
+
+## Faces
+I need many different, plausible faces from seeds → `src/faces.js` (+ `src/face_render.js` for the close-up bake)
+```js
+const face = faceSpec(seed, { age: 34, build: 'back' });   // same seed, same face; a character spec
+const fig = makeFigure(assets, { spec, face, outfit, team });
+faceKey(face); faceDistance(a, b);                          // cache keys; how different two faces are
+```
+Used by: fg. README: Faces. Limits: a face on a figure bakes one body (~6 ms) and its hair (~7 ms) on desktop; bake
+ahead or spread over frames on a phone. Ancestry mix is the football league's (`FACES.mix`); pass your own mix for
+another population.
+
+## Uniforms and staff
+I need 1924 military uniforms with ranks, or kitchen/dining staff, or the hero's fatigues → `src/tailored.js` + `kits/1924/uniforms.js`, `kits/1924/staff.js`
+```js
+const U = kit1924.uniforms;                                    // cuts: cadet officer general field; fatigues: fatigues prisoner
+const outfit = tailoredOutfit(U.cuts.officer, { colors: U.palettes.feldgrau, rank: U.ranks.colonel });
+const chef = tailoredOutfit(kit1924.staff.cuts.chef, { colors: kit1924.staff.palettes.kitchen });
+const hero = tailoredOutfit(U.fatigues.fatigues, { colors: U.palettes.fatigues });
+makeFigure(assets, { spec, outfit, team: teamCache() });       // one team cache per cut + palette + rank
+```
+Used by: uc. README: Uniforms, Restaurant staff. Limits: a jacket skirt ends above the crotch; uniform cloth doesn't
+swing; the fatigues' t-shirt flares at the shoulders and bunches at the belt (E2 #17). 5 draws per dressed figure.
+
+## Casual clothes and underwear
+I need street clothes (t-shirt, jeans, sneakers) or a stripped body → `src/casual_outfit.js`, `src/underwear.js`
+```js
+const outfit = casualOutfit({ shirt: '#3b5b92', jeans: '#2b3550', shoes: '#eeeeee' });   // the blue shirt and jeans: the fit standard
+fig.setOutfit(underwearOutfit());                                       // short drawers and an undershirt
+```
+Used by: uc (underwear). Limits: one casual set; no jackets, dresses or hats outside the 1924 cuts.
+
+## Outfit swaps
+I need to take someone's outfit (disguise) at runtime → `fig.setOutfit()` in `src/figures.js`
+```js
+fig.setOutfit(tailoredOutfit(U.cuts.field, { colors, rank }), { team: teamFor(key) });  // same skeleton, new clothes
+fig.setOutfit(null);                                                                     // bare body
+```
+Used by: uc. README: Outfit swaps. Limits: a face's hair keeps the headwear it was built with.
+
+## Clothes and gear on a body (your own garments)
+I need my own garment, helmet or strapped-on piece over a rigged body → `src/gear.js`
+```js
+const ctx = gearContext(restJoints(bodyMesh));                   // once per body shape
+const shell = garmentShell(bodyGeom, garment, ctx);             // garment: { field, offset, coords, slot }: hems clipped, body weights
+bodyGeom.setIndex(coverBody(bodyGeom, [garment], ctx));         // drop skin the garment hides
+attachToBone(bodyMesh, 'Head', helmetMesh, placed);             // rigid gear riding a bone
+```
+Used by: every outfit in the engine (football, 1924 uniforms, casual). README: module table. Limits: the fit standard
+is the blue shirt and jeans (`casualOutfit`); check a new garment against it in `tools/closeup_lab.html`.
+
+## Character specs without three.js
+I need sliders, clamping, diffs and random characters in a UI, a server or a 2D game → `src/character_spec.js`
+```js
+const spec = randomCharacter(rand, { wildness: 0.3 });       // seeded; 0 ordinary .. 1 slider ends
+const small = characterDiff(spec);                            // what a save needs
+```
+Used by: wb. README: Characters.
+
+## glTF without request code
+I need to parse the engine's own glTF assets from bytes (app-store builds that may not ship `fetch`) → `src/gltf.js`
+```js
+const gltf = await parseGltf(bytes, { read, base: 'players/' });   // nodes, skins, quantized meshes, animations
+```
+Used by: uc and fg through `readFigureAssets` / `readMotionLibrary`. Limits: the subset the engine's assets use.
+
+## Crowds
+I need 20-25 dressed people on a phone without a load freeze → `src/crowd.js`
+```js
+const crowd = createCrowd(people.map((p) => ({ make: (level) => makeFigure(assets, { lazyLevels: true, level, ...p.opts }), position: p.pos })), { device: 'phone' });
+const load = crowd.preload(camera);        // under a loading screen: each frame load.step() until load.done
+crowd.update(camera);                      // each frame: levels by screen size under CROWD.trisBudget
+```
+Used by: uc (`CROWD`, `pickCrowdLevels`, `runSlice`). README: Crowds. Limits: phone budget 260k triangles for all
+people; stand-ins are ~60-triangle shapes; no per-person skin range yet (E2 #13).
+
+## Motion
+I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
+```js
+const lib = await readMotionLibrary('players/motions.gltf', footballMotionTable(meta), { read });  // once
+const player = createMotion(fig, lib);                       // per figure
+setAction(player, 'run', { speed: sim.speed, heading: sim.heading });   // walk/jog/run/sprint blended by speed
+const { events } = player.update(dt);
+```
+Used by: fg, uc. README: Football motion. Limits: the clip set is football's (CMU mocap walk/jog/run + authored
+moves: hurdle, slide, catch_high, stumble, fall_*, get_up, backpedal...). No crouch-walk, vault, wall climb or drag
+walk yet (E2 #16); the run blend is named for football actions.
+
+## Takedowns
+I need a tackle/knockout from behind or the front, dragging or carrying a body, changing outfits, hiding a body → `src/takedowns.js`
+```js
+const lib2 = withTakedowns(lib, assets.skeleton);            // adds the set to any motion library, baked at runtime
+const td = takedown(attacker, victim);                        // -> { kind, a, b }: play a.action / b.action at a / b
+const p = pairPlace('drag', victim);                          // held pairs: drag/dragged, carry/carried
+setAction(me, 'hide_body');                                   // also change_outfit, untie
+```
+Used by: uc. README: Takedowns. Limits: no weapons in the clips; victims fall forward or backward only.
+
+## Cloth that swings
+I need loose hems and sleeves that lag and settle → `src/cloth.js`
+```js
+const sim = createClothSim(gearMesh, pins, bodyMesh);         // pins: Float32Array per vertex, 0 free .. 1 pinned
+sim.step(dt);                                                  // each frame, after the pose and matrices update
+sim.cost;                                                      // ms the last step took
+```
+Used by: the close-up lab. Limits: CPU per vertex, so near detail only; uniforms don't use it.
+
+## Portraits
+I need a headshot on a canvas (roster cards, dialogue) → `src/portrait.js`
+```js
+const studio = createPortraitStudio(assets, { outfit: footballPortraitOutfit, bodySpec });   // one WebGL context
+const canvas = studio.render(face, { size: 'card', scale: 2, helmet: false });
+cache.put(portraitKey(face, opts), canvas);
+```
+Used by: fg. README: Faces. Limits: football outfits; pass your own outfit function for others.
+
+---
+
+## Towns and walls
+I need a whole town (roads, sidewalks, lots, buildings, perimeter and retaining walls with gates) → `src/town_plan.js` (pure), `src/towns.js` (three)
+```js
+useKit(kit1924);
+const spec = await (await fetch(kit1924.presets.url + 'boomtown.json')).json();   // the walled 1924 Boomtown
+const plan = planTown(spec, { library });   // footprints, doors, walkable rects, road graph, walls, issues
+const town = buildTown(spec, materials, seed, { device: 'phone', library });
+scene.add(town.group); town.update({ x: cam.x, z: cam.z });   // LOD: far buildings become boxes
+```
+Used by: wb (its own older copy), uc (local `undercover/src/town/town_plan.js` and `undercover/src/render/town3d.js`, to be replaced in U3).
+README: Towns, Town designer. Limits: walls are plain boxes (no barbed wire, sandbags, checkpoints yet: E1 #12);
+trees and props aren't placed by the town spec and don't block walking (E1 #15); no sky dome outside stadiums (E1 #12).
+Phone budget 90k triangles for the town.
+
+## Walk grid
+I need where people can stand and an A* route on foot through a town → `src/town_walk.js`
+```js
+const grid = townWalkGrid(plan);                               // { cell, w, h, blocked } at TOWN_WALK.res m
+const path = townFindPath(grid, { x: 3, z: 4 }, { x: 40, z: 12 });   // [{x, z}] corners, or null
+townWalkable(grid, x, z); townNearestWalkable(grid, x, z);
+```
+Used by: nobody yet (uc has its own). Limits: blocks building footprints and walls (gates open); not trees, props or
+vehicles (E1 #15); one level. Inside interiors use `room.bounds` (rect only) until E1 #7.
+
+## Buildings
+I need a building from a spec (floors, roof, real window openings, storefront, sign, door, interior kind) → `src/buildings.js`
+```js
+const { ok, errors } = validate(spec);
+const b = buildBuilding(spec, materials, lotSeed);
+b.group.position.set(x, 0, z); scene.add(b.group);
+b.footprint; b.door; b.signAnchor; b.interior;   // obstacle rect, door thing, where to letter the sign, buildInterior args
+```
+Used by: wb (via towns). README: Buildings. Limits: no walk-inside floors in the shell itself; use the interior.
+
+## Interiors
+I need a furnished room of a kind (shop, diner, bar, office, home, church, workshop, tribunal, jail_cell, kitchen, dining, balcony) → `src/interiors.js` + `kits/1924/interiors.js`
+```js
+const room = buildInterior('dining', { w: 8, d: 10, h: 3.4, fireplace: true }, materials, seed);
+scene.add(room.group);
+step(agents, dt, room.bounds[0]);         // walkable floor rect for nav
+room.door; room.spots; room.furniture;    // entrance, named spots for people (with verbs), furniture boxes
+```
+Used by: wb; uc keeps its local `undercover/src/render/interiors.js` (U3 deletes it). README: Interiors. Limits: furniture is
+reported as boxes but not as a walk grid; no door-gap exit or wall blocking inside (E1 #7); layouts are wider than
+deep, so portrait phones crop them (E1 #6).
+
+## Props (1924)
+I need small period props → `kits/1924/props.js`
+```js
+const pot = buildProp(THREE, 'soup_pot');  // stash_crate closet bushes soup_pot wine_glass rifle pistol cell_key frying_pan poison_vial firecracker
+pot.userData.prop.footprint;                // { w, d, h } m
+disposeProp(pot);
+```
+Used by: uc keeps its local `undercover/src/render/props3d.js` (U3 adopts these). README: 1924 props. Limits: 3 draws, 400 triangles
+each; no street props yet (barrels, crates, lamps, benches...: E1 #12); no occupied-town props (sandbags, barrier,
+sentry box, flagpole, barbed wire: E1 #12); toon-ish materials.
+
+## Furniture
+I need modern furniture with states (on, dirty, broken, fire, water) → `src/furniture.js` + `kits/modern/`
+```js
+useKit(modernKit);
+const sofa = buildFurniture('sofa_3', { color: '#556', device: 'phone' });
+sofa.applyMatrix4(furnitureTransform(footprint, x, z, rot)); furnitureState(sofa, { dirty: true });
+```
+Used by: lot preview. README: module table. Limits: a hundred contemporary pieces; no 1924 furniture recipes (1924
+rooms use the interiors toolkit).
+
+## Lots you build on
+I need Sims-style building (walls, doors, windows, floors, rooms, stairs, roofs) with walls up/cutaway/down → `src/lot.js`, `src/lot_view.js`, `src/lot_materials.js`
+```js
+configureLot(modernKit.lot.settings);
+let lot = addWall(emptyLot({ w: 30, d: 20 }), 0, 0, 0, 8, 0);   // (lot, level, x0, z0, x1, z1): a new lot; throws LotError
+const view = createLotView(lot, { materials: createLotMaterials({ finishes: modernKit.lot.finishes }), device: 'phone' });
+view.setWalls('cutaway'); view.update(camera, dt);
+const nav = createNav(lot, objects);                       // 0.5 m walk grid and A* across levels
+```
+Used by: lot preview. README: module table. Limits: modern finishes only.
+
+## Vehicles
+I need cars, trucks or a horse cart that drive, queue in traffic and take passengers → `src/vehicles.js` + `kits/1924/vehicles.js`
+```js
+const car = makeVehicle({ x: 0, z: 0, heading: 0, kind: 'truck' });
+board(car, me, true); driveTo(car, 40, 12);
+stepVehicles(vehicles, dt, { bounds, obstacles: buildingRects, agents: people });
+mesh.position.set(car.x, car.y, car.z); mesh.rotation.y = car.heading;
+```
+Used by: wb. README: Vehicles. Limits: physics and rules only, no meshes in the engine yet (world_builder's
+street truck, street vehicles and horse with its gait are being moved in: E1 #12). Mounted riders: not yet.
+
+## Ladders
+I need climbing onto a roof and back → `src/ladders.js`
+```js
+const ladder = makeLadder({ x: 4, z: 2, base: 0, top: 6, facing: 0, topBounds: roof });
+climb(me, ladder); stepClimbers(agents, dt);
+const p = climbPhase(me);    // { dir, stage, t, height, rung } for the animation
+```
+Used by: wb. README: Ladders. Limits: ladders only; wall climbing is E2 #16.
+
+## Fireplace and flame
+I need torches, braziers, fire-jet traps or a fireplace with a flickering room light → `src/flame.js`, `kits/1924/fireplace.js`
+```js
+const f = flame('torch', { seed: 3 }); scene.add(f);         // 'burst' | 'torch' | 'brazier'
+updateFlames(t, dt, renderer);                                // once per frame for all flames
+const fp = buildFireplace(THREE, flames, { h: 3 });           // flames = import * as flames from flame.js
+```
+Used by: tr (built for it); 1924 kitchen and dining rooms record a fireplace piece. README: 1924 props. Limits: one
+real light per fireplace; the rest are glow only.
+
+## Liquid
+I need water or lava pools → `src/liquid.js`
+```js
+const pool = liquidSurface('water', { len: 6, wid: 3, seed: 1, renderer });  // or 'lava'
+pool.position.set(x, floorY, z); scene.add(pool);
+updateLiquids(t);                                                             // once per frame
+disposeLiquids();
+```
+Used by: tr (built for it). Limits: flat rectangles; no rivers or waterfalls.
+
+## Game pickups and set pieces
+I need gems, dust or embers, a boomerang, a whip anchor and rope, a stepping stone that matches its collision slab →
+`src/gems.js`, `src/motes.js`, `src/boomerang.js`, `src/whip_rope.js`, `src/stepping_stone.js`
+```js
+scene.add(gemMesh('ruby_shard', { seed: 2 }));  updateGems(t, camera);
+scene.add(motesEmitter('embers', { seed: 1 }));  updateMotes(t, renderer);
+scene.add(steppingStone(slab, { seed: 4 }));
+```
+Used by: tr (built for it). Preview: `tools/asset_lab.html`. Limits: tuned for tomb_run's look (`?look=tomb`).
+
+---
+
+## Moving people (tap-to-go and crowd avoidance)
+I need people that walk or run to a point without walking through each other → `src/nav.js`
+```js
+const me = makeAgent({ x: 0, z: 0 });
+goTo(me, 12, 4, 'run');                     // 'walk' | 'run' | 'stop'
+step(agents, dt, bounds);                   // spatial hash: about n per step
+clipFor(me);                                // which clip to play
+```
+Used by: wb. README: module table. Limits: rect bounds, not the town walk grid (route with `townFindPath`, then
+`goTo` each corner).
+
+## The stick and the pad
+I need a thumb stick → `src/stick.js`
+```js
+const stick = createStick(); stick.start(x, y); stick.move(x, y); stick.end();
+const v = stick.value();
+if (v.active) { const d = stickToWorld(v, cameraYaw); steer(me, d.x, d.z, d.speed); }
+```
+Used by: wb. README: Move stick. Limits: the flick pad (▲▼◀▶ with arm words, side swap, camera button slot) is not in
+the engine yet: it lives in `undercover/src/render/flick_pad.js` and football's `two_thumbs.ts` (E3 #18).
+
+## Picking
+I need a tap to mean a person or a spot on the ground → `src/pick.js`
+```js
+const ndc = toNdc(ev.clientX, ev.clientY, canvas.getBoundingClientRect());
+const who = pickColumn(camera, people, ndc);    // column test, no skinned-mesh raycast
+const spot = pickGround(camera, ndc, 0);
+```
+Used by: wb. Limits: ground at one height per call.
+
+## Things with verbs
+I need a tap menu (look, follow, talk, go in, knock, climb, drive, sit...) → `src/verbs.js`
+```js
+const verbs = createVerbs(); defaultVerbs({ furniture: kit1924.furnitureVerbs });
+verbs.menuFor(me, { kind: 'door', locked: false });   // -> [{ id: 'enter', label: 'Go in', ... }]
+```
+Used by: wb. Limits: menus only; the game runs the verb.
+
+## Cameras
+I need a chase, vehicle, eyes or explore camera → `src/camera.js`
+```js
+const rig = createRig();       // CAMERA settings
+rig.setMode('behind');         // 'behind' | 'vehicle' | 'pov' | 'explore'
+rig.update(me, dt);            // drag: dragStart/dragMove/dragEnd; pinch: pinchStart/pinchMove/pinchEnd; hold(dYaw)
+```
+Used by: wb. Limits: no street-following auto camera, swipe snaps or game focus point yet (E3 #10).
+
+## Camera views
+I need named camera presets plus a player's Adjust (zoom, height, subject %) and three saved Custom views → `src/camera_views.js`, `src/camera_views_ui.js`
+```js
+const C = cameraViewsConfig({ id: 'undercover', presets: { close: 'Close', far: 'Far' }, subjectLabel: 'Agent' });
+let views = loadCustomViews(localStorage, C);
+const pos = overrideCamera(presetPos, presetLook, viewAdjust(pickedView(views), C), C);
+injectCameraAdjustCss(document); mountCameraAdjust(hud, { views: () => views, save, done, change }, C);
+```
+Used by: uc (ported from fg). README: Camera views. Limits: ranges come from `CAM_ADJUST`; per-game fixed ranges
+independent of the starting camera are E3 #20.
+
+## Wall cutaway, camera pull-in, wall collision
+I need walls between the camera and the hero to drop, the camera to stop at solid walls, and a body pushed out of walls → `src/wall_cam.js` (towns and interiors), `src/lot_cutaway.js` (lots)
+```js
+const st = {};
+const cuts = wallCamStep(st, walls, cam, hero, dt);   // walls: [{ id, x0, z0, x1, z1, cuttable?, h? }]
+collideCircle(heroPos, 0.3, walls);                    // push out of walls
+```
+Used by: uc (ported from tr). README: Wall cutaway. Limits: straight wall segments only.
+
+## Dollhouse camera
+I need a Sims-style orbit over a lot (pan, rotate, tilt, zoom, walls-up aware) → `src/dollhouse_camera.js`
+```js
+const rig = createDollhouseRig(); const g = createDollhouseGestures(rig);
+bindPointer(canvas, g, { tap, long });
+const { pos, look } = rig.update(dt); camera.position.copy(pos); camera.lookAt(look.x, look.y, look.z);
+```
+Used by: lot preview.
+
+---
+
+## Fields, stadiums and the broadcast camera
+I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
+```js
+useKit(footballKit);
+const field = buildField(spec, { device: 'phone', renderer }); scene.add(field.group);
+const stadium = buildStadium(stadiumSpec, { field: field.plan, device: 'phone' }); lightVenue(scene, renderer, 'night', stadium.plan);
+const shot = createBroadcast({ variant: 'auto', field: field.plan, stadium: stadium.plan }).update({ focus, aspect: w / h }, dt);
+```
+Used by: fg. README: Fields, Stadiums, Broadcast camera.
+
+---
+
+## Budgets (phone memory)
+I need to stay under iPhone WebKit's memory limit → `src/budget.js`
+```js
+const dev = PHONE ? BUDGETS.phone : BUDGETS.desktop;      // PHONE = isPhone() at load   // pbr 512, props 256, people 256, dpr 1.25, crowd 24 on phone
+capTexture(tex, dev.pbr); uploadAndFree(renderer, tex);
+releaseScene(scene);                                         // on leaving a scene
+```
+Used by: wb, fg. Phone check: `tools/PHONE_CHECK.md`. Target phone: iPhone 14 Plus, portrait and landscape.
+Budgets in one place: town 90k tris (`TOWN.budget`), crowd 260k (`CROWD.trisBudget`), a prop 400 tris / 3 draws
+(`PROPS.budget`), interiors per kind (`INTERIOR.budget`), football field + 29 players 360k / 150 draws.
+
+## Look (the finished frame)
+I need AO, bloom, tone output, colour grade and anti-aliasing → `src/look.js`, `src/scene_pass.js`
+```js
+const composer = makeComposer(renderer, scene, camera, w, h, { ao: !PHONE }, LOOK);
+composer.render();
+```
+Used by: wb, fg. Limits: realistic PBR look; props in the 1924 kit still use a flatter material.
+
+## Specs and the studio
+I need designs saved as plain JSON (building, town, character, outfit, field, stadium) and an author tool → `src/specs.js`, `tools/studio.html`
+```js
+const s = withDefaults(migrate(spec)); const { ok, errors } = validate(s);   // plain-word errors with paths
+// http://localhost:8000/tools/studio.html?kind=town&preset=boomtown
+```
+README: Specs, Studio, Town designer.
+
+## Kits
+I need my game's own content (vehicle kinds, interior kinds, verbs, colours, presets) → `src/content.js`
+```js
+useKit(kit1924);                    // 1924: vehicles, interiors, verbs, colours, presets, uniforms, staff, props, fireplace
+useKit(myKit);                      // later kits add and override, name by name
+```
+README: Kits. Rule: `src/` never names an era; era content lives in `kits/<name>/` (`tests/kits.test.mjs`).
+
+---
+
+## Not in the engine yet
+Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
+- Street props from world_builder: barrels, barrel stove, crates, hand truck, ladder, stool, bench, street lamp, trash
+  can, manhole cover; street textures and a sky [E1 #12].
+- Horses (street horse with its gait, cart horses, mounted officers) and street truck/vehicle meshes [E1 #12].
+- Occupied-town props: sandbag wall, checkpoint barrier, sentry box, flagpole with flag, barbed wire on wall tops [E1 #12].
+- Solid objects in the walk grid with per-type footprints (trees, props, furniture, vehicles) [E1 #15].
+- Interiors framed for a portrait phone [E1 #6] and walkable interiors (floor, door gap, walls, solid furniture as a
+  walk grid) [E1 #7].
+- Locomotion for any figure without football names; vault, wall climb, crouch-walk, slide into cover, drag walk, hit
+  and fall [E2 #16, #17]. The fatigues' t-shirt fit [E2 #17].
+- A shared skin-tone range with per-person seeded variation for crowds [E2 #13].
+- The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], per-game camera ranges [E3 #20], auto
+  camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
+- Minimap, HUD, log lines, pause sheet: game UI, not engine (fine to build locally).
+- Period weapons as held gear (rifle, pistol, sabre on a figure); rifle and pistol exist only as props.
