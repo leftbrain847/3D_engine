@@ -305,6 +305,12 @@ behind he goes down forward, from the front over backwards, arms free. `pairPlac
 `pairPlace('carry', carrier)` place the held pairs (`drag`/`dragged`, `carry`/`carried`, looping). Short once-clips:
 `change_outfit`, `hide_body`, `untie` (each returns to `idle`). Knobs in `TAKEDOWNS`, pairs in `TAKEDOWN_PAIRS`.
 
+### Outfit swaps
+`fig.setOutfit(next, { team })` dresses a figure in another outfit at runtime, on the same skeleton: a 1924 uniform
+(`tailoredOutfit(uniforms.cuts.field, { colors, rank })`), staff, casual, `underwearOutfit()` to strip to underwear, or
+`null` for the bare body. Pass one `team` cache per outfit to share its atlas and material between figures. A face's
+hair shell keeps the headwear choice it was built with.
+
 ### Uniforms
 ```js
 import { tailoredOutfit } from './vendor/3d_engine/index.js';
