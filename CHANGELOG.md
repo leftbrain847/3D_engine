@@ -16,6 +16,8 @@
 - Camera views (src/camera_views.js, src/camera_views_ui.js, from football_game): named presets from the game, Adjust
   { zoom, heightM, subjectPct } from `CAM_ADJUST`, Custom 1-3 saved per game in localStorage with a defensive parse,
   and the full-screen Adjust mode (subject label from the game). See README, Camera views.
+- Wall cutaway, camera pull-in and wall collision (src/wall_cam.js, from tomb_run): lines a camera-to-subject capsule
+  touches drop to a skirt or fade, eased, both walls at corners; uncuttable walls pull the camera in. See README.
 
 ## 0.49.0 (2026-12-21)
 
@@ -226,6 +228,7 @@ Realism pass against a real reference photo (a public-domain official portrait),
 - **Nose shape damped** (`tools/head_fit.mjs`): bridge, middle and base width, straight profile, depth, tip width,
   fullness, forward, hump and curve join the unmeasured list (they pinched AA's bridge).
 - Heads: NAW 0.30, AA 0.25, KE 0.12 SD overall.
+
 ## 0.35.0 (2026-12-07)
 
 Every landmark audited against the morph targets made for that feature (mouth corners, eye corners, nostril width,
@@ -238,6 +241,7 @@ jaw width), and the three heads refitted.
 - **Fitter**: moves the whole nose up or down too (KE's nose height was stuck at +1 SD against its upper lip);
   every slider stays within 1.2 (a lip slider at 2 had puckered NAW's mouth), lip sliders within 0.8.
 - Heads: NAW 0.31, AA 0.28, KE 0.10 SD overall; widest miss NAW's jaw-angle width at +0.97 SD (jaw width is at its limit).
+
 ## 0.34.0 (2026-12-07)
 
 The three measured heads, corrected after a look on the phone (jaws too big, a hooked nose, an overbite, long faces,
@@ -253,6 +257,7 @@ sunken cheeks).
   cheeks, brow ridge, lopsidedness and MakeHuman's whole-face blends join the damped unmeasured list (they made the
   sunken cheeks and creases).
 - The three heads refitted: 0.21, 0.13 and 0.25 SD overall, every measure within 0.65 SD.
+
 ## 0.33.0 (2026-12-07)
 
 Heads measured against real people.
@@ -268,6 +273,7 @@ Heads measured against real people.
 - **Three fitted heads** (`designs/heads/`): North American White, African American and Kenyan men, each within about
   0.3 SD of its norm overall, with short painted hair. In the close-up lab under Looks → Measured heads.
 - **Close-up lab: Measure**: every measurement against a chosen norm, in SD, with the landmarks pinned on the face.
+
 ## 0.32.0 (2026-12-07)
 
 Skin you can tune on the whole body, live.
@@ -498,6 +504,7 @@ Motion capture back in the football set, where a CMU take moves better than a ke
 - **Size**: motions.bin 177 KB (was 133 KB), under the 320 KB budget (unchanged).
 - **Tests**: captured clips carry their CMU trial and are credited, and each captured loop's planted toe moves at the
   clip's measured speed; every other motion test now covers the captured clips too.
+
 ## 0.20.0 (2026-12-03)
 
 - **`src/dollhouse_camera.js`**: the dollhouse camera from life_simulator: `createDollhouseRig` (orbit round a ground
@@ -693,6 +700,7 @@ throw, football stances and blocks, sharper skin up close.
   replaced in 0.13.0 by a set authored in this repo.)
 - **Preview**: `tools/football_preview.html?view=field&bcast=behind` frames the 22 in their stances with the broadcast
   camera (`src/broadcast.js`).
+
 ## 0.11.1 (2026-12-02)
 
 Generic stadium preset names.
@@ -755,6 +763,7 @@ Football players: a realistic body in football gear, for 22 players and the offi
   straight from them, gathered into the pants; `pads: false` for officials), the helmet (shell finishes, stripes, side decals, 2-bar, 3-bar and cage masks, chin strap,
   visor) and the officials' cap; the player body (MakeHuman, CC0) with a morph set and skin tones (`CREDITS.md`).
 - **`tools/football/`**: the asset pipeline (MPFB2 data in headless Blender); **`tools/football_preview.html`**.
+
 ## 0.8.0 (2026-12-02)
 
 A broadcast camera for field games. Additive: camera.js is unchanged.
