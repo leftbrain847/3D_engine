@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Wall climb (src/moves.js, UAT #16): a keyed climb (crouch, jump for the top, hang with the feet on the face, pull,
+  over, stand on top) baked per `MOVES.climb.heights`; `wallMove(height)` and `wallClimb(height)` plan it.
 - Crowd skin (src/crowd_skin.js, UAT #13): `crowdSkin(seed)` draws each person's tan shade from one shared range
   (`CROWD_SKIN`), seed only; `makeFigure(..., { skinTint })` multiplies the tone texture by it (one material per shade).
   `crowdFace(seed)` gives close-up faces from the same profile.

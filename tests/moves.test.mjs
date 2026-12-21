@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { readFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { readMotionLibrary, createMotion } from '../src/motion.js';
-import { MOVES, MOVE_CLIPS, moveActions, withMoves, hitReaction } from '../src/moves.js';
+import { MOVES, MOVE_CLIPS, moveActions, withMoves, hitReaction, wallMove, wallClimb, climbName } from '../src/moves.js';
 import { tailoredOutfit } from '../src/tailored.js';
 import { uniforms } from '../kits/1924/uniforms.js';
 import { footballKit, footballMotionTable } from '../kits/football/index.js';
@@ -88,4 +88,33 @@ test('slide into cover: down feet first, then up into a crouch', () => {
   for (let k = 0; k < 360; k++) { m.update(dt); f.root.updateMatrixWorld(true); low = Math.min(low, wp(f, 'Hips').y - f.ground); }
   assert.ok(low < 0.4, `hips down to ${low.toFixed(2)} m`);
   assert.equal(m.state.entries.at(-1).name, 'crouch');
+});
+
+test('wallMove / wallClimb: low walls vault, a wall near a baked height climbs it, higher than any is null', () => {
+  assert.equal(wallMove(MOVES.vaultMax).kind, 'vault');
+  assert.equal(wallMove(1.85).action, 'climb_180');
+  assert.equal(wallMove(MOVES.climb.heights.at(-1) + MOVES.climb.snap + 0.01), null);
+  const c = wallClimb(2.2);
+  assert.deepEqual(c, { action: 'climb_220', duration: MOVES.climb.duration, forward: MOVES.climb.face + MOVES.climb.onTop, up: 2.2, then: 'stand' });
+  assert.equal(wallClimb(0.4), null, 'a vault is not a climb');
+  for (const h of MOVES.climb.heights) assert.ok(L.table.actions[climbName(h)] && L.clips[climbName(h)], `climb ${h} baked`);
+});
+
+test('climb, every baked height: the hands hold the top edge while he hangs and pulls, no foot goes into the wall, and he ends standing on top where wallClimb says', () => {
+  const K = MOVES.climb;
+  for (const H of K.heights) {
+    const f = fig(), m = createMotion(f, L, { facing: false }); f.root.position.set(0, f.ground, 0); m.setAction(climbName(H));
+    const grip = [], frames = Math.round(K.duration / dt) + 20; let into = 0, worst = '';
+    for (let k = 0; k < frames; k++) {
+      m.update(dt); f.root.updateMatrixWorld(true); const t = k * dt;
+      if (t > 0.72 && t < 1.3) for (const s of ['Left', 'Right']) { const w = wp(f, `${s}Hand`); grip.push(Math.hypot(w.y - f.ground - H, w.z - K.face)); }
+      for (const n of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot']) { const p = wp(f, n); if (p.y - f.ground < H - 0.02 && p.z - K.face > into) { into = p.z - K.face; worst = `${n} at ${(k * dt).toFixed(2)} s`; } }
+    }
+    const g = grip.sort((a, b) => a - b)[Math.floor(grip.length * 0.9)];
+    assert.ok(g < 0.12, `${H} m: a wrist strays ${g.toFixed(2)} m from the top edge while hanging`);
+    assert.ok(into < 0.04, `${H} m: a foot ${into.toFixed(2)} m into the wall (${worst})`);
+    const end = { soles: Math.min(wp(f, 'LeftFoot').y, wp(f, 'RightFoot').y) - f.ground - 0.078, hips: wp(f, 'Hips') }, c = wallClimb(H);
+    assert.ok(Math.abs(end.soles - c.up) < 0.04, `${H} m: soles end ${end.soles.toFixed(2)} m up`);
+    assert.ok(Math.abs(end.hips.z - c.forward) < 0.08, `${H} m: hips end ${end.hips.z.toFixed(2)} m in, wallClimb says ${c.forward}`);
+  }
 });
