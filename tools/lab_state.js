@@ -6,6 +6,7 @@
 // because "looks like a photo" is judged against photos taken with real lenses.
 
 import { uniforms } from '../kits/1924/uniforms.js';
+import { staff } from '../kits/1924/staff.js';
 
 export const LAB = {
   // camera framings: aim at a point on the figure (by bone), at a distance chosen so the subject fills the frame
@@ -90,9 +91,10 @@ export const LAB = {
     { id: 'aa_f_19', label: 'African American woman, 46', body: 'kicker', outfit: 'casual' },
     { id: 'hk_f_52', label: 'East Asian woman, 66 (eyes fitted)', body: 'kicker', outfit: 'casual' },
   ] },
-  outfits: ['none', 'jersey', 'helmet', 'casual', ...Object.keys(uniforms.cuts)],
-  /** The 1924 uniforms (kits/1924/uniforms.js): an outfit named for a cut takes a palette and a rank ('cut': the cut's own). */
-  uniforms: { cuts: Object.keys(uniforms.cuts), palettes: ['cut', ...Object.keys(uniforms.palettes)], ranks: ['cut', ...Object.keys(uniforms.ranks)] },
+  outfits: ['none', 'jersey', 'helmet', 'casual', ...Object.keys(uniforms.cuts), ...Object.keys(staff.cuts)],
+  /** The 1924 uniforms and staff dress (kits/1924/uniforms.js, staff.js): an outfit named for a cut takes a palette and
+   * a rank ('cut': the cut's own; staff wear no rank). */
+  uniforms: { cuts: [...Object.keys(uniforms.cuts), ...Object.keys(staff.cuts)], palettes: ['cut', ...Object.keys(uniforms.palettes), ...Object.keys(staff.palettes)], ranks: ['cut', ...Object.keys(uniforms.ranks)] },
   bg: { def: '#3a3d42' },
   // bias: × every rig's metered exposure (−0.15 EV): a portrait is exposed a little under the grey card so a key-lit
   // cheek (about 8% more direct light than the camera-facing card, plus the key's specular) stays near its measured

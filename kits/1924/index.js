@@ -8,6 +8,7 @@ import { colors } from './colors.js';
 import { schema } from './schema.js';
 import { presets } from './presets.js';
 import { uniforms } from './uniforms.js';
+import { staff } from './staff.js';
 
 export const kit1924 = {
   name: '1924',
@@ -18,5 +19,6 @@ export const kit1924 = {
   schema,
   presets,
   uniforms,
+  staff,
 };
 export default kit1924;
