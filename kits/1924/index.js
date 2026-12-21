@@ -10,6 +10,7 @@ import { presets } from './presets.js';
 import { uniforms } from './uniforms.js';
 import { staff } from './staff.js';
 import { props } from './props.js';
+import { FIREPLACE, buildFireplace } from './fireplace.js';
 
 export const kit1924 = {
   name: '1924',
@@ -22,5 +23,6 @@ export const kit1924 = {
   uniforms,
   staff,
   props, // props.build(THREE, name): small low-poly pieces (props.js)
+  fireplace: { FIREPLACE, build: buildFireplace }, // fireplace.build(THREE, flames, opts) (fireplace.js)
 };
 export default kit1924;

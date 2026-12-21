@@ -1,9 +1,21 @@
 // 1924 interior kinds for interiors.js: a shop, a diner, a bar with a stage, an office (bank, city hall, precinct and
 // newspaper variants), a home, a church with pews, a workshop, a tribunal (courtroom), a jail cell block, a residence
 // kitchen, a dining room and a balcony, plus the words that pick them (interiorFor).
-// Layouts get the engine's toolkit T (interiors.js documents it) and place furniture in region r; they import nothing.
+// Layouts get the engine's toolkit T (interiors.js documents it) and place furniture in region r; they import nothing from src/.
 // Keep each layout's calls to kit.rng() in order: the same seed must give the same room.
+import { fireplaceFootprint } from './fireplace.js';
+
 const PI = Math.PI;
+
+/** spec.fireplace: reserve a fireplace against a side wall (x on that wall, heading into the room); the game puts
+ *  buildFireplace(THREE, flames) at the 'fireplace' furniture record. Returns the record or null when it won't fit. */
+function reserveFireplace(kit, r, room, T, side, z) {
+  const F = fireplaceFootprint(room.h), x = side < 0 ? r.x0 + F.d / 2 : r.x1 - F.d / 2, h = side < 0 ? PI / 2 : -PI / 2;
+  if (!T.fits(kit, r, T.footprint(x, z, h, F.w, F.d), 0.05)) return null;
+  const f = kit.solid('fireplace', x, z, h, F.w, F.d, F.h);
+  kit.spot('hearth', 'stand', { x: x - side * (F.d / 2 + 0.55), y: 0, z }, h);
+  return f;
+}
 
 export const layouts = {
   shop(kit, r, room, spec, T) {
@@ -299,6 +311,7 @@ export const layouts = {
       T.counter(kit, cx, cz, PI / 2, cl, 0.6, 0.9);
       kit.spot('counter', 'work', { x: cx - s * 0.75, y: 0, z: cz }, s * PI / 2);
     }
+    if (spec.fireplace) reserveFireplace(kit, r, room, T, -s, Math.max(r.z0 + 1.6, (r.z0 + r.z1) / 2));
     const tx = (r.x0 + r.x1) / 2, tz = Math.max(sz + 0.35 + 1.2, (r.z0 + r.z1) / 2 + 0.3);
     if (T.fits(kit, r, T.footprint(tx, tz, 0, 2.2, 0.8), 0.15)) {
       T.table(kit, tx, tz, 0.8, 0.8);
@@ -315,6 +328,7 @@ export const layouts = {
       kit.spot('server', 'serve', { x: 0, y: 0, z: sbz + 0.7 }, PI);
     }
     const tl = Math.max(0.9, Math.min(3.2, r.z1 - r.z0 - 2.8)), tw = 0.95, tz = (sbz + 0.6 + 0.9 + r.z1) / 2;
+    if (spec.fireplace) reserveFireplace(kit, r, room, T, -1, Math.max(r.z0 + 1.6, tz));
     if (!T.fits(kit, r, T.footprint(0, tz, 0, tw + 1.3, tl + 1.1), 0.05)) return;
     T.table(kit, 0, tz, tw, tl);
     const per = Math.max(1, Math.floor(tl / 0.65)), glasses = [];
