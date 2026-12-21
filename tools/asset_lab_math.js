@@ -13,6 +13,7 @@ export const ASSET_LAB = {
     rope: { title: 'Whip anchor and rope' },
     motes: { title: 'Dust motes and embers' },
     stepping_stone: { title: 'Stepping stone (0.7 x 0.7)' },
+    finished_rooms: { title: 'Undercover rooms as finished scenes (1924 kit)' },
     street_props: { title: 'Street props (street_1924 kit)' },
     street_vehicles: { title: '1924 vehicles and horses (street_1924 kit)' },
   },
