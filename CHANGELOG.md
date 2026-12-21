@@ -27,6 +27,9 @@
 - 1924 props (kits/1924/props.js, `kit1924.props`): stash crate, closet, bushes, soup pot, wine glass, rifle, pistol,
   cell key, frying pan, poison vial, firecracker. `buildProp(THREE, name)` gives a low-poly group (1-3 draws, under
   400 triangles) with shared geometry and materials, a footprint from `PROPS`, and `disposeProp`.
+- Town walls: an optional `walls` list in town specs (perimeter walls with gates, retaining walls), validated in plain
+  words; `plan.walls` (only when present, so old specs plan byte for byte the same), blocked in the walk grid except at
+  gates, drawn by buildTown as one merged box mesh per kind.
 
 ## 0.49.0 (2026-12-21)
 
