@@ -28,6 +28,7 @@ export * from './gear.js';
 export * from './gltf.js';
 export * from './figures.js';
 export * from './crowd.js';
+export * from './crowd_skin.js';
 export * from './tailored.js';
 export * from './underwear.js';
 export * from './motion_state.js';

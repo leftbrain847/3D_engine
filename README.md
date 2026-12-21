@@ -344,6 +344,9 @@ far, stand-in; `screenShare`, `wantedLevel`) under one triangle budget (`pickCro
 builds missing levels within `CROWD.buildMs` (one build always runs); a person keeps his level, or the stand-in
 (`standInGeometry()`, ~60 triangles, share one per crowd), until his new one is built. Every knob is in `CROWD`.
 
+
+`crowdSkin(seed)` (src/crowd_skin.js) gives each person a tan shade from one shared range (`CROWD_SKIN`), by seed only,
+worn as `makeFigure(..., { skin: s.skin, skinTint: s.tint })`; `crowdFace(seed)` makes a close-up face from the same profile.
 ### Locomotion
 `withLocomotion(lib, figure.skeleton)` (src/locomotion.js) turns the football motion library into a walking set for
 anyone, in street clothes or uniform: `stand` (relaxed, soft knees; `idle` plays it too), `walk`, `jog`, `run`,

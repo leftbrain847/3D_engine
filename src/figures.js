@@ -467,7 +467,7 @@ export const KIT_THREE = {
 export const FIGURE_TOOLKIT = { THREE: KIT_THREE, blockGlyph, paintedShellMaterial };
 
 /**
- * A dressed, shaped figure. o: { spec (character spec), skin (tone key), outfit (a kit recipe), team (teamCache()),
+ * A dressed, shaped figure. o: { spec (character spec), skin (tone key), skinTint ('#rrggbb' over the tone's texture: src/crowd_skin.js), outfit (a kit recipe), team (teamCache()),
  * names (every name the team's atlas should hold), device ('phone' | 'desktop'), level (start level), face (a face
  * spec, src/faces.js: its shape on the full body and eyes, its skin, eye colour, hair and beard; `skin` is then unused),
  * faceDetail (the close-up face bake: finer face mesh for folds, light through thin tissue; default off), hairStrands (GPU
@@ -498,7 +498,12 @@ export function makeFigure(assets, o = {}) {
   if (expr && meshes.body) meshes.body.updateMorphTargets();
   const face = faced ? timed('figure.faceParts', () => faceParts(assets, o.face, { skinMaterial, device, lobes: o.skinLobes, geometry: faced.body, helmet: ['helmet', 'hat'].includes(outfit?.headwear ?? (outfit ? 'helmet' : 'none')), strands: (o.hairStrands ?? (o.faceDetail && HAIR_STRANDS.on)) ? device : null })) : null;
   // skin and eyes
-  const skinMat = face ? face.skin : shared(assets, `skin|${o.skin}`, () => skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal));
+  // skinTint ('#rrggbb', src/crowd_skin.js): the tone texture times this colour, one material per tone and tint (same program)
+  const skinMat = face ? face.skin : shared(assets, `skin|${o.skin}|${o.skinTint || ''}`, () => {
+    const m = skinMaterial(assets.skins[o.skin] || Object.values(assets.skins)[0] || null, assets.normal);
+    if (o.skinTint) m.color.set(o.skinTint);
+    return m;
+  });
   const eyeMat = face ? face.eyes : shared(assets, 'eyes', () => new THREE.MeshStandardMaterial({ map: typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined' ? eyeTexture() : null, roughness: 0.15 }));
   for (const [n, m] of Object.entries(meshes)) m.material = n === 'eyes' ? eyeMat : skinMat;
   // gear: built per detail level by buildGear(k); lazyLevels builds a level the first time it is shown (setLevel)
