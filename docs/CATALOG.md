@@ -229,8 +229,8 @@ own footprints; decoration (a wine glass, wire on a wall top, a manhole cover) d
 const cells = blockSolids(grid, [{ type: 'truck', shape: 'rect', x, z, w: 2, d: 5.6, heading }]);  // later: for (const k of cells) grid.blocked[k] = 0
 townSolids(plan);                                    // everything the grid blocks besides footprints and walls
 ```
-Used by: nobody yet (uc has its own). Limits: park trees don't block yet (`TOWN_DRESS.solid.tree` is false until J
-OKs the walk test change it needs; undercover questions_for_j.md); one level. Inside a room, `room.walk.grid` (Interiors); `blockSolids` works on either grid.
+Park trees block round their trunks (people walk under the crowns). Used by: nobody yet (uc has its own). Limits: one
+level. Inside a room, `room.walk.grid` (Interiors); `blockSolids` works on either grid.
 
 ## Buildings
 I need a building from a spec (floors, roof, real window openings, storefront, sign, door, interior kind) → `src/buildings.js`
@@ -543,7 +543,6 @@ Ready to reuse as they are (how):
 ## Not in the engine yet
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
-- Park trees blocking the walk grid (built, off until J OKs it) [E1 #15].
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
 - The flick pad (▲▼◀▶, arm words, side swap, camera button slot) [E3 #18], auto
   camera v2 (follows streets, pulls back with speed, snaps at crossroads, blends to a focus point) [E3 #10].
