@@ -611,6 +611,12 @@ Pick **Town** as the kind. The view shows a top-down **Map** or the **3D** previ
 - **Map key:** roads and sidewalks in their surface colours, lots by use, each building's footprint with an arrow for its front and a dot for its door (red when it opens onto nothing). Cells with a problem are tinted red; **Show** beside an issue centres and outlines it and picks its lot.
 - Undo/redo, Load and Save work as for buildings. Presets: `main_street` (9 lots on a brick street) and `crossroads` (14 lots where two dirt roads cross, seven cottages from one instanced spec), listed under `town` in `kits/1924/presets/index.json`.
 
+## Wall cutaway, camera pull-in and wall collision
+`src/wall_cam.js` (pure, no three.js or DOM; ported from tomb_run's `WALLCAM_CFG` / `WALL_CFG`). Walls are `{ id, x0, z0, x1, z1, cuttable?, base?, h?, half? }` in metres, as in `lot_cutaway.js`, for towns and interiors alike.
+- **Cutaway.** `wallCutSet(walls, cam, subject)`: every wall line (collinear, touching pieces) that a capsule of radius `WALLCAM.cut.radius` from the subject to the camera touches drops whole; at a corner both walls drop. `wallsCrossed` lists the pieces touched directly. `wallCamTargets` gives each wall a `skirt` height or `fade` opacity (`WALLCAM.cut.mode`), `easeWalls` eases them, `wallCutHold` stops flicker.
+- **Pull-in.** Walls with `cuttable: false` are never cut: `pullIn` / `pullInStep` place the camera just in front of the nearest one (snap in, glide out). `wallCamStep` runs one whole frame.
+- **Collision.** `collideCircle(pos, r, walls)` pushes a body circle out to `WALL_COLLIDE.radius` from every wall (corners settle against both); `circleClear` tests it.
+
 ## Run
 ```
 npm install
