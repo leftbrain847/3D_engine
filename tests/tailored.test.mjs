@@ -65,14 +65,14 @@ test('every cut dresses a figure: its garments (collar, boards, pockets as cloth
   }
 });
 
-test('palettes and ranks change colours and marks; the cloth only by a sash: at most two gear keys per cut', () => {
+test('palettes and ranks change colours and marks; the cloth only by a sash (on a cut that wears one): at most two gear keys per cut', () => {
   for (const [id, cut] of Object.entries(uniforms.cuts)) {
     const keys = new Set();
     for (const pal of Object.keys(uniforms.palettes)) for (const [rid, rank] of Object.entries(uniforms.ranks)) {
       const k = outfitOf(id, pal, rid).key; keys.add(k);
-      assert.equal(k.endsWith('|sash'), !!rank.sash, `${id}/${rid}: the sash is a garment`);
+      assert.equal(k.endsWith('|sash'), !!rank.sash && cut.sash !== false, `${id}/${rid}: the sash is a garment`);
     }
-    assert.equal(keys.size, 2, id);
+    assert.equal(keys.size, cut.sash === false ? 1 : 2, id);
     assert.ok(keys.has(tailoredGarments(cut).key));
   }
   // every colour in the material is a slot's colour, the primary's darker seam shade (pocket stitching) or one of the
@@ -221,4 +221,16 @@ test('the sash rests on top: no tunic, lapel, pocket or belt shows through its f
     }
     assert.equal(through.length, 0, `${JSON.stringify(values)}: cloth level with or in front of the sash at ${through.slice(0, 5).join(' ')}`);
   }
+});
+
+test('the general wears no sash at any rank (cut sash: false); the officer keeps the rank\'s sash', () => {
+  assert.equal(uniforms.cuts.general.sash, false);
+  for (const [rid, rank] of Object.entries(uniforms.ranks)) {
+    const o = outfitOf('general', null, rid);
+    assert.ok(!o.garments.some((g) => g.name === 'sash') && !o.rank.sash && !o.key.endsWith('|sash'), `general/${rid}: no sash`);
+  }
+  const own = outfitOf('general');
+  assert.ok(uniforms.ranks[uniforms.cuts.general.rank].sash, 'the general\'s own rank carries a sash, which the cut leaves off');
+  assert.ok(own.rank.batons && own.rank.sun && own.rank.cords, 'the rest of the rank is kept');
+  assert.ok(outfitOf('officer').garments.some((g) => g.name === 'sash'), 'the officer still wears it');
 });

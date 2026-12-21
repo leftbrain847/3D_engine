@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.48.1 (2026-12-21)
+
+- Uniforms: the general's (blue) dress uniform wears no sash. A cut field `sash: false` leaves the rank's sash off
+  (`cutRank`); the rest of the rank (batons, sun badge, cords) is kept, and other cuts are unchanged.
+
 ## 0.48.0 (2026-12-20)
 
 - Uniforms (src/tailored.js, kits/1924/uniforms.js): four 1920s cuts (cadet parade, officer service, general's dress,
