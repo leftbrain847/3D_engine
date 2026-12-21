@@ -16,6 +16,9 @@ export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, ma
 v8.setFlagsFromString('--expose-gc');
 const gc = vm.runInNewContext('gc');
 
+/** used bytes per V8 heap space (new, old, code, large object, ...) */
+const heapSpaces = () => Object.fromEntries(v8.getHeapSpaceStatistics().map((s) => [s.space_name, s.space_used_size]));
+
 async function sampledBytes(session, fn, iters) {
   gc();
   await session.post('HeapProfiler.startSampling', { samplingInterval: NO_ALLOC.samplingInterval, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
@@ -31,21 +34,23 @@ export async function measureAlloc(fn, o = NO_ALLOC) {
   for (let i = 0; i < o.warmup; i++) empty(i);
   // retained: a plain run with no profiler session open (the profiler's own result tree, held while a session is open,
   // read as hundreds of KB "retained" on CI once)
-  gc(); const before = v8.getHeapStatistics().used_heap_size;
+  gc(); const before = v8.getHeapStatistics().used_heap_size, spaces0 = heapSpaces();
   for (let i = 0; i < o.iters; i++) fn(i);
   await new Promise((res) => setTimeout(res, 0)); gc();
   const retained = v8.getHeapStatistics().used_heap_size - before;
+  const spaces = heapSpaces(), bySpace = Object.fromEntries(Object.keys(spaces).map((k) => [k, spaces[k] - (spaces0[k] ?? 0)]).filter(([, v]) => v !== 0));
   const session = new Session(); session.connect();
   try {
     await session.post('HeapProfiler.enable');
     const bytes = await sampledBytes(session, fn, o.iters), base = await sampledBytes(session, empty, o.iters);
-    return { perCall: Math.max(0, bytes - base) / o.iters, retained };
+    return { perCall: Math.max(0, bytes - base) / o.iters, retained, bySpace };
   } finally { session.disconnect(); }
 }
 
 /** Assert fn(i) allocates (next to) nothing per call and retains nothing. floatWrites: float uniform writes per call. */
 export async function assertNoAlloc(fn, label = 'update', { floatWrites = 0 } = {}, o = NO_ALLOC) {
-  const { perCall, retained } = await measureAlloc(fn, o), limit = o.maxBytesPerCall + floatWrites * o.boxedFloat;
+  const { perCall, retained, bySpace } = await measureAlloc(fn, o), limit = o.maxBytesPerCall + floatWrites * o.boxedFloat;
   assert.ok(perCall < limit, `${label}: allocates ${perCall.toFixed(2)} bytes per call (limit ${limit})`);
-  assert.ok(retained < o.maxRetainedBytes, `${label}: retained heap grew ${retained} bytes after GC`);
+  // the growth per heap space is only in the message (diagnosis of the CI flakes, 2026-12-21); pass/fail is unchanged
+  assert.ok(retained < o.maxRetainedBytes, `${label}: retained heap grew ${retained} bytes after GC (by space: ${JSON.stringify(bySpace)})`);
 }
