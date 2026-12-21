@@ -599,5 +599,5 @@ Ready to reuse as they are (how):
 Build these **here**, not in a game. Lane and UAT item in brackets (undercover `docs/overnight/queue.md`).
 - A seated rider pose for figures on a horse or in a vehicle (the seat anchors exist).
 - Short sleeves that follow a swinging arm: in a run, the sleeve cap balloons at the shoulder (casual shirt and tee).
-- Minimap, HUD, log lines, pause sheet: game UI, not engine (fine to build locally).
+- Minimap, HUD, log lines, pause sheet: game UI, built locally for now; planned as a shared UI kit (docs/NEXT_LANES.md).
 - Period weapons as held gear (rifle, pistol, sabre on a figure); rifle and pistol exist only as props.
