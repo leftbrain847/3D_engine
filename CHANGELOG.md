@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Surface height (UAT 2026-12-21): `townSurfaceY(grid, x, z)` gives the walkable ground's height (roads 0, sidewalks, open lots and
+  building floors one curb up) from the walk grid's new `level` layer, so people stop sinking into raised ground.
+
 - Wall climb (src/moves.js, UAT #16): a keyed climb (crouch, jump for the top, hang with the feet on the face, pull,
   over, stand on top) baked per `MOVES.climb.heights`; `wallMove(height)` and `wallClimb(height)` plan it.
 - Crowd skin (src/crowd_skin.js, UAT #13): `crowdSkin(seed)` draws each person's tan shade from one shared range

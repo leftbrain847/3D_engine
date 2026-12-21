@@ -38,7 +38,14 @@ export function townWalkGrid(plan, opts = {}) {
     const j0 = Math.max(0, Math.ceil(r.minZ / g - 0.5)), j1 = Math.min(h - 1, Math.floor(r.maxZ / g - 0.5 - 1e-9));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) blocked[j * w + i] = v;
   };
-  for (const r of plan.walkable || []) fill(r, 0);
+  const level = new Float32Array(w * h); // the ground's height at each cell (m): roads 0, sidewalks, open lots and building pads one curb up
+  const fillY = (r, y) => {
+    const i0 = Math.max(0, Math.ceil(r.minX / g - 0.5)), i1 = Math.min(w - 1, Math.floor(r.maxX / g - 0.5 - 1e-9));
+    const j0 = Math.max(0, Math.ceil(r.minZ / g - 0.5)), j1 = Math.min(h - 1, Math.floor(r.maxZ / g - 0.5 - 1e-9));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) level[j * w + i] = y;
+  };
+  for (const r of plan.walkable || []) { fill(r, 0); fillY(r, r.y ?? 0); }
+  for (const f of plan.footprints || []) fillY(f, plan.levels?.lot ?? 0); // a building's floor is at the curb
   for (const f of plan.footprints || []) fill(f, 1);
   const walls = []; // cells within half a wall's thickness (plus wall_pad, plus half a cell) of its centre line; gates are gaps in the line
   for (const wl of plan.walls || []) for (const s of wl.segments || []) {
@@ -56,9 +63,9 @@ export function townWalkGrid(plan, opts = {}) {
     const nx = Math.round(Math.sin(d.heading)), nz = Math.round(Math.cos(d.heading)), half = Math.max(d.width ?? 0, C.door_min_width) / 2;
     const ax = d.x + nx * 0.6, az = d.z + nz * 0.6, bx = d.x - nx * C.door_depth, bz = d.z - nz * C.door_depth; // outside step to inside
     const r = { minX: Math.min(ax, bx) - (nx ? 0 : half), maxX: Math.max(ax, bx) + (nx ? 0 : half), minZ: Math.min(az, bz) - (nz ? 0 : half), maxZ: Math.max(az, bz) + (nz ? 0 : half) };
-    fill(r, 0); doors.push({ lot: d.lot, rect: r });
+    fill(r, 0); fillY(r, plan.levels?.lot ?? 0); doors.push({ lot: d.lot, rect: r });
   }
-  const G = { cell: g, w, h, blocked, doors, walls, snap: C.snap, solids: {} };
+  const G = { cell: g, w, h, blocked, level, doors, walls, snap: C.snap, solids: {} };
   for (const s of townSolids(plan, opts.seed ?? plan.seed ?? 1)) G.solids[s.type] = (G.solids[s.type] || 0) + blockSolids(G, [s], { pad: C.solid_pad }).length;
   return G;
 }
@@ -67,6 +74,17 @@ export function townWalkGrid(plan, opts = {}) {
 const cellOf = (G, x, z) => [Math.floor((x - (G.x0 || 0)) / G.cell), Math.floor((z - (G.z0 || 0)) / G.cell)];
 const centre = (G, i, j) => ({ x: (G.x0 || 0) + (i + 0.5) * G.cell, z: (G.z0 || 0) + (j + 0.5) * G.cell });
 const open = (G, i, j) => i >= 0 && j >= 0 && i < G.w && j < G.h && !G.blocked[j * G.w + i];
+
+/**
+ * The walkable surface's height at (x, z) in metres: 0 on a road, one curb up on a sidewalk, an open lot or a building's
+ * floor, 0 off the grid. People, bodies and dropped items stand at this height (a game eases between two values at a
+ * curb). A grid without `level` (a room's) gives 0: its floor is the origin.
+ */
+export function townSurfaceY(G, x, z) {
+  if (!G.level) return 0;
+  const [i, j] = cellOf(G, x, z);
+  return i >= 0 && j >= 0 && i < G.w && j < G.h ? G.level[j * G.w + i] : 0;
+}
 
 /** Can someone stand at (x, z)? */
 export function townWalkable(G, x, z) { const [i, j] = cellOf(G, x, z); return open(G, i, j); }
