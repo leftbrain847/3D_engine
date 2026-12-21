@@ -304,6 +304,7 @@ const fig = makeFigure(assets, { spec, outfit, team: teamCache() }); // one team
   Every shell stays its lift outside the tunic's finished surface (the shirt's curtain and smoothing move the tunic off
   the skin over the sternum and under a bust). The sash is a satin slab as thick as a shoulder board, squared at its
   edges, resting on the lapels, pockets and belt; no pocket, lapel or button is built under it.
+  A cut with `sash: false` (the general's) wears no sash at any rank; the rest of the rank's marks are kept.
 - **Cloth** (`TAILORED.cloth`): serge, gabardine or drill set the fit (a jacket stands off the body, its belt draws it in),
   the shading and real ripples in the cloth's shape (drill, the field cloth, the most).
 - **Caps** are one mesh on the head, built over each figure's own head (`outfit.fitsHead`): the band follows the head's

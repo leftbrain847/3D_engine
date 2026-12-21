@@ -10,7 +10,8 @@
 // A cut (a kit's data, no code):
 //   { tunic: 'shirt' | 'jacket', collar: 'turndown' | 'open' | 'standing', collarColor?: slot, trousers: 'straight' |
 //     'bloused', stripe?: slot, feet: 'shoes' | 'boots', cap: 'peaked' | 'soft' | 'none', gloves?: bool,
-//     belt: slot | null, pockets: 0 | 2 | 4, buttons: n, cloth: 'serge' | 'gabardine' | 'drill' }
+//     belt: slot | null, pockets: 0 | 2 | 4, buttons: n, cloth: 'serge' | 'gabardine' | 'drill', sash?: bool }
+//   sash: false: the cut wears no sash whatever its rank
 //   trousers 'slim' taper from the knee to a narrow hem; a jacket stands off the body and its belt draws it in
 // colours: { primary (tunic, cap crown), secondary (trousers), accent (cap band, piping, stripe, chevrons), metal
 //   (buttons, braid, buckle, badges), leather (belt, shoes, boots, peak) } as '#rrggbb'
@@ -212,7 +213,7 @@ function frontZ(poly, x) {
 
 /** A cut with every missing field filled. */
 export function tailoredCut(cut = {}) {
-  return { tunic: 'shirt', collar: 'turndown', collarColor: null, trousers: 'straight', stripe: null, feet: 'shoes', cap: 'peaked', gloves: false, belt: 'leather', pockets: 2, buttons: 4, cloth: 'serge', ...cut };
+  return { tunic: 'shirt', collar: 'turndown', collarColor: null, trousers: 'straight', stripe: null, feet: 'shoes', cap: 'peaked', gloves: false, belt: 'leather', pockets: 2, buttons: 4, cloth: 'serge', sash: true, ...cut };
 }
 
 /** The settings CASUAL's garments run with for a cut. */
@@ -334,7 +335,7 @@ export function boardPlaces(ctx) {
 
 /** The garments for a cut: tunic and its collar, boards and pockets, trousers, shoes (+ belt, gloves, boot shafts). -> { key, garments } */
 export function tailoredGarments(cut, rank) {
-  const c = tailoredCut(cut), r = rankParts(rank), S = TAILORED.slots, TT = TAILORED.tunic, C = settingsFor(c), K = TAILORED.cloth[c.cloth] || TAILORED.cloth.serge;
+  const c = tailoredCut(cut), r = cutRank(c, rank), S = TAILORED.slots, TT = TAILORED.tunic, C = settingsFor(c), K = TAILORED.cloth[c.cloth] || TAILORED.cloth.serge;
   const base = casualGarments(C), [shirt, jeans, shoe] = base.garments;
   const armW = (ctx, i) => ctx.w(i, ARM.Left) + ctx.w(i, ARM.Right);
   const legW = (ctx, i) => ctx.w(i, LEG.Left) + ctx.w(i, LEG.Right);
@@ -537,7 +538,7 @@ export function tailoredGarments(cut, rank) {
 
 /** The outfit material for a cut in colours (slot colours; the collar, pocket stitching, stripe, buckle and sole bands). */
 export function tailoredMaterial(cut, colors, rank) {
-  const c = tailoredCut(cut), r = rankParts(rank), Kc = TAILORED.cloth[c.cloth] || TAILORED.cloth.serge, S = TAILORED.slots, F = TAILORED.fabric, K = TAILORED.colors, col = colors, Y = TAILORED.coords;
+  const c = tailoredCut(cut), r = cutRank(c, rank), Kc = TAILORED.cloth[c.cloth] || TAILORED.cloth.serge, S = TAILORED.slots, F = TAILORED.fabric, K = TAILORED.colors, col = colors, Y = TAILORED.coords;
   const palette = []; const pal = (x) => { const k = palette.indexOf(x); if (k >= 0) return k; palette.push(x); return palette.length - 1; };
   const { ease, sleeveEase, thick, ripple: _r, ...look } = Kc, wool = (hex) => ({ color: hex, color2: shade(hex, 1.03), thread: shade(hex, 0.97), ...look });
   const slots = [];
@@ -570,9 +571,16 @@ export function rankParts(rank = {}) {
   return r;
 }
 
+/** What a rank shows on a cut: the rank's parts, less the sash where the cut wears none (cut sash: false). */
+export function cutRank(c, rank) {
+  const r = rankParts(rank);
+  if (c.sash === false) r.sash = 0;
+  return r;
+}
+
 /** Atlas items for a cut, colours and rank. */
 export function tailoredAtlas(cut, colors, rank) {
-  const c = tailoredCut(cut), r = rankParts(rank), col = colors, P = TAILORED.prints, px = TAILORED.atlas.scale, items = [];
+  const c = tailoredCut(cut), r = cutRank(c, rank), col = colors, P = TAILORED.prints, px = TAILORED.atlas.scale, items = [];
   const seam = shade(col.primary, TAILORED.colors.seam);
   // the tunic's front: the placket's seam and its buttons (the far figures' buttons; near ones are metal pieces over
   // them). Drawn over the front from the hem to the Neck joint (h in metres given by the body: a fixed cell, stretched)
@@ -638,7 +646,7 @@ export function tailoredAtlas(cut, colors, rank) {
 
 /** The prints for one body (ctx: its gear context): front details and the rank's marks. cells: atlas cells by key. */
 export function tailoredPrints(cut, rank, cells, ctx) {
-  const c = tailoredCut(cut), r = rankParts(rank), S = TAILORED.slots, P = TAILORED.prints, out = [];
+  const c = tailoredCut(cut), r = cutRank(c, rank), S = TAILORED.slots, P = TAILORED.prints, out = [];
   const n = ctx.j('Neck'), hem = ctx.j('Hips').y + (TAILORED.tunic.hem[c.tunic] ?? 0), sp = ctx.j('Spine1'), z = ctx.j('Spine').z;
   const top = n.y + (c.collar === 'open' ? 0 : 0.01);
   const front = (key, x, y, w, h) => cells[key] && out.push({ slot: S.tunic, frame: 'front', at: [x, y], size: [w, h], cell: cells[key], z });
@@ -843,7 +851,7 @@ export function buttonPlaces(cut, ctx) {
 
 /** The rigid pieces: the cap on the Head bone; metal buttons on the chest (near detail). */
 export function tailoredPieces(cut, colors, rank, fit, cells, detail, atlas, ctx) {
-  const c = tailoredCut(cut), col = colors, r = rankParts(rank), out = [];
+  const c = tailoredCut(cut), col = colors, r = cutRank(c, rank), out = [];
   if (c.cap !== 'none') out.push({ name: 'cap', bone: 'Head', at: [0, 0, 0], meshes: [{ geometry: capMesh(c.cap, fit, ctx, detail === 'far' ? 'far' : 'near'), material: capMaterial(c, col, r, cells, atlas, fit), name: 'cap' }] });
   if (ctx?.profile && c.buttons && detail !== 'far') {
     const Bt = TAILORED.buttons, [[ax, ay], [bx, by]] = sashEnds(ctx), L = Math.hypot(bx - ax, by - ay);
@@ -867,7 +875,7 @@ function joinGeos(geos) {
 
 /** Everything figures.js needs to dress a figure in a cut, colours and rank. */
 export function tailoredOutfit(cut, o = {}) {
-  const c = tailoredCut(cut), colors = { ...TAILORED.palette, ...(o.colors || {}) }, rank = rankParts(o.rank);
+  const c = tailoredCut(cut), colors = { ...TAILORED.palette, ...(o.colors || {}) }, rank = cutRank(c, o.rank);
   const g = tailoredGarments(c, rank);
   return {
     key: g.key, garments: g.garments, material: tailoredMaterial(c, colors, rank), cut: c, colors, rank,
