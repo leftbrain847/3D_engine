@@ -24,7 +24,8 @@ Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stic
 [wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) ·
 [guns, shots and loud sounds](#guns-shots-and-loud-sounds) ·
 [stealth you can read](#stealth-you-can-read) ·
-[evening light and the edge of town](#evening-light-and-the-edge-of-town)
+[evening light and the edge of town](#evening-light-and-the-edge-of-town) ·
+[rooms you walk into](#rooms-you-walk-into)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -561,6 +562,19 @@ const yard = buildStreetDressing({ posters, drapes, strings, cannons, bags }, RE
 ```
 Used by: uc. README: this entry. Limits: one sky preset (dusk); leaf cards use alpha test, so keep crowns to a few dozen on
 screen; the dressing is one merged mesh (move a piece by rebuilding).
+
+## Rooms you walk into
+I need a finished room in its own building, with the roof coming off → `src/roof_lift.js`, `src/room_dressing.js`, `src/box_uv.js`,
+`kits/1924/regime_rooms.js`
+```js
+const room = buildInterior('quarters', { w: 8, d: 7, h: 3.4 }, materials, 11);   // also 'telegraph', 'barracks', 'card_room'
+dressRoom(room, { panel: { h: 0.8, color: '#5a3520' }, rail: '#c9a24a', curtains: '#7a1f24', rugs, pictures, sconces, chandeliers });
+texturedRoom(room.group, { wall: 3, floor: 2.2, wood: 1.6 });      // world-metre UVs for tiling textures
+const at = placeRoomAt({ door, size: { w: 8, d: 7 } }); const lift = createRoofLift(); lift.open('house', buildingGroup); lift.update(dt);
+wallThings(room.group, keep);                                       // a faded wall drops its pictures
+```
+Used by: uc. README: this entry. Limits: a room may be bigger than its building's footprint (the building fades out while you
+are in); one floor.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`

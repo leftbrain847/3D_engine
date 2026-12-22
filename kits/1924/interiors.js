@@ -79,6 +79,7 @@ function desk(kit, r, T, name, tries) {
   return t;
 }
 const q = (h) => Math.abs(Math.sin(h)) > 0.5;
+export { wardrobe, screen, desk, cabinet, flag, firstFit }; // the finishing pieces, for other layout files (regime_rooms.js)
 /** A filing cabinet against a wall. */
 function cabinet(kit, r, T, tries) {
   const C = FINISH.cabinet, at = firstFit(kit, r, T, tries ?? wallTries(r, C.w, C.d), C.w, C.d, 0.05);

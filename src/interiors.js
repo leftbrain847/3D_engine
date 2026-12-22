@@ -289,7 +289,7 @@ function resolveSpots(kit, room, bounds) {
  * registered). spec: { w, d, h, floors?, variant?, doorX?, windows?, windowSides?,
  * palette?: [hex] instance tints for goods and crates, style?: tokens kept on group.userData, device?: 'phone'|'desktop' }.
  * materials: { [slot]: THREE.Material, default? }. rng: () => [0,1) or a seed.
- * Returns { group, bounds: [rect], door, spots, lights, furniture, walk (interior_walk.js), stats }.
+ * Returns { group, bounds: [rect], door, spots, lights, furniture, windows: [{ wall, u, w, sill, top }], walk (interior_walk.js), stats }.
  */
 export function buildInterior(kind, spec = {}, materials = {}, rng = 1, opts = {}) {
   const kinds = opts.kinds || CONTENT.interiors, K = kinds[kind];
@@ -325,7 +325,7 @@ export function buildInterior(kind, spec = {}, materials = {}, rng = 1, opts = {
   const ceil = stair ? mergeGeometries([box(w - S.w - t, 0.1, d, -(S.w + t) / 2, h + 0.05, 0), box(S.w + t, 0.1, d / 2 - stair.z1, ix - S.w / 2 + t / 2, h + 0.05, (stair.z1 + d / 2) / 2)]) : box(w, 0.1, d, 0, h + 0.05, 0);
   const ceiling = new THREE.Mesh(ceil, mat('ceiling')); ceiling.name = 'ceiling'; group.add(ceiling);
   const sides = spec.windowSides || K.windowSides || C.windowSides;
-  const win = { ...C.window, ...(K.window || {}), top: Math.min(K.window?.top ?? C.window.top, h - 0.3) }, winBlocks = [];
+  const win = { ...C.window, ...(K.window || {}), top: Math.min(K.window?.top ?? C.window.top, h - 0.3) }, winBlocks = [], windows = [];
   const wallDefs = {
     front: { len: w, at: [0, d / 2 - t / 2], rot: 0, door: { u: doorX, w: doorW } },
     back: { len: w, at: [0, -d / 2 + t / 2], rot: PI },
@@ -343,6 +343,7 @@ export function buildInterior(kind, spec = {}, materials = {}, rng = 1, opts = {
     for (const u of winUs) {
       const pane = box(win.w, win.top - win.sill, 0.02, u, (win.sill + win.top) / 2, 0).rotateY(def.rot).translate(def.at[0], 0, def.at[1]);
       const sill = box(win.w + 0.1, 0.05, t + 0.1, u, win.sill - 0.025, 0).rotateY(def.rot).translate(def.at[0], 0, def.at[1]);
+      windows.push({ wall: name, u: name === 'front' ? u : name === 'back' ? -u : name === 'left' ? u : -u, w: win.w, sill: win.sill, top: win.top }); // u: room x (front, back) or z (left, right)
       winBlocks.push(pane); kit.add('trim', sill);
       // world position of this window's centre (for spots like "stand at the window")
       if (name === 'front' && room.windowX == null) room.windowX = u;
@@ -382,7 +383,7 @@ export function buildInterior(kind, spec = {}, materials = {}, rng = 1, opts = {
   // dispose(): geometries, InstancedMesh buffers, lights, and that grey; the game's materials and the shared lamp stay
   // the walk grid: floor, door gap, walls and solid furniture (interior_walk.js)
   const walk = interiorWalk({ size: { w, d }, wall: t, door, furniture });
-  return { group, bounds, door, spots, lights: lightList, furniture, walk, stats, size: { w, d, h }, dispose: () => releaseGroup(group, owned) };
+  return { group, bounds, door, spots, lights: lightList, furniture, windows, walk, stats, size: { w, d, h }, dispose: () => releaseGroup(group, owned) };
 }
 
 let _lamp = null;
