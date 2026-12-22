@@ -21,7 +21,8 @@ World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildi
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
 [picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
-[wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera)
+[wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) ·
+[guns, shots and loud sounds](#guns-shots-and-loud-sounds)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -518,6 +519,20 @@ const { pos, look } = rig.update(dt); camera.position.copy(pos); camera.lookAt(l
 Used by: lot preview.
 
 ---
+
+## Guns, shots and loud sounds
+I need someone to carry, aim and fire a rifle or pistol, a tap that shoots, and the bang → `src/gun_moves.js`, `src/held_gun.js`,
+`src/shooter.js`, `src/shot_fx.js`, `src/bang.js`, `kits/1924/firearms.js`
+```js
+const lib2 = withGunMoves(lib, figure.skeleton);                 // after withMoves(): ready, aim, fire for 'long' and 'hand' holds
+setAction(m, gunAction('long', 'aim', speed), { speed });
+const gun = createHeldGun(kit1924.firearms.build(THREE, 'rifle')); gun.hold(figure, { aim: true, pitch });   // each frame, after the motion
+const hit = shotHit(tapRay(camera, toNdc(x, y, rect)), people, { range: 40, blocked });   // { id, zone, dist, at }
+const fx = createShotFx(); fx.fire(gun.muzzle(), hit.at, { hit: hit.id ? 'person' : 'wall' });
+const bang = createBang(); bang.play('rifle', { distance: 12 });   // made in code, after a touch: bang.resume()
+```
+Used by: uc. README: this entry. Limits: no reload move; `shotHit` tests upright capsules and a wall lookup, not meshes; no
+sound before the first touch (browsers).
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
