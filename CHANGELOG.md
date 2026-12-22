@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Guns (src/gun_moves.js, held_gun.js, shooter.js, shot_fx.js, bang.js, kits/1924/firearms.js): ready, aim and fire poses for a long
+  gun and a pistol, standing or walking; a gun that follows the hands or rides the back; a tap or a sight line tested against people and
+  walls; flash, tracer and puff with no new lights; shots, a cannon and a crash made in code.
+
 - Skin close up (src/figures.js): a face with a `skinTint` went black within about a metre, because the sharpening compared the tinted colour
   with the untinted texture. It now compares the texture with itself.
 
