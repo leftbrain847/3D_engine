@@ -397,7 +397,8 @@ float skNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
     vec2 px = vec2(skDetail.y); float near = 1.0 - smoothstep(0.6, 1.6, length(fwidth(vMapUv)) / px.x);
     if (near > 0.0) {
       vec3 b = (texture2D(map, vMapUv + vec2(px.x, 0)).rgb + texture2D(map, vMapUv - vec2(px.x, 0)).rgb + texture2D(map, vMapUv + vec2(0, px.y)).rgb + texture2D(map, vMapUv - vec2(0, px.y)).rgb) * 0.25;
-      diffuseColor.rgb = max(diffuseColor.rgb + (diffuseColor.rgb - b) * skDetail.x * near, 0.0);
+      vec3 c = texture2D(map, vMapUv).rgb; // against the texture itself: diffuseColor already has the material's tint in it (a tinted face went black up close)
+      diffuseColor.rgb *= max(c + (c - b) * skDetail.x * near, 0.0) / max(c, vec3(1e-3));
     }
     // this pixel's region settings: the base regions weighted, then the joint's own where the body bends
     float wr[7]; wr[0] = vSkA.x; wr[1] = vSkA.y; wr[2] = vSkA.z; wr[3] = vSkA.w; wr[4] = vSkB.x; wr[5] = vSkB.y; wr[6] = vSkB.z;
