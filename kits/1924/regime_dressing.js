@@ -4,11 +4,12 @@
 //
 //   const d = buildRegimeDressing(THREE, mergeGeometries, { posters: [{ x, y, z, heading, kind: 'eye' }], drapes: [{ x, y, z, heading, w, h }],
 //     strings: [{ a: { x, y, z }, b: { x, y, z }, n: 9 }], cannons: [{ id: 'salute', x, y, z, heading }], ammo: [{ x, y, z, heading }],
-//     poles: [{ x, y, z, h }], walls: [{ x, y, z, heading, w: 6 }], stands: [{ x, y, z, heading }] });
+//     bags: [{ x, y, z, heading }], poles: [{ x, y, z, h }], walls: [{ x, y, z, heading, w: 6 }], stands: [{ x, y, z, heading }] });
 //   scene.add(d.group);   d.cannons.get('salute').fire();   d.update(dt);
 export const REGIME_DRESSING = {
   poster: { w: 0.62, h: 0.93, px: [200, 300], out: 0.03 }, drape: { w: 0.8, h: 3.4, base: '#8c1f24', stripe: '#efe4c8', edge: '#c9a24a', folds: 6 },
   string: { sag: 0.09, bulb: 0.11, colors: ['#ffcf7a', '#ff9d5c', '#ffe3a6'], wire: '#2a2622' }, ammo: { color: '#5a6244', band: '#2f3327', letter: '#d9cfa8' },
+  bags: { w: 2.0, d: 0.6, rows: 4, perRow: 4, rise: 0.23, colors: ['#b79f74', '#a98f66', '#c2ac82', '#9f8a66'] },
   wall: { w: 6, h: 2.6, d: 0.35, color: '#c9ad84', brick: '#8d4f3b', pocks: 46 }, stand: { w: 4.2, d: 2.6, h: 0.8, color: '#7a5a3a', rail: '#8c1f24' },
   cannon: { iron: '#33363a', wood: '#5b3d26', brass: '#b8913f', recoil: 0.55, back: 1.6 }, // recoil (m) and how fast it rolls back
 };
@@ -48,6 +49,9 @@ export function buildRegimeDressing(THREE, merge, plan = {}, C = REGIME_DRESSING
   }
   for (const p of plan.poles ?? []) { const h = p.h ?? 4.6; stand(p, [tube('#5b4630', 0.05, 0.08, h, 8).translate(0, h / 2, 0), box('#8c1f24', 0.5, 0.36, 0.02, 0.3, h - 0.2, 0), paint(new THREE.SphereGeometry(0.08, 8, 6), '#c9a24a').translate(0, h + 0.05, 0)]); }
   for (const a of plan.ammo ?? []) { const A = C.ammo, crate = (x, y, z, t) => [box(A.color, 0.9, 0.34, 0.45, 0, y + 0.17, 0).rotateY(t).translate(x, 0, z), ...[-0.3, 0.3].map((u) => box(A.band, 0.06, 0.36, 0.47, u, y + 0.17, 0).rotateY(t).translate(x, 0, z)), box(A.letter, 0.34, 0.09, 0.005, 0, y + 0.19, 0.228).rotateY(t).translate(x, 0, z)]; stand(a, [...crate(0, 0, 0, 0), ...crate(1.0, 0, 0.06, 0.12), ...crate(0.45, 0.35, 0.02, -0.08), ...(a.tall ? crate(0.5, 0.7, 0, 0.2) : [])]); }
+  for (const b of plan.bags ?? []) { // sandbags: soft pillows in staggered courses, each a little different
+    const G = { ...C.bags, ...b }, bw = G.w / G.perRow, L = []; for (let r = 0; r < G.rows; r++) for (let i = 0; i < G.perRow - (r % 2); i++) { const g = new THREE.SphereGeometry(1, 10, 7), p = g.attributes.position, k = (i * 7 + r * 13) % 5, sq = (v, e) => Math.sign(v) * Math.abs(v) ** e; for (let v = 0; v < p.count; v++) p.setXYZ(v, sq(p.getX(v), 0.55) * (bw / 2 + 0.015), sq(p.getY(v), 0.7) * G.rise * 0.56, sq(p.getZ(v), 0.6) * G.d / 2); g.computeVertexNormals(); g.rotateZ((k - 2) * 0.025).rotateY((k - 2) * 0.04).translate(-G.w / 2 + bw * (i + 0.5 + (r % 2) / 2), G.rise * (r + 0.5), 0); L.push(paint(g, G.colors[(i + r * 2) % G.colors.length])); } stand(b, L);
+  }
   for (const w of plan.walls ?? []) {
     const W = { ...C.wall, ...w }, L = [box(W.color, W.w, W.h, W.d, 0, W.h / 2, 0), box(W.brick, W.w + 0.1, 0.14, W.d + 0.1, 0, W.h + 0.07, 0)];
     for (let i = 0; i < 9; i++) L.push(box(W.brick, 0.42, 0.16, 0.012, -W.w / 2 + 0.4 + ((i * 1.37) % (W.w - 0.8)), 0.3 + ((i * 0.83) % (W.h - 0.5)), W.d / 2 + 0.004)); // plaster gone to brick

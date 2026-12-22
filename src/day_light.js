@@ -43,7 +43,7 @@ export function createDaySky(keys, { sun, hemi, scene, sunDistance = 90 }, C = D
         #include <colorspace_fragment>
       }` });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(C.dome, 24, 16), mat); dome.name = 'day_sky'; dome.frustumCulled = false; dome.renderOrder = -10;
-  const n = C.stars, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = i * 2.39996, y = 0.06 + 0.94 * ((i * 0.61803) % 1), r = Math.sqrt(1 - y * y); p.set([Math.cos(a) * r * C.dome * 0.95, y * C.dome * 0.95, Math.sin(a) * r * C.dome * 0.95], i * 3); }
+  const n = C.stars, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const q = Math.sin(i * 127.1 + 3.7) * 43758.5453, w = Math.sin(i * 311.7 + 1.3) * 24634.6345, a = (q - Math.floor(q)) * Math.PI * 2, y = 0.06 + 0.94 * (w - Math.floor(w)), r = Math.sqrt(1 - y * y); p.set([Math.cos(a) * r * C.dome * 0.95, y * C.dome * 0.95, Math.sin(a) * r * C.dome * 0.95], i * 3); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(p, 3));
   const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#dfe6ff', size: 1.7, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false })); stars.renderOrder = -9; stars.frustumCulled = false; dome.add(stars);
   const dir = new THREE.Vector3();
