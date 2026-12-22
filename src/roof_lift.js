@@ -30,7 +30,7 @@ export function createRoofLift(C = ROOF_LIFT) {
     close() { for (const r of live.values()) r.to = 0; },
     update(dt) {
       for (const [k, r] of live) {
-        const d = dt / C.seconds; r.u = r.to > r.u ? Math.min(1, r.u + d) : Math.max(0, r.u - d); const e = ease(r.u);
+        const d = dt / C.seconds; r.u = r.to > r.u ? Math.min(r.to, r.u + d) : Math.max(r.to, r.u - d); const e = ease(r.u);
         r.obj.position.y = r.y0 + C.rise * e; fadeObject(r.obj, 1 - e); r.obj.visible = e < C.hideAt; if (r.u === 0 && r.to === 0) live.delete(k);
       }
     },
