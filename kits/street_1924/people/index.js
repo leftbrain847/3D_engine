@@ -1,11 +1,11 @@
 // The Boomtown cast (world_builder, 1924): ten townspeople in their own period clothes, hair and hats, plus loose hair for
 // the engine's own bodies. MakeHuman CC0 bodies and clothes (CREDITS.md) on the engine's cmu_mb rig, packed for phones by
-// tools/pack_dressed_people.mjs: about 6,900 triangles, one 1024 atlas and one draw call a person. Opt-in kit (~3 MB):
-//   node scripts/vendor.mjs <game> --kits=1924,football,people_1924
+// tools/pack_dressed_people.mjs: about 6,900 triangles, one 1024 atlas and one draw call a person. Part of the street kit (2.4 MB of it):
+//   node scripts/vendor.mjs <game> --kits=1924,football,street_1924
 // src/dressed_person.js loads and draws them; this file is plain data.
 export const people1924 = {
   name: 'people_1924',
-  folder: 'people_1924/assets/',
+  folder: 'street_1924/people/assets/',
   /** Who there is: what they wear, in words (a game picks by it), and the sex the body was built as. */
   people: {
     broker: { label: 'Broker', wears: 'striped three-piece suit, fedora', sex: 'male' },

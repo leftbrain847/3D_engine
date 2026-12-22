@@ -579,15 +579,15 @@ are in); one floor.
 
 ## Townspeople in period clothes
 I need cheap dressed people for a street, hair for a bare head, or people standing about doing things → `src/dressed_person.js`,
-`src/stand_moves.js`, `kits/people_1924/`
+`src/stand_moves.js`, `kits/street_1924/people/`
 ```js
 const kit = await readDressedPeople(people1924, ['jake', 'hattie'], { read, hair: ['crop'] });   // one draw call each, ~7,000 triangles
 const p = makeDressedPerson(kit, 'jake'); const m = createMotion(p, lib); setAction(m, 'move', { speed: 1.2 });
 wearHair(figure, kit, 'crop', { color: '#2a1d14' });               // on a makeFigure() body; below: keep only what shows under a cap
 const lib2 = withStandMoves(lib, figure.skeleton); setAction(m, 'smoke');   // STAND_MOVES.names
 ```
-Used by: uc. README: this entry. Limits: ten people, their clothes don't come off; the kit is 2.4 MB (vendor it with
-`--kits=people_1924`); bodies and clothes are MakeHuman CC0 (`kits/people_1924/CREDITS.md`).
+Used by: uc. README: this entry. Limits: ten people, their clothes don't come off; they add 2.4 MB to the street kit (vendor it with
+`--kits=street_1924`); bodies and clothes are MakeHuman CC0 (`kits/street_1924/people/CREDITS.md`).
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`

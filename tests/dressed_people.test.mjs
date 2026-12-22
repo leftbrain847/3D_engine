@@ -10,7 +10,7 @@ import { readMotionLibrary, createMotion, setAction } from '../src/motion.js';
 import { withMoves } from '../src/moves.js';
 import { readDressedPeople, makeDressedPerson, wearHair } from '../src/dressed_person.js';
 import { withStandMoves, STAND_MOVES } from '../src/stand_moves.js';
-import { people1924 } from '../kits/people_1924/index.js';
+import { people1924 } from '../kits/street_1924/people/index.js';
 import { footballKit, footballMotionTable } from '../kits/football/index.js';
 
 const buf = async (u) => { const b = await readFile(u); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }, KITS = new URL('../kits/', import.meta.url);
@@ -31,7 +31,7 @@ test('hair sits on the head; under a cap only the low part is left', () => {
   const f = body(), all = wearHair(f, kit, 'crop'); assert.equal(all.mesh.parent.name, 'Head'); f.root.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(all.mesh).getCenter(new THREE.Vector3()); assert.ok(c.y > 1.5 && c.y < 1.9, `${c.y}`); const low = wearHair(f, kit, 'crop', { below: 0.1 }); assert.ok(low.mesh.geometry.index.count < all.mesh.geometry.index.count); all.remove(); assert.equal(all.mesh.parent, null);
 });
 test('the kit is phone sized and says whose work it is', () => {
-  const d = new URL('people_1924/assets/', KITS), kb = readdirSync(d).reduce((n, f) => n + statSync(new URL(f, d)).size, 0) / 1024; assert.ok(kb < 3000, `${kb} KB`); assert.match(readFileSync(new URL('people_1924/CREDITS.md', KITS), 'utf8'), /CC0/);
+  const d = new URL('street_1924/people/assets/', KITS), kb = readdirSync(d).reduce((n, f) => n + statSync(new URL(f, d)).size, 0) / 1024; assert.ok(kb < 3000, `${kb} KB`); assert.match(readFileSync(new URL('street_1924/people/CREDITS.md', KITS), 'utf8'), /CC0/);
 });
 test('standing loops: every name is an action that poses; sitting lowers the hips', () => {
   const f = body(), L = withStandMoves(lib, f.skeleton); for (const n of STAND_MOVES.names) assert.ok(L.table.actions[n], n); assert.equal(withStandMoves(L, f.skeleton), L); const m = createMotion(f, L), hips = () => { f.root.updateMatrixWorld(true); return f.skeleton.bones.find((b) => b.name === 'Hips').getWorldPosition(new THREE.Vector3()).y; }; setAction(m, 'guard_ease'); for (let i = 0; i < 40; i++) m.update(1 / 30); const up = hips(); setAction(m, 'sit'); for (let i = 0; i < 40; i++) m.update(1 / 30); assert.ok(hips() < up - 0.25);

@@ -1,4 +1,4 @@
-# Credits: people_1924
+# Credits: kits/street_1924/people
 
 From world_builder's `public/street/people` (Boomtown 1924), repacked by `tools/pack_dressed_people.mjs`. Everything is CC0.
 

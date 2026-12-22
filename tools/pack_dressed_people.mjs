@@ -5,7 +5,7 @@
 // stay behind (the engine's motion library drives these people by bone name).
 //   PACK_MODULES=<dir with node_modules> node tools/pack_dressed_people.mjs <world_builder checkout>
 // The packing tools (@gltf-transform/core, @gltf-transform/extensions, meshoptimizer, sharp) are not dependencies of this
-// repo: they come from PACK_MODULES. Output: kits/people_1924/assets/<name>.glb, <name>.webp, hair_<style>.glb, .webp.
+// repo: they come from PACK_MODULES. Output: kits/street_1924/people/assets/<name>.glb, <name>.webp, hair_<style>.glb, .webp.
 import { createRequire } from 'node:module';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ export const PACK = {
   hairTris: 1100, hairTex: 256, error: 0.03,
 };
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), out = join(root, 'kits/people_1924/assets');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), out = join(root, 'kits/street_1924/people/assets');
 const src = resolve(process.argv[2] ?? '../leftbrain847/world_builder');
 const req = createRequire(join(resolve(process.env.PACK_MODULES ?? '.'), 'x.js'));
 const { NodeIO, Document } = req('@gltf-transform/core'), { ALL_EXTENSIONS, KHRMeshQuantization } = req('@gltf-transform/extensions');
