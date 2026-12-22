@@ -57,10 +57,17 @@ export function makeDressedPerson(kit, name) {
   return { root, skeleton: mesh.skeleton, mesh, name, level: 0, ground: 0, dispose() { root.removeFromParent(); mesh.skeleton.dispose(); } };
 }
 
-/** The hair as a mesh in the rest space of another body: fit: { center, size } of that head (figures.js headFit), headAt: its Head joint. */
-export function hairPiece(kit, style, { headAt, color = DRESSED.hair.color } = {}) {
+/** The hair that shows under a hat: only what lies lower than `below` m over the Head joint. One cut per height, shared. */
+function trimHair(h, below) {
+  h.cuts ??= new Map(); if (h.cuts.has(below)) return h.cuts.get(below);
+  const g = h.geometry, P = g.attributes.position, I = g.index, lim = h.box.y + below, keep = [], out = new THREE.BufferGeometry();
+  for (let t = 0; t < I.count; t += 3) { const v = [I.getX(t), I.getX(t + 1), I.getX(t + 2)]; if (v.every((i) => P.getY(i) < lim)) keep.push(...v); }
+  for (const a of ['position', 'normal', 'uv']) out.setAttribute(a, g.attributes[a]); out.setIndex(keep); h.cuts.set(below, out); return out;
+}
+/** The hair as a mesh in the rest space of another body: fit: { center, size } of that head (figures.js headFit), headAt: its Head joint; below: keep only the hair under this height over the joint (m), for a head with a hat on. */
+export function hairPiece(kit, style, { headAt, color = DRESSED.hair.color, below = null } = {}) {
   const h = kit.hair.get(style); if (!h) throw new Error(`hair "${style}" is not loaded`);
-  const m = new THREE.Mesh(h.geometry, matOf(h.map, { side: THREE.DoubleSide, roughness: DRESSED.hair.roughness, color })), k = DRESSED.hair.grow;
+  const m = new THREE.Mesh(below == null ? h.geometry : trimHair(h, below), matOf(h.map, { side: THREE.DoubleSide, roughness: DRESSED.hair.roughness, color })), k = DRESSED.hair.grow;
   m.name = `hair_${style}`; m.castShadow = true;
   // grow about the head's middle (a hand's breadth over the joint), then move joint to joint
   const c = h.box.clone(); c.y += 0.09; const to = headAt ? headAt.clone().sub(h.box) : new THREE.Vector3();

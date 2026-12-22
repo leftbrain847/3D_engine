@@ -13,7 +13,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 
 export const PACK = {
   people: ['broker', 'dandy', 'clerk', 'henry', 'jake', 'otis', 'walter', 'hattie', 'daisy', 'clara'],
-  hair: { crop: 'henry', bob: 'mae', bun: 'ruth', capped: 'dandy' }, // style -> whose hair (dandy's was cut to go under a hat; the others are whole)
+  hair: { crop: 'henry', bob: 'mae', bun: 'ruth' }, // style -> whose hair (people with hats had theirs cut to fit under it)
   atlas: 1024, quality: 78,
   // part -> its square in the atlas [x, y, size] and its triangle budget
   parts: { body: [0, 0, 512, 2600], suit: [512, 0, 512, 2200], shirt: [0, 512, 256, 700], hair: [256, 512, 256, 800], hat: [512, 512, 256, 500], shoes: [768, 512, 256, 500], eyes: [0, 768, 128, 172], brows: [128, 768, 128, 120] },

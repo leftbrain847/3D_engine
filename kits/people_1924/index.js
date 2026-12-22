@@ -20,6 +20,6 @@ export const people1924 = {
     clara: { label: 'Clara', wears: 'striped blouse and long skirt', sex: 'female' },
   },
   /** Hair for the engine's own bodies (src/dressed_person.js hairPiece): style -> colour it is drawn in. */
-  hair: { crop: { label: 'Short crop' }, bob: { label: 'Bob' }, bun: { label: 'Bun' }, capped: { label: 'The sides and back, under a hat or cap' } },
+  hair: { crop: { label: 'Short crop' }, bob: { label: 'Bob' }, bun: { label: 'Bun' } },
   files: { mesh: (name) => `${name}.glb`, atlas: (name) => `${name}.webp`, hairMesh: (s) => `hair_${s}.glb`, hairMap: (s) => `hair_${s}.webp` },
 };
