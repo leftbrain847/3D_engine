@@ -26,7 +26,8 @@ Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stic
 [stealth you can read](#stealth-you-can-read) ·
 [evening light and the edge of town](#evening-light-and-the-edge-of-town) ·
 [rooms you walk into](#rooms-you-walk-into) ·
-[townspeople in period clothes](#townspeople-in-period-clothes)
+[townspeople in period clothes](#townspeople-in-period-clothes) ·
+[far stand-ins](#far-stand-ins)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -588,6 +589,14 @@ const lib2 = withStandMoves(lib, figure.skeleton); setAction(m, 'smoke');   // S
 ```
 Used by: uc. README: this entry. Limits: ten people, their clothes don't come off; they add 2.4 MB to the street kit (vendor it with
 `--kits=street_1924`); bodies and clothes are MakeHuman CC0 (`kits/street_1924/people/CREDITS.md`).
+
+## Far stand-ins
+I need heavy scanned props to be cheap at a distance → `src/lathe_lod.js`
+```js
+const geo = latheStandIn(lamp);                       // once a kind: a few hundred triangles read off the model's outline
+const far = createFarSwap({ near: 16, gone: 80 }); far.add(lamp, geo, material); far.update(hero);
+```
+Used by: uc. README: this entry. Limits: for upright, roughly round things (lamp posts, barrels, bins); one flat colour.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`

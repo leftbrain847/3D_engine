@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Far stand-ins (src/lathe_lod.js): a lathe of a few hundred triangles read off a prop's own outline, and a swap by distance. The street kit's lamp
+  post is 30,000 triangles; Undercover had nine of them on screen.
+
 - Townspeople (src/dressed_person.js, stand_moves.js, kits/street_1924/people, tools/pack_dressed_people.mjs): ten of Boomtown's cast in period clothes, one
   mesh and one atlas each on the engine's rig; loose hair for the engine's own bodies; standing loops (guard at ease, sit, smoke, work a
   counter, hold a tray, talk, salute, look round, lie out, hands up).
