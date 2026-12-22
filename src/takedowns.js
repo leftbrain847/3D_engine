@@ -13,6 +13,9 @@
 // it cross-fades from idle or walk (the action's fade), not from a ball carry. Hands that grab the other body are
 // solved against it at bake time (src/motion_author.js pairedClip), as in football.
 //
+// A tackle that fails: takedown_broken (a grab from the front; the two wrestle, he shoves the attacker off and both stay on
+// their feet). Pick it with o.kind; the attacker reels back `reel` m while it plays (brokenReel(progress): the game moves him).
+//
 // Angles and spaces as kits/football/contact.js: a body's heading turns +z toward world +x; body space: +x the body's
 // left, +y up, +z forward (m); angles in degrees in the keys. Football is untouched: its pairs and table are its own.
 import { keyedClip, createPoser, bakeClips, pairedClip } from './motion_author.js';
@@ -26,6 +29,8 @@ export const TAKEDOWNS = {
   fade: 0.2,
   /** Where each held pair's partner stands (body space of the one named first in TAKEDOWN_PAIRS: the victim, or the carrier). */
   held: { drag: 'b', carry: 'a' },
+  /** The failed tackle: how far (m) the attacker is thrown back, over which part of the clip (0..1). */
+  broken: { reel: 0.9, from: 0.5, to: 0.86 },
 };
 
 const ankle = (x, z, lift = 0) => [x, 0.078 + lift, z];
@@ -104,6 +109,43 @@ const tdFront = {
   ],
 };
 
+// ---------------------------------------------------------------- the tackle that fails: he grabs, they wrestle, he is shoved off
+
+const FISTS = { armL: [48, 14, 12], armR: [40, 14, 12], elbowL: [100, 0], elbowR: [108, 0], gripL: 1, gripR: 1 };
+const tdBroken = {
+  name: 'td_broken', duration: 1.8,
+  keys: [
+    { t: 0, ...STEP },
+    { t: 0.2, hips: [0, 0.86, 0.12], pelvis: [22, 0, 0], back: [8, 0, 0], neck: [-18, 0, 0], head: [-8, 0, 0], armL: [78, 16, 0], armR: [78, 16, 0], elbowL: [40, 0], elbowR: [40, 0],
+      gripL: 0.8, gripR: 0.8, footL: ankle(0.15, 0.3), footR: ankle(-0.15, -0.3, 0.02), soleR: [-24, -6, 1] },
+    { t: 0.45, hips: [0.06, 0.84, 0.16], pelvis: [22, 14, 6], back: [8, 8, 0], head: [-8, -14, 0] },               // wrestling one way,
+    { t: 0.7, hips: [-0.06, 0.85, 0.12], pelvis: [18, -14, -6], back: [6, -8, 0], head: [-6, 14, 0] },             // and the other
+    { t: 0.86, hips: [0, 0.88, 0.06], pelvis: [10, 0, 0], back: [2, 0, 0], head: [0, 0, 0] },
+    { t: 1.0, hips: [0, 0.9, -0.08], pelvis: [-14, 0, 0], back: [-12, 0, 0], neck: [18, 0, 0], head: [10, 0, 0], armL: [70, 46, 0], armR: [66, 50, 0], elbowL: [26, 0], elbowR: [30, 0], gripL: 0.1, gripR: 0.1,
+      footL: ankle(0.14, 0.34, 0.06), footR: ankle(-0.15, -0.12), soleL: [22, 8, 1], soleR: [0, -8, 1] },          // thrown back on his heels
+    { t: 1.24, hips: [0.03, 0.86, -0.12], pelvis: [-8, 6, 6], back: [2, 0, 0], neck: [6, 0, 0], armL: [30, 64, 0], armR: [20, 70, 0],
+      footL: ankle(0.18, -0.2), footR: ankle(-0.15, 0.16, 0.05), soleL: [0, 8, 1], soleR: [14, -8, 1] },            // arms out for balance
+    { t: 1.48, hips: [0, 0.84, -0.04], pelvis: [14, 0, 0], back: [10, 0, 0], neck: [-12, 0, 0], head: [-6, 0, 0], armL: [30, 34, 0], armR: [26, 36, 0], elbowL: [50, 0], elbowR: [50, 0], gripL: 0.5, gripR: 0.5,
+      footL: ankle(0.18, 0.12), footR: ankle(-0.18, -0.26), soleR: [-14, -8, 1] },                                 // caught it
+    { t: 1.8, ...FREE_STAND },
+  ],
+};
+const tdBreakFree = {
+  name: 'td_break_free', duration: 1.8,
+  keys: [
+    { t: 0, ...FREE_STAND },
+    { t: 0.2, hips: [0, 0.94, -0.06], pelvis: [-6, 0, 0], back: [-6, 0, 0], neck: [10, 0, 0], head: [4, 0, 0], armL: [56, 30, 0], armR: [56, 30, 0], elbowL: [70, 0], elbowR: [70, 0], gripL: 0.7, gripR: 0.7,
+      footL: ankle(0.14, 0.14), footR: ankle(-0.15, -0.22, 0.02) },                                                // taken by surprise: hands up to his arms
+    { t: 0.45, hips: [-0.05, 0.9, -0.06], pelvis: [8, 14, -6], back: [4, 8, 0], neck: [0, 0, 0], head: [0, -10, 0] },
+    { t: 0.7, hips: [0.05, 0.9, -0.04], pelvis: [8, -14, 6], back: [4, -8, 0], head: [0, 10, 0] },
+    { t: 0.86, hips: [0, 0.88, -0.1], pelvis: [6, 0, 0], back: [6, 0, 0], head: [0, 0, 0], handL: [0.14, 1.26, 0.2], handR: [-0.14, 1.26, 0.2], wristL: [-50, 0], wristR: [-50, 0], gripL: 0.1, gripR: 0.1 }, // hands to his chest
+    { t: 1.0, hips: [0, 0.92, 0.12], pelvis: [16, 0, 0], back: [6, 0, 0], neck: [-14, 0, 0], head: [-6, 0, 0], handL: [0.16, 1.34, 0.66], handR: [-0.16, 1.34, 0.66], footL: ankle(0.14, 0.36), footR: ankle(-0.15, -0.26, 0.02), soleR: [-24, -6, 1] }, // and shoves
+    { t: 1.3, hips: [0, 0.93, 0.06], pelvis: [8, 0, 0], back: [6, 0, 0], neck: [-8, 0, 0], head: [-4, 0, 0], handL: null, handR: null, wristL: [6, 0], wristR: [6, 0], ...FISTS },   // fists up
+    { t: 1.55, hips: [0, 0.93, 0.04] },
+    { t: 1.8, ...FREE_STAND },
+  ],
+};
+
 // ---------------------------------------------------------------- held pairs (loops)
 
 // drag: the dragger bent over behind the victim's head, hands under his arms, stepping backwards
@@ -179,7 +221,7 @@ const untie = {
   ],
 };
 
-export const TAKEDOWN_KEYED = [fallForward, fallBack, tdBehind, tdFront, drag, dragged, carry, carried, changeOutfit, hideBody, untie];
+export const TAKEDOWN_KEYED = [fallForward, fallBack, tdBehind, tdFront, tdBroken, tdBreakFree, drag, dragged, carry, carried, changeOutfit, hideBody, untie];
 
 /**
  * The pairs: a initiates; align is a's root in b's body space ({ x, z, yaw }); contacts: a's hands solved onto b's bones.
@@ -192,6 +234,9 @@ export const TAKEDOWN_PAIRS = {
   takedown_front: { a: 'td_front', b: 'td_fall_back', align: { x: 0, z: 0.75, yaw: Math.PI }, contact: 0.16,
     contacts: [{ hand: 'L', on: 'RightUpLeg', at: [-0.04, -0.14, -0.12], pole: [0.6, 0.2, -0.3], from: 0.06, to: 0.2, until: 0.6, out: 0.2 },
       { hand: 'R', on: 'LeftUpLeg', at: [0.04, -0.14, -0.12], pole: [-0.6, 0.2, -0.3], from: 0.06, to: 0.2, until: 0.6, out: 0.2 }] },
+  takedown_broken: { a: 'td_broken', b: 'td_break_free', align: { x: 0, z: 0.8, yaw: Math.PI }, contact: 0.2,
+    contacts: [{ hand: 'L', on: 'RightArm', at: [0, 0, 0], pole: [0.8, -0.5, -0.1], from: 0.1, to: 0.22, until: 0.88, out: 0.12 },
+      { hand: 'R', on: 'LeftArm', at: [0, 0, 0], pole: [-0.8, -0.5, -0.1], from: 0.1, to: 0.22, until: 0.88, out: 0.12 }] },
   drag: { a: 'drag', b: 'dragged', align: { x: 0, z: -1.75, yaw: 0 }, contact: 0, loop: true,
     contacts: [{ hand: 'L', on: 'RightArm', at: [0, 0, 0], pole: [0.6, -0.4, -0.2], from: 0, to: 0 }, { hand: 'R', on: 'LeftArm', at: [0, 0, 0], pole: [-0.6, -0.4, -0.2], from: 0, to: 0 }] },
   carry: { a: 'carry', b: 'carried', align: { x: -0.1, z: 0.05, yaw: Math.PI }, contact: 0, loop: true, partnerIs: 'b', contacts: [] },
@@ -203,6 +248,8 @@ export const TAKEDOWN_ACTIONS = {
   td_front: { clip: 'td_front', once: true, fade: TAKEDOWNS.fade, turn: false },
   td_fall_forward: { clip: 'td_fall_forward', once: true, fade: TAKEDOWNS.fade, turn: false },
   td_fall_back: { clip: 'td_fall_back', once: true, fade: TAKEDOWNS.fade, turn: false },
+  td_broken: { clip: 'td_broken', once: true, next: 'idle', fade: TAKEDOWNS.fade, turn: false },
+  td_break_free: { clip: 'td_break_free', once: true, next: 'idle', fade: TAKEDOWNS.fade, turn: false },
   drag: { clip: 'drag', fade: 0.3, turn: false },
   dragged: { clip: 'dragged', fade: 0.3, turn: false },
   carry: { clip: 'carry', fade: 0.3 },
@@ -227,7 +274,7 @@ export function placeOn(align, on) {
 }
 
 /**
- * A takedown: attacker a and victim b ({ x, z, heading }). o: { kind ('takedown_front' | 'takedown_behind'; default by
+ * A takedown: attacker a and victim b ({ x, z, heading }). o: { kind ('takedown_front' | 'takedown_behind' | 'takedown_broken'; default by
  * where a comes from), cfg }. -> { kind, angle, a: { action, x, z, heading }, b: { action, x, z, heading }, contactAt }:
  * b stays where he is; a is placed in the pair.
  */
@@ -236,6 +283,11 @@ export function takedown(a, b, o = {}) {
   const kind = o.kind || (Math.abs(angle) < cfg.front ? cfg.kinds.front : cfg.kinds.behind);
   const p = TAKEDOWN_PAIRS[kind]; if (!p) throw new Error(`no takedown "${kind}"`);
   return { kind, angle, contactAt: p.contact, a: { action: p.a, ...placeOn(p.align, b) }, b: { action: p.b, x: b.x, z: b.z, heading: b.heading ?? 0 } };
+}
+
+/** How far (m) the attacker has been thrown back, `progress` (0..1) through a takedown_broken: add it to his distance from the victim. */
+export function brokenReel(progress, C = TAKEDOWNS.broken) {
+  const k = Math.min(1, Math.max(0, (progress - C.from) / (C.to - C.from))); return C.reel * (1 - (1 - k) * (1 - k));
 }
 
 /** A held pair ('drag' | 'carry'): who leads ({ x, z, heading }: the victim for drag, the carrier for carry) -> { a, b } placed. */
