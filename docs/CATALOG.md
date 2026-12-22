@@ -25,7 +25,8 @@ Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stic
 [guns, shots and loud sounds](#guns-shots-and-loud-sounds) ·
 [stealth you can read](#stealth-you-can-read) ·
 [evening light and the edge of town](#evening-light-and-the-edge-of-town) ·
-[rooms you walk into](#rooms-you-walk-into)
+[rooms you walk into](#rooms-you-walk-into) ·
+[townspeople in period clothes](#townspeople-in-period-clothes)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -575,6 +576,18 @@ wallThings(room.group, keep);                                       // a faded w
 ```
 Used by: uc. README: this entry. Limits: a room may be bigger than its building's footprint (the building fades out while you
 are in); one floor.
+
+## Townspeople in period clothes
+I need cheap dressed people for a street, hair for a bare head, or people standing about doing things → `src/dressed_person.js`,
+`src/stand_moves.js`, `kits/people_1924/`
+```js
+const kit = await readDressedPeople(people1924, ['jake', 'hattie'], { read, hair: ['crop'] });   // one draw call each, ~7,000 triangles
+const p = makeDressedPerson(kit, 'jake'); const m = createMotion(p, lib); setAction(m, 'move', { speed: 1.2 });
+wearHair(figure, kit, 'crop', { color: '#2a1d14' });               // on a makeFigure() body; below: keep only what shows under a cap
+const lib2 = withStandMoves(lib, figure.skeleton); setAction(m, 'smoke');   // STAND_MOVES.names
+```
+Used by: uc. README: this entry. Limits: ten people, their clothes don't come off; the kit is 2.4 MB (vendor it with
+`--kits=people_1924`); bodies and clothes are MakeHuman CC0 (`kits/people_1924/CREDITS.md`).
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`

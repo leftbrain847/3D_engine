@@ -77,3 +77,5 @@ export * from './street_dressing.js';
 export * from './roof_lift.js';
 export * from './room_dressing.js';
 export * from './box_uv.js';
+export * from './dressed_person.js';
+export * from './stand_moves.js';

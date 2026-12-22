@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Townspeople (src/dressed_person.js, stand_moves.js, kits/people_1924, tools/pack_dressed_people.mjs): ten of Boomtown's cast in period clothes, one
+  mesh and one atlas each on the engine's rig; loose hair for the engine's own bodies; standing loops (guard at ease, sit, smoke, work a
+  counter, hold a tray, talk, salute, look round, lie out, hands up).
+
 - Rooms you walk into (src/roof_lift.js, room_dressing.js, box_uv.js, kits/1924/regime_rooms.js): a building fades up and away over the room placed
   at its door; panelling, curtains, pictures, rugs, wall lights and chandeliers on any interior; world-metre UVs for box rooms; four new 1924
   interiors (telegraph office, barracks, card room, commander's quarters). `buildInterior` also returns its `windows`.
