@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Stealth you can read (src/sight.js, noise.js, overhead.js, alert_stages.js, timeline_strip.js): sight cones cut by walls, a marker that
+  fills then flips to an alarm, rings for how far a sound went, speech bubbles that stay on screen, calm to lockdown in stages with a
+  search plan, and a thin strip of what is coming. `loadControlsSide` takes a game's own starting side.
+
 - Guns (src/gun_moves.js, held_gun.js, shooter.js, shot_fx.js, bang.js, kits/1924/firearms.js): ready, aim and fire poses for a long
   gun and a pistol, standing or walking; a gun that follows the hands or rides the back; a tap or a sight line tested against people and
   walls; flash, tracer and puff with no new lights; shots, a cannon and a crash made in code.

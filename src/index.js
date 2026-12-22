@@ -64,3 +64,8 @@ export * from './held_gun.js';
 export * from './shooter.js';
 export * from './shot_fx.js';
 export * from './bang.js';
+export * from './sight.js';
+export * from './noise.js';
+export * from './overhead.js';
+export * from './alert_stages.js';
+export * from './timeline_strip.js';

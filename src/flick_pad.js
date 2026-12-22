@@ -84,9 +84,9 @@ export const controlsSideKey = (gameId = 'game') => `${CONTROLS_SIDE_KEY_PREFIX}
 /** A stored value back as a side; anything else is the default. */
 export const parseControlsSide = (v) => (CONTROLS_SIDES.includes(v) ? v : DEFAULT_CONTROLS_SIDE);
 
-/** The side saved on this device (storage: localStorage or anything with getItem); a storage that throws reads as the default. */
-export function loadControlsSide(storage, key = controlsSideKey()) {
-  try { return parseControlsSide(storage?.getItem?.(key)); } catch { return DEFAULT_CONTROLS_SIDE; }
+/** (fallback: a game's own starting side for a player who has never chosen.) The side saved on this device (storage: localStorage or anything with getItem); a storage that throws reads as the default. */
+export function loadControlsSide(storage, key = controlsSideKey(), fallback = DEFAULT_CONTROLS_SIDE) {
+  try { const v = storage?.getItem?.(key); return CONTROLS_SIDES.includes(v) ? v : fallback; } catch { return fallback; }
 }
 
 /** Save the side on this device; false when the storage refused (private mode: this session only). */
