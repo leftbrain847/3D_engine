@@ -77,3 +77,4 @@ export * from './box_uv.js';
 export * from './room_dressing.js';
 export * from './horizon.js';
 export * from './bang.js';
+export * from './foliage.js';
