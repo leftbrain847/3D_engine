@@ -12,7 +12,7 @@ export const OVERHEAD = {
   up: 0.42, // m over the head point given
   mark: { px: 96, size: 0.42, near: 5, grow: 0.055, max: 1.5, steps: 24, ring: '#1d140d', glyphs: { wary: '?', challenge: '?', alarm: '!', search: '…', sleep: 'z', talk: '"', target: '▼' },
     colors: { wary: '#f2d04a', challenge: '#f08a2c', alarm: '#e23a2a', search: '#e8862e', sleep: '#9fb4d8', talk: '#f4ead2', target: '#e5483a' } },
-  bubble: { max: 3, px: 512, font: 30, line: 38, pad: 20, width: 2.6, near: 6, grow: 0.09, maxScale: 1.7, fade: 0.35, bg: 'rgba(250,244,228,.95)', ink: '#2a1d14', edge: '#8a6a3a', family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' },
+  bubble: { widest: 0.6, edgeGap: 0.04, /* widest: share of the screen */ max: 3, px: 512, font: 30, line: 38, pad: 20, width: 2.6, near: 6, grow: 0.09, maxScale: 1.7, fade: 0.35, bg: 'rgba(250,244,228,.95)', ink: '#2a1d14', edge: '#8a6a3a', family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' },
 };
 const canvasOf = (w, h) => { if (typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 /** A sprite's size at a distance: true to scale near, then growing so it stays readable. */
@@ -53,6 +53,9 @@ export function wrapWords(text, max, measure) {
   if (line) out.push(line); return out;
 }
 
+/** Where along a bubble (0..1) its speaker sits, so a bubble half as wide as `half` (screen units, -1..1) stays on screen. Pure. */
+export function keepOnScreen(x, half, gap = 0.04) { const c = Math.max(-1 + gap + half, Math.min(1 - gap - half, x)); return Math.max(0.08, Math.min(0.92, 0.5 + (x - c) / (2 * half))); }
+
 export function createSpeechBubbles(C = OVERHEAD) {
   const group = new THREE.Group(); group.name = 'speech_bubbles'; const B = C.bubble, live = new Map(), v = new THREE.Vector3();
   function draw(text) {
@@ -74,7 +77,8 @@ export function createSpeechBubbles(C = OVERHEAD) {
     update(dt, at, camera) {
       for (const [id, b] of live) {
         b.t += dt; const p = at(id); if (!p || b.t >= b.seconds) { drop(id); continue; }
-        b.s.position.set(p.x, p.y + C.up, p.z); const k = overheadScale(v.copy(b.s.position).distanceTo(camera.position), B); b.s.scale.set(b.w * k, b.h * k, 1);
+        b.s.position.set(p.x, p.y + C.up, p.z); const far = v.copy(b.s.position).distanceTo(camera.position), wide = 2 * far * Math.tan(((camera.fov ?? 50) * Math.PI) / 360) * (camera.aspect ?? 1), k = Math.min(overheadScale(far, B), (B.widest * wide) / b.w); b.s.scale.set(b.w * k, b.h * k, 1);
+        const x = v.project(camera).x, half = (b.w * k) / wide; b.s.center.set(v.z < 1 && Math.abs(x) < 1.1 ? keepOnScreen(x, half, B.edgeGap) : 0.5, 0);
         b.s.material.opacity = Math.min(1, b.t / B.fade, (b.seconds - b.t) / B.fade);
       }
     },
