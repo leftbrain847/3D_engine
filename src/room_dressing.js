@@ -1,7 +1,7 @@
 // The finish on a built room: skirting and rail, panelling, curtains at the windows, framed pictures, rugs, wall lights, a
 // chandelier. buildInterior() makes the shell and the furniture; this hangs the rest on it. What hangs on a wall is a child of
 // that wall's mesh, so when a camera fades a wall its pictures can go with it (`wallThings`). Vertex colours, one mesh per wall
-// plus one for the floor and one for the ceiling: 6 draw calls at most, and the lit parts share one glowing material.
+// (with its own material, so fading one wall leaves the rest solid) plus one for the floor and one for the ceiling.
 //
 //   const room = buildInterior('dining', spec, mats, 11);
 //   dressRoom(room, { panel: { h: 0.8, color: '#5a3520' }, rail: '#c9a24a', curtains: '#7a1f24', rugs: [{ x: 0, z: 0, w: 5, d: 3 }],
@@ -70,10 +70,10 @@ export function dressRoom(room, plan = {}, C = DRESSING) {
     ceil.push(paint(g, brass), cyl(brass, 0.014, 0.014, Q.drop, Q.x, y + Q.drop / 2, Q.z, 6), cyl(brass, 0.05, 0.12, 0.2, Q.x, y - 0.03, Q.z), cyl(brass, 0.12, 0.06, 0.05, Q.x, size.h - 0.025, Q.z));
     for (let i = 0; i < Q.arms; i++) { const a = (i / Q.arms) * Math.PI * 2, x = Q.x + Math.cos(a) * Q.r, z = Q.z + Math.sin(a) * Q.r; if (i % 2 === 0) { const b = box(brass, Q.r, 0.018, 0.018, Q.r / 2, 0, 0); b.rotateY(-a).translate(Q.x, y, Q.z); ceil.push(b); } ceil.push(cyl('#efe6d2', 0.018, 0.018, 0.1, x, y + 0.06, z, 6)); ceilLit.push(cyl('#ffffff', 0.004, 0.022, 0.07, x, y + 0.145, z, 6)); }
   }
-  const add = (list, m, parent, name, shadow) => { if (!list.length) return; const o = new THREE.Mesh(mergeGeometries(list), m); o.name = name; o.receiveShadow = m === mat; o.castShadow = shadow; parent.add(o); meshes.push(o); for (const g of list) g.dispose(); };
+  const add = (list, m, parent, name, shadow) => { if (!list.length) return; const own = m.clone(), o = new THREE.Mesh(mergeGeometries(list), own); o.name = name; o.receiveShadow = m === mat; o.castShadow = shadow; parent.add(o); meshes.push(o); for (const g of list) g.dispose(); };
   for (const [w, p] of Object.entries(wallsOut)) { const wall = group.getObjectByName(`wall_${w}`) ?? group; add(p.solid, mat, wall, `dressing_${w}`, false); add(p.lit, lit, wall, `dressing_${w}_lit`, false); }
   add(floor, mat, group, 'dressing_floor', false); add(ceil, mat, group, 'dressing_ceiling', false); add(ceilLit, lit, group, 'dressing_ceiling_lit', false);
-  return { meshes, dispose() { for (const o of meshes) { o.removeFromParent(); o.geometry.dispose(); } mat.dispose(); lit.dispose(); } };
+  return { meshes, dispose() { for (const o of meshes) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); } mat.dispose(); lit.dispose(); } };
 }
 /** Show or hide what hangs on each wall: keep(wallMesh) -> bool. Call it after the walls' fades are set. */
 export function wallThings(group, keep) { for (const o of group.children) if (o.isMesh && o.name.startsWith('wall_')) { const on = keep(o); for (const c of o.children) c.visible = on; } }
