@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Steep shots (src/shooter.js): a shot from a balcony could pass between the head and body zones and miss; it now enters through their tops.
+
 - Inner doors (src/room_dressing.js): `dressRoom(room, { doors: [{ wall, u }] })` hangs a shut door on a wall, with the panelling stopping at its frame.
 
 - Far stand-ins (src/lathe_lod.js): a lathe of a few hundred triangles read off a prop's own outline, and a swap by distance. The street kit's lamp

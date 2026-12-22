@@ -27,7 +27,9 @@ export function rayColumn(ray, x, z, y0, y1, r) {
   if (a < 1e-9) return Infinity;
   const D = b * b - a * c; if (D < 0) return Infinity;
   const t = (-b - Math.sqrt(D)) / a, u = t < 0 ? (-b + Math.sqrt(D)) / a : t; if (u < 0) return Infinity;
-  const k = t < 0 ? 0 : t, y = o.y + d.y * k; return y >= y0 && y <= y1 ? k : Infinity;
+  const k = t < 0 ? 0 : t, y = o.y + d.y * k; if (y >= y0 && y <= y1) return k;
+  // a steep shot can come in through the top (or bottom) instead of the side
+  const cap = y > y1 ? y1 : y0, m = (cap - o.y) / d.y; return m >= k && m <= (-b + Math.sqrt(D)) / a ? m : Infinity;
 }
 
 /**
