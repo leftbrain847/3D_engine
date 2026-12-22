@@ -53,3 +53,8 @@ test('shot effects: a fixed pool with no lights, spent after a second', () => {
 test('bangs: louder near, silent past the far edge, and quiet without WebAudio', () => {
   assert.equal(heardAt(0).gain, 1); assert.ok(heardAt(10).gain > heardAt(40).gain); assert.equal(heardAt(BANGS.far).gain, 0); const b = createBang(BANGS, undefined); b.resume(); assert.equal(b.play('rifle'), false);
 });
+
+test('a steep shot from above goes in through the head or shoulders, not between the zones', () => {
+  for (const [x, y] of [[-5, 6.45], [-2, 5], [-9, 6]]) { const d = { x: -x, y: 1.2 - y, z: 0 }, L = Math.hypot(d.x, d.y), h = shotHit({ o: { x, y, z: 0 }, d: { x: d.x / L, y: d.y / L, z: 0 } }, [{ id: 'a', x: 0, z: 0 }]); assert.equal(h.id, 'a', `from ${x}, ${y}`); assert.ok(h.at.y > 1); }
+  assert.equal(shotHit({ o: { x: -5, y: 6, z: 0 }, d: { x: 0.6, y: 0.8, z: 0 } }, [{ id: 'a', x: 0, z: 0 }]).id, null, 'over his head');
+});
