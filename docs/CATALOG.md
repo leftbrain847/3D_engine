@@ -181,8 +181,10 @@ const lib2 = withTakedowns(lib, assets.skeleton);            // adds the set to 
 const td = takedown(attacker, victim);                        // -> { kind, a, b }: play a.action / b.action at a / b
 const p = pairPlace('drag', victim);                          // held pairs: drag/dragged, carry/carried
 setAction(me, 'hide_body');                                   // also change_outfit, untie
+const no = takedown(attacker, victim, { kind: 'takedown_broken' });   // the tackle fails: they wrestle, he shoves you off
+place(attacker, no.a, brokenReel(progress));                 // m the attacker is thrown back so far (your game moves him)
 ```
-Used by: uc. README: Takedowns. Limits: no weapons in the clips; victims fall forward or backward only.
+Used by: uc. README: Takedowns. Limits: no weapons in the clips; victims fall forward or backward only; the broken tackle is face to face only.
 
 ## Cloth that swings
 I need loose hems and sleeves that lag and settle → `src/cloth.js`

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A tackle that fails (src/takedowns.js): `takedown_broken`, face to face: the two wrestle, he shoves the attacker off and both stay on their
+  feet. `brokenReel(progress)` says how far back the attacker has been thrown.
+
 - Steep shots (src/shooter.js): a shot from a balcony could pass between the head and body zones and miss; it now enters through their tops.
 
 - Inner doors (src/room_dressing.js): `dressRoom(room, { doors: [{ wall, u }] })` hangs a shut door on a wall, with the panelling stopping at its frame.
