@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Skin close up (src/figures.js): a face with a `skinTint` went black within about a metre, because the sharpening compared the tinted colour
+  with the untinted texture. It now compares the texture with itself.
+
 - Textured town ground (UAT 2026-12-21): `buildTown(..., { uvMetres: { slot: metres } })` gives the listed ground slots world-metre UVs
   (`worldUV` in src/towns.js) so textured materials tile at a real size. Default: unchanged flat colours.
 
