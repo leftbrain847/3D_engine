@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Rooms you walk into (src/roof_lift.js, room_dressing.js, box_uv.js, kits/1924/regime_rooms.js): a building fades up and away over the room placed
+  at its door; panelling, curtains, pictures, rugs, wall lights and chandeliers on any interior; world-metre UVs for box rooms; four new 1924
+  interiors (telegraph office, barracks, card room, commander's quarters). `buildInterior` also returns its `windows`.
+
 - Evening and street dressing (src/day_light.js, light_pool.js, foliage.js, horizon.js, street_dressing.js, kits/1924/regime_dressing.js): a sky, sun and fill that go
   from late afternoon to night with stars; a fixed pool of point lights shared by every lamp and flash; leaf-card crowns and bushes; rings of
   hills past the wall; posters, drapes, lantern strings, sandbags, ammunition, a firing wall and a salute cannon that can burst.
