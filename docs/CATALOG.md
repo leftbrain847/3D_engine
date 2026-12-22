@@ -570,7 +570,7 @@ I need a finished room in its own building, with the roof coming off → `src/ro
 `kits/1924/regime_rooms.js`
 ```js
 const room = buildInterior('quarters', { w: 8, d: 7, h: 3.4 }, materials, 11);   // also 'telegraph', 'barracks', 'card_room'
-dressRoom(room, { panel: { h: 0.8, color: '#5a3520' }, rail: '#c9a24a', curtains: '#7a1f24', rugs, pictures, sconces, chandeliers });
+dressRoom(room, { panel: { h: 0.8, color: '#5a3520' }, rail: '#c9a24a', curtains: '#7a1f24', rugs, pictures, doors, sconces, chandeliers });
 texturedRoom(room.group, { wall: 3, floor: 2.2, wood: 1.6 });      // world-metre UVs for tiling textures
 const at = placeRoomAt({ door, size: { w: 8, d: 7 } }); const lift = createRoofLift(); lift.open('house', buildingGroup); lift.update(dt);
 wallThings(room.group, keep);                                       // a faded wall drops its pictures

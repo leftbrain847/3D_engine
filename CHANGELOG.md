@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Inner doors (src/room_dressing.js): `dressRoom(room, { doors: [{ wall, u }] })` hangs a shut door on a wall, with the panelling stopping at its frame.
+
 - Far stand-ins (src/lathe_lod.js): a lathe of a few hundred triangles read off a prop's own outline, and a swap by distance. The street kit's lamp
   post is 30,000 triangles; Undercover had nine of them on screen.
 

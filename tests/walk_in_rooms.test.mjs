@@ -33,3 +33,7 @@ test('stretches and frames', () => { assert.deepEqual(stretches(10, [[-1, 1]]), 
 test('box UVs: one tile per N metres', () => {
   const g = boxUV(new THREE.BoxGeometry(4, 2, 6), 2), u = g.attributes.uv; let lo = Infinity, hi = -Infinity; for (let i = 0; i < u.count; i++) { lo = Math.min(lo, u.getX(i)); hi = Math.max(hi, u.getX(i)); } assert.equal(hi - lo, 3); const r = build('card_room'); texturedRoom(r.group, { floor: 2 }); assert.ok(r.group.getObjectByName('floor').geometry.attributes.uv);
 });
+test('an inner door hangs on its wall and the panelling stops at its frame', () => {
+  const r = build('quarters'), d = dressRoom(r, { panel: { h: 0.8, color: '#ff0000', edge: '#ff0000' }, skirting: '#ff0000', doors: [{ wall: 'right', u: 0, color: '#0000ff', trim: '#0000ff', knob: '#0000ff' }] }), o = r.group.getObjectByName('dressing_right'), P = o.geometry.attributes.position, K = o.geometry.attributes.color; let blue = 0;
+  for (let i = 0; i < P.count; i++) { if (K.getZ(i) > 0.05 && K.getX(i) < 0.05) blue++; if (K.getX(i) > 0.5) assert.ok(Math.abs(P.getZ(i)) >= 0.5, 'no panel across the door'); } assert.ok(blue > 100); d.dispose();
+});
