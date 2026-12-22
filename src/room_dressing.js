@@ -5,7 +5,7 @@
 //
 //   const room = buildInterior('dining', spec, mats, 11);
 //   dressRoom(room, { panel: { h: 0.8, color: '#5a3520' }, rail: '#c9a24a', curtains: '#7a1f24', rugs: [{ x: 0, z: 0, w: 5, d: 3 }],
-//     pictures: [{ wall: 'back', u: 0, kind: 'portrait' }], sconces: [{ wall: 'left', u: 1 }], chandeliers: [{ x: 0, z: 0 }] });
+//     doors: [{ wall: 'right', u: -1 }], pictures: [{ wall: 'back', u: 0, kind: 'portrait' }], sconces: [{ wall: 'left', u: 1 }], chandeliers: [{ x: 0, z: 0 }] });
 //   wallThings(room.group, (wall) => wall.material.opacity > 0.6);   // each frame, if walls fade
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const DRESSING = {
   gap: 0.012, skirting: 0.14, railY: 2.55, cornice: 0.12, // metres
   picture: { w: 0.8, h: 1.0, y: 1.75, frame: 0.07, gold: '#b08a3c' }, curtain: { side: 0.34, over: 0.22, folds: 5, depth: 0.09 },
+  door: { w: 0.95, h: 2.1, color: '#4a2f1d', trim: '#6e4a2c', knob: '#c9a24a' }, // an inner door, shut, to somewhere the game takes you
   rug: { color: '#7a2323', border: '#c39a52', inner: '#2f2a3a', y: 0.004 }, sconce: { y: 1.95 }, chandelier: { r: 0.55, drop: 0.75, arms: 8 }, light: '#ffd9a0',
 };
 const WALLS = { back: 'z', front: 'z', left: 'x', right: 'x' };
@@ -45,8 +46,8 @@ export function dressRoom(room, plan = {}, C = DRESSING) {
   const onWall = (w, g, u, y, o) => { const F = wallFrame(size, w), [x, yy, z] = F.at(u, y, o); g.rotateY(F.turn).translate(x, yy, z); return g; };
   for (const w of Object.keys(WALLS)) {
     if (plan.skip?.includes(w)) continue;
-    const F = wallFrame(size, w), gaps = w === 'front' ? [[door.x - door.width / 2 - 0.1, door.x + door.width / 2 + 0.1]] : [], P = parts(w).solid, put = (c, u0, u1, y, h, d) => { P.push(onWall(w, box(c, u1 - u0, h, d, 0, 0, 0), (u0 + u1) / 2, y, d / 2)); };
-    for (const [a, b] of stretches(F.len, gaps)) {
+    const F = wallFrame(size, w), gaps = w === 'front' ? [[door.x - door.width / 2 - 0.1, door.x + door.width / 2 + 0.1]] : [], shut = (plan.doors ?? []).filter((q) => q.wall === w).map((q) => { const D = { ...C.door, ...q }; return [D.u - D.w / 2 - 0.08, D.u + D.w / 2 + 0.08]; }), P = parts(w).solid, put = (c, u0, u1, y, h, d) => { P.push(onWall(w, box(c, u1 - u0, h, d, 0, 0, 0), (u0 + u1) / 2, y, d / 2)); };
+    for (const [a, b] of stretches(F.len, [...gaps, ...shut])) {
       if (plan.skirting !== false) put(plan.skirting ?? plan.rail ?? '#4a3322', a, b, C.skirting / 2, C.skirting, 0.03);
       if (plan.panel) { const { h, color, edge = plan.rail ?? color } = plan.panel, n = Math.max(1, Math.round((b - a) / 0.85)), s = (b - a) / n; put(color, a, b, h / 2, h, 0.02); put(edge, a, b, h, 0.05, 0.05); for (let i = 0; i < n; i++) { const m = a + (i + 0.5) * s; put(edge, m - s * 0.38, m + s * 0.38, h * 0.84, 0.02, 0.032); put(edge, m - s * 0.38, m + s * 0.38, h * 0.26, 0.02, 0.032); put(edge, m - s * 0.38, m - s * 0.38 + 0.02, h * 0.55, h * 0.58, 0.032); put(edge, m + s * 0.38 - 0.02, m + s * 0.38, h * 0.55, h * 0.58, 0.032); } }
     }
@@ -56,6 +57,11 @@ export function dressRoom(room, plan = {}, C = DRESSING) {
       for (const s of [-1, 1]) for (let i = 0; i < K.folds; i++) { const u = x.u + s * (x.w / 2 - 0.02 + (i - 1) * (K.side / K.folds)); P.push(onWall(w, cyl(i % 2 ? plan.curtains : dark, 0.036, 0.05, top - low, 0, 0, 0, 7), u, (top + low) / 2, K.depth)); }
       P.push(onWall(w, box(plan.curtains, x.w + K.side * 2, 0.24, 0.14, 0, 0, 0), x.u, top - 0.04, 0.09)); P.push(onWall(w, box(plan.rail ?? C.picture.gold, x.w + K.side * 2 + 0.04, 0.035, 0.16, 0, 0, 0), x.u, top + 0.09, 0.09));
     }
+  }
+  for (const q of plan.doors ?? []) { // leaf, two sunk panels, frame, knob
+    const D = { ...C.door, ...q }, P = parts(D.wall).solid, put = (c, x, y, w, h, d) => P.push(onWall(D.wall, box(c, w, h, d, x, 0, 0), D.u, y, d / 2)), dark = `#${new THREE.Color(D.color).multiplyScalar(0.7).getHexString()}`;
+    put(D.color, 0, D.h / 2, D.w, D.h, 0.05); for (const y of [0.3, 0.74]) { put(dark, 0, D.h * y, D.w * 0.66, D.h * 0.33, 0.056); put(D.color, 0, D.h * y, D.w * 0.56, D.h * 0.28, 0.062); }
+    for (const x of [-1, 1]) put(D.trim, x * (D.w / 2 + 0.05), D.h / 2, 0.1, D.h, 0.09); put(D.trim, 0, D.h + 0.05, D.w + 0.24, 0.12, 0.1); P.push(onWall(D.wall, paint(new THREE.SphereGeometry(0.035, 8, 6).translate(D.w * 0.4, 0, 0), D.knob), D.u, D.h * 0.47, 0.09));
   }
   for (const q of plan.pictures ?? []) {
     const Q = { ...C.picture, ...q }, draw = PICTURES[Q.kind ?? 'landscape'], P = parts(Q.wall).solid, F = Q.frame; let k = 0;
