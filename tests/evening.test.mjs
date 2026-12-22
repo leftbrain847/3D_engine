@@ -3,12 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DAY_LIGHT, skyAt, sunDir, createDaySky } from '../src/day_light.js';
 import { createLightPool, pickLights } from '../src/light_pool.js';
 import { leafyCrown, leafMaterial, plantBushes } from '../src/foliage.js';
 import { ridge, createHorizon } from '../src/horizon.js';
-import { buildRegimeDressing, POSTERS } from '../kits/1924/regime_dressing.js';
+import { buildStreetDressing } from '../src/street_dressing.js';
+import { REGIME_DRESSING, POSTERS } from '../kits/1924/regime_dressing.js';
 
 test('dusk: the night only grows, and nothing jumps between two looks', () => {
   let was = skyAt(DAY_LIGHT.dusk, 0); assert.equal(was.night, 0); for (let i = 1; i <= 200; i++) { const L = skyAt(DAY_LIGHT.dusk, i / 200); assert.ok(L.night >= was.night - 1e-9 && L.night - was.night < 0.08); assert.ok(Math.abs(L.fill.strength - was.fill.strength) < 0.12); was = L; } assert.ok(was.night > 0.9);
@@ -30,6 +30,6 @@ test('hills: no seam, and they follow the sky', () => {
   assert.ok(Math.abs(ridge(0, 4) - ridge(Math.PI * 2, 4)) < 1e-9); const H = createHorizon(), a = H.mesh.geometry.attributes.color.array.slice(); H.update('#0a1020', 0.2); assert.notDeepEqual([...a.slice(0, 9)], [...H.mesh.geometry.attributes.color.array.slice(0, 9)]); H.dispose();
 });
 test('the dressing: every kind builds in a few draws; the cannon kicks back and settles, or bursts', () => {
-  const at = { x: 0, y: 0, z: 0 }, d = buildRegimeDressing(THREE, mergeGeometries, { posters: Object.keys(POSTERS).map((kind) => ({ ...at, y: 2, kind })), drapes: [{ ...at, y: 5 }], strings: [{ a: { x: 0, y: 4, z: 0 }, b: { x: 8, y: 4, z: 0 } }], poles: [at], bags: [at], ammo: [{ ...at, tall: true }], walls: [at], stands: [at], cannons: [{ id: 'c', ...at }] });
+  const at = { x: 0, y: 0, z: 0 }, d = buildStreetDressing({ posters: Object.keys(POSTERS).map((kind) => ({ ...at, y: 2, kind })), drapes: [{ ...at, y: 5 }], strings: [{ a: { x: 0, y: 4, z: 0 }, b: { x: 8, y: 4, z: 0 } }], poles: [at], bags: [at], ammo: [{ ...at, tall: true }], walls: [at], stands: [at], cannons: [{ id: 'c', ...at }] }, REGIME_DRESSING);
   let draws = 0; d.group.traverse((o) => { if (o.isMesh) { draws++; assert.ok(!o.geometry.attributes.position.array.some(Number.isNaN), o.name); } }); assert.equal(draws, 4); const c = d.cannons.get('c'), z = c.muzzle().z; c.fire(); d.update(0.01); assert.ok(c.muzzle().z < z - 0.3); for (let i = 0; i < 40; i++) d.update(0.1); assert.ok(Math.abs(c.muzzle().z - z) < 1e-6); c.blow(); d.update(0.5); assert.ok(c.burst); d.dispose();
 });

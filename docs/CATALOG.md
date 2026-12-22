@@ -551,13 +551,13 @@ system fonts; the rules of who suspects whom are the game's.
 
 ## Evening light and the edge of town
 I need the light to change during play, lamps that come on, leaves, hills on the skyline, posters and lanterns → `src/day_light.js`,
-`src/light_pool.js`, `src/foliage.js`, `src/horizon.js`, `kits/1924/regime_dressing.js`
+`src/light_pool.js`, `src/foliage.js`, `src/horizon.js`, `src/street_dressing.js`, `kits/1924/regime_dressing.js`
 ```js
 const day = createDaySky(DAY_LIGHT.dusk, { sun, hemi, scene }); const now = day.update(t, camera.position, hero);   // t: 0..1 of the run
 const pool = createLightPool({ count: 4 }); pool.set('lamps', places); pool.level('lamps', now.night); pool.update(hero, dt);   // lights never come or go
 const hills = createHorizon({ center }); hills.update(now.low, 1 - now.night * 0.7);
 crown.geometry = leafyCrown({ r: 1.6, y: 3.2 }); crown.material = leafMaterial(); const bushes = plantBushes(list, leafMaterial({ flowers: true }));
-const yard = buildRegimeDressing(THREE, mergeGeometries, { posters, drapes, strings, cannons, bags }); yard.update(dt);
+const yard = buildStreetDressing({ posters, drapes, strings, cannons, bags }, REGIME_DRESSING); yard.update(dt);
 ```
 Used by: uc. README: this entry. Limits: one sky preset (dusk); leaf cards use alpha test, so keep crowns to a few dozen on
 screen; the dressing is one merged mesh (move a piece by rebuilding).

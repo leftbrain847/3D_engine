@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Evening and street dressing (src/day_light.js, light_pool.js, foliage.js, horizon.js, kits/1924/regime_dressing.js): a sky, sun and fill that go
+- Evening and street dressing (src/day_light.js, light_pool.js, foliage.js, horizon.js, street_dressing.js, kits/1924/regime_dressing.js): a sky, sun and fill that go
   from late afternoon to night with stars; a fixed pool of point lights shared by every lamp and flash; leaf-card crowns and bushes; rings of
   hills past the wall; posters, drapes, lantern strings, sandbags, ammunition, a firing wall and a salute cannon that can burst.
 
