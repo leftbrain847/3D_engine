@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Evening and street dressing (src/day_light.js, light_pool.js, foliage.js, horizon.js, street_dressing.js, kits/1924/regime_dressing.js): a sky, sun and fill that go
+  from late afternoon to night with stars; a fixed pool of point lights shared by every lamp and flash; leaf-card crowns and bushes; rings of
+  hills past the wall; posters, drapes, lantern strings, sandbags, ammunition, a firing wall and a salute cannon that can burst.
+
 - Stealth you can read (src/sight.js, noise.js, overhead.js, alert_stages.js, timeline_strip.js): sight cones cut by walls, a marker that
   fills then flips to an alarm, rings for how far a sound went, speech bubbles that stay on screen, calm to lockdown in stages with a
   search plan, and a thin strip of what is coming. `loadControlsSide` takes a game's own starting side.

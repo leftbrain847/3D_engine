@@ -69,3 +69,8 @@ export * from './noise.js';
 export * from './overhead.js';
 export * from './alert_stages.js';
 export * from './timeline_strip.js';
+export * from './day_light.js';
+export * from './light_pool.js';
+export * from './foliage.js';
+export * from './horizon.js';
+export * from './street_dressing.js';
