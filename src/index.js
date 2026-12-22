@@ -72,3 +72,4 @@ export * from './day_light.js';
 export * from './roof_lift.js';
 export * from './alert_stages.js';
 export * from './timeline_strip.js';
+export * from './stand_moves.js';
