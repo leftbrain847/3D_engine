@@ -439,7 +439,7 @@ float skNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
     if (abs(det) > 1e-12 && (skPore2.w > 0.0 || skHairH != 0.0)) normal = normalize(abs(det) * normal - g);
   }`);
   };
-  m.customProgramCacheKey = () => 'figure-skin-5';
+  m.customProgramCacheKey = () => 'figure-skin-4';
   return m;
 }
 
