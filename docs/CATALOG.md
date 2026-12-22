@@ -22,7 +22,8 @@ World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildi
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
 [picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
 [wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) ·
-[guns, shots and loud sounds](#guns-shots-and-loud-sounds)
+[guns, shots and loud sounds](#guns-shots-and-loud-sounds) ·
+[stealth you can read](#stealth-you-can-read)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -533,6 +534,19 @@ const bang = createBang(); bang.play('rifle', { distance: 12 });   // made in co
 ```
 Used by: uc. README: this entry. Limits: no reload move; `shotHit` tests upright capsules and a wall lookup, not meshes; no
 sound before the first touch (browsers).
+
+## Stealth you can read
+I need sight cones, a marker that fills, noise rings, speech bubbles, staged alerts or a timeline strip → `src/sight.js`,
+`src/overhead.js`, `src/noise.js`, `src/alert_stages.js`, `src/timeline_strip.js`
+```js
+const cones = createSightCones(); cones.update(watchers, { eye: hero, blocked, groundY });   // one draw call for all
+const marks = createOverheadMarks(); marks.update([{ id, x, y, z, fill: 0.4, state: 'wary' }], camera);
+const rings = createNoiseRings(); const who = heardBy({ x, z, radius: 14 }, people, { muffled }); rings.emit({ x, y, z, radius: 14, kind: 'thud' });
+let alert = raiseAlert(calmState(), 'hunting', { x, z }); alert = stepAlert(alert, dt); const jobs = searchPlan({ searchers, last: alert.last, spots });
+const strip = mountTimelineStrip(hud, { width: 180 }); strip.update(clockMin, { length: 20, events });
+```
+Used by: uc. README: this entry. Limits: cones are flat fans on the ground (six nearest); marks and bubbles are sprites with
+system fonts; the rules of who suspects whom are the game's.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
