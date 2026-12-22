@@ -12,6 +12,7 @@ import { staff } from './staff.js';
 import { props, propObjectKinds } from './props.js';
 import { FIREPLACE, buildFireplace } from './fireplace.js';
 import { periodFurniture } from './period_furniture.js';
+import { firearms } from './firearms.js';
 
 export const kit1924 = {
   name: '1924',
@@ -26,6 +27,7 @@ export const kit1924 = {
   props, // props.build(THREE, name): small low-poly pieces (props.js)
   objects: propObjectKinds(), // the props as town spec objects (solid or not, drawn by buildTown)
   fireplace: { FIREPLACE, build: buildFireplace }, // fireplace.build(THREE, flames, opts) (fireplace.js)
+  firearms, // firearms.build(THREE, 'rifle' | 'pistol'): service arms to hold (firearms.js)
   periodFurniture, // the modern kit's recipes recoloured to 1924 (period_furniture.js)
 };
 export default kit1924;
