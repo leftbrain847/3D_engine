@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An arm in a sling (src/arm_sling.js): a cloth under the forearm tied behind the neck, on any outfit, and the arm held in it through any clip.
+
 - A tackle that fails (src/takedowns.js): `takedown_broken`, face to face: the two wrestle, he shoves the attacker off and both stay on their
   feet. `brokenReel(progress)` says how far back the attacker has been thrown.
 

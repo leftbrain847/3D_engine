@@ -186,6 +186,15 @@ const back = brokenReel(progress);                            // m he has been t
 ```
 Used by: uc. README: Takedowns. Limits: no weapons in the clips; victims fall forward or backward only; the broken tackle is face to face only.
 
+## An arm in a sling
+I need a hurt person with his arm in a sling, standing, walking or running → `src/arm_sling.js`
+```js
+const sling = wearSling(fig, { side: 'left' });               // the cloth and its strap, over any outfit
+sling.hold();                                                  // each frame after motion.update(): the arm into the sling
+sling.hold(false);                                             // lets the arm go for a clip that needs it (a climb)
+```
+Used by: uc. Limits: stiff cloth; fitted to the engine's own bodies near average build.
+
 ## Cloth that swings
 I need loose hems and sleeves that lag and settle → `src/cloth.js`
 ```js
