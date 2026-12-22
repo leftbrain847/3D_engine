@@ -61,6 +61,7 @@ export * from './flame.js';
 export * from './wall_cam.js';
 export * from './gun_moves.js';
 export * from './held_gun.js';
+export * from './arm_sling.js';
 export * from './shooter.js';
 export * from './shot_fx.js';
 export * from './bang.js';
