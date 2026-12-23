@@ -156,3 +156,13 @@ test('contact patches shrink to nothing where the ground is too rough or steep f
   const T = createToyTrees([]), l = THREE.ShaderLib.standard, s = patchToyTreeShader({ uniforms: {}, vertexShader: l.vertexShader, fragmentShader: l.fragmentShader }, T.uniforms);
   assert.match(s.vertexShader, /transformed \*= 1\.0 - ttRough/); const e = s.uniforms.uPatchEnd.value; assert.ok(e.x < e.y && e.z < e.w); assert.ok(s.uniforms.uPatchFade.value > 0); T.dispose();
 });
+
+test('a crown is drawn from the top band down, so a see-through one shows a single layer', () => {
+  const T = createToyTrees([]);
+  for (const [l, m] of T.group.children.entries()) {
+    const { seg, band } = TOY_TREES.levels[l], ix = m.geometry.index, crown = seg * (band - 1) * 6, from = ix.count - crown, ringOf = (v) => (v === 0 ? 0 : Math.ceil(v / seg)); // vertex 0 is the top pole, then ring after ring
+    let was = -1; for (let t = from; t < ix.count; t += 3) { const r = Math.min(ringOf(ix.getX(t)), ringOf(ix.getX(t + 1)), ringOf(ix.getX(t + 2))); assert.ok(r >= was, `level ${l}: band ${r} after ${was}`); was = r; }
+    assert.ok(was >= band - 2);
+  }
+  T.dispose();
+});
