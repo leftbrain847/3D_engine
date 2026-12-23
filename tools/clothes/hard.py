@@ -160,7 +160,8 @@ def limb(rig, a, b, lo, hi, off, nu=28, body='body'):
 def sock(rig, lo=.072, hi=.27, **k):
     """A knitted sock over the ankle, for low shoes."""
     H = Hard(rig); at = limb(rig, 'LeftLeg', 'LeftFoot', lo, hi, .0028); L = hi - lo; per = at.per
-    H.chart(per, L, lambda u, v: at(u, v, .0006 * np.sin(v * 21) * sm(.4, .8, v)), ((16, 8), 5), lambda P, u, v: weights(rig, len(P), LeftLeg=sm(1, .8, v) * .6 + .4, LeftFoot=.6 - sm(1, .8, v) * .6), lambda u, v: .0005 * np.sin(u * per / .0032 * 2 * np.pi), lambda u, v: .2 + 0 * u, None, close=True)
+    H.chart(per, L, lambda u, v: at(u, v, .0006 * np.sin(v * 21) * sm(.4, .8, v)), ((16, 8), 5), lambda P, u, v: weights(rig, len(P), LeftLeg=sm(1, .8, v) * .6 + .4, LeftFoot=.6 - sm(1, .8, v) * .6), lambda u, v: .0005 * np.sin(u * per / .0032 * 2 * np.pi), lambda u, v: .2 + 0 * u, None, close=True, only=1) # from afar the trousers stand for it
+    H.chart(per, L * .18, lambda u, v: at(u, .82 + .18 * v, -.0012), ((10, 2), 2), lambda P, u, v: weights(rig, len(P), LeftLeg=.4 + 0 * u, LeftFoot=.6 + 0 * u), None, None, None, close=True) # all that shows from afar
     H.layout(); H.parts = ['cloth']; return H
 
 def puttee(rig, lo=.115, hi=.455, pitch=.043, **k):

@@ -143,6 +143,7 @@ class Baker:
         hang = av(s(self.hang)) if getattr(self, 'hang', None) is not None else np.zeros(Gl.n)
         cy = self.spec.get('cut_low'); cut = None if cy is None else (lambda X: (X[:, 1] < cy))
         if cut is not None: X = self.rig.skin(P, w, self.M["stand"]); arm = w[:, [i for i, b in enumerate(self.rig.bones) if "Arm" in b or "Hand" in b]].sum(1); keep = ~(cut(X[T].mean(1)) & (arm[T].mean(1) < .5)); T = T[keep]
+        if cut is not None and self.lod: X = self.rig.skin(P, w, self.M['stand']); lo_ = (X[:, 1] < cy + .010) & (arm < .5); X[lo_, 1] = cy + .010; P = P.copy(); P[lo_] = self.rig.unskin(X[lo_], w[lo_], self.M['stand']) # a coarse level's tail ends at the belt too, not in spikes below it
         if self.spec.get('cut_band'): X = self.rig.skin(P, w, self.M['stand']); lo, hi = self.spec['cut_band']; arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); T = T[~((X[T][:, :, 1].min(1) > lo) & (X[T][:, :, 1].max(1) < np.where(np.abs(X[T][:, :, 0]).min(1) > .095, hi + .09, hi)) & (arm[T].max(1) < .5) & (np.abs(X[T][:, :, 0]).max(1) < .24))] # what a waistcoat covers completely isn't there
         if self.spec.get('cut_arms'): arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); X = self.rig.skin(P, w, self.M['stand']); T = T[(arm[T].min(1) < .35) & (np.abs(X[T][:, :, 0]).max(1) < .15)] # only what shows in a jacket's opening
         if self.spec.get('cut_leg'): X = self.rig.skin(P, w, self.M['stand']); T = T[X[T][:, :, 1].max(1) > self.spec['cut_leg']]
@@ -175,7 +176,9 @@ class Baker:
                 for _ in range(3): R_ = np.maximum(R_, (np.roll(R_, 1) + np.roll(R_, -1)) / 2)
                 for _ in range(2): R_ = (np.roll(R_, 1) + 2 * R_ + np.roll(R_, -1)) / 4
                 N = np.cos(t_)[:, None] * f1 + np.sin(t_)[:, None] * f2; P = c0 + ax * lo_ + N * np.r_[R_, R_[0]][:, None]; U = np.tile(ax, (n, 1)); d_ = np.cross(U, N); d = d_ * np.sign((d_ * d).sum())
-            pr = np.array(b['profile'], float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pr, axis=0), axis=1))]; r = len(pr); along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; along *= b['len'] / along[-1]
+            pr = np.array(b['profile'], float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pr, axis=0), axis=1))]; r = len(pr); along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+            if along[-1] < .01: continue # a cuff so coarse that its ring has closed to a point
+            along *= b['len'] / along[-1]
             if lod == 2: keep = [0, r // 2, r - 1]; pr, s, r = pr[keep], s[keep], 3
             X = (P[:, None] + U[:, None] * pr[None, :, :1] + N[:, None] * pr[None, :, 1:]).reshape(-1, 3); org = np.array(self.at[len(self.G.pieces) + bi]); uv = (np.stack(np.broadcast_arrays(along[:, None], s[None]), 2).reshape(-1, 2) + org) / self.side
             I = np.arange(n * r).reshape(n, r); t = np.concatenate([np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:]], -1).reshape(-1, 3), np.stack([I[:-1, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 3)])
