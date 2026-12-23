@@ -1,0 +1,67 @@
+// Soldiers and office work, as acts (src/acts.js): withActs(lib, skeleton, DUTY_ACTS). Desk acts start and end in the seat
+// of src/acts_table.js. The rifle stands 1.1 m long: `rifle_shoulder` carries it on the left shoulder, `present_arms` holds
+// it upright in front. Body space: +x his left, +y up, +z ahead (m).
+import { LET_GO, ACT_STAND, foot, tool, touch } from './acts.js';
+import { SEAT } from './acts_table.js';
+const palm = (f, p, w = 1) => [...f, ...p, w], G = 'Military and office';
+const look = (down, side = 0) => ({ neck: [down * 0.5, side * 0.5, 0], head: [down * 0.6 + 1, side * 0.5, 0] });
+const HEELS = { footL: foot(0.055, 0.0), footR: foot(-0.055, 0.0), soleL: [0, 22, 1], soleR: [0, -22, 1], hips: [0, 1.004, 0.005] };
+/** At attention: heels together, chest up, chin level, thumbs on the trouser seams. */
+export const ATTENTION = { ...HEELS, pelvis: [1, 0, 0], back: [-2, 0, 0], chest: [-5, 0, 0], neck: [3, 0, 0], head: [2, 0, 0], clavL: [-1, -6], clavR: [-1, -6], handL: [0.24, 0.93, 0.0], handR: [-0.24, 0.93, 0.0], palmL: palm([0, -1, 0.05], [-1, 0, 0]), palmR: palm([0, -1, 0.05], [1, 0, 0]), poleL: [0.6, 0, -1], poleR: [-0.6, 0, -1] };
+const SEAT_BACK = { ...SEAT }; delete SEAT_BACK.legL; delete SEAT_BACK.legR;
+const desk = { from: SEAT, group: G, seat: 0.46, table: 0.76, next: 'seated_loop', outfit: 'officer' };
+const REST_L = { handL: [0.16, 0.81, 0.38], palmL: palm([-0.5, -0.05, 0.85], [0, -1, 0]) };
+
+const pen = (x, y = 0.773, z = 0.4) => tool('right', 'pen', { at: [x, y, z], reach: -0.06, along: [-0.4, 0.75, -0.5], palm: [0.55, -0.75, -0.2] });
+const stamp = (x, y, z) => tool('right', 'handle', { at: [x, y, z], reach: -0.058, along: [0, 1, 0], palm: [0.9, 0, -0.35] });
+const gavel = (at, along) => tool('right', 'handle', { at, reach: 0.19, along, palm: [0.95, 0.1, -0.2] });
+const arms = (dy = 0) => ({ ...tool('left', 'fore', { at: [0, 1.38 + dy, 0.27], along: [0, 1, 0], palm: [-0.8, 0, -0.6] }), ...tool('right', 'rifle', { at: [0, 1.06 + dy, 0.27], along: [0, 1, 0], palm: [0.95, 0, -0.15] }) });
+const slope = (dy = 0) => tool('left', 'fore', { at: [0.165, 1.03 + dy, 0.23], along: [-0.03, 0.88, -0.47], palm: [-0.9, 0.1, 0.1] });
+const frisk = (y, x, z = 0.5, tip = 0.1) => ({ ...touch('left', { at: [x, y, z], fingers: [-0.1, tip, 1], palm: [-1, 0, 0] }), ...touch('right', { at: [-x, y, z], fingers: [0.1, tip, 1], palm: [1, 0, 0] }) });
+const key = (turn, z = 0.535) => tool('right', 'page', { at: [-0.1, 1.05, z], reach: 0.085, along: [0.02, 0, 1], palm: [Math.cos(turn), -Math.sin(turn), 0] });
+const lapels = (x, y, z = 0.4) => ({ ...touch('left', { at: [x, y, z], fingers: [-0.45, 0.25, 0.85], palm: [-0.55, -0.75, 0.1] }), ...touch('right', { at: [-x, y, z], fingers: [0.45, 0.25, 0.85], palm: [0.55, -0.75, 0.1] }) });
+export const DUTY_ACTS = [
+  { name: 'attention', group: G, seconds: 4, in: 0.45, out: 0.6, pose: ATTENTION, grips: { left: 'fist', right: 'fist' }, loop: [[0, {}], [2, { chest: [-6, 0, 0] }]] },
+  { name: 'salute_hold', group: G, seconds: 3, in: 0.55, out: 0.55, grips: { left: 'fist', right: 'salute' }, from: ATTENTION, to: ATTENTION, next: 'attention_loop',
+    via: { handR: [-0.29, 1.27, 0.3], palmR: palm([0.4, 0.15, 0.9], [0.7, -0.7, -0.15]), poleR: [-1, -0.4, -0.2] },
+    pose: { ...ATTENTION, handR: [-0.25, 1.725, 0.11], palmR: palm([0.9, 0.32, 0.0], [0.25, -0.75, 0.6]), poleR: [-1, -0.15, 0.1] }, loop: [[0, {}], [1.5, { chest: [-5.6, 0, 0] }]] },
+  { name: 'at_ease', group: G, seconds: 7, in: 0.6, out: 0.6, grips: { left: 'relaxed', right: 'relaxed' },
+    pose: { footL: foot(0.2, 0), footR: foot(-0.2, 0), hips: [0, 0.98, 0], chest: [-5, 0, 0], neck: [3, 0, 0], clavL: [0, -9], clavR: [0, -9], ...touch('left', { at: [0.0, 0.97, -0.165], fingers: [-0.75, -0.65, 0], palm: [0, 0.05, -1] }), ...touch('right', { at: [0.0, 0.98, -0.205], fingers: [0.8, -0.6, 0], palm: [0, 0.05, -1] }), poleL: [0.95, -0.1, -0.5], poleR: [-0.95, -0.1, -0.5] },
+    loop: [[0, {}], [2, { ...look(1, 24) }], [3.3, { ...look(1, 24), chest: [-6, 0, 0] }], [5.2, { ...look(1, -22) }]] },
+  { name: 'rifle_shoulder', group: G, seconds: 4, carry: true, outfit: 'field', held: { left: 'rifle_up' }, grips: { left: 'fore', right: 'fist' },
+    pose: { ...ATTENTION, ...slope(), poleL: [0.5, -0.6, -0.8] }, loop: [[0, {}], [2, { chest: [-6, 0, 0], ...slope(0.005) }]] },
+  { name: 'present_arms', group: G, seconds: 4, in: 0.8, out: 0.8, outfit: 'field', held: { both: 'rifle' }, grips: { left: 'fore', right: 'rifle' }, from: ATTENTION, to: ATTENTION, next: 'attention_loop',
+    pose: { ...ATTENTION, ...arms(), poleL: [0.8, -0.6, -0.1], poleR: [-0.8, -0.5, -0.4] }, loop: [[0, {}], [2, { chest: [-6, 0, 0], ...arms(0.003) }]] },
+  { name: 'inspect', group: G, seconds: 5.6, outfit: 'officer', prop: 'post', grips: { left: 'relaxed', right: 'relaxed' }, follow: { hands: ['left', 'right'], anchor: [0, 1.4, 0.5] },
+    // he sets a man's collar straight with both hands, stands back, and looks him down and up
+    pose: { footL: foot(0.13, 0.06), footR: foot(-0.13, -0.05), poleL: [0.8, -0.7, -0.2], poleR: [-0.8, -0.7, -0.2] },
+    loop: [[0, { ...lapels(0.1, 1.42), pelvis: [6, 0, 0], ...look(5) }], [0.35, { ...lapels(0.13, 1.4), pelvis: [6, 0, 0], ...look(8) }], [0.7, { ...lapels(0.1, 1.42), pelvis: [6, 0, 0], ...look(8, 4) }], [1.1, { ...lapels(0.12, 1.3), pelvis: [6, 0, 0], ...look(12) }], [1.8, { pelvis: [-1, 0, 0], ...look(4), ...lapels(0.13, 1.12, 0.28) }], [2.6, { pelvis: [-2, 0, 0], ...look(30), ...lapels(0.13, 1.1, 0.25) }], [3.6, { pelvis: [-2, 0, 0], ...look(-2), ...lapels(0.13, 1.1, 0.25) }], [4.4, { pelvis: [-1, 0, 0], ...look(0, 0), ...lapels(0.13, 1.12, 0.27) }]] },
+  { name: 'about_turn', group: G, seconds: 1.6, outfit: 'field', grips: { left: 'fist', right: 'fist' }, turns: 180, from: ATTENTION, next: 'attention_loop', events: { turned: 0.7 },
+    // right foot back, round on both feet to his right through half a circle, then the left closes to it. The game turns
+    // the root by 180 degrees at the clip's end (it ends facing -z)
+    once: [[0, {}], [0.35, { footR: foot(-0.06, -0.2, 0), soleR: [0, -30, 1], hips: [0, 0.985, -0.05], ...pivot(0.03, -0.05) }], ...[0.25, 0.5, 0.75, 1].map((k, i) => [0.35 + 0.18 * (i + 1), { pelvis: [1, -180 * k, 0], hips: [0, 0.988 + k * 0.01, -0.05 - k * 0.07], footR: foot(-0.06 + k * 0.03, -0.2), soleR: [0, -30 - 172 * k, 1], footL: foot(0.055 - k * 0.02, 0.0, 0.02 * Math.sin(k * Math.PI)), soleL: [-8 * Math.sin(k * Math.PI), 22 - 180 * k, 1], ...pivot(k, -0.05 - k * 0.07) }]),
+      [1.3, { pelvis: [1, -180, 0], footL: foot(0.0, -0.1, 0.05), soleL: [0, -158, 1], footR: foot(-0.01, -0.2), soleR: [0, -202, 1], hips: [0, 1.0, -0.17], ...pivot(1, -0.17) }], [1.6, { pelvis: [1, -180, 0], hips: [-0.01, 1.004, -0.205], footL: foot(-0.12, -0.2), soleL: [0, -158, 1], footR: foot(-0.01, -0.2), soleR: [0, -202, 1], ...pivot(1, -0.205) }]] },
+  { name: 'write', ...desk, seconds: 2.7, prop: 'papers', grips: { left: 'relaxed', right: 'pen' }, held: { right: 'pen' }, follow: { hands: ['right'], anchor: [-0.02, 0.77, 0.42] },
+    pose: { ...touch('left', { at: [0.13, 0.8, 0.42], fingers: [-0.75, -0.05, 0.7], palm: [0, -1, 0] }), pelvis: [3, 0, 0], back: [11, 0, 0], ...look(26, 4) },
+    loop: [...Array(9)].map((_, i) => [i * 0.25, { ...pen(-0.13 + i * 0.013, 0.773 + (i % 2) * 0.004, 0.42 + (i % 2) * 0.01), head: [17 + (i % 3) * 0.5, 2 + i * 0.3, 0] }]).concat([[2.45, { ...pen(-0.09, 0.79, 0.41) }]]) },
+  { name: 'stamp_papers', ...desk, seconds: 1.5, prop: 'papers', grips: { left: 'relaxed', right: 'handle' }, held: { right: 'stamp' }, follow: { hands: ['right'], anchor: [-0.08, 0.77, 0.44] },
+    pose: { ...touch('left', { at: [0.13, 0.8, 0.42], fingers: [-0.5, -0.05, 0.85], palm: [0, -1, 0] }), back: [9, 0, 0], ...look(20, -4) },
+    loop: [[0, { ...stamp(-0.25, 0.79, 0.44) }], [0.35, { ...stamp(-0.17, 0.95, 0.42), chest: [-1, -2, 0] }], [0.52, { ...stamp(-0.08, 0.774, 0.44), chest: [6, 0, 0] }], [0.68, { ...stamp(-0.08, 0.774, 0.44), chest: [6, 0, 0] }], [1.0, { ...stamp(-0.16, 0.9, 0.43) }], [1.25, { ...stamp(-0.25, 0.785, 0.44) }]] },
+  { name: 'telegraph_key', ...desk, seconds: 1.8, prop: 'key_set', grips: { left: 'relaxed', right: 'pinch' }, follow: { hands: ['right'], anchor: [-0.1, 0.8, 0.45] },
+    pose: { ...REST_L, back: [8, 0, 0], ...look(16, -6) },
+    loop: (() => { const down = { handR: [-0.13, 0.836, 0.37], palmR: palm([0.25, -0.3, 0.92], [0.15, -0.95, -0.3]) }, up = { handR: [-0.13, 0.85, 0.368], palmR: palm([0.25, -0.16, 0.95], [0.12, -0.98, -0.18]) }, o = []; // dot dash dot dot, dash dot
+      let t = 0; for (const [d, gap] of [[0.09, 0.1], [0.26, 0.1], [0.09, 0.1], [0.09, 0.26], [0.26, 0.1], [0.09, 0.26]]) { o.push([t, up], [t + 0.04, down], [t + 0.04 + d, down]); t += 0.04 + d + gap; } return o; })() },
+  { name: 'telephone', group: G, seconds: 6, in: 0.95, out: 0.85, outfit: 'officer', via: { handR: [-0.27, 1.36, 0.27], palmR: palm([0.25, 0.75, 0.6], [0.75, -0.2, 0.3]), handL: [0.16, 1.3, 0.3] }, grips: { left: 'handle', right: 'handle' }, held: { left: 'phone', right: 'receiver' },
+    pose: { footL: foot(0.14, 0.05), footR: foot(-0.12, -0.03), ...tool('left', 'handle', { at: [0.01, 1.61, 0.23], reach: 0.12, along: [0, 1, -0.08], palm: [-0.8, 0, -0.6] }), poleL: [0.7, -1, 0], ...tool('right', 'handle', { at: [-0.1, 1.7, 0.045], reach: 0.09, along: [0.9, 0.12, -0.42], palm: [0.42, 0.48, 0.64] }), poleR: [-0.7, -0.9, 0.3], neck: [4, 0, 3], head: [4, 0, 5] },
+    loop: [[0, {}], [1.2, { head: [8, 0, 5] }], [1.7, { head: [3, 0, 5] }], [2.9, { neck: [4, 4, 3], head: [4, 3, 5], hips: [0.03, 0.992, 0], pelvis: [0, 3, 3] }], [4.4, { neck: [4, 4, 3], head: [7, 3, 5], hips: [0.03, 0.992, 0], pelvis: [0, 3, 3] }]] },
+  { name: 'bang_gavel', ...desk, seconds: 2.1, prop: 'block', grips: { left: 'fist', right: 'handle' }, held: { right: 'gavel' },
+    once: [[0, {}], [0.55, { ...REST_L, back: [4, 0, 0], ...look(0), ...gavel([-0.15, 1.27, 0.4], [0.15, 0.85, 0.5]), chest: [-2, -4, 0] }], [0.72, { ...gavel([-0.14, 0.835, 0.52], [0.2, -0.1, 0.95]), chest: [5, 0, 0], ...look(6) }], [0.95, { ...gavel([-0.15, 1.1, 0.45], [0.18, 0.6, 0.7]), chest: [1, -2, 0] }], [1.1, { ...gavel([-0.14, 0.835, 0.52], [0.2, -0.1, 0.95]), chest: [5, 0, 0] }], [1.4, { ...gavel([-0.14, 0.86, 0.5], [0.2, 0, 0.95]), chest: [3, 0, 0], ...look(-2) }], [2.1, SEAT_BACK]], events: { bang: 0.343, bang2: 0.524 } },
+  { name: 'search_man', group: G, seconds: 3.8, in: 0.6, outfit: 'field', prop: 'post', grips: { left: 'flat', right: 'flat' }, follow: { hands: ['left', 'right'], anchor: [0, 1.2, 0.5] },
+    pose: { footL: foot(0.17, 0.12), footR: foot(-0.17, -0.12), poleL: [0.9, -0.5, -0.4], poleR: [-0.9, -0.5, -0.4] },
+    loop: [[0, { hips: [0, 0.96, 0.03], pelvis: [9, 0, 0], ...look(4), ...frisk(1.36, 0.168) }], [0.5, { hips: [0, 0.95, 0.03], pelvis: [11, 0, 0], ...look(8), ...frisk(1.2, 0.158) }], [1.0, { hips: [0, 0.9, 0.02], pelvis: [17, 0, 0], back: [3, 0, 0], ...look(12), ...frisk(1.0, 0.15) }], [1.6, { hips: [0, 0.74, -0.03], pelvis: [26, 0, 0], back: [7, 0, 0], ...look(8), ...frisk(0.72, 0.17, 0.5, -0.1) }], [2.2, { hips: [0, 0.6, -0.06], pelvis: [31, 0, 0], back: [9, 0, 0], ...look(8), ...frisk(0.47, 0.155, 0.5, -0.15) }], [2.55, { hips: [0, 0.62, -0.06], pelvis: [30, 0, 0], back: [9, 0, 0], ...look(6), ...frisk(0.49, 0.16, 0.48, -0.1) }], [3.3, { hips: [0, 0.88, 0], pelvis: [15, 0, 0], back: [3, 0, 0], ...look(4), ...frisk(1.12, 0.21, 0.46) }]] },
+  { name: 'unlock_cell', group: G, seconds: 3.2, outfit: 'field', grips: { left: 'rail', right: 'page' }, held: { right: 'key' }, blocks: [...[0.25, 0.1, -0.25, -0.4].map((x) => [0.022, 2, 0.022, x, 1, 0.56, 'iron']), [0.16, 0.22, 0.05, -0.1, 1.05, 0.56, 'iron']], events: { click: 0.5 },
+    once: [[0, {}], [0.6, { pelvis: [8, 0, 0], back: [5, 0, 0], ...look(18, -6), ...tool('left', 'rail', { at: [0.25, 1.28, 0.56], along: [0, 1, 0], palm: [-0.5, 0, 0.85] }), ...key(0, 0.5) }], [0.95, { ...key(0, 0.565) }], [1.25, { ...key(0.6, 0.565) }], [1.65, { ...key(1.5, 0.565) }], [2.0, { ...key(1.4, 0.48), ...look(8) }], [2.5, { ...tool('left', 'rail', { at: [0.25, 1.28, 0.5], along: [0, 1, 0], palm: [-0.5, 0, 0.85] }), hips: [0, 0.99, -0.04], ...look(0), handR: null, palmR: palm([0, -1, 0.1], [1, 0, 0], 0) }], [3.2, LET_GO]] },
+];
+/** The arms kept to the sides of a body turned by k half circles to his right, standing at z. */
+function pivot(k, z = -0.12) { const a = -Math.PI * k, c = Math.cos(a), s = Math.sin(a), at = (x) => [c * x, 0.93, z - s * x]; return { handL: at(0.24), handR: at(-0.24), palmL: palm([0, -1, 0], [-c, 0, s]), palmR: palm([0, -1, 0], [c, 0, -s]), poleL: [0.6 * c - s, 0, -0.6 * s - c], poleR: [-0.6 * c - s, 0, 0.6 * s - c] }; }
+void ACT_STAND;

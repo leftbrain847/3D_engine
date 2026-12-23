@@ -57,6 +57,8 @@ export * from './joint_skin.js';
 export * from './hands.js';
 export * from './acts.js';
 export { KITCHEN_ACTS } from './acts_kitchen.js';
+export { TABLE_ACTS, SEAT } from './acts_table.js';
+export { DUTY_ACTS, ATTENTION } from './acts_duty.js';
 export * from './moves.js';
 export * from './faces.js';
 export * from './face_render.js';
