@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { readFigureAssets } from '../../src/figures.js';
 import { createPoser } from '../../src/motion_author.js';
-import { createMesh, spear, shield, hat, V3 } from '../castle_soldiers/gear.js';
+import { createMesh, spear, shield, hat, loft, ring, V3 } from '../castle_soldiers/gear.js';
 import { body, fist, crown } from '../castle_soldiers/body.mjs';
 import { occlusion } from '../castle_soldiers/ao.mjs';
 import { normals } from '../castle_soldiers/army.mjs';
 import { CASTLE_CAVALRY as C } from '../../kits/castle/soldiers/cavalry/config.js';
 import { ACTIONS, clips as makeClips, fallHorse, fallRider } from './poses.js';
 import { gallopFrame, step } from './gallop.mjs';
-import { readHorse, weld, decimate, addHide, addTack, farHorse, stouten } from './horse.mjs';
+import { readHorse, weld, decimate, addHide, addTack, farHorse, mould } from './horse.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = async (p) => { const b = readFileSync(new URL(p, ROOT)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -25,15 +25,23 @@ const HOOVES = ['fhoof_L', 'fhoof_R', 'hhoof_L', 'hhoof_R'];
 const euler = ([p, y, r]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(p * D2R, y * D2R, r * D2R, 'YXZ'));
 const basis = (y, z) => { const Y = v3(y).normalize(), Z = v3(z).addScaledVector(Y, -v3(z).dot(Y)).normalize(), X = Y.clone().cross(Z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); };
 
-/** A rein from the bit (on the horse's head) to the bridle hand, its ends each wholly on one bone. */
-function reins(m, J, level) {
+/** A flat strap through points, each wholly on its own bone: [[p, bone], ...], `across` its width's direction. */
+function strap(m, pts, width, across) {
+  const ids = pts.map(([p, bone]) => [-0.5, 0.5].map((s) => m.verts.push({ p: [p[0] + across[0] * s * width, p[1] + across[1] * s * width, p[2] + across[2] * s * width], n: [Math.sign(p[0]) || 1, 0, 0], b: [bone, bone], w: 1, tone: C.tone.strap }) - 1));
+  for (let i = 0; i + 1 < ids.length; i++) { const [a, b] = ids[i], [c, d] = ids[i + 1]; m.tris.push([a, c, d], [a, d, b], [a, d, c], [a, b, d]); }
+}
+
+/** Near only: the reins from the bit along the neck to the bridle hand (its own bone, to let go in a fall), and the
+ *  stirrups on their leathers, hung from the saddle to the rider's feet. */
+function tackle(m, J, level) {
   if (level) return;
   const hand = fist(J, 'Left');
   for (const s of [-1, 1]) {
-    const bit = [0.082 * s, 1.415, 1.285], w = 0.011;
-    const v = (p, bone, dy) => m.verts.push({ p: [p[0], p[1] + dy, p[2]], n: [0, 1, 0], b: [bone, bone], w: 1, tone: C.tone.strap }) - 1; // the hand end has its own bone, to let go in a fall
-    const a = v(bit, B.head, -w), b = v(bit, B.head, w), c = v(hand, B.rein, -w), d = v(hand, B.rein, w);
-    m.tris.push([a, c, d], [a, d, b], [a, d, c], [a, b, d]);
+    strap(m, [[[0.095 * s, 1.415, 1.285], B.head], [[0.2 * s, 1.56, 0.74], B.neck3], [hand, B.rein]], 0.045, [0, 1, 0]);
+    const side = s > 0 ? 'Left' : 'Right', foot = J[`${side}Foot`], F = B[`${side}Foot`];
+    const low = [foot[0], foot[1] - 0.085, foot[2] + 0.06];
+    strap(m, [[[0.3 * s, 1.45, 0.02], B.back], [[low[0] + 0.085 * s, low[1] + 0.14, low[2]], F], [[low[0] + 0.085 * s, low[1], low[2]], F]], 0.05, [0, 0, 1]);
+    strap(m, [[[low[0] + 0.09 * s, low[1], low[2]], F], [[low[0] - 0.09 * s, low[1], low[2]], F]], 0.09, [0, 0, 1]);
   }
 }
 
@@ -49,7 +57,7 @@ function pennon(m, level) {
 
 /** The whole lancer at one level. */
 export function lancerMesh(horse, J, level) {
-  const m = createMesh(), full = weld(horse.full);
+  const m = createMesh(), full = horse.shaped[0];
   if (level === 2) {
     const at = Object.fromEntries(Object.keys(horse.rest).map((n) => [n, new THREE.Vector3().setFromMatrixPosition(horse.rest[n]).toArray()]));
     farHorse(m, at, B);
@@ -61,18 +69,26 @@ export function lancerMesh(horse, J, level) {
   const c = crown(J);
   hat(m, level, 'cone', B.Head, c.top, c.z);
   horse.gearFrom = m.verts.length;
-  reins(m, J, level);
-  spear(m, level, B.prop_r);
+  tackle(m, J, level);
+  const lance = m.verts.length;
+  if (level === 2) loft(m, [ring([0, -0.98, 0], [0, 1, 0], 0.075, 0.075, { tone: C.tone.pennon, skin: [[B.prop_r, 1]] }), ring([0, 1.75, 0], [0, 1, 0], 0.045, 0.045, { tone: C.tone.pennon, skin: [[B.prop_r, 1]] })], 3, { cap: [false, false] });
+  else {
+    spear(m, level, B.prop_r);
+    for (let i = lance; i < m.verts.length; i++) { m.verts[i].p[0] *= C.lance[level]; m.verts[i].p[2] *= C.lance[level]; }
+  }
   pennon(m, level);
-  const from = m.verts.length; shield(m, level, B.prop_l); for (let i = from; i < m.verts.length; i++) m.verts[i].p[2] += SHIELD_OUT;
+  const from = m.verts.length; shield(m, level, B.prop_l);
+  for (let i = from; i < m.verts.length; i++) { m.verts[i].p = m.verts[i].p.map((x) => x * C.shield); m.verts[i].p[2] += SHIELD_OUT; }
+  // toy colours: the man and his gear near the full team colour, like the coat under him
+  for (let i = horse.riderFrom; i < m.verts.length; i++) m.verts[i].tone = Math.round(m.verts[i].tone + (255 - Math.min(255, m.verts[i].tone)) * C.lift);
   if (level === 2) return m;
   // the hide takes what the cap leaves (never more than asked), so a richer soldier body cannot push a level over; it
   // goes in first, ahead of the rider, so the ranges above stay true
   const hide = createMesh();
-  addHide(hide, horse.hide(level, Math.min(C.hide[level], C.triCaps[level] - m.tris.length)), B);
+  addHide(hide, horse.hide(level, Math.min(C.hide[level], C.triCaps[level] - C.spare[level] - m.tris.length)), B);
   const n = hide.verts.length;
   horse.riderFrom += n; horse.gearFrom += n;
-  return { verts: [...hide.verts, ...m.verts], tris: [...hide.tris, ...m.tris.map((t) => t.map((i) => i + n))] };
+  return { hideCount: n, verts: [...hide.verts, ...m.verts], tris: [...hide.tris, ...m.tris.map((t) => t.map((i) => i + n))] };
 }
 
 export function place(v, frame, out = new THREE.Vector3()) {
@@ -88,10 +104,10 @@ export async function bakeCavalry() {
   const bindQ = {}, bindP = {};
   for (const n of C.riderBones) { const b = poser.bones[n]; bindQ[n] = b.getWorldQuaternion(new THREE.Quaternion()); bindP[n] = b.getWorldPosition(new THREE.Vector3()); }
   const horse = await readHorse(new URL(C.horse.glb, ROOT));
-  horse.full = stouten(horse.mesh(C.horse.mesh), horse.rest);
-  const welded = weld(horse.full);
+  const welded = weld(horse.mesh(C.horse.mesh));
+  horse.shaped = [mould(welded, horse.rest), mould(welded, horse.rest, C.mould.farther)];
   const cost = (v) => C.protect[v.w.reduce((a, b) => (b[1] > a[1] ? b : a))[0]] ?? 1;
-  horse.hide = (level, target) => decimate(welded, target, cost);
+  horse.hide = (level, target) => decimate(horse.shaped[level], target, cost);
   const meshes = [0, 1, 2].map((l) => lancerMesh(horse, J, l));
   const near = meshes[0];
   lancerMesh(horse, J, 0); // leaves riderFrom / gearFrom at the near level's
@@ -234,7 +250,14 @@ export async function bakeCavalry() {
     const made = normals(m), nrm = m.verts.map((v, i) => v.n ?? made[i]);
     const pos = m.verts.map((v) => place(v, guard).toArray());
     const out = m.verts.map((v, i) => V3.norm(V3.sub(place({ p: V3.add(v.p, V3.mul(nrm[i], 0.01)), b: v.b, w: v.w }, guard).toArray(), pos[i])));
-    return { nrm, ao: occlusion(pos, out, m.tris, C.ao) };
+    const ao = occlusion(pos, out, m.tris, C.ao);
+    // the hide's shade is evened over its neighbours, so no patch of it reads as a flat plane
+    for (let pass = 0; pass < 2; pass++) {
+      const sum = ao.map(() => 0), count = ao.map(() => 0);
+      for (const t of m.tris) for (const i of t) for (const j of t) { sum[i] += ao[j]; count[i]++; }
+      for (let i = 0; i < (m.hideCount ?? 0); i++) if (count[i]) ao[i] = sum[i] / count[i];
+    }
+    return { nrm, ao };
   });
   const anchors = { seat: seatBind.toArray(), hips: J.Hips, hipLift: C.seat.hips };
   return { meshes, shade, frames, table, planted, anchors, pelvisRest, ...pack(meshes, shade, frames, table, { anchors, planted }) };

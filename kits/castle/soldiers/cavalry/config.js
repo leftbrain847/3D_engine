@@ -17,19 +17,29 @@ export const CASTLE_CAVALRY = {
   gear: ['rein', 'prop_r', 'prop_l'],
   /** Most triangles at each level, horse, rider and gear together (near, middle, far). */
   triCaps: [3000, 800, 160],
-  /** How much thicker the lower legs are moulded than the horse's own. */
-  stout: 1.16,
+  /** The toy's build over the horse's own shape. Thickness of each leg part and joint (1 = the horse's), how much
+   *  thicker again at the middle and far levels, the barrel, shoulder and haunch widened, the neck's arch and the head's
+   *  wedge (m and factors). */
+  mould: { femur: 1.15, humerus: 1.15, radius: 1.45, tibia: 1.42, fcannon: 1.22, hcannon: 1.22, fpastern: 1.3, hpastern: 1.3, hoof: 1.16, knee: 1.3, hock: 1.28, farther: 1.3,
+    barrel: 1.17, shoulder: 0.04, haunch: 0.05, arch: 0.085, jaw: 1.2, muzzle: 0.9 },
+  /** Triangles left under each cap, for the soldiers' body and gear growing before the next bake. */
+  spare: [60, 25, 8],
   /** Triangles the decimated horse hide gets at near and middle (far is built by hand). */
-  hide: [970, 300],
+  hide: [1000, 300],
   /** How much dearer it is to take a vertex away from these parts (dominant bone). */
   protect: { head: 5, ear_L: 12, ear_R: 12, neck3: 1.5, fhoof_L: 8, fhoof_R: 8, hhoof_L: 8, hhoof_R: 8, fpastern_L: 4, fpastern_R: 4, hpastern_L: 4, hpastern_R: 4, fcannon_L: 2.5, fcannon_R: 2.5, hcannon_L: 2.5, hcannon_R: 2.5, radius_L: 2, radius_R: 2, tibia_L: 2, tibia_R: 2 },
   /** Shade of each part as a share of the team colour (255 = the colour itself). */
-  tone: { hide: 234, muzzle: 170, hoof: 118, eye: 70, mane: 172, saddle: 128, cloth: 250, border: 140, strap: 108, pennon: 255 },
-  ao: { rays: 120, reach: 0.45, strength: 0.72, floor: 0.4 },
+  tone: { hide: 252, muzzle: 205, hoof: 150, eye: 90, mane: 208, saddle: 185, cloth: 255, border: 205, strap: 165, pennon: 255 },
+  /** The rider's and his gear's tones, taken this far of the way to full team colour. */
+  lift: 0.7,
+  ao: { rays: 120, reach: 0.4, strength: 0.5, floor: 0.66 },
+  /** Lance girth against the soldiers' spear (near, middle), and the shield's size on horseback. */
+  lance: [1.3, 1.8],
+  shield: 0.74,
   /** The saddle seat on the back bone (from its rest joint) and how far the rider's hip joint rides above it. */
-  seat: { at: [0, 0.205, -0.05], hips: 0.04 },
+  seat: { at: [0, 0.215, -0.05], hips: 0.085 },
   /** The stirrup from the hip joint: out, down, ahead. */
-  stirrup: [0.385, 0.69, 0.08],
+  stirrup: [0.44, 0.7, 0.1],
   /** Seconds of each made clip (walk and canter keep the horse's own). */
   seconds: { hold: 3, attack: 1.1, hit: 0.45, fall: 1.6 },
   /** The made gallop. speed m/s; duty: share of the stride a hoof is down; start: when each lands (0..1); under: where a

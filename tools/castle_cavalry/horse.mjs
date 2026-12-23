@@ -172,16 +172,53 @@ function hideTone(v) {
   return T.hide;
 }
 
-const LEG = /radius|tibia|cannon|pastern|hoof/;
-/** A toy's legs are sturdier than a horse's: each leg vertex stands further out from the bone it goes with. */
-export function stouten(mesh, rest, k = C.stout) {
-  for (const v of mesh.verts) {
-    const top = v.w.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
-    if (!LEG.test(top)) continue;
-    const e = rest[top].elements, share = v.w.reduce((a, [n, s]) => a + (LEG.test(n) ? s : 0), 0), g = 1 + (k - 1) * share;
-    v.p = [e[12] + (v.p[0] - e[12]) * g, v.p[1], e[14] + (v.p[2] - e[14]) * g];
-  }
-  return mesh;
+const top = (v) => v.w.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+const bump = (x, mid, half) => Math.max(0, 1 - ((x - mid) / half) ** 2);
+const CHILD = { femur: 'tibia', tibia: 'hcannon', hcannon: 'hpastern', hpastern: 'hhoof', humerus: 'radius', radius: 'fcannon', fcannon: 'fpastern', fpastern: 'fhoof' };
+
+/**
+ * The welded horse remoulded as a toy: a rounded barrel, shoulder and haunch mass, an arched neck, a wedge head with a
+ * jaw, sturdy legs with knees and hocks. thick: 1 near, more farther off. Normals come out smooth over the whole hide.
+ */
+export function mould(mesh, rest, thick = 1, M = C.mould) {
+  const at = (n) => [rest[n].elements[12], rest[n].elements[13], rest[n].elements[14]];
+  const verts = mesh.verts.map((v) => {
+    const name = top(v), [part, side] = name.split('_'), share = (re) => v.w.reduce((a, [n, s]) => a + (re.test(n) ? s : 0), 0);
+    let [x, y, z] = v.p;
+    // the trunk: by how far down the legs' own weights have not taken over
+    const trunk = share(/back|chest|pelvis|loin|scapula|femur|humerus|root/);
+    if (y > 0.82) {
+      const k = Math.min(1, (y - 0.82) / 0.16) * trunk;
+      x *= 1 + (M.barrel - 1) * k * bump(z, -0.08, 0.85);
+      x += Math.sign(x) * k * Math.min(1, Math.abs(x) * 8) * (M.shoulder * bump(z, 0.42, 0.28) + M.haunch * bump(z, -0.58, 0.34));
+      y += (y < 1.15 ? -0.05 : 0) * k * bump(z, -0.05, 0.5); // a deeper belly
+    }
+    const neck = share(/neck|head|jaw|ear/);
+    if (neck > 0) { const a = M.arch * neck * bump(z, 0.72, 0.3); y += a * 0.75; z -= a * 0.45; }
+    if (share(/head|jaw/) > 0.5) { const k = z < 1.12 ? M.jaw : z > 1.2 ? M.muzzle : 1; x *= k; }
+    const leg = CHILD[part] ? part : /hoof/.test(part) ? 'hoof' : null;
+    if (leg) {
+      const a = at(name), c = CHILD[leg] ? at(`${CHILD[leg]}_${side}`) : [a[0], 0, a[2]];
+      const u = Math.max(0, Math.min(1, (a[1] - y) / (a[1] - c[1] || 1))), cx = a[0] + (c[0] - a[0]) * u, cz = a[2] + (c[2] - a[2]) * u;
+      let g = M[leg];
+      if (leg === 'radius' || leg === 'tibia') g = 1 + (g - 1) * (1 - 0.45 * u); // the forearm and gaskin taper down
+      g += (M.knee - g) * bump(y, 0.52, 0.09) * (side && /fcannon|radius/.test(leg) ? 1 : 0);
+      g += (M.hock - g) * bump(y, 0.575, 0.1) * (/hcannon|tibia/.test(leg) ? 1 : 0);
+      g = 1 + (g * thick - 1) * share(/radius|tibia|cannon|pastern|hoof/);
+      x = cx + (x - cx) * g; z = cz + (z - cz) * g;
+    }
+    return { ...v, p: [x, y, z] };
+  });
+  // smooth normals: from the faces, then evened over the neighbours so no flat shows
+  let n = verts.map(() => [0, 0, 0]);
+  for (const t of mesh.tris) { const [a, b, c] = t.map((i) => verts[i].p), f = cross(sub(b, a), sub(c, a)); for (const i of t) n[i] = add(n[i], f); }
+  n = n.map(norm);
+  const near = verts.map(() => new Set());
+  for (const t of mesh.tris) for (const i of t) for (const j of t) near[i].add(j);
+  for (let pass = 0; pass < 4; pass++) n = n.map((_, i) => norm([...near[i]].reduce((a, j) => add(a, n[j]), [0, 0, 0])));
+  const out = n.reduce((a, x, i) => a + Math.sign(dot(x, mesh.verts[i].n)), 0) < 0 ? -1 : 1;
+  verts.forEach((v, i) => { v.n = mul(n[i], out); });
+  return { verts, tris: mesh.tris };
 }
 
 /** The hide into a mesh under way. B: bone index by name. */
@@ -211,18 +248,33 @@ export function addTack(m, body, B, level) {
   const zs = near ? [-0.42, -0.37, -0.22, -0.06, 0.1, 0.22, 0.27] : [-0.42, -0.08, 0.27];
   const as = near ? [-2.02, -1.82, -1.25, -0.7, -0.25, 0, 0.25, 0.7, 1.25, 1.82, 2.02] : [-1.9, -1.1, 0, 1.1, 1.9];
   drape(zs, as, 0.02, (i, j) => (near && (i === 0 || i === zs.length - 2 || j === 0 || j === as.length - 2) ? T.border : T.cloth), 1.18);
-  // its dagged hem: moulded points hanging from each side
-  for (const s of [-1, 1]) for (let i = 0, n = near ? 5 : 2; i < n; i++) {
-    const z0 = zs[0] + ((zs[zs.length - 1] - zs[0]) * i) / n, z1 = zs[0] + ((zs[zs.length - 1] - zs[0]) * (i + 1)) / n, a = s * as[as.length - 1];
-    const pts = [on(z0, a, 0.022, 1.18), on(z1, a, 0.022, 1.18), add(on((z0 + z1) / 2, a, 0.035, 1.18), [0, -0.13, 0])];
-    const ids = pts.map((p) => m.verts.push({ p, n: [s, 0, 0], ...skin(weights(p)), tone: T.border }) - 1);
-    m.tris.push(s > 0 ? [ids[0], ids[1], ids[2]] : [ids[0], ids[2], ids[1]]);
+  // ---- the caparison: a skirt hanging from the barrel to the knees, flaring, with a scalloped hem
+  {
+    const zz = near ? [-0.66, -0.52, -0.34, -0.14, 0.06, 0.26, 0.44, 0.58] : [-0.62, -0.1, 0.52];
+    for (const s of [-1, 1]) {
+      const trunk = (z) => [[z > 0.2 ? B.chest : z < -0.3 ? B.pelvis : B.back, 1]];
+      const rows = zz.map((z, i) => {
+        // round in at its ends, so it wraps the barrel and does not stand off like a board
+        const end = i === 0 || i === zz.length - 1 ? 0.8 : i === 1 || i === zz.length - 2 ? 0.95 : 1;
+        const a = on(z, s * 1.05, 0.022, 1.18), b = on(z, s * 1.55, 0.028, 1.18), wide = Math.abs(b[0]) * end;
+        const hem = [s * (wide + 0.02), 0.8 + (near && i % 2 ? 0.075 : 0) + (end < 0.9 ? 0.06 : 0), z];
+        const mid = [s * (wide + 0.022), 0.99, z];
+        const skirt = trunk(z);
+        return (near ? [a, b, mid, hem] : [a, b, hem]).map((p, k) => ({ p, w: k ? skirt : weights(a) }));
+      });
+      const ids = rows.map((r) => r.map((q, k) => m.verts.push({ p: q.p, ...skin(q.w), tone: k === r.length - 1 ? T.border : T.cloth }) - 1));
+      for (let i = 0; i + 1 < ids.length; i++) for (let k = 0; k + 1 < ids[i].length; k++) {
+        const [a, b, c, d] = [ids[i][k], ids[i + 1][k], ids[i + 1][k + 1], ids[i][k + 1]];
+        // z runs forward and k runs down: faces look out on each side
+        if (s > 0) m.tris.push([a, b, c], [a, c, d]); else m.tris.push([a, c, b], [a, d, c]);
+      }
+    }
   }
   // ---- the saddle: seat rising to a tall pommel and cantle
   const top = (z) => on(z, 0, 0, 1.2)[1], w = [[B.back, 1]];
   const sec = (z, rx, ry, dy) => ({ c: [0, top(z) + dy, z], u: [rx, 0, 0], v: [0, ry, 0], e: 2.6, tone: T.saddle, skin: w });
-  if (near) loft(m, [sec(-0.3, 0.1, 0.02, 0.1), sec(-0.27, 0.17, 0.055, 0.11), sec(-0.2, 0.175, 0.045, 0.045), sec(-0.05, 0.16, 0.038, 0.028), sec(0.08, 0.13, 0.042, 0.035), sec(0.15, 0.09, 0.07, 0.075), sec(0.19, 0.035, 0.035, 0.12)], 8);
-  else loft(m, [sec(-0.28, 0.14, 0.05, 0.09), sec(-0.05, 0.16, 0.038, 0.028), sec(0.18, 0.06, 0.06, 0.08)], 4);
+  if (near) loft(m, [sec(-0.3, 0.1, 0.02, 0.055), sec(-0.27, 0.18, 0.075, 0.055), sec(-0.2, 0.185, 0.055, 0.025), sec(-0.05, 0.16, 0.038, 0.028), sec(0.08, 0.13, 0.042, 0.035), sec(0.15, 0.09, 0.07, 0.075), sec(0.19, 0.035, 0.035, 0.12)], 8);
+  else loft(m, [sec(-0.28, 0.15, 0.07, 0.05), sec(-0.05, 0.16, 0.038, 0.028), sec(0.18, 0.06, 0.06, 0.08)], 4);
   // ---- girth, and the strap across the chest
   drape(near ? [0.14, 0.21] : [0.13, 0.22], span(1.9, 2 * Math.PI - 1.9, near ? 10 : 4), 0.016, () => T.strap, 1.18);
   // round the chest: rays from inside the forehand, level, from one flank to the other
@@ -244,8 +296,8 @@ export function addTack(m, body, B, level) {
   const crest = [[0.47, 0], [0.57, 0], [0.68, 0], [0.79, 0], [0.89, 0], [0.97, 0]].map(([z]) => [0, 0.9 + reach(body, [0, 0.9, z], [0, 1, 0]), z]);
   const picks = near ? [0, 1, 2, 3, 4, 5] : [0, 2, 5];
   loft(m, picks.map((i, k) => {
-    const c = crest[i], deep = [0.07, 0.15, 0.19, 0.18, 0.13, 0.05][i] * (near && k % 2 ? 0.74 : 1);
-    return { c: add(c, [-deep * 0.42, 0.06 - deep * 0.55, 0]), u: [0.05, 0, 0], v: mul(norm([-0.5, -0.87, 0]), deep), e: 2.2, tone: T.mane, skin: weights(c) };
+    const c = crest[i], deep = [0.1, 0.2, 0.25, 0.24, 0.18, 0.08][i] * (near && k % 2 ? 0.72 : 1);
+    return { c: add(c, [-deep * 0.4, 0.05 - deep * 0.55, 0]), u: [0.055, 0, 0], v: mul(norm([-0.5, -0.87, 0]), deep), e: 2.2, tone: T.mane, skin: weights(c) };
   }), near ? 7 : 4);
   // the forelock
   if (near) {
@@ -256,7 +308,7 @@ export function addTack(m, body, B, level) {
   // ---- tail: a full sweep from the dock to the hocks
   const tl = (y, z, rx, rz, b) => ({ c: [0, y, z], u: [rx, 0, 0], v: [0, rz * 0.45, rz], e: 2, tone: T.mane, skin: b });
   const t1 = [[B.tail1, 1]], t13 = [[B.tail1, 0.5], [B.tail3, 0.5]], t3 = [[B.tail3, 1]];
-  const tail = [tl(1.385, -0.76, 0.05, 0.05, [[B.pelvis, 0.5], [B.tail1, 0.5]]), tl(1.34, -0.89, 0.075, 0.075, t1), tl(1.16, -0.98, 0.115, 0.1, t13), tl(0.9, -0.99, 0.13, 0.11, t3), tl(0.66, -0.97, 0.095, 0.085, t3), tl(0.48, -0.93, 0.012, 0.012, t3)];
+  const tail = [tl(1.385, -0.76, 0.07, 0.07, [[B.pelvis, 0.5], [B.tail1, 0.5]]), tl(1.34, -0.9, 0.095, 0.1, t1), tl(1.16, -1.0, 0.13, 0.13, t13), tl(0.9, -1.01, 0.14, 0.14, t3), tl(0.66, -0.99, 0.1, 0.1, t3), tl(0.48, -0.93, 0.012, 0.012, t3)];
   loft(m, near ? tail : [tail[0], tail[2], tail[3], tail[5]], near ? 8 : 4);
 }
 
@@ -264,12 +316,12 @@ export function addTack(m, body, B, level) {
 export function farHorse(m, at, B) {
   const one = (n) => [[B[n], 1]], tone = T.hide;
   const r = (c, rx, ry, b, t = tone, u = [1, 0, 0], v = [0, 1, 0]) => ({ c, u: mul(u, rx), v: mul(v, ry), tone: t, skin: one(b) });
-  loft(m, [r([0, 1.22, -0.8], 0.26, 0.28, 'pelvis'), r([0, 1.19, 0.55], 0.25, 0.31, 'chest')], 4);
-  loft(m, [r([0, 1.28, 0.45], 0.14, 0.24, 'neck1', tone, [1, 0, 0], [0, 0.6, -0.8]), r([0, 1.73, 1.0], 0.1, 0.13, 'head', tone, [1, 0, 0], [0, 0.6, -0.8]), r([0, 1.42, 1.3], 0.055, 0.065, 'head', T.muzzle, [1, 0, 0], [0, 0.6, -0.8])], 3, { cap: [false, false] });
-  loft(m, [r([0, 1.36, -0.82], 0.09, 0.09, 'tail1', T.mane, [1, 0, 0], [0, 0, 1]), r([0, 0.55, -0.98], 0.07, 0.06, 'tail3', T.mane, [1, 0, 0], [0, 0, 1])], 3, { cap: [false, false] });
+  loft(m, [r([0, 1.22, -0.8], 0.3, 0.3, 'pelvis'), r([0, 1.18, 0.55], 0.3, 0.34, 'chest')], 4);
+  loft(m, [r([0, 1.3, 0.45], 0.17, 0.27, 'neck1', tone, [1, 0, 0], [0, 0.6, -0.8]), r([0, 1.8, 1.0], 0.14, 0.17, 'head', tone, [1, 0, 0], [0, 0.6, -0.8]), r([0, 1.42, 1.3], 0.08, 0.085, 'head', T.muzzle, [1, 0, 0], [0, 0.6, -0.8])], 3, { cap: [false, false] });
+  loft(m, [r([0, 1.36, -0.82], 0.13, 0.13, 'tail1', T.mane, [1, 0, 0], [0, 0, 1]), r([0, 0.6, -1.0], 0.1, 0.09, 'tail3', T.mane, [1, 0, 0], [0, 0, 1])], 3, { cap: [false, false] });
   for (const s of ['L', 'R']) for (const [a, hoof] of [['humerus', 'fhoof'], ['femur', 'hhoof']]) {
     const j = (n) => at[`${n}_${s}`], h = j(hoof), mid = hoof === 'fhoof' ? j('fcannon') : j('hcannon');
     const flat = (p, rad, bn, t = tone) => ({ c: p, u: [rad, 0, 0], v: [0, 0, rad], tone: t, skin: one(`${bn}_${s}`) });
-    loft(m, [flat(j(a), 0.11, a), flat(mid, 0.055, hoof === 'fhoof' ? 'fcannon' : 'hcannon'), flat([h[0], 0, h[2] + 0.01], 0.085, hoof, T.hoof)], 3, { cap: [false, false] });
+    loft(m, [flat(j(a), 0.17, a), flat(mid, 0.092, hoof === 'fhoof' ? 'fcannon' : 'hcannon'), flat([h[0], 0, h[2] + 0.01], 0.12, hoof, T.hoof)], 3, { cap: [false, false] });
   }
 }

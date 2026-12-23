@@ -19,33 +19,35 @@ export function keys(list, t) {
  * The rider in the saddle, as offsets from his hip joint: hands, the way the lance points (wpn) and the shield faces.
  * lean: pitch of pelvis, back, chest; head keeps level.
  */
-const UPRIGHT = { hips: [0, 0, 0], lean: [0, 2, -1], twist: 0, handR: [-0.34, 0.14, 0.2], handL: [0.15, 0.2, 0.33], poleR: [-0.8, -0.6, -0.4], wpn: [-0.04, 1, 0.14], shd: [0.85, 0, 0.55], shdUp: [0, 1, 0.1], look: [0, 0] };
-const COUCHED = { ...UPRIGHT, lean: [6, 8, 2], handR: [-0.24, 0.24, 0.17], poleR: [-0.7, -0.5, -0.8], wpn: [0.07, 0.01, 1], handL: [0.13, 0.25, 0.31], shd: [0.6, 0, 0.8], look: [-6, 0] };
+const UPRIGHT = { hips: [0, 0, 0], lean: [0, 2, -1], twist: 0, handR: [-0.38, 0.16, 0.2], handL: [0.34, 0.14, 0.2], poleR: [-0.8, -0.6, -0.4], wpn: [-0.07, 1, 0.14], shd: [1, 0, 0.35], shdUp: [0, 1, 0.1], look: [0, 0] };
+const COUCHED = { ...UPRIGHT, lean: [6, 8, 2], handR: [-0.32, 0.22, 0.2], poleR: [-0.9, -0.3, -0.8], wpn: [-0.05, 0.03, 1], handL: [0.3, 0.18, 0.26], shd: [0.9, 0, 0.55], look: [-6, 0] };
 
-/** Horse turns by joint for a lazy stand: weight, head, ears, tail. a runs 0..2pi once a loop. */
+/** Horse turns by joint for a restless stand: a head toss, a swishing tail, ears. a runs 0..2pi once a loop. */
 function idle(a) {
-  const s = Math.sin(a), dip = 0.5 - 0.5 * Math.cos(a), flick = (at) => { const d = Math.atan2(Math.sin(a - at), Math.cos(a - at)); return Math.exp(-d * d * 40); };
-  return { neck1: [5 * dip, 3 * s, 0], neck3: [3 * dip, 2 * s, 0], head: [3 * Math.sin(2 * a), 7 * Math.sin(a + 1.3), 0], ear_L: [-22 * flick(1.2), 18 * flick(4.2), 0], ear_R: [-18 * flick(3.4), -20 * flick(5.3), 0],
-    tail1: [-3 * dip, 0, 7 * Math.sin(2 * a) * dip], tail3: [0, 0, 12 * Math.sin(2 * a - 0.9) * dip], back: [0, 0, 0.7 * s] };
+  const s = Math.sin(a), near = (at, sharp) => { const d = Math.atan2(Math.sin(a - at), Math.cos(a - at)); return Math.exp(-d * d * sharp); };
+  const toss = near(2.2, 5), dip = near(4.6, 2), swish = near(3.8, 1.2);
+  return { neck1: [-20 * toss + 16 * dip, 9 * s, 0], neck3: [-10 * toss + 8 * dip, 6 * s, 0], head: [-18 * toss + 6 * Math.sin(2 * a), 14 * Math.sin(a + 1.3), 9 * toss * Math.sin(8 * a)],
+    ear_L: [-26 * near(1.2, 40), 20 * near(4.2, 40), 0], ear_R: [-22 * near(3.4, 40), -22 * near(5.3, 40), 0],
+    tail1: [14 * swish, 0, 34 * Math.sin(3 * a) * swish + 6 * s], tail3: [8 * swish, 0, 46 * Math.sin(3 * a - 1) * swish + 8 * Math.sin(a - 1)], back: [0, 0, 1.6 * s], chest: [0, 0, 1.6 * s], pelvis: [0, 2.5 * s, 2.6 * s] };
 }
 
 /** Every clip: { duration, loop, gait (the horse's clip), strike?, horse(t) -> turns, shift(t) -> [x,y,z] of the trunk, rider(t) }. */
 export function clips(horse) {
   const S = C.seconds, D = {};
-  D.hold = { duration: S.hold, loop: true, gait: 'stand', horse: (t) => idle((TAU * t) / S.hold), rider: (t) => {
+  D.hold = { duration: S.hold, loop: true, gait: 'stand', shift: (t) => { const a = (TAU * t) / S.hold; return [0.045 * Math.sin(a), 0, 0.025 * Math.sin(2 * a)]; }, horse: (t) => idle((TAU * t) / S.hold), rider: (t) => {
     const a = (TAU * t) / S.hold, up = 0.5 - 0.5 * Math.cos(2 * a), s = Math.sin(a);
-    return { ...UPRIGHT, hips: [0.012 * s, 0.004 * up, 0], lean: [0, 2 - 2 * up, -1 - 2 * up], twist: 5 * s, look: [1.5 * up, 22 * Math.sin(a + 2)], handR: [-0.34, 0.14 + 0.012 * up, 0.2], handL: [0.14, 0.24 + 0.01 * up, 0.33] };
+    return { ...UPRIGHT, hips: [0.012 * s, 0.004 * up, 0], lean: [0, 2 - 2 * up, -1 - 2 * up], twist: 9 * s, look: [1.5 * up, 30 * Math.sin(a + 2)], handR: [-0.38, 0.16 + 0.025 * up, 0.2], handL: [0.34, 0.14 + 0.02 * up, 0.2] };
   } };
   const walk = horse.clips.walk.seconds;
   D.march = { duration: walk, loop: true, gait: 'walk', speed: 1.6, horse: () => ({}), rider: (t) => {
     const p = t / walk, s = Math.sin(TAU * p), f = Math.sin(2 * TAU * p), g = Math.cos(2 * TAU * p);
-    return { ...UPRIGHT, hips: [0.014 * s, 0.004 * g, 0.012 * f], lean: [-3 * f, 2 + 3 * f, -1], twist: 4 * s, handR: [-0.34, 0.15 + 0.008 * g, 0.2 + 0.012 * f], handL: [0.14, 0.24 + 0.006 * g, 0.33 + 0.02 * f], look: [1 + f, 0] };
+    return { ...UPRIGHT, hips: [0.014 * s, 0.004 * g, 0.012 * f], lean: [-3 * f, 2 + 3 * f, -1], twist: 4 * s, handR: [-0.38, 0.17 + 0.008 * g, 0.2 + 0.012 * f], handL: [0.34, 0.14 + 0.006 * g, 0.2 + 0.02 * f], look: [1 + f, 0] };
   } };
   // the made gallop (gallop.mjs): the man crouches forward off his seat, lance level and still, against the horse's pitch
   const g = C.gallop;
   D.run = { duration: g.seconds, loop: true, gait: 'gallop', speed: g.speed, horse: () => ({}), rider: (t) => {
     const p = t / g.seconds, drive = Math.cos(TAU * (p - g.drive)), float = Math.cos(TAU * (p - g.float));
-    return { ...COUCHED, hips: [0, 0.022, 0.01 * float], lean: [24 + 5 * drive, 14 + 3 * drive, 4], handR: [-0.3, 0.27 - 0.015 * float, 0.2], wpn: [-0.04, 0.035, 1], handL: [0.26, 0.2 - 0.02 * float, 0.36 + 0.04 * float], look: [-20, 0] };
+    return { ...COUCHED, hips: [0, 0.022, 0.01 * float], lean: [24 + 5 * drive, 14 + 3 * drive, 4], handR: [-0.34, 0.25 - 0.012 * float, 0.22], wpn: [-0.05, 0.035, 1], handL: [0.3, 0.18 - 0.02 * float, 0.34 + 0.04 * float], look: [-20, 0] };
   } };
   // ---- couched thrust: gather back, then horse and man drive forward together
   const A = S.attack;
@@ -53,18 +55,18 @@ export function clips(horse) {
   D.lance_thrust = { duration: A, loop: false, gait: 'stand', strike: 0.52,
     shift: (t) => [0, -0.025 * Math.abs(lunge(t)), 0.13 * lunge(t)],
     horse: (t) => { const k = lunge(t); return { neck1: [12 * k, 0, 0], neck3: [6 * k, 0, 0], head: [-8 * k, 0, 0], ear_L: [-25 * Math.abs(k), 0, 0], ear_R: [-25 * Math.abs(k), 0, 0], tail1: [-14 * Math.abs(k), 0, 0] }; },
-    rider: (t) => keys([[0, UPRIGHT], [0.3, { ...COUCHED, lean: [-4, -4, -4], twist: -16, handR: [-0.3, 0.27, -0.06], wpn: [0.04, 0.05, 1] }], [0.52, { ...COUCHED, lean: [14, 14, 8], twist: 10, handR: [-0.23, 0.22, 0.44], wpn: [0.08, -0.05, 1] }], [0.7, { ...COUCHED, lean: [13, 13, 7], twist: 9, handR: [-0.23, 0.22, 0.42], wpn: [0.09, -0.08, 1] }], [A, UPRIGHT]], t) };
+    rider: (t) => keys([[0, UPRIGHT], [0.3, { ...COUCHED, lean: [-4, -4, -4], twist: -16, handR: [-0.36, 0.27, -0.06], wpn: [-0.05, 0.05, 1] }], [0.52, { ...COUCHED, lean: [14, 14, 8], twist: 10, handR: [-0.32, 0.22, 0.44], wpn: [-0.04, -0.05, 1] }], [0.7, { ...COUCHED, lean: [13, 13, 7], twist: 9, handR: [-0.32, 0.22, 0.42], wpn: [-0.04, -0.08, 1] }], [A, UPRIGHT]], t) };
   // ---- overarm: lance up beside the head, then driven down past the shoulder of the horse
   D.lance_over = { duration: A, loop: false, gait: 'stand', strike: 0.56,
     shift: (t) => [0, 0, keys([[0, 0], [0.36, -0.05], [0.56, 0.07], [A, 0]], t)],
     horse: (t) => { const k = keys([[0, 0], [0.36, -1], [0.56, 0.6], [0.75, 0.4], [A, 0]], t); return { neck1: [6 * k, 14 * Math.abs(k), 0], head: [4 * k, 10 * Math.abs(k), 0], ear_L: [-22 * Math.abs(k), 0, 0], ear_R: [-22 * Math.abs(k), 0, 0] }; },
-    rider: (t) => keys([[0, UPRIGHT], [0.18, { ...UPRIGHT, handR: [-0.46, 0.46, 0.12], poleR: [-1, 0, -0.3], wpn: [0, 0.55, 0.85] }], [0.38, { ...UPRIGHT, lean: [-4, -6, -8], twist: -22, handR: [-0.4, 0.82, -0.06], poleR: [-1, 0.1, -0.3], wpn: [0.18, -0.2, 1], look: [6, -8] }], [0.56, { ...UPRIGHT, lean: [8, 16, 10], twist: 8, handR: [-0.44, 0.52, 0.42], poleR: [-1, 0.2, -0.3], wpn: [0.06, -0.62, 0.8], look: [8, -16] }], [0.74, { ...UPRIGHT, lean: [8, 17, 10], twist: 8, handR: [-0.45, 0.46, 0.44], poleR: [-1, 0.2, -0.3], wpn: [0.04, -0.68, 0.75], look: [10, -16] }], [A, UPRIGHT]], t) };
-  // ---- hit: the horse flings its head, the man rocks back
-  const H = S.hit, jolt = (t) => keys([[0, 0], [0.1, 1], [0.24, -0.25], [H, 0]], t);
+    rider: (t) => keys([[0, UPRIGHT], [0.18, { ...UPRIGHT, handR: [-0.5, 0.46, 0.12], poleR: [-1, 0, -0.3], wpn: [-0.1, 0.55, 0.85] }], [0.38, { ...UPRIGHT, lean: [-4, -6, -8], twist: -22, handR: [-0.52, 0.8, -0.04], poleR: [-1, 0.1, -0.3], wpn: [-0.02, -0.2, 1], look: [6, -8] }], [0.56, { ...UPRIGHT, lean: [8, 16, 10], twist: 8, handR: [-0.52, 0.52, 0.42], poleR: [-1, 0.2, -0.3], wpn: [-0.08, -0.6, 0.8], look: [8, -16] }], [0.74, { ...UPRIGHT, lean: [8, 17, 10], twist: 8, handR: [-0.52, 0.46, 0.44], poleR: [-1, 0.2, -0.3], wpn: [-0.09, -0.66, 0.75], look: [10, -16] }], [A, UPRIGHT]], t) };
+  // ---- hit: the horse throws its head and half rears, forelegs folding, and the man is slammed back
+  const H = S.hit, jolt = (t) => keys([[0, 0], [0.12, 1], [0.3, -0.25], [H, 0]], t);
   D.hit = { duration: H, loop: false, gait: 'stand',
-    shift: (t) => [0, -0.03 * Math.abs(jolt(t)), -0.07 * jolt(t)],
-    horse: (t) => { const k = jolt(t); return { neck1: [-18 * k, 8 * k, 0], neck3: [-12 * k, 6 * k, 0], head: [-16 * k, 10 * k, 8 * k], ear_L: [-35 * k, 0, 0], ear_R: [-35 * k, 0, 0], tail1: [-25 * k, 0, 0] }; },
-    rider: (t) => { const k = jolt(t); return mix(UPRIGHT, { ...UPRIGHT, hips: [0, 0.03, -0.05], lean: [-12, -10, -12], twist: -14, handR: [-0.45, 0.28, 0.08], wpn: [-0.25, 0.9, -0.3], handL: [0.3, 0.36, 0.2], look: [-18, 10] }, k); } };
+    shift: (t) => [0, -0.04 * Math.abs(jolt(t)), -0.1 * jolt(t)],
+    horse: (t) => { const k = jolt(t), up = Math.max(0, k); return { back: [-11 * up, 0, 3 * k], chest: [-11 * up, 4 * k, 3 * k], pelvis: [-5 * up, 0, 0], neck1: [-26 * k, 14 * k, 0], neck3: [-14 * k, 8 * k, 0], head: [-24 * k, 16 * k, 14 * k], ear_L: [-40 * up, 0, 0], ear_R: [-40 * up, 0, 0], tail1: [34 * k, 0, 30 * k], tail3: [20 * k, 0, 30 * k], humerus_L: [-30 * up, 0, 0], radius_L: [75 * up, 0, 0], humerus_R: [-14 * up, 0, 0], radius_R: [40 * up, 0, 0] }; },
+    rider: (t) => { const k = jolt(t); return mix(UPRIGHT, { ...UPRIGHT, hips: [0, 0.012, -0.022], lean: [-20, -18, -18], twist: -24, handR: [-0.56, 0.36, 0.02], wpn: [-0.35, 0.85, -0.45], handL: [0.46, 0.42, 0.12], look: [-22, 14] }, k); } };
   return D;
 }
 
@@ -74,7 +76,8 @@ export function fallHorse(kind, t) {
   // thrown: the forehand gives way first; with: it rears a touch and topples
   const w = kind === 'fall_thrown'
     ? { side: -1, roll: keys([[0, 0], [0.3, 0.03], [0.62, 0.4], [1.0, 1], [F, 1]], t), pitch: keys([[0, 0], [0.34, 13], [0.62, 10], [1.0, 0], [F, 0]], t), fore: keys([[0, 0], [0.36, 1], [1.0, 0.45], [1.3, 0.3], [F, 0.3]], t), hind: keys([[0, 0], [0.4, 0.15], [0.9, 0.55], [1.3, 0.25], [F, 0.25]], t) }
-    : { side: 1, roll: keys([[0, 0], [0.34, -0.02], [0.66, 0.28], [1.02, 1], [F, 1]], t), pitch: keys([[0, 0], [0.3, -10], [0.6, -3], [1.0, 0], [F, 0]], t), fore: keys([[0, 0], [0.3, 0.7], [0.66, 0.85], [1.2, 0.3], [F, 0.3]], t), hind: keys([[0, 0], [0.5, 0.7], [1.0, 0.45], [1.3, 0.25], [F, 0.25]], t) };
+    // with: the knees buckle, the shoulder strikes, then the quarters roll over after it
+    : { side: 1, roll: keys([[0, 0], [0.4, 0.02], [0.72, 0.5], [0.86, 0.46], [1.12, 1], [F, 1]], t), pitch: keys([[0, 0], [0.36, 22], [0.72, 17], [1.12, 0], [F, 0]], t), fore: keys([[0, 0], [0.36, 1], [0.72, 1], [1.2, 0.72], [F, 0.72]], t), hind: keys([[0, 0], [0.36, 0.12], [0.72, 0.4], [1.14, 0.9], [F, 0.8]], t) };
   const laid = keys([[0, 0], [0.8, 0.2], [1.2, 1], [1.34, 0.86], [F, 1]], t), toss = keys([[0, 0], [0.18, 1], [0.6, 0.2], [1.0, 0]], t);
   const s = w.side;
   const turns = {
@@ -85,6 +88,9 @@ export function fallHorse(kind, t) {
     femur_L: [-30 * w.hind, 0, 0], tibia_L: [55 * w.hind, 0, 0], hcannon_L: [-55 * w.hind, 0, 0],
     femur_R: [-18 * w.hind, 0, 0], tibia_R: [40 * w.hind, 0, 0], hcannon_R: [-40 * w.hind, 0, 0],
   };
+  // the legs on top drop toward the ground instead of sticking out like a table's
+  const over = s > 0 ? 'L' : 'R';
+  turns[`humerus_${over}`] = [turns[`humerus_${over}`][0], 0, -s * 20 * laid]; turns[`femur_${over}`] = [turns[`femur_${over}`][0], 0, -s * 20 * laid];
   return { turns, roll: w.roll * 90 * s, pitch: w.pitch, side: s };
 }
 
