@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { shapePen } from '../src/shape_pen.js';
-import { planCastle, ringSides, castleLibrary, castleView, castlePen, PLAN, VIEW } from '../kits/castle/index.js';
+import { planCastle, ringSides, castleLibrary, castleView, castlePen, PLAN, VIEW, bakeShade } from '../kits/castle/index.js';
 
 const ring = (wall = 'stone', r = 28, o = {}) => ({ r, wall, gates: [0], hpMax: 100, hp: 2400, segs: new Array(24).fill(100), ...o });
 const castle = (o = {}) => ({ x: 5, z: -3, rings: [ring()], buildings: [], town: {}, ...o });
@@ -57,4 +57,9 @@ test('makers: every building the game can hold is drawn, at every level and stat
 test('view: a full stone castle stays under its budget at each level', () => {
   const B = (kind, x, z) => ({ kind, x, z, ry: 0, done: 1, hp: 1 }), a = (i, r) => [Math.sin((i + 0.5) * Math.PI / 4) * r, Math.cos((i + 0.5) * Math.PI / 4) * r], c = { x: 0, z: 0, rings: [ring()], town: { great: 1 }, buildings: [B('keep', 0, -4), B('gatehouse', 0, 28), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => B('tower', ...a(i, 29))), ...[0, 1, 2, 3, 4, 5].map((i) => B('house', ...a(i, 19))), B('market', 8, 14), B('barracks', -9, 14), B('stables', 15, 0), B('workshop', -16, 0), B('well', 0, 12)] };
   for (const [d, most] of [[10, 160000], [70, 52000], [500, 8000]]) { const v = view(); const w = castleView(THREE, castleLibrary(THREE, { shapePen }), { material: new THREE.MeshBasicMaterial() }); v.dispose(); w.look(d); w.sync(c); while (!w.work(99)); assert.ok(w.triangles < most, `${w.triangles} triangles at ${d} m, limit ${most}`); assert.ok(w.group.children.filter((m) => m.visible).length <= 3); }
+});
+test('shade: under a roof and in a corner it is darker than out in the open, and the numbers stay in range', () => {
+  const g = castlePen(shapePen, { level: 1 }).block('stone', 0, 0, 0, 4, 3, 4).block('roof', 0, 3.4, 0, 9, 0.2, 9).block('stone', 14, 0, 0, 2, 3, 2).geometry(THREE), P = g.attributes.position, C = g.attributes.paint, before = C.array.slice(); bakeShade(g);
+  const at = (f) => { let s = 0, n = 0; for (let i = 0; i < P.count; i++) if (f(P.getX(i), P.getY(i), P.getZ(i))) { s += C.array[i * 4] / before[i * 4]; n++; } assert.ok(n); return s / n; };
+  const under = at((x, y) => Math.abs(x) < 2.1 && y > 2.9 && y < 3.1), open = at((x, y) => x > 12 && y > 2.9), foot = at((x, y) => x > 12 && y < 0.1); assert.ok(under < open - 0.15, `${under} ${open}`); assert.ok(foot < open - 0.05, `${foot} ${open}`); assert.ok(open > 0.9); assert.ok(C.array.every((v, i) => (i % 4 === 3 ? v === before[i] : v <= before[i])));
 });

@@ -12,3 +12,4 @@ export { PLAN, planCastle, ringSides } from './plan.js';
 export { VIEW, castleLibrary, castleView } from './castle.js';
 export { MAKE, CASTLE_MAKERS, joined } from './makers.js';
 export { CARTS, castleCart } from './carts.js';
+export { SHADE, bakeShade } from './shade.js';

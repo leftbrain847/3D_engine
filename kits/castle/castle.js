@@ -10,6 +10,7 @@
 import { CASTLE } from './config.js';
 import { builtTo } from './pen.js';
 import { planCastle } from './plan.js';
+import { bakeShade } from './shade.js';
 import { CASTLE_MAKERS } from './makers.js';
 
 export const VIEW = { near: 34, far: 105, slack: 6, start: 1, gateSpeed: 0.7, spare: 1.25, keep: 160 }; // metres to the castle's middle for each level; slack stops flicker; share of a gate's swing a second; room to grow; pieces kept for reuse
@@ -21,7 +22,7 @@ export function castleLibrary(THREE, deps, makers = {}) {
   return {
     knows: (make) => { if (M[make]) return true; if (!missing.has(make)) { missing.add(make); console.warn(`castle kit: nothing draws '${make}'`); } return false; },
     peek: (p, level) => store.get(key(p, level)),
-    get(p, level) { const k = key(p, level); let v = store.get(k); if (v) { store.delete(k); store.set(k, v); return v; } v = M[p.make](THREE, deps, { ...p.o, level }); store.set(k, v); if (store.size > VIEW.keep) store.delete(store.keys().next().value); return v; },
+    get(p, level) { const k = key(p, level); let v = store.get(k); if (v) { store.delete(k); store.set(k, v); return v; } v = M[p.make](THREE, deps, { ...p.o, level }); bakeShade(v.geometry); store.set(k, v); if (store.size > VIEW.keep) store.delete(store.keys().next().value); return v; },
     get size() { return store.size; },
   };
 }
