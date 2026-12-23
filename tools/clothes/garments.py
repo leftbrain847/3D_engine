@@ -1,5 +1,6 @@
 """The patterns themselves, cut for the engine's base body (metres; v = 0 at the neck point of the shoulder, or the waist)."""
 import numpy as np
+VERSION = 2  # raise to throw away cached drapes when a pattern's placing changes
 from pattern import Piece, bez, line, length
 
 def arc(P, cx, cz, rx, rz, y, side=1, front=1):
@@ -41,7 +42,7 @@ def shirt(rig, o={}):
         nf, nb = length(fr.edges[-1][1]) if fr.edges[-1][0] == 'neck' else length(dict(fr.edges)['neck']), length(neck); st, lf = .03, .062; W = nf + nb
         lo = [('cR', line((-W, 0), (-nb, 0))), ('bR', line((-nb, 0), (0, 0))), ('bL', line((0, 0), (nb, 0))), ('cL', line((nb, 0), (W, 0)))]
         co = Piece('collar', lo + [('eL', line((W, 0), (W - .004, st), (W + .016, st + lf))), ('top', line((W + .016, st + lf), (-W - .016, st + lf))), ('eR', line((-W - .016, st + lf), (-W + .004, st), (-W, 0)))],
-            lambda P: (lambda th, h: np.c_[(.083 + .02 * (P[:, 1] > st)) * np.sin(th), y0 - .012 + h - .035 * np.maximum(0, np.cos(th)) ** 2 * 1.6 + .01, .018 + (.083 + .02 * (P[:, 1] > st)) * -np.cos(th)])(P[:, 0] / W * 2.75, np.where(P[:, 1] < st, P[:, 1], 2 * st - P[:, 1])), layer=1, part='collar', fold=st)
+            lambda P: (lambda th, h: np.c_[(.083 + .02 * (P[:, 1] > st)) * np.sin(th), y0 - .012 + h - .035 * np.maximum(0, np.cos(th)) ** 2 * 1.6 + .01, .018 + (.083 + .02 * (P[:, 1] > st)) * -np.cos(th)])(P[:, 0] / W * 2.75, np.where(P[:, 1] < st, P[:, 1], 2 * st - P[:, 1])), layer=1, part='collar', fold=st, fine=.45)
         pieces.append(co); seams += [(('frontL', 'neck'), ('collar', 'cL')), (('back', 'neckL'), ('collar', 'bL')), (('back', 'neckR'), ('collar', 'bR')), (('frontR', 'neck'), ('collar', 'cR'))]
     return pieces, seams
 
@@ -61,7 +62,7 @@ def trousers(rig, o={}):
             x = np.where(u < c, cx + (u - c), cx + r * np.sin(np.minimum(a / r, 1.7))); dz = np.where(u < c, 0, r * (1 - np.cos(np.minimum(a / r, 1.7)))); z = (.165 - dz) if front else (-.15 + dz)
             return np.c_[x * sg, yy, z + (0.0)]
         return f
-    fl = Piece('tfL', F, place('Left', True), part='front'); bl = Piece('tbL', B, place('Left', False), part='back'); fr = fl.mirror('tfR', place('Right', True)); br = bl.mirror('tbR', place('Right', False))
+    fl = Piece('tfL', F, place('Left', True), part='front', y0=y0); bl = Piece('tbL', B, place('Left', False), part='back'); fr = fl.mirror('tfR', place('Right', True)); br = bl.mirror('tbR', place('Right', False))
     s = []
     for x in 'LR': s += [((f'tf{x}', e), (f'tb{x}', e)) for e in ('outU', 'outL', 'in')]
     # mirrored pieces run the other way round, so both sides of the middle seams run head to tail

@@ -124,3 +124,17 @@ void nearest(const f *p,int n,const f *b,int nv,const int *tri,int nt,f R,int *o
     ot[i]=bt; memcpy(ob+3*i,bw,12); od[i]=1e9; if(bt>=0){ f s=0; for(int k=0;k<3;k++){ f cpt=0,nn=0; for(int c2=0;c2<3;c2++){cpt+=bw[c2]*b[3*tri[3*bt+c2]+k];nn+=bw[c2]*bn[3*tri[3*bt+c2]+k];} s+=(q[k]-cpt)*nn; } od[i]=s<0?-sqrtf(best):sqrtf(best); } }
   hfree(&bh); free(bn);
 }
+// triangle and barycentrics per texel (uv in texels, y down the image); -1 where none. grow: texels past the edges filled from the nearest triangle
+void raster(const f *uv,const int *tri,int nt,int W,int H_,int *ot,f *ob){
+  for(int i=0;i<W*H_;i++)ot[i]=-1;
+  for(int t=0;t<nt;t++){ const f *a=uv+2*tri[3*t],*b=uv+2*tri[3*t+1],*c=uv+2*tri[3*t+2]; f det=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]); if(fabsf(det)<1e-12f)continue;
+    int x0=(int)floorf(fminf(a[0],fminf(b[0],c[0]))-1),x1=(int)ceilf(fmaxf(a[0],fmaxf(b[0],c[0]))+1),y0=(int)floorf(fminf(a[1],fminf(b[1],c[1]))-1),y1=(int)ceilf(fmaxf(a[1],fmaxf(b[1],c[1]))+1);
+    if(x0<0)x0=0;if(y0<0)y0=0;if(x1>=W)x1=W-1;if(y1>=H_)y1=H_-1;
+    for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){ f px=x+.5f,py=y+.5f; f w1=((px-a[0])*(c[1]-a[1])-(py-a[1])*(c[0]-a[0]))/det,w2=((b[0]-a[0])*(py-a[1])-(b[1]-a[1])*(px-a[0]))/det,w0=1-w1-w2; const f e=-1e-4f; if(w0<e||w1<e||w2<e)continue; int i=y*W+x; ot[i]=t;ob[3*i]=w0;ob[3*i+1]=w1;ob[3*i+2]=w2; } }
+}
+// how far each ray goes before it meets a triangle (R where none)
+void rays(const f *o,const f *d,int n,const f *v,const int *tri,int nt,f R,f *out){
+  #pragma omp parallel for schedule(dynamic,64)
+  for(int i=0;i<n;i++){ const f *p=o+3*i,*q=d+3*i; f best=R; for(int t=0;t<nt;t++){ const f *a=v+3*tri[3*t],*b=v+3*tri[3*t+1],*c=v+3*tri[3*t+2]; f e1[3],e2[3],h[3],s[3],k[3]; for(int j=0;j<3;j++){e1[j]=b[j]-a[j];e2[j]=c[j]-a[j];s[j]=p[j]-a[j];}
+      h[0]=q[1]*e2[2]-q[2]*e2[1];h[1]=q[2]*e2[0]-q[0]*e2[2];h[2]=q[0]*e2[1]-q[1]*e2[0]; f det=dot(e1,h); if(fabsf(det)<1e-12f)continue; f id=1/det,u=dot(s,h)*id; if(u<0||u>1)continue; k[0]=s[1]*e1[2]-s[2]*e1[1];k[1]=s[2]*e1[0]-s[0]*e1[2];k[2]=s[0]*e1[1]-s[1]*e1[0]; f w=dot(q,k)*id; if(w<0||u+w>1)continue; f z=dot(e2,k)*id; if(z>1e-4f&&z<best)best=z; } out[i]=best; }
+}

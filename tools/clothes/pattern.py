@@ -1,6 +1,6 @@
 """Sewing patterns: flat pieces (metres, u across, v up the grain) with named edges, meshed at any spacing so that the two
 sides of a seam always carry the same number of points. A garment is pieces + seams; drape() sews and hangs it on the rig."""
-import ctypes, numpy as np, os
+import ctypes, numpy as np, os, subprocess
 from scipy.spatial import Delaunay
 
 def bez(p0, c0, c1, p1, n=24):
@@ -48,14 +48,15 @@ class Piece:
 
 class Sewn:
     """A garment meshed at one spacing: every piece in one set of arrays."""
-    def __init__(self, pieces, seams, h, out):
+    def __init__(self, pieces, seams, h, out, coarse=False):
         self.pieces, self.seams, self.h = pieces, seams, h; counts = {}; E = {(p.name, n): e for p in pieces for n, e in p.edges}
-        for s in seams: k = max(1, round(max(length(E[s[0]]), length(E[s[1]])) / h)); counts[s[0]] = max(k, counts.get(s[0], 0)); counts[s[1]] = max(k, counts.get(s[1], 0))
+        fine = {p.name: p.kw.get('fine', 1.) if coarse else 1. for p in pieces}
+        for s in seams: k = max(1, round(max(length(E[s[0]]), length(E[s[1]])) / h / min(fine[s[0][0]], fine[s[1][0]]))); counts[s[0]] = max(k, counts.get(s[0], 0)); counts[s[1]] = max(k, counts.get(s[1], 0))
         for _ in range(3):
             for s in seams: k = max(counts[s[0]], counts[s[1]]); counts[s[0]] = counts[s[1]] = k
         uv, tri, self.edge, self.start, X, lay, pid = [], [], {}, {}, [], [], []; n = 0
         for i, p in enumerate(pieces):
-            P, T, idx = p.mesh(h, counts); uv.append(P); tri.append(T + n); self.start[p.name] = (n, n + len(P)); X.append(p.place(P)); lay.append(np.full(len(P), p.layer, np.uint8)); pid.append(np.full(len(P), i))
+            P, T, idx = p.mesh(h * fine[p.name], counts); uv.append(P); tri.append(T + n); self.start[p.name] = (n, n + len(P)); X.append(p.place(P)); lay.append(np.full(len(P), p.layer, np.uint8)); pid.append(np.full(len(P), i))
             for k, v in idx.items(): self.edge[(p.name, k)] = v + n
             n += len(P)
         self.uv = np.vstack(uv); self.tri = np.vstack(tri).astype(np.int32); self.x0 = np.vstack(X).astype(np.float32); self.layer = np.concatenate(lay); self.pid = np.concatenate(pid); self.n = n
@@ -96,7 +97,9 @@ _lib = None
 def lib():
     global _lib
     if _lib is None:
-        _lib = ctypes.CDLL(os.environ.get('DRAPE_LIB', os.path.join(os.path.dirname(__file__), 'libdrape.so'))); _lib.drape.restype = ctypes.c_float
+        d = os.path.dirname(os.path.abspath(__file__)); so, c = f'{d}/libdrape.so', f'{d}/drape.c'
+        if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(c): subprocess.run(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', so, c, '-lm'], check=True)
+        _lib = ctypes.CDLL(so); _lib.drape.restype = ctypes.c_float
     return _lib
 _p = lambda a: a.ctypes.data_as(ctypes.c_void_p)
 class _Cloth(ctypes.Structure): _fields_ = [(k, ctypes.c_int) for k in ('n', 'nt', 'nb', 'ns', 'np')] + [(k, ctypes.c_void_p) for k in ('x', 'v', 'w', 'tri', 'uv', 'tuv', 'bend', 'bendL', 'bendK', 'seam', 'seamK', 'pin', 'pinB', 'pinT', 'pinO', 'pinK', 'thick', 'stretch', 'rest0', 'layer')]
@@ -133,3 +136,5 @@ class Sim:
 def nearest(P, V, T, R=0.08):
     P = np.ascontiguousarray(P, np.float32); V = np.ascontiguousarray(V, np.float32); T = np.ascontiguousarray(T, np.int32); n = len(P); t = np.zeros(n, np.int32); b = np.zeros((n, 3), np.float32); d = np.zeros(n, np.float32)
     lib().nearest(_p(P), n, _p(V), len(V), _p(T), len(T), ctypes.c_float(R), _p(t), _p(b), _p(d)); return t, b, d
+def rays(O, D, V, T, R):
+    O, D, V = (np.ascontiguousarray(a, np.float32) for a in (O, D, V)); T = np.ascontiguousarray(T, np.int32); r = np.zeros(len(O), np.float32); lib().rays(_p(O), _p(D), len(O), _p(V), _p(T), len(T), ctypes.c_float(R), _p(r)); return r

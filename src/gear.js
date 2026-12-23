@@ -291,6 +291,7 @@ function applyPart(g, part, triPart, V, ctx, edge) {
  * garment's slot), gaux (garment.coords), gpos (the skin point under it, for prints). ctx: gearContext(restJoints(body)).
  */
 export function garmentShell(geometry, garment, ctx, o = {}) {
+  if (garment.cut) return garment.cut(geometry, ctx, o); // sewn clothes (garments.js): made already, fitted to this body
   const P = geometry.attributes.position, N = geometry.attributes.normal, rep = o.weld || weldMap(geometry);
   const index = geometry.index ? geometry.index.array : Array.from({ length: P.count }, (_, i) => i);
   const boneIndex = o.boneIndex || {};
@@ -707,7 +708,8 @@ export function coverBody(geometry, garments, ctx, o = {}) {
   const P = geometry.attributes.position, index = geometry.index.array, p = new THREE.Vector3();
   ctx = withWeights(ctx, geometry, o.boneIndex || {});
   const opaque = garments.filter((g) => g.cover != null), hid = new Uint8Array(P.count);
-  for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); for (const g of opaque) if (g.field(p, ctx, i) >= g.cover) { hid[i] = 1; break; } }
+  for (const g of garments) if (g.hides) { const h = g.hides(P.count); for (let i = 0; i < h.length; i++) hid[i] |= h[i]; } // sewn clothes know the skin they hide
+  for (let i = 0; i < P.count; i++) { if (hid[i]) continue; p.fromBufferAttribute(P, i); for (const g of opaque) if (g.field(p, ctx, i) >= g.cover) { hid[i] = 1; break; } }
   const keep = [];
   for (let f = 0; f < index.length; f += 3) if (!(hid[index[f]] && hid[index[f + 1]] && hid[index[f + 2]])) keep.push(index[f], index[f + 1], index[f + 2]);
   return new THREE.BufferAttribute(new (P.count > 65535 ? Uint32Array : Uint16Array)(keep), 1);
@@ -729,6 +731,7 @@ const S = GEAR.maxSlots, B = GEAR.maxBands, PR = GEAR.maxPrints;
  * number never smears round the side of a torso when an arm lifts the cloth there.
  */
 export function garmentMaterial(o = {}) {
+  if (o.make) return o.make(o); // sewn clothes bring their own (garments.js)
   const m = new THREE.MeshStandardMaterial({ roughness: o.roughness ?? 0.78, metalness: 0, side: o.side ?? THREE.DoubleSide }); // the inside of a collar or cuff shows as cloth, never a hole
   const col = (c) => new THREE.Color(c ?? '#ffffff');
   const u = {
@@ -960,6 +963,7 @@ export function setPrints(m, prints) {
 }
 /** A copy that shares the program and the atlas but has its own prints (one per figure). */
 export function outfitFor(material, prints) {
+  if (material.wearer) return material.wearer(prints); // sewn clothes: the same maps, this figure's own joints
   const m = material.clone(); const src = material.userData.gear;
   const u = { ...src, gPrint: { value: src.gPrint.value.map((v) => v.clone()) }, gPrintCell: { value: src.gPrintCell.value.map((v) => v.clone()) }, gPrintMeta: { value: src.gPrintMeta.value.map((v) => v.clone()) } };
   m.userData = { ...material.userData, gear: u };

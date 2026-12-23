@@ -30,3 +30,4 @@ Thumbs.db
 .football_work/
 # the cloth tools' compiled solver
 tools/clothes/*.so
+tools/clothes/.drape_cache/
