@@ -23,8 +23,8 @@ export const SHELL = {
   casing: [[0, 0.004], [0.012, 0.02], [0.03, 0.026], [0.085, 0.03], [0.1, 0.024], [0.108, 0.036], [0.122, 0.036], [0.13, 0.02], [0.13, 0]], // [away from the opening, out from the wall]
   panel: { stile: 0.1, width: 0.62, sink: 0.014, bevel: 0.05, lift: 0.01, top: 0.09, foot: 0.2 },
   beam: { every: 1.1, w: 0.16, h: 0.2, chamfer: 0.02 }, coffer: { every: 1.6, w: 0.2, h: 0.17, chamfer: 0.03 },
-  curtain: { over: 0.16, drop: 0.03, folds: 7, deep: 0.055, tie: 0.44, gather: 0.42, rod: 0.016 },
-  leaf: { t: 0.045, open: 1.75 }, // an open door stands this far round, radians
+  curtain: { over: 0.16, drop: 0.03, folds: 6, deep: 0.055, tie: 0.44, gather: 0.42, rod: 0.016 },
+  leaf: { t: 0.045, open: 3.05, clear: 0.05 }, // an open door is folded back against the wall beside it: how far round (radians), how far its hinge stands off the wall
   texel: 0.05, pad: 2, // the light map: metres a texel, texels between faces
 };
 const WALLS = { front: { U: [1, 0], N: [0, -1] }, back: { U: [1, 0], N: [0, 1] }, left: { U: [0, 1], N: [1, 0] }, right: { U: [0, 1], N: [-1, 0] } };
@@ -74,7 +74,7 @@ function maker(size, atlas, C) {
       const n = path.length, seg = [], pn = [], len = [0]; for (let k = 0; k < (closed ? n : n - 1); k++) { const [a, b] = path[k], [c, d] = path[(k + 1) % n], L = Math.hypot(c - a, d - b) || 1; seg.push([(c - a) / L, (d - b) / L]); len.push(len[k] + L); }
       const left = ([x, y]) => [-y, x], mit = path.map((_, k) => { const s1 = seg[closed ? (k - 1 + n) % n : Math.max(0, k - 1)], s2 = seg[closed ? k : Math.min(n - 2, k)], a = left(s1), b = left(s2), q = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / q, (a[1] + b[1]) / q]; });
       const fn = []; for (let j = 0; j < profile.length - 1; j++) { const ds = profile[j + 1][0] - profile[j][0], dq = profile[j + 1][1] - profile[j][1], L = Math.hypot(ds, dq) || 1; fn.push([-dq / L, ds / L]); }
-      const mid = [profile.reduce((t, p) => t + p[0], 0) / profile.length, profile.reduce((t, p) => t + p[1], 0) / profile.length]; void mid;
+      
       for (let j = 0; j < fn.length; j++) { const near = (q) => q && q[0] * fn[j][0] + q[1] * fn[j][1] > 0.55, sum = (q) => { if (!near(q)) return fn[j]; const x = q[0] + fn[j][0], y = q[1] + fn[j][1], L = Math.hypot(x, y); return [x / L, y / L]; }; pn.push([sum(fn[j - 1]), sum(fn[j + 1])]); }
       let run = 0; for (let k = 0; k < seg.length; k++) {
         const P = path[k], Q = path[(k + 1) % n], m1 = mit[k], m2 = mit[(k + 1) % n], L = left(seg[k]); let v = 0;
@@ -98,17 +98,21 @@ export function clearRuns(len, openings, y0 = 0, y1 = 0.2, pad = 0) { const out 
  *   style: { panel: m high or 0, rail: chair rail, picture: m high or 0, cornice: bool, ceiling: 'plain' | 'beam' | 'coffer' | 'none', beams: 'x' | 'z', skirting: bool, wallSlotLow: slot under the rail instead of panels } }.
  * -> { geometry: { slot: BufferGeometry }, atlas, openings: { wall: [...] }, size }
  */
-export function roomShell(spec, C = SHELL) {
+export function roomShell(spec, C = SHELL) { const s = roomShellSteps(spec, C); for (const f of s.steps) f(); return s.result(); }
+/** The same a wall at a time, for a game that is being played (src/stream.js jobs): { steps: [functions], result() }. */
+export function roomShellSteps(spec, C = SHELL) {
   const { w, d, h } = spec, S = { panel: 0, rail: false, picture: 0, cornice: true, skirting: true, ceiling: 'plain', ...spec.style }, atlas = shellAtlas(spec, C), M = maker(spec, atlas, C), openings = { front: [], back: [], left: [], right: [] }, hx = w / 2 - C.wall, hz = d / 2 - C.wall;
   for (const q of spec.doors ?? []) { const ow = q.w ?? C.door.w; openings[q.wall].push({ ...q, kind: 'door', u0: q.u - ow / 2, u1: q.u + ow / 2, y0: 0, y1: q.h ?? C.door.h, deep: q.deep ?? C.deep }); }
   for (const q of spec.windows ?? []) { const ow = q.w ?? C.window.w; openings[q.wall].push({ ...q, kind: 'window', u0: q.u - ow / 2, u1: q.u + ow / 2, y0: q.sill ?? C.window.sill, y1: q.top ?? C.window.top, deep: q.deep ?? C.deep }); }
 
-  // floor and ceiling
+  const steps = [];
+  steps.push(() => { // floor and ceiling
   const flat = (slot, y, ny, face, x0 = -hx, x1 = hx, z0 = -hz, z1 = hz) => M.quad(slot, [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, ny, 0], [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], face);
   if (!spec.noFloor) flat('floor', 0, 1, 'floor'); if (S.ceiling !== 'none') flat('ceiling', h, -1, 'ceiling');
   for (const [wall, list] of Object.entries(openings)) for (const o of list) if (o.kind === 'door') { const F = wallAt(w, d, wall, C); M.quad('floor', [F.at(o.u0, 0, 0), F.at(o.u1, 0, 0), F.at(o.u1, 0, -o.deep), F.at(o.u0, 0, -o.deep)], [0, 1, 0], [[o.u0, 0], [o.u1, 0], [o.u1, o.deep], [o.u0, o.deep]], 'floor'); } // the threshold
+  });
 
-  for (const wall of Object.keys(WALLS)) {
+  for (const wall of Object.keys(WALLS)) { const late = []; steps.push(() => {
     const F = wallAt(w, d, wall, C), L = F.len, N3 = [F.N[0], 0, F.N[1]], U3 = [F.U[0], 0, F.U[1]], ops = openings[wall], low = S.panel || 0;
     // the face, cut round its openings; under the rail it is panelling (or a second finish)
     const us = cuts(-L / 2, L / 2, ops.flatMap((o) => [o.u0, o.u1])), ys = cuts(0, h, [low, ...ops.flatMap((o) => [o.y0, o.y1])]);
@@ -116,7 +120,6 @@ export function roomShell(spec, C = SHELL) {
     if (low && !S.wallSlotLow) for (const [u0, u1] of clearRuns(L, ops, 0, low)) panelling(M, F, wall, u0, u1, low, C); 
     if (low && !S.wallSlotLow) for (const o of ops) if (o.kind === 'window' && o.y0 > 0.3 && o.y0 < low) M.box('panel', F, [o.u0, 0, 0], [o.u1, o.y0, 0.006], wall, ['o0', 'y0', 'u0', 'u1']); else if (o.kind === 'window' && o.y0 >= low) panelling(M, F, wall, o.u0, o.u1, low, C);
 
-    const plan = (a, o, q) => F.at(a, q, o), dirP = (da, dO, q) => [F.U[0] * da + F.N[0] * dO, q, F.U[1] * da + F.N[1] * dO]; void plan; void dirP;
     // openings: the reveal, the frame round it, and what stands in it
     for (const o of ops) {
       const D = -o.deep, box = (slot, a, b, skip) => M.box(slot, F, a, b, wall, skip), R = (p, n, uv) => M.quad('reveal', p, n, uv, wall);
@@ -126,16 +129,16 @@ export function roomShell(spec, C = SHELL) {
       if (!o.bare) M.mould('trim', e, false, C.casing, (a, b, q) => F.at(a, b, q), (da, db, q) => [F.U[0] * da + F.N[0] * q, db, F.U[1] * da + F.N[1] * q], wall);
       if (o.kind === 'window') {
         box('trim', [o.u0 - 0.17, o.y0 - 0.045, D], [o.u1 + 0.17, o.y0, 0.075]); if (!o.bare) box('trim', [o.u0 - 0.13, o.y0 - 0.12, 0], [o.u1 + 0.13, o.y0 - 0.045, 0.022], ['o0', 'y1']); // sill and apron
-        const g = D + 0.09, t = 0.05, [nx, ny] = o.bars ?? C.window.bars, half = (o.u1 - o.u0) / 2, mu = (o.u0 + o.u1) / 2; // a pair of casements, each with its glazing bars
+        const g = D + 0.09, t = 0.05, [nx, ny] = o.bars ?? C.window.bars , mu = (o.u0 + o.u1) / 2; // a pair of casements, each with its glazing bars
         for (const s of [0, 1]) { const a = s ? mu : o.u0, b = s ? o.u1 : mu; box('frame', [a, o.y0, g - 0.02], [a + t, o.y1, g + 0.025]); box('frame', [b - t, o.y0, g - 0.02], [b, o.y1, g + 0.025]); box('frame', [a + t, o.y0, g - 0.02], [b - t, o.y0 + t * 1.3, g + 0.025]); box('frame', [a + t, o.y1 - t, g - 0.02], [b - t, o.y1, g + 0.025]);
           for (let k = 1; k < ny; k++) { const y = o.y0 + t * 1.3 + ((o.y1 - o.y0 - t * 2.3) * k) / ny; box('frame', [a + t, y - 0.011, g - 0.012], [b - t, y + 0.011, g + 0.014]); } if (nx > 2) box('frame', [(a + b) / 2 - 0.011, o.y0 + t, g - 0.012], [(a + b) / 2 + 0.011, o.y1 - t, g + 0.014]); }
-        box('metal', [mu - 0.012, (o.y0 + o.y1) / 2 - 0.09, g + 0.025], [mu + 0.012, (o.y0 + o.y1) / 2 + 0.09, g + 0.05]); void half;
+        box('metal', [mu - 0.012, (o.y0 + o.y1) / 2 - 0.09, g + 0.025], [mu + 0.012, (o.y0 + o.y1) / 2 + 0.09, g + 0.05]);
         M.quad('glass', [F.at(o.u0 + 0.02, o.y0 + 0.02, g), F.at(o.u1 - 0.02, o.y0 + 0.02, g), F.at(o.u1 - 0.02, o.y1 - 0.02, g), F.at(o.u0 + 0.02, o.y1 - 0.02, g)], N3, [[0, 0], [1, 0], [1, 1], [0, 1]], wall);
         if (o.iron) for (let k = 1; k < Math.round((o.u1 - o.u0) / 0.12); k++) { const u = o.u0 + k * 0.12; box('metal', [u - 0.009, o.y0, D + 0.02], [u + 0.009, o.y1, D + 0.038], ['y0', 'y1']); }
-        if (o.curtain) curtains(M, F, wall, o, C);
+        if (o.curtain) late.push(() => curtains(M, F, wall, o, C));
       } else if (o.leaf) door(M, F, wall, o, C);
     }
-  }
+  }); steps.push(() => late[0]?.(), () => { for (const f of late.slice(1)) f(); }); }
   // mouldings that run round the room, mitred at its corners and stopped at the openings
   const ring = [[hx, hz], [-hx, hz], [-hx, -hz], [hx, -hz]], names = ['front', 'left', 'back', 'right']; // walked so that "left" is into the room
   const round = (slot, y, profile, stop) => {
@@ -148,10 +151,12 @@ export function roomShell(spec, C = SHELL) {
     const flush = () => { if (cur) { const W = wallsOf; M.mould(slot, cur, false, prof, put, dir, (k) => W[k]); } cur = null; wallsOf = []; };
     for (const q of order) { if (!cur || !q.from) { flush(); cur = [q.a]; } cur.push(q.b); wallsOf.push(q.n); if (!q.to) flush(); } flush();
   };
+  steps.push(() => {
   if (S.skirting && !S.panel) round('trim', 0, C.skirting.map(([o, y]) => [o, y]), 0.13); if (S.panel) { round('trim', S.panel, C.rail, 0.13); round('trim', 0, C.skirting, 0.13); } if (S.rail) round('trim', S.rail, C.rail, 0.13);
   if (S.picture) round('trim', S.picture, C.picture, 0.13); if (S.cornice) round('cornice', S.ceiling === 'coffer' ? h - C.coffer.h : h, C.cornice, 0);
   if (S.ceiling === 'beam' || S.ceiling === 'coffer') beams(M, hx, hz, h, S, C);
-  return { geometry: M.done(), atlas, openings, size: { w, d, h }, frame: (wall) => wallAt(w, d, wall, C) };
+  }); let geometry = null; steps.push(() => { geometry = M.done(); });
+  return { steps, result: () => ({ geometry, atlas, openings, size: { w, d, h }, frame: (wall) => wallAt(w, d, wall, C) }) };
 }
 
 /** Frame and panel, with a raised and bevelled field in each. */
@@ -176,12 +181,13 @@ function beams(M, hx, hz, h, S, C) {
 
 /** A pair of lined curtains tied back, on a rod with rings. */
 function curtains(M, F, wall, o, C) {
-  const Q = C.curtain, top = Math.min(o.y1 + Q.over, (o.top ?? 9) + 0.3), out = 0.12, span = (o.u1 - o.u0) / 2 + 0.2, mu = (o.u0 + o.u1) / 2, rows = 16, cols = Q.folds * 6;
+  const Q = C.curtain, top = Math.min(o.y1 + Q.over, (o.top ?? 9) + 0.3), out = 0.12, span = (o.u1 - o.u0) / 2 + 0.2, mu = (o.u0 + o.u1) / 2, rows = 12, cols = Q.folds * 5;
   for (const s of [-1, 1]) {
     const P = [], uv = []; for (let r = 0; r <= rows; r++) { const y = top - ((top - Q.drop) * r) / rows, k = (top - y) / (top - Q.drop), pinch = Math.exp(-(((k - (1 - Q.tie)) / 0.16) ** 2)), inner = k < 1 - Q.tie ? 0.96 - 0.62 * (k / (1 - Q.tie)) ** 2.2 : 0.34 + 0.2 * Math.min(1, (k - 1 + Q.tie) / 0.3), row = [], ro = []; // how far the free edge reaches in, of the half width
-      for (let c = 0; c <= cols; c++) { const t = c / cols, ph = t * Q.folds * Math.PI * 2, wide = span * (1 - (1 - inner) * t) ; void wide; const u = mu + s * (span - span * inner * t * 1.0), amp = Q.deep * (1 - 0.55 * pinch) * (0.75 + 0.25 * Math.sin(t * 9 + s)) * (0.55 + 0.45 * Math.min(1, k * 4)), sway = 0.012 * Math.sin(t * 5 + k * 6); row.push([u + sway * (1 - pinch), y, out + amp * Math.sin(ph) + 0.03 * k * (1 - pinch)]); ro.push([t * span * 1.6, y]); } P.push(row); uv.push(ro); }
-    const at = (r, c) => F.at(...P[r][c]), nrm = (r, c) => { const a = at(r, Math.max(0, c - 1)), b = at(r, Math.min(cols, c + 1)), e = at(Math.max(0, r - 1), c), g = at(Math.min(rows, r + 1), c), x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], y = [e[0] - g[0], e[1] - g[1], e[2] - g[2]]; let n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; const L = Math.hypot(...n) || 1, k = n[0] * F.N[0] + n[2] * F.N[1] < 0 ? -1 : 1; return n.map((q) => (q / L) * k); };
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) M.quad('curtain', [at(r, c), at(r, c + 1), at(r + 1, c + 1), at(r + 1, c)], [nrm(r, c), nrm(r, c + 1), nrm(r + 1, c + 1), nrm(r + 1, c)], [uv[r][c], uv[r][c + 1], uv[r + 1][c + 1], uv[r + 1][c]], wall);
+      for (let c = 0; c <= cols; c++) { const t = c / cols, ph = t * Q.folds * Math.PI * 2, u = mu + s * (span - span * inner * t * 1.0), amp = Q.deep * (1 - 0.55 * pinch) * (0.75 + 0.25 * Math.sin(t * 9 + s)) * (0.55 + 0.45 * Math.min(1, k * 4)), sway = 0.012 * Math.sin(t * 5 + k * 6); row.push([u + sway * (1 - pinch), y, out + amp * Math.sin(ph) + 0.03 * k * (1 - pinch)]); ro.push([t * span * 1.6, y]); } P.push(row); uv.push(ro); }
+    const G = P.map((row) => row.map((q) => F.at(...q))), at = (r, c) => G[r][c], nrm = (r, c) => { const a = at(r, Math.max(0, c - 1)), b = at(r, Math.min(cols, c + 1)), e = at(Math.max(0, r - 1), c), g = at(Math.min(rows, r + 1), c), x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], y = [e[0] - g[0], e[1] - g[1], e[2] - g[2]]; let n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; const L = Math.hypot(...n) || 1, k = n[0] * F.N[0] + n[2] * F.N[1] < 0 ? -1 : 1; return n.map((q) => (q / L) * k); };
+    const Q3 = G.map((row, r) => row.map((_, c) => nrm(r, c)));
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) M.quad('curtain', [G[r][c], G[r][c + 1], G[r + 1][c + 1], G[r + 1][c]], [Q3[r][c], Q3[r][c + 1], Q3[r + 1][c + 1], Q3[r + 1][c]], [uv[r][c], uv[r][c + 1], uv[r + 1][c + 1], uv[r + 1][c]], wall);
     const ty = Q.drop + (top - Q.drop) * Q.tie, e = mu + s * (span + 0.02); M.box('metal', F, [Math.min(e, e - s * 0.05), ty - 0.02, 0.02], [Math.max(e, e - s * 0.05), ty + 0.02, out + 0.05], wall);
   }
   tube(M, 'metal', F.at(mu - span - 0.12, top + 0.03, out), F.at(mu + span + 0.12, top + 0.03, out), Q.rod, wall);
@@ -195,7 +201,7 @@ function tube(M, slot, a, b, r, face, sides = 8) {
 
 /** A four-panel door in its frame, shut or standing open into the wall's thickness. */
 function door(M, F, wall, o, C) {
-  const W = o.u1 - o.u0 - 0.03, H = o.y1 - 0.015, T = C.leaf.t, hinge = o.hinge ?? -1, a = o.leaf === 'open' ? (o.swing ?? C.leaf.open) : 0, hu = hinge < 0 ? o.u0 + 0.015 : o.u1 - 0.015, out0 = -o.deep + 0.06, c = Math.cos(a), s = Math.sin(a) * (o.leaf === 'open' ? -1 : 1), dirU = -hinge;
+  const W = o.u1 - o.u0 - 0.03, H = o.y1 - 0.015, T = C.leaf.t, hinge = o.hinge ?? -1, a = o.leaf === 'open' ? (o.swing ?? C.leaf.open) : 0, hu = hinge < 0 ? o.u0 + 0.015 : o.u1 - 0.015, out0 = o.leaf === 'open' ? C.leaf.clear : -o.deep + 0.06, c = Math.cos(a), s = Math.sin(a) * (o.leaf === 'open' ? -1 : 1), dirU = -hinge;
   // the leaf's own frame: u from the hinge, out through its thickness; turned about the hinge
   const U = [F.U[0] * dirU * c + F.N[0] * -s, F.U[1] * dirU * c + F.N[1] * -s], N = [F.N[0] * c + F.U[0] * dirU * s, F.N[1] * c + F.U[1] * dirU * s], O = F.at(hu, 0, out0), L = { U, N, at: (u, y, q) => [O[0] + U[0] * u + N[0] * q, y, O[2] + U[1] * u + N[1] * q] };
   const st = 0.11, mid = 0.95, lock = 0.14, b = (p, q, skip) => M.box('leaf', L, p, q, wall, skip); b([0, 0.008, 0], [st, H, T]); b([W - st, 0.008, 0], [W, H, T]); b([W / 2 - st / 2, 0.008, 0], [W / 2 + st / 2, H, T]); for (const [y0, y1] of [[0.008, 0.22], [mid - lock / 2, mid + lock / 2], [H - st, H]]) b([st, y0, 0], [W - st, y1, T], ['u0', 'u1']);
