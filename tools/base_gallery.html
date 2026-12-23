@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Base kit gallery</title>
+<!-- Every item in kits/base_1920s on a turntable, beside a 1.75 m figure, with its cost. Serve the repo root:
+     python3 -m http.server 8000, then http://localhost:8000/tools/base_gallery.html?item=iron_range
+     Headless stills: node scripts/base_gallery_shot.mjs --set kitchen --out <dir>. System fonts, nothing from the network. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #6d6a64; color: #f4efe4; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; touch-action: none; }
+  #top { position: fixed; top: env(safe-area-inset-top, 0); left: 0; right: 0; display: flex; gap: 8px; padding: 10px; }
+  select, button { font: inherit; color: inherit; background: rgba(28, 24, 20, .78); border: 1px solid rgba(255, 255, 255, .18); border-radius: 8px; padding: 10px 12px; min-height: 44px; }
+  select { flex: 1; min-width: 0; }
+  button[aria-pressed="true"] { background: #b98a3e; color: #1a140c; }
+  #foot { position: fixed; bottom: env(safe-area-inset-bottom, 0); left: 0; right: 0; padding: 10px; display: grid; gap: 8px; }
+  #row { display: flex; gap: 8px; flex-wrap: wrap; }
+  #stats { background: rgba(28, 24, 20, .78); border-radius: 8px; padding: 10px 12px; line-height: 1.45; }
+  body.clear #top, body.clear #foot { display: none; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="top"><button id="prev" aria-label="Previous item">‹</button><select id="set" aria-label="Set"></select><select id="item" aria-label="Item"></select><button id="next" aria-label="Next item">›</button></div>
+<div id="foot"><div id="row"></div><div id="stats">Loading</div></div>
+<script type="module" src="./base_gallery.js"></script>
+</body>
+</html>

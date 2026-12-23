@@ -17,7 +17,7 @@ People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms 
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [interiors](#interiors) ·
-[props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
+[props](#props-1924) · [base kit](#base-kit-1920s-army-base-house-and-town-baked-detail) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
 [picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
@@ -300,6 +300,20 @@ Used by: uc keeps its local `undercover/src/render/props3d.js` (U3 adopts these)
 each; street props are in the street kit (below); barbed wire is a 2 m run: repeat it along a wall
 top at the wall's height; the flag is a flat two-band board (no cloth); flat-shaded materials. Preview:
 `tools/asset_lab.html?item=occupied_town`.
+
+## Base kit (1920s army base, house and town, baked detail)
+I need detailed period furniture, tools, weapons or clutter that hold up close and stay cheap → `kits/base_1920s/` (opt-in: `--kits=1924,base_1920s`) with `src/packed_assets.js` for its loaders
+```js
+const base = createBaseKit(THREE, { gltf: gltfMeshopt, texture: textureBitmap, phone: PHONE });
+await base.load('proof');                                // a set (or an item's name): one mesh file, one texture sheet
+await base.warm(renderer, scene, camera);                // upload and compile behind a loading moment
+const stove = base.make('iron_range'); scene.add(stove); // three detail levels, swapped by three itself
+stove.userData.prop.spots;                               // [{ verb, at: [x, y, z], face: degrees }]: where people use it
+const row = base.many('copper_pot', [{ x: 1, y: 0.9, z: 2 }]);   // copies in one draw
+```
+Items: `BASE_ITEMS`; by set in `kits/base_1920s/sets/`. See them all: `tools/base_gallery.html`. Make more: `tools/base_1920s/README.md`.
+Used by: nobody yet (uc next). Limits: metal needs `scene.environment` (an env map) or it goes black; one tint an item, no
+recolouring of parts; a game that ships no request code passes its own `gltf` (`gltfMeshoptBytes`) and `texture`.
 
 ## Street props, surfaces and sky (1924 streets)
 I need real street props (barrels, drum, barrel stove, crates, hand truck, ladder, stool, bench, street lamp, trash cans, manhole cover), PBR street and wall surfaces, or a sky → `kits/street_1924/` (opt-in kit, ~16 MB: `--kits=1924,street_1924`)
