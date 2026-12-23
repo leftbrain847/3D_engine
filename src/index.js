@@ -100,4 +100,6 @@ export * from './box_uv.js';
 export * from './dressed_person.js';
 export * from './stand_moves.js';
 export * from './lathe_lod.js';
+export * from './garments.js';
+export * from './cloth_weave.js';
 export * from './prop_sets.js';
