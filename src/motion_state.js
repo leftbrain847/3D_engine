@@ -18,6 +18,10 @@
 //                   mirrors it when both reach), from, to (fractions of a one-shot when it reaches fully; a loop reaches all the
 //                   time), until, out (it lets go after `until` over `out`), width (m: each hand's offset from `at` when both reach) }
 //   events          { name: fraction } fired once as the clip passes them (a throw's release)
+//   follow          { hands: ['right'], anchor: [x, y, z] }: the clip's hands work round `anchor` (body space); when the game passes
+//                   params.target (body space), they move over to work round that instead (src/motion.js)
+//   grips           { left, right }: a grip for each hand (src/hands.js) while the action plays
+//   plant           false: the clip puts the feet down itself (an act that steps in place); the player doesn't hold them where they stood
 //   phase           where in its cycle a locomotion blend starts from a stand (0..1; default 0): a step already under way
 //   turn            false: hold the facing (a spin turns itself)
 //
@@ -33,6 +37,8 @@ export const MOTION = {
   turnRate: 9,
   /** Playback-rate limits for one speed-matched clip (past them a blend picks another clip). */
   rate: [0.35, 2.4],
+  /** The furthest (m) a hand moves off its clip to follow a target (action.follow). */
+  follow: { max: 0.35 },
   /** A fading action with less weight than this is dropped. */
   minWeight: 0.01,
   /**
@@ -174,5 +180,7 @@ export function stepMotion(st, dt) {
     const k = (f < from ? 0 : f < to ? (f - from) / Math.max(1e-6, to - from) : f <= until ? 1 : Math.max(0, 1 - (f - until) / out)) * now.weight;
     ik = { hand: cur.ik.hand, at: cur.ik.at === 'target' ? st.params.target ?? null : cur.ik.at, weight: k, pole: cur.ik.pole, width: cur.ik.width };
   }
-  return { samples, facing: st.facing, ik, events: st.events };
+  // hands that follow something the game places (action.follow: { hands, anchor }): how far it is from where the clip expects it
+  const follow = cur.follow && now && st.params.target ? { hands: cur.follow.hands, anchor: cur.follow.anchor, target: st.params.target, weight: now.weight } : null;
+  return { samples, facing: st.facing, ik, follow, events: st.events };
 }

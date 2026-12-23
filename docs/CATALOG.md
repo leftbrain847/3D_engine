@@ -246,6 +246,31 @@ const back = brokenReel(progress);                            // m he has been t
 ```
 Used by: uc. README: Takedowns. Limits: no weapons in the clips; victims fall forward or backward only; the broken tackle is face to face only.
 
+## Hands with real fingers
+I need fingers that grip, point, hold a cup, a spoon, a cigar or a rifle, seen up close → `src/hands.js` (opt-in; near level only)
+```js
+const hands = addHands(fig);                                    // the body's own skin over 15 joints a hand; no download, no new mesh
+hands.grip('right', 'cup');                                     // GRIP_NAMES; null: the motion's own open-to-fist curl
+const h = hands.hold('right', 'cup'); mug.position.copy(h.position); mug.quaternion.copy(h.quaternion); hands.bone('right').add(mug);
+```
+The motion player moves the fingers after each clip. Limits: about 45 ms a body shape in node on a desktop core, so add them
+while loading or when someone first comes near, not mid-frame; the far levels keep the simple hand.
+
+## Things people do (acts)
+I need someone to cook, sit, eat, drink, play cards, smoke, salute, march with a rifle, write, stamp, telephone or search a man, with hands that hold and touch things → `src/acts.js`, with the sets in `src/acts_kitchen.js`, `src/acts_table.js`, `src/acts_duty.js`
+```js
+import { actLoader, withActs, KITCHEN_ACTS, TABLE_ACTS, DUTY_ACTS } from '3d-engine';
+const lib2 = withActs(lib, figure.skeleton, KITCHEN_ACTS);      // all at once, while loading (about 5 ms an act in node)
+const L = actLoader(lib, figure.skeleton, TABLE_ACTS);          // or a few ms a frame: L.step(4); players use L.lib
+setAction(m, 'stir', { target: [0.1, 1.02, 0.5] });             // in, then on and on; the hands work over the target (35 cm at most)
+setAction(m, 'stir_out');                                       // and out, back to the stand; `carry_pot_move` walks with it
+```
+Each act names its `grips`, what is `held`, its `events`, and for a climb where it ends (`goes`) or how fast it travels (`pace`):
+your game moves the root. Write your own: a few key poses, with `tool()` to put a spoon's tip or a knife's edge on a point and
+`touch()` to lay a palm on one. Fingers need `addHands` (Hands with real fingers).
+Limits: made for the average body (the hands follow a target on others); no two-person acts; a door or an oven follows
+the hand only if your game turns it.
+
 ## An arm in a sling
 I need a hurt person with his arm in a sling, standing, walking or running → `src/arm_sling.js`
 ```js
@@ -404,7 +429,8 @@ stove.userData.prop.spots;                                     // [{ verb, at: [
 const cups = props.many('tin_cup', [{ x: 1, y: 0.9, z: 2 }]);  // copies in one draw
 S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', renderer)] });   // full-size textures up close (src/stream.js)
 ```
-Used by: nobody yet (the 1920s base kit's items come next). Limits: metal needs `scene.environment` or it goes black; one tint
+The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets`), each set loaded only when asked for; see them all with
+`tools/gallery/lists/base_pieces.js`. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built
@@ -424,6 +450,23 @@ STREET_TEXTURES.sky;                                                  // an .hdr
 Used by: nobody yet (moved from world_builder 2026-12-21; wb still has its own copy). Limits: Poly Haven CC0 models
 with 1k textures (phone copies 256 px; surfaces 512 px); 600 to 33,000 triangles each, so instance them and keep them
 near the camera on a phone. Credits in `kits/street_1924/CREDITS.md`.
+
+## Weathered surfaces
+I need streets and walls that don't look tiled or brand new → `src/weather.js`
+```js
+weathered(material);                                           // patches of light and dark over the whole town, dirt at the foot of walls
+weathered(wall, { grime: 0.5, low: 1.4 });
+```
+Costs two more reads of the surface's own picture. Drawn grounds to use it on (`DRAWN_SURFACES` in the street kit): `earth`, `grass`, `cobbles`,
+`stone_slabs`, `stucco_old`, in the phone size, made by `tools/surfaces/make_ground.py`. Limits: needs a map; the ground is taken to be level.
+
+## Market stalls
+I need a market square that isn't boxes → `kits/street_1924/market.js`
+```js
+const m = marketStalls(THREE, { mergeGeometries }, townDressing(plan).flatMap((d) => d.stalls), { y: 0.1 }); scene.add(m.group);   // two draws for the whole square
+```
+Plank counters, sagging striped awnings, crates and baskets of fruit, sacks, a scale. Same footprint as `buildTown`'s plain stalls: hide those (materials `stall`, `stall_roof`).
+About 14,000 triangles a stall; the wood takes any plank surface (`m.wood`).
 
 ## Furniture
 I need modern furniture with states (on, dirty, broken, fire, water) → `src/furniture.js` + `kits/modern/`
