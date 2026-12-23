@@ -87,6 +87,7 @@ export * from './held_gun.js';
 export * from './arm_sling.js';
 export * from './shooter.js';
 export * from './shot_fx.js';
+export * from './beast_drive.js';
 export * from './beast_fx.js';
 export * from './beast_pack.js';
 export * from './beast_rig.js';
