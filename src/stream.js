@@ -10,7 +10,8 @@
 //   await S.ready(['kitchen']);                            // a loading screen: these ids as they are wanted now
 //
 // load() may return a promise (a fetch, a worker, an image decode): it must not do heavy work on the main thread. jobs(data)
-// returns small functions that do the main-thread part; they run a few a frame and the last one's result is what show() gets.
+// returns small functions that do the main-thread part; each gets the one before's result, and the last one's is what show() gets.
+// A job may return a promise (shaders compiling, src/prime.js): the item waits for it and the others go on.
 // The view is judged from where you will be in STREAM.lead seconds, so things are in place before you arrive. What you look at
 // comes first. A level goes away only after STREAM.linger seconds unwanted, and out of view, so nothing flickers or pops while
 // you look at it. Pure: no three.js, no DOM.
@@ -39,7 +40,7 @@ export function wantLevel(item, dist, fov, has = -1, C = STREAM) {
 
 export function createStreamer(o = {}) {
   const C = { ...STREAM, ...o.config }, frameMs = C.frameMs[o.device ?? 'phone'], now = o.now ?? (() => performance.now()), items = new Map(), queue = [];
-  let clock = 0, due = 0, inFlight = 0, view = null; const stats = { loads: 0, frees: 0, failed: 0, worstJobMs: 0, waiting: 0, bytes: 0 };
+  let clock = 0, due = 0, inFlight = 0, waiting = 0, view = null; const stats = { loads: 0, frees: 0, failed: 0, worstJobMs: 0, waiting: 0, bytes: 0 };
   const where = (it) => (it.at ? it.at() : it);
 
   function look(it) { // distance from now or from where you are going, whichever is nearer; and is it in front of the camera
@@ -81,6 +82,7 @@ export function createStreamer(o = {}) {
     while (queue.length) {
       const q = queue[0]; if (q.s.ticket !== q.ticket) { queue.shift(); continue; }
       const a = now(); let bad = null; try { if (q.i < q.jobs.length) q.out = q.jobs[q.i++](q.out); } catch (e) { bad = e; } const b = now(); if (b - a > stats.worstJobMs) { stats.worstJobMs = b - a; stats.worstJob = `${q.it.id}:${q.k}:${q.i - 1}`; }
+      if (!bad && q.out?.then) { queue.shift(); const p = q.out; q.out = undefined; waiting++; p.then((v) => { waiting--; q.out = v; if (q.s.ticket === q.ticket) queue.push(q); }, (e) => { waiting--; if (q.s.ticket === q.ticket) { q.jobs = [() => { throw e; }]; q.i = 0; queue.push(q); } }); if (now() - t0 >= ms) break; continue; }
       if (bad) { queue.shift(); q.s.state = 'idle'; q.s.tries = 9; q.s.after = Infinity; stats.failed++; o.onError?.(q.it.id, q.k, bad); } else if (q.i >= q.jobs.length) { queue.shift(); q.s.state = 'built'; q.s.result = q.out; q.s.since = clock; swap(q.it); }
       if (now() - t0 >= ms) break;
     }
@@ -96,6 +98,6 @@ export function createStreamer(o = {}) {
     update(v, dt = 0, ms = frameMs) { view = v; clock += dt; if ((due -= dt) <= 0 || dt === 0) { due = C.everyS; decide(); } work(ms); },
     /** Has everything wanted from here been built (or failed)? ids: only these. */
     settled(ids = null) { for (const it of items.values()) if ((!ids || ids.includes(it.id)) && it.want >= 0 && it.st[it.want].state !== 'built' && !(it.st[it.want].after > clock)) return false; return true; },
-    busy: () => queue.length + inFlight,
+    busy: () => queue.length + inFlight + waiting,
   };
 }

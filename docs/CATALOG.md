@@ -125,6 +125,12 @@ S.update({ x, z, y, vx, vz, dirX, dirZ, fov: camera.fov }, dt);                 
 `load()` runs off the main thread (fetch, worker, image decode); `jobs(data)` returns small main-thread steps that run for
 `STREAM.frameMs` a frame. Pure; nothing about it is a town. Limits: a single job is never split, so keep each under ~2 ms.
 
+I need a new object's shaders, textures and geometry on the GPU before it is seen → `src/prime.js`
+```js
+const steps = [...buildSteps, ...primeJobs(renderer, getGroup, scene, camera)];   // a streamer level's jobs
+```
+Limits: `compileAsync` only waits in the background where the browser has KHR_parallel_shader_compile; elsewhere it blocks as before.
+
 I need clothes fitted without a dropped frame when someone walks up → `src/gear_worker.js`
 ```js
 serveGear(self, makeKit);                              // worker.js; makeKit: a promise of { assets, outfitOf: (id) => outfit }

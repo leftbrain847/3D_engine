@@ -48,3 +48,10 @@ test('stream: a failed load is tried again later and then left alone; a removed 
   S.add({ id: 'p', x: 0, z: 0, near: 9, levels: [level('p', 0)] }); await run(at(0), 4); S.pin('p', 0); await run(at(500), 40); assert.equal(S.level('p'), 0);
   S.pin('p', null); await run(at(500), 40); assert.equal(S.level('p'), -1); assert.equal(STREAM.loads, 4);
 });
+
+test('stream: a job may wait on a promise (shaders) while other items go on; if it fails the item is left alone', async () => {
+  const { S, log, level, run } = rig(); let go;
+  S.add({ id: 'w', x: 0, z: 0, near: 9, priority: 5, levels: [level('w', 0, { jobs: () => [() => new Promise((r) => { go = r; }), (v) => `w${v}`] })] }); S.add({ id: 'o', x: 0, z: 0, near: 9, levels: [level('o', 0)] });
+  await run(at(0), 6); assert.equal(S.level('w'), -1); assert.equal(S.level('o'), 0); assert.equal(S.busy(), 1); go(7); await run(at(0), 3); assert.ok(log.includes('show w7'));
+  S.add({ id: 'x', x: 0, z: 0, near: 9, levels: [level('x', 0, { jobs: () => [() => Promise.reject(new Error('no'))] })] }); await run(at(0), 5); assert.equal(S.level('x'), -1); assert.equal(S.stats.failed, 1); assert.equal(S.busy(), 0);
+});
