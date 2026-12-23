@@ -28,3 +28,5 @@ Thumbs.db
 
 # football player asset pipeline work folder (tools/football/players.py)
 .football_work/
+# the cloth tools' compiled solver
+tools/clothes/*.so
