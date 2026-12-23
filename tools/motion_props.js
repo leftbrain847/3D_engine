@@ -1,6 +1,8 @@
 // Stand-in things for the motion gallery: enough shape to judge whether hands and feet meet what they should. Games use
 // the real props (kits/). Held things sit where src/hands.js says a grip holds them.
 import * as THREE from 'three';
+import { shapePen } from '../src/shape_pen.js';
+import { heldThing } from '../kits/street_1924/held.js';
 
 const M = { wood: '#7a5233', steel: '#aeb2b5', iron: '#3a3a3c', white: '#e8e2d4', glass: '#5d7a55', brass: '#b98d3e', paper: '#e9e0c8', red: '#8d3b2e', dough: '#e5d2a8' };
 const mats = {}, mat = (k) => (mats[k] ||= new THREE.MeshStandardMaterial({ color: M[k], roughness: k === 'steel' || k === 'brass' ? 0.35 : 0.75, metalness: k === 'steel' || k === 'brass' || k === 'iron' ? 0.7 : 0, side: THREE.DoubleSide }));
@@ -15,14 +17,16 @@ export const HELD = {
   knife: () => group(cyl(0.012, 0.012, 0.11, 'wood'), box(0.042, 0.2, 0.003, 'steel', [-0.012, 0.155, 0])),
   table_knife: () => group(cyl(0.008, 0.008, 0.1, 'steel'), box(0.018, 0.12, 0.002, 'steel', [-0.004, 0.11, 0])), fork: () => group(cyl(0.004, 0.004, 0.17, 'steel', [0, 0.04, 0]), box(0.02, 0.04, 0.003, 'steel', [0, 0.14, 0])),
   lid: () => group(cyl(0.012, 0.012, 0.03, 'iron'), cyl(0.05, 0.14, 0.03, 'steel', [0, 0, 0.05], [Math.PI / 2, 0, 0])),
-  plate: () => group(cyl(0.12, 0.075, 0.018, 'white', [0, 0.115, 0], [-Math.PI / 2, 0, 0])),
+  plate: () => group(cyl(0.12, 0.075, 0.018, 'dough', [0, 0.115, 0], [-Math.PI / 2, 0, 0])),
   bottle: () => group(cyl(0.037, 0.037, 0.19, 'glass', [0, -0.01, 0]), cyl(0.013, 0.035, 0.05, 'glass', [0, 0.11, 0]), cyl(0.013, 0.013, 0.07, 'glass', [0, 0.17, 0])),
-  tray: () => group(cyl(0.2, 0.19, 0.012, 'steel')),
+  tray: () => group(cyl(0.2, 0.19, 0.012, 'steel', [0, 0.014, 0])),
   cup: () => group(cyl(0.036, 0.03, 0.09, 'white')), glass: () => group(cyl(0.034, 0.028, 0.06, 'white', [0, 0.06, 0]), cyl(0.004, 0.004, 0.07, 'white'), cyl(0.03, 0.03, 0.004, 'white', [0, -0.036, 0])),
-  cigar: () => group(cyl(0.008, 0.008, 0.12, 'wood', [0, 0.02, 0])), match: () => group(cyl(0.0015, 0.0015, 0.05, 'wood', [0, 0.02, 0])), pen: () => group(cyl(0.005, 0.003, 0.16, 'wood', [0, 0.02, 0])),
+  cigar: () => group(cyl(0.0095, 0.0095, 0.13, 'wood', [0, 0.02, 0])), match: () => group(cyl(0.002, 0.002, 0.06, 'dough', [0, 0.03, 0]), mesh(new THREE.SphereGeometry(0.006, 10, 8).scale(1, 2.2, 1), 'red', [0, 0.068, 0])), pen: () => group(cyl(0.005, 0.003, 0.16, 'wood', [0, 0.02, 0])),
+  lace: () => group(cyl(0.003, 0.003, 0.15, 'red', [0, 0.065, 0])),
+  envelope: () => group(box(0.11, 0.22, 0.004, 'paper', [0, 0.09, 0])),
   cards: () => group(...[-24, -12, 0, 12, 24].map((d) => { const c = box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0]); const h = new THREE.Group(); h.add(c); h.rotation.z = (d * Math.PI) / 180; return h; })), card: () => group(box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0])),
   watch: () => group(cyl(0.024, 0.024, 0.008, 'brass', [0, 0, 0.012], [Math.PI / 2, 0, 0])), phone: () => group(cyl(0.012, 0.012, 0.2, 'iron'), cyl(0.032, 0.024, 0.04, 'iron', [0, 0.11, 0])), gavel: () => group(cyl(0.01, 0.01, 0.24, 'wood', [0, 0.07, 0]), cyl(0.032, 0.032, 0.09, 'wood', [0, 0.19, 0], [0, 0, Math.PI / 2])),
-  stamp: () => group(cyl(0.014, 0.014, 0.1, 'wood', [0, 0.005, 0]), box(0.05, 0.015, 0.03, 'brass', [0, -0.052, 0])), key: () => group(cyl(0.005, 0.005, 0.1, 'brass', [0, 0.04, 0]), mesh(new THREE.TorusGeometry(0.018, 0.005, 8, 20), 'brass', [0, -0.025, 0]), box(0.022, 0.018, 0.004, 'brass', [0.012, 0.08, 0])), brush: () => group(box(0.055, 0.15, 0.03, 'wood', [0, 0, 0.0]), box(0.05, 0.14, 0.03, 'dough', [0, 0, 0.03])), cloth: () => group(box(0.1, 0.012, 0.1, 'red', [0, 0, 0])), crate: () => group(box(0.4, 0.28, 0.3, 'wood')), receiver: () => group(cyl(0.012, 0.012, 0.12, 'iron'), cyl(0.026, 0.02, 0.04, 'iron', [0, 0.07, 0])),
+  stamp: () => group(cyl(0.014, 0.014, 0.1, 'wood', [0, 0.005, 0]), mesh(new THREE.SphereGeometry(0.024, 16, 12), 'red', [0, 0.066, 0]), box(0.07, 0.022, 0.045, 'brass', [0, -0.049, 0])), key: () => group(cyl(0.006, 0.006, 0.12, 'brass', [0, 0.04, 0]), mesh(new THREE.TorusGeometry(0.03, 0.006, 8, 20), 'brass', [0, -0.045, 0]), box(0.022, 0.018, 0.004, 'brass', [0.012, 0.08, 0])), brush: () => group(box(0.055, 0.15, 0.03, 'wood', [0, 0, 0.0]), box(0.05, 0.14, 0.03, 'dough', [0, 0, 0.03])), cloth: () => group(box(0.1, 0.012, 0.1, 'red', [0, 0, 0])), crate: () => group(box(0.4, 0.28, 0.3, 'wood')), receiver: () => group(cyl(0.012, 0.012, 0.12, 'iron'), cyl(0.026, 0.02, 0.04, 'iron', [0, 0.07, 0])),
   rifle_up: () => { const g = group(cyl(0.012, 0.014, 0.75, 'iron', [0, 0.72, 0]), box(0.035, 0.42, 0.06, 'wood', [0, 0.17, 0]), box(0.03, 0.4, 0.04, 'wood', [0, 0.54, 0])); return g; },
 };
 /** Things in both hands: their middle between the hands, x from right to left. */
@@ -63,7 +67,8 @@ export function holdThings(fig, a) {
   const first = a?.once?.find(([t, o]) => t > 0 && (o.handR || o.handL)), last = a?.once?.at(-1), inT = a?.in ?? 0.7, outT = a?.out ?? 0.6;
   const seen = (action, t) => a?.rest ? (a.keep === 'start' || t >= a.once[1][0]) && (a.keep === 'end' || t <= a.once.at(-2)[0]) : a?.shows ? t >= a.shows[0] && t <= a.shows[1] : (!action || !a ? true : a.once ? !first || (t > first[0] * 0.7 && t < last[0] - (last[0] - (a.once.at(-2)?.[0] ?? 0)) * 0.4) : action === a.name ? t > inT * 0.6 : action === `${a.name}_out` ? t < outT * 0.4 : true);
   const made = [], h = fig.hands; if (!h || !a?.held) return { update() {}, dispose() {} };
-  for (const s of ['left', 'right']) { const n = a.held[s], at = n && h.hold(s, a.grips?.[s]); if (!n) continue; const o = HELD[n](), b = h.bone(s); if (at) { o.position.copy(at.position); o.quaternion.copy(at.quaternion); } else { const F = h.sides[s].J.frame, i = h.sides[s].hqi; o.position.copy(F.y.clone().multiplyScalar(0.09).addScaledVector(F.z, 0.03)).applyQuaternion(i); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), F.z.clone().applyQuaternion(i)); } b.add(o); made.push(o); }
+  for (const s of ['left', 'right']) { const n = a.held[s], at = n && h.hold(s, a.grips?.[s]); if (!n) continue; const o = heldThing(THREE, shapePen(1), n) ?? HELD[n](), b = h.bone(s); // the 1924 kit's own, a stand-in where it has none
+ if (at) { o.position.copy(at.position); o.quaternion.copy(at.quaternion); } else { const F = h.sides[s].J.frame, i = h.sides[s].hqi; o.position.copy(F.y.clone().multiplyScalar(0.09).addScaledVector(F.z, 0.03)).applyQuaternion(i); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), F.z.clone().applyQuaternion(i)); } b.add(o); made.push(o); }
   let both = null; if (a.held.both) { both = HELD_BOTH[a.held.both](); fig.root.add(both); made.push(both); }
   const L = new THREE.Vector3(), R = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3();
   const inHand = (s, v) => { const at = h.hold(s, a.grips?.[s]); return at ? h.bone(s).localToWorld(v.copy(at.position)) : h.bone(s).getWorldPosition(v); };
