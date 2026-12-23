@@ -21,6 +21,7 @@
 //   follow          { hands: ['right'], anchor: [x, y, z] }: the clip's hands work round `anchor` (body space); when the game passes
 //                   params.target (body space), they move over to work round that instead (src/motion.js)
 //   grips           { left, right }: a grip for each hand (src/hands.js) while the action plays
+//   plant           false: the clip puts the feet down itself (an act that steps in place); the player doesn't hold them where they stood
 //   phase           where in its cycle a locomotion blend starts from a stand (0..1; default 0): a step already under way
 //   turn            false: hold the facing (a spin turns itself)
 //
