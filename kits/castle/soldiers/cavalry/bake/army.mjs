@@ -147,7 +147,7 @@ export async function bakeCavalry() {
     const wd = v3(wpn).normalize(), up = v3(shdUp).normalize();
     const R = grip(f, 'R', 'RightHand', wd, 1 - drop), L = grip(f, 'L', 'LeftHand', up, 1 - drop);
     const mixT = (from, q, to, toQ) => ({ p: from.clone().lerp(to, drop), q: q.clone().slerp(toQ, drop), s: 1 });
-    f[B.prop_r] = mixT(R, basis(wd.toArray(), Math.abs(wd.x) > 0.8 ? [0, 0, 1] : [1, 0, 0]), lay.lance, basis([0.14, 0, 1], [0, 1, 0]));
+    f[B.prop_r] = mixT(R, basis(wd.toArray(), Math.abs(wd.x) > 0.8 ? [0, 0, 1] : [1, 0, 0]), lay.lance, basis([0.14, 0, 1], [1, 0, 0]));
     f[B.prop_l] = mixT(L, basis(up.toArray(), shd), lay.shield, basis([0.3, 0, 1], [0, 1, 0]));
     f[B.prop_l].p.y -= drop * SHIELD_OUT * 0.5;
   }
@@ -157,7 +157,8 @@ export async function bakeCavalry() {
 
   /** One frame of a ridden clip. */
   function ridden(d, t) {
-    const hf = horseFrame(d.gait, t, d.horse(t), { shift: d.shift?.(t) });
+    // standing is made here from the stand clip's first pose (its own 8 s does not loop in ours)
+    const hf = horseFrame(d.gait, d.gait === 'stand' ? 0 : t, d.horse(t), { shift: d.shift?.(t) });
     // the hooves set the height: the engine's clips plant them, folding bones must not sink them
     const low = Math.min(...hoofVerts.map((h) => lowest(h, hf)));
     const dy = d.gait === 'canter' ? Math.max(0, -low) : -low;
@@ -183,8 +184,8 @@ export async function bakeCavalry() {
     hf.forEach((x, i) => { f[i] = x; });
     const off = Math.min(1, Math.max(0, (t - 0.12) / 0.7));
     const lay = kind === 'fall_thrown'
-      ? { lance: new THREE.Vector3(-1.72, 0.04, 0.3), shield: new THREE.Vector3(-0.42, 0.03, 1.35) }
-      : { lance: new THREE.Vector3(-1.65, 0.04, -0.5), shield: new THREE.Vector3(-0.85, 0.03, 0.75) };
+      ? { lance: new THREE.Vector3(-1.72, 0.072, 0.3), shield: new THREE.Vector3(-0.42, 0.03, 1.35) }
+      : { lance: new THREE.Vector3(-1.65, 0.072, -0.5), shield: new THREE.Vector3(-0.85, 0.03, 0.75) };
     gearOf(f, [-0.3, 1, 0.3], [0, 1, 0.2], [0.85, 0, 0.5], off * off * (3 - 2 * off), lay);
     for (const i of [B.prop_r, B.prop_l]) f[i].p.y += Math.sin(Math.PI * off) * 0.25;
     // the man lies on the ground, never in it
