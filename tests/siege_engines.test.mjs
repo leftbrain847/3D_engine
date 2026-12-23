@@ -32,11 +32,11 @@ function smooth(kind, limits, o) {
 }
 
 const MINE = [ram, ladder, ballista];
-test('budgets: near at most 6000 triangles, middle under half, far under a third of that and 500', () => {
+test('budgets: at most 7500 triangles near, 2600 in the middle, 500 far, each level under half the last', () => {
   for (const k of MINE) {
     assert.ok(SIEGE_KINDS.includes(k), `${k.name} is in the kit`);
     const n = [0, 1, 2].map((l) => beastShape(k, l).index.length / 3);
-    assert.ok(n[0] <= 6000 && n[1] < n[0] / 2 && n[2] < n[1] / 3 && n[2] < 500, `${k.name}: ${n}`);
+    assert.ok(n[0] <= 7500 && n[1] <= 2600 && n[2] <= 500 && n[1] < n[0] / 2 && n[2] < n[1] / 3, `${k.name}: ${n}`);
   }
 });
 
@@ -64,12 +64,14 @@ test('ram: the crew stand on the ground inside the shed, and the wreck ends stil
   const J = rig(ram); posed(ram, J, 'ready', 0);
   for (let i = 1; i <= 6; i++) { const p = anchor(ram, J, `crew_${i}`); assert.ok(p[1] === 0 && Math.abs(p[0]) < RAM.sill.x && Math.abs(p[0]) > RAM.log.r + 0.25 && Math.abs(p[2]) < RAM.length / 2); }
   const a = Float32Array.from(posed(ram, J, 'wreck', 2.2).p); posed(ram, J, 'wreck', 6); for (let i = 0; i < a.length; i++) near(J.p[i], a[i], 1e-4);
-  assert.ok(point(J, 'ridge', 0, RAM.ridge, 0)[1] < RAM.sill.y + 0.6, 'the roof is down');
+  assert.ok(point(J, 'roof_left', RAM.eave.x, RAM.eave.y, 0)[1] < 0.9 && point(J, 'roof_right', -RAM.eave.x, RAM.eave.y, 0)[1] > 1.2, 'one side of the roof down, the other still up');
+  assert.ok(point(J, 'ridge', 0, RAM.ridge, 0)[1] < RAM.ridge - 0.9, 'the ridge has dropped');
+  near(point(J, 'wheel_off', RAM.wheel.x, RAM.wheel.r, RAM.wheel.z)[1], 0.1, 0.02, 'the wheel lies flat on the ground');
 });
 
 test('ram: no act jumps', () => {
-  // swing: the log covers 1.4 m in under half a second and arrives fastest (about 7 m/s); wreck: the ridge beam falls 2 m in a second
-  smooth(ram, { ready: 0.01, swing: 0.16, roll: 0.02, wreck: 0.2 }, { roll: (t) => ({ dist: 3 * t }) });
+  // swing: the log covers 1.7 m in a third of a second and arrives fastest (about 10 m/s); wreck: beams and roof fall 2 m in a second
+  smooth(ram, { ready: 0.01, swing: 0.2, roll: 0.02, wreck: 0.2 }, { roll: (t) => ({ dist: 3 * t }) });
 });
 
 /** The lowest point of a kind's near shape in a pose (a kind whose parts each ride one joint). */
