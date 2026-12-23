@@ -38,6 +38,7 @@ async function settledHeap(o) {
     const now = v8.getHeapStatistics().used_heap_size;
     still = used - now < o.settleBytes ? still + 1 : 0; used = now;
   }
+  assert.ok(still >= o.settleStill, `the heap was still shrinking after ${o.settleMax} collections: no reading`);
   return used;
 }
 
