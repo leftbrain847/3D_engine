@@ -869,6 +869,9 @@ if (t.action === 'throw' && t.t >= trebuchetTrack().release.t) herd.anchor(t, 's
 ```
 `trebuchet`: `ready`, `throw`, `empty`, `load` (`{ seconds }`), `roll` (wheels follow the ground covered), `wreck`; anchors `stone`, `crew_left`, `crew_right`, `loader`. The throw is
 the real machine worked out once (`trebuchetThrow`), so `release` gives where, when and how fast the stone leaves.
+`elephant` (cloth, girths, wooden tower): `idle`, `walk`, `charge` (planted feet from the ground covered: just `place()` it), `attack` (`ELEPHANT.attack.hit`), `trumpet`, `fall` (`ELEPHANT.fall.knees`, `.down`: shake
+and dust); anchors `driver`, `archer_1..4`, `tusks`, `trunk`, `flag`, `foot_1..4`. `croc`: `float`, `swim`, `lunge` (`CROC.lunge.bite`, `.back`: splash), `die` at the water's height, `walk` on the ground; anchors `jaws`, `nose`, `tail`.
+A creature of your own: a recipe of soft-blended shapes in `tools/beast/`, sculpted, thinned, weighted, shaded and packed by `node tools/beast/build.mjs`.
 A kind of your own: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
 Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
 
