@@ -25,7 +25,7 @@ class Shop:
     def body(self, p, lev='body'): B = self.r.meshes[lev]; return self.r.skin(B['P'], B['W'], self.r.mats(rotations(self.r.J, p)) if isinstance(p, dict) else self.M[p]).astype(np.float32)
     def drape(self, name, redo=False):
         S = WARDROBE[name]; r, T = self.r, self.B['T']; pc, sm = getattr(GM, S['pattern'])(r, S.get('cut', {})); out = outward(r.JS); G = Sewn(pc, sm, self.h, out); ph = {k: S.get('sim', {}).get(k) for k in S.get('sim', {})}
-        key = hashlib.sha1(repr((name, self.h, [(p.name, p.poly.round(6).tobytes(), p.layer) for p in pc], sm, sorted(ph.items(), key=str), {k: S.get(k) for k in ('belt', 'waist', 'thick', 'rest', 'keys', 'over')}, [os.path.getsize(f'{HERE}/.drape_cache/worn_{q}.npz') for q in S.get('over', [])], POSES, GM.VERSION, SIM)).encode()).hexdigest()[:12]
+        key = hashlib.sha1(repr((name, self.h, [(p.name, p.poly.round(6).tobytes(), p.layer) for p in pc], sm, sorted(ph.items(), key=str), {k: getattr(S.get(k), '__name__', S.get(k)) for k in ('belt', 'waist', 'thick', 'rest', 'keys', 'over', 'bend', 'mass', 'stiff_parts')}, [os.path.getsize(f'{HERE}/.drape_cache/worn_{q}.npz') for q in S.get('over', [])], POSES, GM.VERSION, SIM)).encode()).hexdigest()[:12]
         os.makedirs(HERE + '/.drape_cache', exist_ok=True); f = f'{HERE}/.drape_cache/{name}_{key}.npz'
         if os.path.exists(f) and not redo: z = np.load(f); return pc, G, out, {k: z[k] for k in z.files}
         t0 = time.time(); CB, CT, T = self.collide(S.get('over', [])); b0 = CB(POSES['sew']); fold = {i: p.kw['fold'] for i, p in enumerate(pc) if p.kw.get('fold')}; sk = S.get('stiff_parts', {})
@@ -36,7 +36,7 @@ class Shop:
                 if p.part in sk: k[q] = sk[p.part]
                 if i in fold: k[q & (abs(uv[:, 1] - fold[i]) < self.h * .8)] = 60
             return k
-        th = np.full(G.n, S.get('thick', .004)); s = Sim(G, mass=S.get('mass', .2), thick=th, bendk=bk, rest=S['rest'](G) if 'rest' in S else None); kw = {k: v for k, v in S.get('sim', {}).items()}
+        th = S['thick'](G) if callable(S.get('thick')) else np.full(G.n, S.get('thick', .004)); s = Sim(G, mass=S.get('mass', .2), thick=th, bendk=bk, rest=S['rest'](G) if 'rest' in S else None); kw = {k: v for k, v in S.get('sim', {}).items()}
         s.run([b0], T, 45, g=0, **kw); gap = s.gap(); s.weld(); s.run([b0], T, 12, **(kw | dict(g=0, damp=6)))
         path = [CB(blend(POSES['sew'], POSES['stand'], k / 12)) for k in range(13)]
         tor = np.where(groups(r, self.B['W'])[T].max(1) == 0)[0]
@@ -59,14 +59,28 @@ class Shop:
         print(f'  posed after {time.time() - t0:.0f} s', flush=True); np.savez_compressed(f, **st); return pc, G, out, st
     def build(self, name, out_dir, redo=False, size=1024):
         S = WARDROBE[name]
-        if 'hard' in S:
-            t0 = time.time(); u = {}
-            if S.get('on'): W = [self.worn(q) for q in S['on']]; u['under'] = dict(P=[self.r.skin(w['P'], w['W'], self.M['stand']) for w in W], M=self.M, B=self.B, body=self.body('stand'))
-            H = getattr(HD, S['hard'])(self.r, **u, **S.get('opts', {})); lods = [H.mesh(k) for k in range(3)]; size = S.get('size', 512); self.write(name, S | {'parts': H.parts}, lods, *H.maps(size), H, out_dir); print(f'{name}: made in {time.time() - t0:.0f} s:', [len(l['tri']) for l in lods], 'triangles; atlas', round(H.side, 2), 'm', flush=True); self.keep(name, lods[0]); return H, lods
         pc, G, out, st = self.drape(name, redo); t0 = time.time(); bk = Baker(self.r, self.B, G, st, self.M, S, size); bk.out = out; bk.layout()
-        bk.hang = S['hang'](bk, G) if 'hang' in S else np.zeros(G.n); lods = []; 
+        bk.hang = S['hang'](bk, G) if S.get('hang') else np.zeros(G.n); lods = []; 
         for k, (lev, q) in enumerate(LODS): lods.append(bk.mesh(S['h'] * q, k))
         self.keep(name, lods[0]); A, B, ao, wear = bk.maps(lods[0], size); self.write(name, S, lods, A, B, ao, wear, bk, out_dir); print(f'  baked in {time.time() - t0:.0f} s:', [len(l["tri"]) for l in lods], 'triangles; atlas', round(bk.side, 2), 'm'); return bk, lods
+    def gear(self, out_dir, size=1024):
+        """Every hard piece (boots, belts, caps), all drawing from one sheet of maps, so an outfit can wear several for the cost of one."""
+        t0 = time.time(); H = {}
+        for n, S in WARDROBE.items():
+            if 'hard' not in S: continue
+            u = {}
+            if S.get('on'):
+                miss = [q for q in S['on'] if not os.path.exists(f'{HERE}/.drape_cache/worn_{q}.npz')]
+                if miss: print(f'{n}: skipped, {miss} not built'); continue
+                W = [self.worn(q) for q in S['on']]; u['under'] = dict(P=[self.r.skin(w['P'], w['W'], self.M['stand']) for w in W], W=[w['W'] for w in W], T=[w['tri'] for w in W], D=[w['D'] for w in W], part=[w['part'] for w in W], M=self.M, B=self.B, body=self.body('stand'))
+            H[n] = getattr(HD, S['hard'])(self.r, **u, **S.get('opts', {}))
+        at, side = HD.sheet(list(H.values())); maps = HD.sheet_maps(list(H.values()), size)
+        for n, h in H.items(): lods = [h.mesh(k) for k in range(3)]; self.write(n, WARDROBE[n] | {'parts': h.parts, 'sheet': 'gear'}, lods, None, None, None, None, h, out_dir); self.keep(n, lods[0]); print(f'{n}:', [len(l['tri']) for l in lods], 'triangles', flush=True)
+        self.pictures('gear', *maps, out_dir); print(f'gear: {len(H)} pieces in {time.time() - t0:.0f} s; sheet {side:.2f} m', flush=True)
+    def pictures(self, name, A, B, ao, wear, out):
+        from PIL import Image; import cv2; os.makedirs(out, exist_ok=True); E = lambda N, c: np.clip(np.stack([N[..., 0] * .5 + .5, N[..., 1] * .5 + .5, c], -1) * 255 + .5, 0, 255).astype(np.uint8)
+        def pic(im, f, size, q): im = im if im.shape[0] == size else cv2.resize(im, (size, size), interpolation=cv2.INTER_AREA); Image.fromarray(im).save(f'{out}/{name}{f}.webp', quality=q, method=6, use_sharp_yuv=True)
+        big = A.shape[0]; pic(E(A, ao), '_a', big, 90); pic(E(B, wear), '_b', big // 2, 88); pic(E(A, ao), '_a_far', 256, 84); pic(E(B, wear), '_b_far', 128, 84)
     def keep(self, name, m): np.savez_compressed(f'{HERE}/.drape_cache/worn_{name}.npz', **{k: m[k] for k in ('P', 'W', 'D', 'tri', 'part')})
     def worn(self, name):
         f = f'{HERE}/.drape_cache/worn_{name}.npz'
@@ -85,11 +99,12 @@ class Shop:
             return np.vstack(out).astype(np.float32)
         return f, np.vstack(T).astype(np.int32), T[0]
     def write(self, name, S, lods, A, B, ao, wear, bk, out):
-        from PIL import Image; os.makedirs(out, exist_ok=True); E = lambda N, c: np.clip(np.stack([N[..., 0] * .5 + .5, N[..., 1] * .5 + .5, c], -1) * 255 + .5, 0, 255).astype(np.uint8)
-        Image.fromarray(E(A, ao)).save(f'{out}/{name}_a.webp', quality=88, method=6, use_sharp_yuv=True); import cv2; h = A.shape[0] // 2; Image.fromarray(cv2.resize(E(B, wear), (h, h), interpolation=cv2.INTER_AREA)).save(f'{out}/{name}_b.webp', quality=86, method=6, use_sharp_yuv=True)
+        os.makedirs(out, exist_ok=True)
+        if A is not None: self.pictures(name, A, B, ao, wear, out)
         blob = b''; head = {'side': round(bk.side, 4), 'lods': []}; st = self.r.skin
         def put(a, L, k): nonlocal blob; blob += b'\0' * (-len(blob) % 4); L[k] = len(blob); blob += np.ascontiguousarray(a).tobytes()
-        for k, m in enumerate(lods):
+        for k, m in enumerate(lods): # the near level is a file of its own (loaded when someone comes close); the middle and far levels share one
+            if k == 1: open(f'{out}/{name}_near.bin', 'wb').write(blob); blob = b''
             lev = LODS[k][0]; bd = self.r.meshes[lev]; n = len(m['P']); L = {'nv': n, 'nt': len(m['tri'])}; lo, hi = m['P'].min(0), m['P'].max(0); L['lo'], L['span'] = lo.round(5).tolist(), (hi - lo).round(5).tolist()
             put(np.round((m['P'] - np.array(L['lo'])) / np.array(L['span']) * 65535).clip(0, 65535).astype(np.uint16), L, 'pos'); put(np.round(np.c_[m['N'], np.zeros(n)] * 127).astype(np.int8), L, 'nrm'); put(np.round(m['Tn'] * 127).astype(np.int8), L, 'tan'); put(np.round(np.clip(m['uv'], -.5, 1.5) * 16384 + 8192).clip(0, 65535).astype(np.uint16), L, 'uv')
             si = np.argsort(-m['W'], 1)[:, :4]; sw = np.take_along_axis(m['W'], si, 1); q = np.round(sw / sw.sum(1, keepdims=True) * 255).astype(int); q[:, 0] += 255 - q.sum(1); put(si.astype(np.uint8), L, 'si'); put(q.astype(np.uint8), L, 'sw')
@@ -111,8 +126,12 @@ class Shop:
                 if S.get('hides'): ok |= bd['W'][:, [i for i, b in enumerate(self.r.bones) if any(q in b for q in S['hides'])]].sum(1) > .5
                 hid = ok.astype(np.uint8)
             put(np.packbits(hid, bitorder='little'), L, 'hide'); L['nb'] = len(hid); L['hidden'] = int(hid.sum()); head['lods'].append(L)
-        open(f'{out}/{name}.bin', 'wb').write(blob); j = f'{out}/clothes.json'; doc = json.load(open(j)) if os.path.exists(j) else {'keys': KEYS, 'garments': {}}; doc['keys'] = KEYS; head['parts'] = S['parts']; doc['garments'][name] = head; doc['garments'] = dict(sorted(doc['garments'].items())); open(j, 'w').write(json.dumps(doc, separators=(',', ':')) + '\n')
+        open(f'{out}/{name}.bin', 'wb').write(blob); j = f'{out}/clothes.json'; doc = json.load(open(j)) if os.path.exists(j) else {'keys': KEYS, 'garments': {}}; doc['keys'] = KEYS; head['parts'] = S['parts']; head['sheet'] = S.get('sheet', name); head['pieces'] = {p.name: [*np.round(bk.at[i] - bk.box[i], 5).tolist(), int(bk.G.flip[p.name])] for i, p in enumerate(bk.G.pieces)} if hasattr(bk, 'G') else {}; doc['garments'][name] = head; doc['garments'] = dict(sorted(doc['garments'].items())); open(j, 'w').write(json.dumps(doc, separators=(',', ':')) + '\n')
 
 if __name__ == '__main__':
     a = argparse.ArgumentParser(); a.add_argument('names', nargs='*'); a.add_argument('--h', type=float, default=.006); a.add_argument('--redrape', action='store_true'); a.add_argument('--out', default=HERE + '/../../kits/1924/clothes'); a.add_argument('--body', default=HERE + '/.drape_cache/body.json'); o = a.parse_args(); s = Shop(o.body, o.h)
-    for n in o.names or WARDROBE: s.build(n, o.out, o.redrape)
+    names = o.names or list(WARDROBE); hard = lambda n: n == 'gear' or 'hard' in WARDROBE[n]
+    if any(hard(n) for n in names): s.gear(o.out) # what cloth is draped over first
+    for n in names:
+        if not hard(n): s.build(n, o.out, o.redrape)
+    if any('on' in WARDROBE[n] for n in WARDROBE) and any(not hard(n) for n in names): s.gear(o.out) # and what is worn over the cloth

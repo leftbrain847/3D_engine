@@ -45,7 +45,7 @@ def pose(elbow=22, fwd=0, out=8, knee=8, hip=2, spread=5, side=None):
 POSES = {
     'sew': pose(elbow=20, out=48, spread=16, hip=3, knee=6), 'stand': pose(),
     'elbow': pose(elbow=105), 'arm_fwd': pose(fwd=70, out=5), 'arm_back': pose(fwd=-50, out=8), 'arm_out': pose(out=80),
-    'knee': pose(knee=95), 'hip': pose(hip=80, knee=45),
+    'knee': pose(knee=95), 'hip': pose(hip=80, knee=90),
 }
 def to_dir(a, b):
     a = a / np.linalg.norm(a); b = b / np.linalg.norm(b); v = np.cross(a, b); c = a @ b; K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + c)

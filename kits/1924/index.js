@@ -10,6 +10,7 @@ import { schema } from './schema.js';
 import { presets } from './presets.js';
 import { uniforms } from './uniforms.js';
 import { staff } from './staff.js';
+import { outfits } from './outfits.js';
 import { props, propObjectKinds } from './props.js';
 import { FIREPLACE, buildFireplace } from './fireplace.js';
 import { periodFurniture } from './period_furniture.js';
@@ -28,6 +29,7 @@ export const kit1924 = {
   presets,
   uniforms,
   staff,
+  outfits, // sewn clothes by outfit, for readClothes (outfits.js, clothes/)
   props, // props.build(THREE, name): small low-poly pieces (props.js)
   objects: propObjectKinds(), // the props as town spec objects (solid or not, drawn by buildTown)
   fireplace: { FIREPLACE, build: buildFireplace }, // fireplace.build(THREE, flames, opts) (fireplace.js)

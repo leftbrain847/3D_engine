@@ -2,11 +2,15 @@
 gives the cloth, and two small maps (the hanging folds; the folds of a bent joint) with every seam and stitch."""
 import numpy as np, scipy.sparse as sp
 from scipy.spatial import Delaunay
+from rig import POSES
 from pattern import Sewn, nearest, edge_dist, lib, _p, inside
 import ctypes
 
 KEYS = ['elbow', 'arm_fwd', 'arm_back', 'arm_out', 'knee', 'hip']  # per side: driver = 2 * key + (0 left | 1 right); the order src/garments.js reads
 SLOTS = 3
+def drives(p):
+    """How far each joint shape is in for a pose's angles (as GARMENTS.full in src/garments.js)."""
+    f = lambda x, a, b: float(np.clip((x - a) / (b - a), 0, 1)); return dict(elbow=f(p['elbow'], 22, 105), arm_fwd=f(p['fwd'], 0, 70), arm_back=f(-p['fwd'], 0, 50), arm_out=f(p['out'], 8, 80), knee=f(p['knee'], 8, 95), hip=f(p['hip'], 2, 80))
 
 def norm(v): return v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-20)
 def vnormals(P, T, flip=None):
@@ -69,9 +73,12 @@ class Baker:
         self.nr = {k: self.to_rest(v, k) for k, v in self.nw.items()}
         self.base = norm(smooth(self.nr['stand'], self.L, int((spec.get('base_smooth', .03) / G.h) ** 2 * 2), W)); fo = np.array([bool(p.kw.get('fold')) for p in G.pieces])[G.pid]; self.base[fo] = norm(smooth(self.nr['stand'], self.L, 3, W))[fo] # a folded collar: its two faces look opposite ways, so nothing is averaged over the fold
         # joint shapes, rest space, per side
-        self.keys = [k for k in KEYS if k in states]; D = np.zeros((n, 2 * len(KEYS), 3)); left = self.rest[:, 0] > 0; mid = np.clip(self.rest[:, 0] / .06, -1, 1) * .5 + .5
+        self.keys = [k for k in KEYS if k in states]; D = np.zeros((n, 2 * len(KEYS), 3)); left = self.rest[:, 0] > 0; mid = np.clip(self.rest[:, 0] / .06, -1, 1) * .5 + .5; own = {}
         for k in self.keys:
-            d = rig.unskin(states[k].astype(float), self.w, mats[k]) - self.rest; d = smooth(d, self.L, 2, W); a = 2 * KEYS.index(k)
+            d = rig.unskin(states[k].astype(float), self.w, mats[k]) - self.rest
+            for j, t in drives(POSES[k]).items(): # what the pose's other bent joints already give (a raised thigh was draped with a bent knee)
+                if j != k and t > 0 and j in own: d = d - own[j] * t
+            own[k] = d; d = smooth(d, self.L, 2, W); a = 2 * KEYS.index(k)
             D[:, a] = d * mid[:, None]; D[:, a + 1] = d * (1 - mid[:, None])
         self.D = D; m = np.linalg.norm(D, axis=2); m = smooth(m, self.L, int((.02 / G.h) ** 2 * 2), W)
         dn = np.zeros_like(m)
@@ -92,12 +99,14 @@ class Baker:
     def atlas(self, i, uv): return (uv - self.box[i] + self.at[i]) / self.side
     def loop(self, G, b):
         """The band's edges as one ordered run of points (closed: ends where it starts)."""
-        r = [];
-        for piece, e, rev in b['edges']: q = G.edge[(piece, e)]; q = q[::-1] if rev else q; r.append(q if not r else q[1:])
-        return np.concatenate(r)
+        E = [G.edge[(p, e)] for p, e, *_ in b['edges']]; w = G.weld; r = E[0]
+        if len(E) > 1 and w[r[-1]] not in (w[E[1][0]], w[E[1][-1]]): r = r[::-1]
+        elif len(E) == 2 and w[r[0]] == w[E[1][0]] and w[r[-1]] == w[E[1][-1]]: pass
+        for q in E[1:]: q = q if w[q[0]] == w[r[-1]] else q[::-1]; r = np.r_[r, q[1:]]
+        return r
     def loop_len(self, b):
         n = 0
-        for piece, e, _ in b['edges']: q = self.G.edge[(piece, e)]; n += np.linalg.norm(np.diff(self.G.uv[q], axis=0), axis=1).sum()
+        for piece, e, *_ in b['edges']: q = self.G.edge[(piece, e)]; n += np.linalg.norm(np.diff(self.G.uv[q], axis=0), axis=1).sum()
         return n
     def sampler(self, Gl):
         """Low points -> (fine indices, weights): where each lies in the fine pattern."""
@@ -119,6 +128,7 @@ class Baker:
         hang = av(s(self.hang)) if getattr(self, 'hang', None) is not None else np.zeros(Gl.n)
         cy = self.spec.get('cut_low'); cut = None if cy is None else (lambda X: (X[:, 1] < cy))
         if cut is not None: X = self.rig.skin(P, w, self.M["stand"]); arm = w[:, [i for i, b in enumerate(self.rig.bones) if "Arm" in b or "Hand" in b]].sum(1); keep = ~(cut(X[T].mean(1)) & (arm[T].mean(1) < .5)); T = T[keep]
+        if self.spec.get('cut_leg'): X = self.rig.skin(P, w, self.M['stand']); T = T[X[T][:, :, 1].max(1) > self.spec['cut_leg']]
         used = np.unique(T); remap = np.full(Gl.n, -1); remap[used] = np.arange(len(used))
         D2 = D * 1.; self.low = dict(G=Gl, P=P, N=N, W=w, D=D, M=M, imp=imp, uv=uv, hang=hang)
         m.add(remap[T], P=P[used], N=N[used], Tn=Tn[used], uv=uv[used], part=part[used], hang=hang[used], W=w[used], D=D[used], M=np.stack([M, imp], 2)[used]); return Gl
@@ -157,7 +167,7 @@ class Baker:
         """Buttons: small domed discs set on the cloth."""
         if lod > 1: return
         for t in self.spec.get('trims', []):
-            j = self.frame(t['piece'], np.array(t['at'])); c, N = self.rest[j], norm(self.nr['stand'][j] * .5 + self.base[j]); x = norm(np.cross([0, 1., 0], N)); y = np.cross(N, x); r, k = t.get('r', .0058), (12 if lod == 0 else 6); h = t.get('h', .0028); th = np.arange(k) / k * 2 * np.pi; ring = lambda R, z: c + (np.cos(th)[:, None] * x + np.sin(th)[:, None] * y) * R + N * z
+            j = self.frame(t['piece'], np.array(t['at'])); c, N = self.rest[j], norm(self.nr['stand'][j] * .5 + self.base[j]); x = norm(np.cross([0, 1., 0], N)); y = np.cross(N, x); r, k = t.get('r', .0058), (12 if lod == 0 else 6); h = t.get('h', .0028); c = c + N * t.get('z', 0); th = np.arange(k) / k * 2 * np.pi; ring = lambda R, z: c + (np.cos(th)[:, None] * x + np.sin(th)[:, None] * y) * R + N * z
             P = np.vstack([ring(r, .0005), ring(r, h * .7), ring(r * .72, h), ring(r * .6, h * .72), (c + N * h * .66)[None]]); o = norm(np.cos(th)[:, None] * x + np.sin(th)[:, None] * y); NN = np.vstack([o, norm(o + N * .5), norm(N + o * .1), norm(N - o * .35), N[None]]); T = []
             for a in range(3):
                 for q in range(k): u, v = a * k + q, a * k + (q + 1) % k; T += [[u, v, v + k], [u, v + k, u + k]]
@@ -206,6 +216,7 @@ class Baker:
             if e in sewn:
                 s = uv @ np.array([1., .7]); h += -.0011 * np.exp(-(d / .0016) ** 2) + .0007 * np.exp(-((d - .004) / .003) ** 2) + sp_.get('pucker', .0005) * np.exp(-d / .006) * np.sin(s * 2 * np.pi / .011 + 6 * noise2(uv / .03, 2)); a *= 1 - .35 * np.exp(-(d / .0022) ** 2); w += .5 * np.exp(-(d / .006) ** 2)
             for r in sp_.get('topstitch', {}).get((p.name, e), sp_.get('topstitch', {}).get(e, ())): h, a = self.stitch(h, a, d, uv, r)
+        if sp_.get('crease'): c0 = .1225 if p.part == 'front' else .12; d = np.abs(np.abs(uv[:, 0]) - c0); k = np.clip((-.18 - uv[:, 1]) / .12, 0, 1); h += .0016 * np.exp(-d / .006) * k; w += .15 * np.exp(-(d / .003) ** 2) * k
         for f in sp_.get('details', []):
             if f['piece'] not in (p.name, p.part): continue
             g = np.array(f['at'], float); g = g * [f.get('mx', 1), 1] if False else g; q = inside(uv, g); d = edge_dist(uv, g) * np.where(q, 1, -1); r = f.get('raise', .0015); h += r * np.clip(d / .0018 + .5, 0, 1); a *= 1 - f.get('shadow', .45) * np.exp(-(np.minimum(0, d + .0005) / .003) ** 2) * (d < .001); w += .45 * np.exp(-((d - .002) / .003) ** 2)

@@ -49,7 +49,7 @@ const DRAW = {
   plain(x, y) { const [h, id] = woven(x, y, 24, 24, (i, j) => (i + j) % 2 === 0); return [h, 0.5 + (h - 0.6) * 0.28 + (id - 0.5) * 0.16, 0.5]; },
   twill(x, y) { const [h, id] = woven(x, y, 24, 24, (i, j) => (((i - j) % 4) + 4) % 4 < 2); return [h, 0.5 + (h - 0.6) * 0.32 + (id - 0.5) * 0.12, 0.5 - (h - 0.6) * 0.1]; },
   slub(x, y) { const d = 0.6 + 0.8 * tile(x * 1, y, 6, 5), [h, id] = woven(x, y, 20, 20, (i, j) => (i + j) % 2 === 0, d); return [h, 0.5 + (h - 0.55) * 0.25 + (id - 0.5) * 0.34, 0.5]; },
-  coarse(x, y) { const wx = x + 0.004 * Math.sin(TAU * (y * 3 + tile(x, y, 4, 3))), [h, id] = woven(fract(wx), y, 14, 14, (i, j) => (i + j) % 2 === 0, 0.75 + 0.5 * tile(x, y, 14, 8)); return [h, 0.5 + (h - 0.55) * 0.42 + (id - 0.5) * 0.3 + (tile(x, y, 40, 2) - 0.5) * 0.12, 0.5]; },
+  coarse(x, y) { const wx = x + 0.002 * Math.sin(TAU * y * 3), [h, id] = woven(fract(wx), y, 14, 14, (i, j) => (i + j) % 2 === 0, 0.9 + 0.2 * tile(x, y, 14, 8)); return [h, 0.5 + (h - 0.6) * 0.4 + (id - 0.5) * 0.14 + (tile(x, y, 40, 2) - 0.5) * 0.12, 0.5]; },
   satin(x, y) { const [h, id] = woven(x, y, 32, 32, (i, j) => (((i * 3 - j) % 8) + 8) % 8 !== 0); return [h * 0.6, 0.5 + (id - 0.5) * 0.08, 0.5 + (id - 0.5) * 0.2]; },
   grain(x, y) { // leather: pebbles between fine creases (the nearest of scattered points, tiling)
     const n = 14, X = x * n, Y = y * n, i = Math.floor(X), j = Math.floor(Y); let a = 9, b = 9;
