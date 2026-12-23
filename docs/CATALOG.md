@@ -785,6 +785,15 @@ const yard = buildStreetDressing({ posters, drapes, strings, cannons, bags }, RE
 Used by: uc. README: this entry. Limits: one sky preset (dusk); leaf cards use alpha test, so keep crowns to a few dozen on
 screen; the dressing is one merged mesh (move a piece by rebuilding).
 
+## Fewer shaders
+I need the start to spend less time making shaders → `src/fold_looks.js`
+```js
+whiteByDefault(renderer); foldLooks(scene); PRIME.before = foldLooks;   // plain surfaces share a few shaders; groups that stream in too
+canvas.addEventListener('webglcontextrestored', () => whiteByDefault(renderer));
+```
+Used by: uc. README: this entry. Limits: WebGL only; hand-written shaders are left alone unless `also(material)` says yes. A mesh without
+colours is drawn white, so call `whiteByDefault` before the first `foldLooks`.
+
 ## A real opening in something solid
 I need a doorway or window you can see through in a finished building → `src/cut_opening.js`
 ```js
