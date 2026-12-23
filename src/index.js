@@ -99,6 +99,7 @@ export * from './foliage.js';
 export * from './horizon.js';
 export * from './street_dressing.js';
 export * from './roof_lift.js';
+export * from './cut_opening.js';
 export * from './room_dressing.js';
 export * from './box_uv.js';
 export * from './dressed_person.js';
