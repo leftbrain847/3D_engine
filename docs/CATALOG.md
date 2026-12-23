@@ -14,7 +14,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 
 ## Contents
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
-[casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) ·
+[casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
@@ -72,6 +72,14 @@ Used by: uc. README: Uniforms, Restaurant staff. Limits: a jacket skirt ends abo
 swing. The fatigues' tee fits like the casual t-shirt (same ease; `TAILORED.teeFit`) and tapers into the belt
 (`cinchFor('tee')`). Running still balloons any short sleeve at the shoulder (the casual shirt too). 5 draws per dressed figure.
 
+## Limbs that keep their width
+I need bent knees, raised arms and twisted wrists that don't cave in → `src/joint_skin.js` (on for every `makeFigure` body and its gear; nothing to call)
+```js
+installJointSkin(); centreJoints(geometry, bones, joints);     // your own skinned mesh: before its material compiles
+```
+`JOINT_SKIN.on = false` before the first figure goes back to three's skinning. Limits: skin further from its joint than
+a limb is thick keeps three's blend; CPU cloth follows it (`mesh.applyBoneTransform`), a mesh you skin yourself needs `jointPoint`.
+
 ## Casual clothes and underwear
 I need street clothes (t-shirt, jeans, sneakers) or a stripped body → `src/casual_outfit.js`, `src/underwear.js`
 ```js
@@ -114,6 +122,31 @@ const gltf = await parseGltf(bytes, { read, base: 'players/' });   // nodes, ski
 ```
 Used by: uc and fg through `readFigureAssets` / `readMotionLibrary`. Limits: the subset the engine's assets use.
 
+## Streaming detail
+I need a big world that starts fast, sharpens as you walk up or zoom in, and lets go of what is behind you, with no hitch → `src/stream.js`
+```js
+const S = createStreamer({ device: 'phone' });
+S.add({ id: 'lamp', x, z, size: 3.4, levels: [{ share: 0.02, load, jobs, show, hide }, { share: 0.25, load, jobs, show, hide, free }] });
+S.add({ id: 'kitchen', x, z, near: 22, levels: [{ load, jobs, show, hide, free }] });      // a room: by metres to its door
+S.update({ x, z, y, vx, vz, dirX, dirZ, fov: camera.fov }, dt);                             // each frame
+```
+`load()` runs off the main thread (fetch, worker, image decode); `jobs(data)` returns small main-thread steps that run for
+`STREAM.frameMs` a frame. Pure; nothing about it is a town. Limits: a single job is never split, so keep each under ~2 ms.
+
+I need a new object's shaders, textures and geometry on the GPU before it is seen → `src/prime.js`
+```js
+const steps = [...buildSteps, ...primeJobs(renderer, getGroup, scene, camera)];   // a streamer level's jobs
+```
+Limits: `compileAsync` only waits in the background where the browser has KHR_parallel_shader_compile; elsewhere it blocks as before.
+
+I need clothes fitted without a dropped frame when someone walks up → `src/gear_worker.js`
+```js
+serveGear(self, makeKit);                              // worker.js; makeKit: a promise of { assets, outfitOf: (id) => outfit }
+const gear = createGearWorker(worker, assets);         // page; worker: a module Worker running the line above
+await gear.want(outfit, id, 0, spec); fig.setLevel(0);                                                        // already in the cache
+```
+Limits: only the fitting moves off the page; the first upload to the GPU and the shaders are still the page's.
+
 ## Crowds
 I need 20-25 dressed people on a phone without a load freeze → `src/crowd.js`
 ```js
@@ -145,6 +178,15 @@ Used by: fg, uc. README: Football motion. Limits: the clip set is football's (CM
 moves: hurdle, slide, catch_high, stumble, fall_*, get_up, backpedal...). For anyone who isn't a football player, add
 the locomotion set below; vaults, climbs, crouch-walks and drags are the street moves. Planted knees keep at least
 `MOTION.plant.minKnee` (8°) of bend, for every game.
+
+I need to know what is wrong with a clip (skin caving in, sliding feet, a knee bent backwards, a jump, an open loop) → `src/motion_check.js`
+```js
+const ck = createMotionChecker(assets.skeleton, { geometry: assets.meshes.body.geometry });   // in a test or a tool, not in a game
+const { fails, m } = ck.check(lib.clips.loco_walk, lib.table.clips.loco_walk);                  // fails: [] when clean
+```
+Every clip at once: `node scripts/motion_report.mjs`. Look at one: `tools/motion_gallery.html` (every motion on eight
+outfits and seven bodies) or `node scripts/motion_strip.mjs --action move --speed 4.6 --cams side,front --out /tmp/strips`.
+What it found on 2026-12-23: docs/MOTION_CHECK.md.
 
 ## Locomotion for anyone
 I need a street or uniformed person to stand, walk, jog, run and sprint naturally (shoulders down, soft knees) → `src/locomotion.js`
