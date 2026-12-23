@@ -15,15 +15,15 @@ export const HELD = {
   knife: () => group(cyl(0.012, 0.012, 0.11, 'wood'), box(0.042, 0.2, 0.003, 'steel', [-0.012, 0.155, 0])),
   table_knife: () => group(cyl(0.008, 0.008, 0.1, 'steel'), box(0.018, 0.12, 0.002, 'steel', [-0.004, 0.11, 0])), fork: () => group(cyl(0.004, 0.004, 0.17, 'steel', [0, 0.04, 0]), box(0.02, 0.04, 0.003, 'steel', [0, 0.14, 0])),
   lid: () => group(cyl(0.012, 0.012, 0.03, 'iron'), cyl(0.05, 0.14, 0.03, 'steel', [0, 0, 0.05], [Math.PI / 2, 0, 0])),
-  plate: () => group(cyl(0.12, 0.075, 0.018, 'white', [0, 0.115, 0], [-Math.PI / 2, 0, 0])),
+  plate: () => group(cyl(0.12, 0.075, 0.018, 'dough', [0, 0.115, 0], [-Math.PI / 2, 0, 0])),
   bottle: () => group(cyl(0.037, 0.037, 0.19, 'glass', [0, -0.01, 0]), cyl(0.013, 0.035, 0.05, 'glass', [0, 0.11, 0]), cyl(0.013, 0.013, 0.07, 'glass', [0, 0.17, 0])),
-  tray: () => group(cyl(0.2, 0.19, 0.012, 'steel')),
+  tray: () => group(cyl(0.2, 0.19, 0.012, 'steel', [0, 0.014, 0])),
   cup: () => group(cyl(0.036, 0.03, 0.09, 'white')), glass: () => group(cyl(0.034, 0.028, 0.06, 'white', [0, 0.06, 0]), cyl(0.004, 0.004, 0.07, 'white'), cyl(0.03, 0.03, 0.004, 'white', [0, -0.036, 0])),
   cigar: () => group(cyl(0.0095, 0.0095, 0.13, 'wood', [0, 0.02, 0])), match: () => group(cyl(0.002, 0.002, 0.06, 'dough', [0, 0.03, 0]), mesh(new THREE.SphereGeometry(0.006, 10, 8).scale(1, 2.2, 1), 'red', [0, 0.068, 0])), pen: () => group(cyl(0.005, 0.003, 0.16, 'wood', [0, 0.02, 0])),
   envelope: () => group(box(0.11, 0.22, 0.004, 'paper', [0, 0.09, 0])),
   cards: () => group(...[-24, -12, 0, 12, 24].map((d) => { const c = box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0]); const h = new THREE.Group(); h.add(c); h.rotation.z = (d * Math.PI) / 180; return h; })), card: () => group(box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0])),
   watch: () => group(cyl(0.024, 0.024, 0.008, 'brass', [0, 0, 0.012], [Math.PI / 2, 0, 0])), phone: () => group(cyl(0.012, 0.012, 0.2, 'iron'), cyl(0.032, 0.024, 0.04, 'iron', [0, 0.11, 0])), gavel: () => group(cyl(0.01, 0.01, 0.24, 'wood', [0, 0.07, 0]), cyl(0.032, 0.032, 0.09, 'wood', [0, 0.19, 0], [0, 0, Math.PI / 2])),
-  stamp: () => group(cyl(0.014, 0.014, 0.1, 'wood', [0, 0.005, 0]), box(0.05, 0.015, 0.03, 'brass', [0, -0.052, 0])), key: () => group(cyl(0.005, 0.005, 0.1, 'brass', [0, 0.04, 0]), mesh(new THREE.TorusGeometry(0.018, 0.005, 8, 20), 'brass', [0, -0.025, 0]), box(0.022, 0.018, 0.004, 'brass', [0.012, 0.08, 0])), brush: () => group(box(0.055, 0.15, 0.03, 'wood', [0, 0, 0.0]), box(0.05, 0.14, 0.03, 'dough', [0, 0, 0.03])), cloth: () => group(box(0.1, 0.012, 0.1, 'red', [0, 0, 0])), crate: () => group(box(0.4, 0.28, 0.3, 'wood')), receiver: () => group(cyl(0.012, 0.012, 0.12, 'iron'), cyl(0.026, 0.02, 0.04, 'iron', [0, 0.07, 0])),
+  stamp: () => group(cyl(0.014, 0.014, 0.1, 'wood', [0, 0.005, 0]), mesh(new THREE.SphereGeometry(0.024, 16, 12), 'red', [0, 0.066, 0]), box(0.07, 0.022, 0.045, 'brass', [0, -0.049, 0])), key: () => group(cyl(0.005, 0.005, 0.1, 'brass', [0, 0.04, 0]), mesh(new THREE.TorusGeometry(0.018, 0.005, 8, 20), 'brass', [0, -0.025, 0]), box(0.022, 0.018, 0.004, 'brass', [0.012, 0.08, 0])), brush: () => group(box(0.055, 0.15, 0.03, 'wood', [0, 0, 0.0]), box(0.05, 0.14, 0.03, 'dough', [0, 0, 0.03])), cloth: () => group(box(0.1, 0.012, 0.1, 'red', [0, 0, 0])), crate: () => group(box(0.4, 0.28, 0.3, 'wood')), receiver: () => group(cyl(0.012, 0.012, 0.12, 'iron'), cyl(0.026, 0.02, 0.04, 'iron', [0, 0.07, 0])),
   rifle_up: () => { const g = group(cyl(0.012, 0.014, 0.75, 'iron', [0, 0.72, 0]), box(0.035, 0.42, 0.06, 'wood', [0, 0.17, 0]), box(0.03, 0.4, 0.04, 'wood', [0, 0.54, 0])); return g; },
 };
 /** Things in both hands: their middle between the hands, x from right to left. */
