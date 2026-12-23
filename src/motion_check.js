@@ -30,10 +30,8 @@ export const MOTION_CHECK = {
   /** The fastest a joint may turn (deg/s) by bone pattern, first match. A sprinter's shank reaches about 1,100 deg/s. */
   spin: [[/Leg$|Foot$|Toe/, 1200], [/Arm$|Hand|Finger|Thumb/, 1300], [/./, 500]],
   /** Jerkiness: a joint's turn may change by this much from one sample to the next (degrees; direction counts, so a
-   *  one-frame twitch shows even when its speed is ordinary). */
+   *  one-frame twitch shows even when its speed is ordinary). Across a loop's end it is an open seam. */
   spike: 12,
-  /** A loop's seam: the steps round it may exceed the clip's largest step elsewhere by this factor (once over `seamDeg` degrees). */
-  seam: 1.6, seamDeg: 1.5,
 };
 
 /** Joints whose skin is measured: name -> [the joint's bone, the bone it leads to, the bone before it]. */
@@ -151,7 +149,7 @@ export function createMotionChecker(skeleton, o = {}) {
       const [mx, mk] = worst(st), sp = mx / dt; if (sp / spinLimit(b.name, C) > over) { over = sp / spinLimit(b.name, C); m.spin = sp; spinAt = `${b.name} frame ${mk}`; }
       const turn = []; for (let k = 0; k < last; k++) { const q = F[k].q[b.name].clone().invert().multiply(F[next(k)].q[b.name]); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); turn.push(new THREE.Vector3(q.x, q.y, q.z).multiplyScalar(2 * DEG)); }
       for (let k = 1; k < turn.length; k++) { const d = turn[k].distanceTo(turn[k - 1]); if (d > m.spike) { m.spike = d; spikeAt = `${b.name} frame ${k}`; } }
-      if (loop && N > 8) { const s = Math.max(...st.slice(N - 2), st[0]), mid = Math.max(...st.slice(2, N - 3)); if (s > C.seamDeg && s > mid * C.seam) m.seam = Math.max(m.seam, s); } // the bake's last key interval spans two samples
+      if (loop) { const d = turn[0].distanceTo(turn[N - 1]); if (d > C.spike) m.seam = Math.max(m.seam, d); }
     }
     if (over > 1) fails.push(`${spinAt} turns ${m.spin.toFixed(0)}°/s`);
     if (m.spike > C.spike) fails.push(`${spikeAt} jumps ${m.spike.toFixed(1)}° in a sample`);

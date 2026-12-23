@@ -164,16 +164,18 @@ outfits and seven bodies) or `node scripts/motion_strip.mjs --action move --spee
 What it found on 2026-12-23: docs/MOTION_CHECK.md.
 
 ## Locomotion for anyone
-I need a street or uniformed person to stand, walk, jog, run and sprint naturally (shoulders down, soft knees) → `src/locomotion.js`
+I need people to stand, walk, jog, run and sprint like people → `src/gaits.js`; each role with its own walk → `src/gait_styles.js`
 ```js
-const lib2 = withLocomotion(lib, assets.skeleton);           // lib: the football library above; baked at runtime
-const player = createMotion(fig, lib2);
-setAction(player, 'move', { speed: sim.speed, heading });    // walk 1.3 → jog 3.2 → run 4.6 → sprint 8 m/s by speed
-setAction(player, 'stand');                                  // relaxed stand; 'idle' plays it too
+const lib2 = withGaitStyles(withGaits(lib, assets.skeleton), assets.skeleton);   // any library; bakes in about 0.1 s. Add it last: it takes over stand, walk, run, move
+setAction(player, 'move', { speed: sim.speed, heading });       // stroll 0.7 → walk 1.35 → brisk 1.95 → jog 2.7 → run 4.2 → sprint 7 m/s
+setAction(player, walkFor('waiter'), { speed, phase: personPhase(id) });          // out of step with everyone else; soldiers share a phase
 ```
-Used by: nothing yet (uc adopts it in U3). README: Locomotion. Limits: built on the football captures, so the gait is
-an athlete's (a march or a limp would be new clips); `backpedal` is football's. Shoulders keep a quarter of the
-captured clavicle swing (`LOCOMOTION.shrug`). Apply `withTakedowns` before or after: they don't share names.
+Styles: `march`, `stroll` (hands behind the back), `tray_walk`, `tired`, `hurry`, `old`, `drunk`, `limp`, `sneak`. Look:
+`tools/motion_gallery.html?action=march&outfit=officer`. A set of your own: `bakeInto(lib, skeleton, defs, actions)` (`src/motion_bake.js`) bakes clips in and closes their loops. Limits: generated, not captured; the game moves the root and
+turns it; a style has one natural speed (playback stretches from about 0.5 to 1.5 times it).
+
+The older set → `src/locomotion.js` (`withLocomotion`): football's captured walk, jog and run with the shoulders settled.
+Hands swing across the belly and he leans like a ball carrier, so use the gaits above for anyone else; football keeps its own.
 
 ## Street moves
 I need a vault over a low wall, a crouch-walk, a slide into cover, dragging a body backwards, or a hit that knocks someone down → `src/moves.js`
