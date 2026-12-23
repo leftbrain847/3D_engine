@@ -7,7 +7,8 @@ import kitchen_fittings from './kitchen_fittings.js';
 import mess_hall from './mess_hall.js';
 import proof from './proof.js';
 import quarters from './quarters.js';
+import quarters_study from './quarters_study.js';
 import stable from './stable.js';
 import tribunal from './tribunal.js';
 
-export const SETS = { barracks, dining, jail, kitchen, kitchen_fittings, mess_hall, proof, quarters, stable, tribunal };
+export const SETS = { barracks, dining, jail, kitchen, kitchen_fittings, mess_hall, proof, quarters, quarters_study, stable, tribunal };

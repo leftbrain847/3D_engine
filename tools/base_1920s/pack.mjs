@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { PROP_SETS } from '../../src/prop_sets.js';
 
 // -kv: the material has no textures until the game gives it the sheet, so gltfpack must be told to keep the UVs, and as floats (-vtf): packed UVs need the material's texture transform
-const PACK = { quality: { color: 82, normal: 86, orm: 78 }, phone: 0.5, position: 14, step: 2, most: 16 };
+const PACK = { quality: { color: 82, normal: 86, orm: 78 }, phone: 0.5, position: 14, step: 2, most: 20 };
 const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : null; };
 const set = process.argv[2], work = resolve(arg('work')), node = resolve(arg('node')), kit = resolve(dirname(fileURLToPath(import.meta.url)), '../../kits/street_1924/base');
 const sharp = createRequire(join(node, 'x.js'))('sharp'), out = join(kit, 'assets', set); mkdirSync(out, { recursive: true });
