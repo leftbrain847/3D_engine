@@ -48,16 +48,18 @@ const PROP = {
     g.userData.follow = (fig, t, a) => { if (t < a.opens[0]) d.rotation.y = 0; else if (t <= a.opens[1]) { const p = fig.hands?.hold('right', 'handle'), v = p ? fig.root.worldToLocal(fig.hands.bone('right').localToWorld(p.position.clone())) : null; if (v) d.rotation.y = -Math.max(0, Math.atan2(0.61 - v.z, 0.3 - v.x) - 0.09); } }; return g; },
 };
 /** What stands round an act: a table, what is on it, a seat, a wall, steps. */
+/** A held thing by name: the 1924 kit's own, a stand-in where it has none. */
+const thing = (n) => heldThing(THREE, shapePen(1), n) ?? HELD[n]();
 export function actStage(a) {
   const g = new THREE.Group(); if (!a) return g; const seated = a.seat != null;
-  if (a.rest) { const o = HELD[a.held.right](); o.position.set(...a.rest); g.add(o); g.userData.follow = (fig, t) => { o.visible = (a.keep !== 'start' && t < a.once[1][0]) || (a.keep !== 'end' && t > a.once.at(-2)[0]); }; }
+  if (a.rest) { const o = thing(a.held.right); o.position.set(...a.rest); if (a.lies) { const y = new THREE.Vector3(...a.lies).normalize(), x = new THREE.Vector3(0, 1, 0).addScaledVector(y, -y.y).normalize(); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))); } g.add(o); g.userData.follow = (fig, t) => { o.visible = (a.keep !== 'start' && t < a.once[1][0]) || (a.keep !== 'end' && t > a.once.at(-2)[0]); }; }
   if (a.table) g.add(table(a.table, a.tableZ ?? (seated ? 0.62 : 0.52))); if (a.prop && PROP[a.prop]) { const p = PROP[a.prop](a.table ?? 0); g.add(p); if (p.userData.follow) g.userData.follow = (fig, t) => p.userData.follow(fig, t, a); }
   if (seated) g.add(box(0.42, 0.04, 0.42, 'wood', [0, a.seat - 0.02, -0.08]), box(0.42, 0.5, 0.03, 'wood', [0, a.seat + 0.3, -0.31]), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => box(0.04, a.seat, 0.04, 'wood', [x * 0.18, a.seat / 2, -0.08 + z * 0.18])));
   if (a.rungs) { // the ladder runs down past him as he climbs, as the ground does under a walk
     const L = new THREE.Group(), R = a.rungs; for (let i = -6; i < 14; i++) L.add(cyl(0.014, 0.014, 0.44, 'wood', [0, i * R.gap + 0.02, R.z], [0, 0, Math.PI / 2])); for (const k of [-1, 1]) L.add(box(0.04, 6, 0.06, 'wood', [k * 0.23, 1.2, R.z]));
     g.add(L); g.userData.follow = (fig, t, name) => { const u = Math.max(0, name === a.name ? 0 : t - (a.in ?? 0.7)); L.position.y = -((u * a.pace[1]) % R.gap) + 0.466 - R.gap; };
   }
-  if (a.treads) { const L = new THREE.Group(); while (g.children.length) L.add(g.children[0]); for (const [w, h, d, x, y, z, k] of a.blocks) L.add(box(w, h, d, k, [x, y, z])); g.add(L); g.userData.follow = (fig, t, name) => { const u = Math.max(0, name === a.name ? 0 : t - (a.in ?? 0.7)), z = (u * a.pace[0]) % a.treads.run; L.position.set(0, (a.treads.at + 0.09 - z) * (a.treads.rise / a.treads.run) * a.slope, a.treads.at - z); }; return g; }
+  if (a.treads) { const L = new THREE.Group(); while (g.children.length) L.add(g.children[0]); for (const [w, h, d, x, y, z, k] of a.blocks) L.add(box(w, h, d, k, [x, y, z])); g.add(L); g.userData.follow = (fig, t, name) => { const u = Math.max(0, name === a.name ? 0 : t - (a.in ?? 0.7)), z = (u * a.pace[0]) % a.treads.run; L.position.set(0, (a.treads.front - z) * (a.treads.rise / a.treads.run) * a.slope, a.treads.at - z); }; return g; }
   for (const [w, h, d, x, y, z, k] of a.blocks || []) g.add(box(w, h, d, k || 'wood', [x, y, z]));
   return g;
 }
@@ -67,7 +69,7 @@ export function holdThings(fig, a) {
   const first = a?.once?.find(([t, o]) => t > 0 && (o.handR || o.handL)), last = a?.once?.at(-1), inT = a?.in ?? 0.7, outT = a?.out ?? 0.6;
   const seen = (action, t) => a?.rest ? (a.keep === 'start' || t >= a.once[1][0]) && (a.keep === 'end' || t <= a.once.at(-2)[0]) : a?.shows ? t >= a.shows[0] && t <= a.shows[1] : (!action || !a ? true : a.once ? !first || (t > first[0] * 0.7 && t < last[0] - (last[0] - (a.once.at(-2)?.[0] ?? 0)) * 0.4) : action === a.name ? t > inT * 0.6 : action === `${a.name}_out` ? t < outT * 0.4 : true);
   const made = [], h = fig.hands; if (!h || !a?.held) return { update() {}, dispose() {} };
-  for (const s of ['left', 'right']) { const n = a.held[s], at = n && h.hold(s, a.grips?.[s]); if (!n) continue; const o = heldThing(THREE, shapePen(1), n) ?? HELD[n](), b = h.bone(s); // the 1924 kit's own, a stand-in where it has none
+  for (const s of ['left', 'right']) { const n = a.held[s], at = n && h.hold(s, a.grips?.[s]); if (!n) continue; const o = thing(n), b = h.bone(s);
  if (at) { o.position.copy(at.position); o.quaternion.copy(at.quaternion); } else { const F = h.sides[s].J.frame, i = h.sides[s].hqi; o.position.copy(F.y.clone().multiplyScalar(0.09).addScaledVector(F.z, 0.03)).applyQuaternion(i); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), F.z.clone().applyQuaternion(i)); } if (a.roll?.[s]) o.rotateY(a.roll[s] * Math.PI / 180); b.add(o); made.push(o); }
   let both = null; if (a.held.both) { both = HELD_BOTH[a.held.both](); fig.root.add(both); made.push(both); }
   const L = new THREE.Vector3(), R = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3();

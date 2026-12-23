@@ -68,6 +68,8 @@ const ankle = (x, z, y = 0) => [x, 0.078 + y, z];
 /** The keyed climb over a wall of height H (m), in body space: the face at z = K.face, the root on the ground at its foot. */
 export function climbKeys(H, C = MOVES) {
   const K = C.climb, W = K.face, top = W + K.onTop, hand = (x) => [x, H + 0.02, W + 0.04];
+  const low = H < 1.6; // a wall he can lean over: a jump straight into the press, the legs hanging under him, no hang and pull
+  const own = low ? { 0.62: [0.98, 0.02], 0.8: [1.08, 0.0], 1.05: [1.17, 0.02], 1.22: [1.24, 0.05] } : {};
   return {
     name: climbName(H), duration: K.duration,
     keys: [
@@ -78,7 +80,7 @@ export function climbKeys(H, C = MOVES) {
       { t: 0.38, hips: [0, 0.79, -0.08], pelvis: [16, 0, 0], back: [4, 0, 0], handL: [0.3, 1.0, 0.3], handR: [-0.3, 1.0, 0.3], armL: [70, 14, 0], armR: [70, 14, 0], elbowL: [70, 0], elbowR: [70, 0], poleL: [0.3, -0.8, -0.8], poleR: [-0.3, -0.8, -0.8] },
       { t: 0.49, hips: [0, 0.95, -0.03], pelvis: [6, 0, 0], footL: ankle(0.13, 0.03, 0.06), footR: ankle(-0.13, -0.01, 0.06), soleL: [-24, 8, 1], soleR: [-24, -8, 1], handL: [0.36, 1.34, 0.32], handR: [-0.36, 1.34, 0.32], poleL: [0.2, -1, -0.4], poleR: [-0.2, -1, -0.4] },
       { t: 0.62, hips: [0, Math.max(0.85, Math.min(H - 0.85, 1.5)), 0.1], pelvis: [0, 0, 0], back: [-4, 0, 0], neck: [-24, 0, 0], head: [-16, 0, 0],
-        handL: hand(0.2), handR: hand(-0.2), poleL: [0.6, -0.8, -0.1], poleR: [-0.6, -0.8, -0.1], armL: [130, 14, 0], armR: [130, 14, 0], elbowL: [40, 0], elbowR: [40, 0], gripL: 0.9, gripR: 0.9,
+        handL: hand(0.2), handR: hand(-0.2), poleL: [0.6, -0.8, -0.1], poleR: [-0.6, -0.8, -0.1], armL: [130, 14, 0], armR: [130, 14, 0], elbowL: [40, 0], elbowR: [40, 0], gripL: 0.55, gripR: 0.55,
         footL: ankle(0.13, 0.08, 0.075 + Math.max(0, H - 1.8) * 0.6), footR: ankle(-0.13, 0.0, 0.075 + Math.max(0, H - 1.8) * 0.45) },
       // hang: arms long, the feet find the face
       { t: 0.8, hips: [0, Math.max(0.8, H - 1.0), 0.12], pelvis: [4, 0, 0], back: [0, 0, 0], neck: [-26, 0, 0], head: [-14, 0, 0],
@@ -104,7 +106,7 @@ export function climbKeys(H, C = MOVES) {
       { t: 2.5, hips: [0, H + 0.88, top - 0.02], handL: null, handR: null },
       // standing on top (the stand, lifted by H and moved in to `top`: the game moves the root there afterwards)
       { t: K.duration, ...FREE_STAND, hips: [0, H + 0.99, top], kneeL: 10, kneeR: 10, footL: ankle(0.13, top + 0.02, H), footR: ankle(-0.13, top - 0.02, H) },
-    ],
+    ].map((k) => { const o = own[k.t]; return o ? { ...k, hips: [0, o[0], o[1]], pelvis: [12, 0, 0], back: [10, 0, 0], footL: ankle(0.13, o[1] - 0.06, Math.max(0.03, o[0] - 1.0)), footR: ankle(-0.13, o[1] - 0.12, Math.max(0.03, o[0] - 0.98)), soleL: [-34, 6, 1], soleR: [-38, -6, 1] } : k; }),
   };
 }
 
