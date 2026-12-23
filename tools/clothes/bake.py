@@ -161,6 +161,13 @@ class Baker:
                 if closed:
                     for V in (N, U): V[0] = V[-1] = (V[1] + 2 * V[0] + V[-2]) / 4
                 N, U = norm(N), norm(U)
+            if b.get('level') and closed: # a cuff runs square round the sleeve and clears all of it that it covers, whatever its edge does at the seam
+                ax = norm(U[:-1].mean(0)[None])[0]; c0 = P[:-1].mean(0); up_ = max(p_[0] for p_ in b['profile']); f1 = norm(np.cross(ax, [.3, .2, .9])[None])[0]; f2 = np.cross(ax, f1); ang = lambda V: np.arctan2(V @ f2, V @ f1)
+                own = np.concatenate([np.arange(*G.start[p][:2]) for p, *_ in b['edges']]); V = Lw['P'][own] - c0; s_ = V @ ax; V = V[(s_ > -.02) & (s_ < up_ + .01)]; av_, rv = ang(V), np.hypot(V @ f1, V @ f2); lo_ = np.quantile((P - c0) @ ax, .3); t_ = ang(P - c0); t_[-1] = t_[0]
+                R_ = np.array([rv[np.abs((av_ - a + np.pi) % (2 * np.pi) - np.pi) < .18].max(initial=.02) for a in t_[:-1]])
+                for _ in range(3): R_ = np.maximum(R_, (np.roll(R_, 1) + np.roll(R_, -1)) / 2)
+                for _ in range(2): R_ = (np.roll(R_, 1) + 2 * R_ + np.roll(R_, -1)) / 4
+                N = np.cos(t_)[:, None] * f1 + np.sin(t_)[:, None] * f2; P = c0 + ax * lo_ + N * np.r_[R_, R_[0]][:, None]; U = np.tile(ax, (n, 1)); d_ = np.cross(U, N); d = d_ * np.sign((d_ * d).sum())
             pr = np.array(b['profile'], float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pr, axis=0), axis=1))]; r = len(pr); along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; along *= b['len'] / along[-1]
             if lod == 2: keep = [0, r // 2, r - 1]; pr, s, r = pr[keep], s[keep], 3
             X = (P[:, None] + U[:, None] * pr[None, :, :1] + N[:, None] * pr[None, :, 1:]).reshape(-1, 3); org = np.array(self.at[len(self.G.pieces) + bi]); uv = (np.stack(np.broadcast_arrays(along[:, None], s[None]), 2).reshape(-1, 2) + org) / self.side
