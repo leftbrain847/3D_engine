@@ -13,7 +13,6 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `market` set: all modelled here
 - `kitchen_small` set, Poly Haven models: brass_pan_01, brass_pot_02, fish_knife, jug_01, vintage_oil_lamp, wicker_basket_01, wooden_bowl_02, wooden_cutting_board, wooden_spoon
 - `motor_pool` set, Poly Haven models: oil_tin, old_tyre, small_oil_can_01, wooden_ladder
-- `stable_yard` set, Poly Haven models: wine_barrel_01
 - `dining_small` set, Poly Haven models: brass_candleholders, marble_bust_01
 - `guns_field` set: all modelled here
 - `street` set: all modelled here
@@ -32,6 +31,7 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `barracks` set, Poly Haven models: bolt_action_rifle_7_62
 - `stable` set: all modelled here
 - `quarters_study` set, Poly Haven models: ArmChair_01, GothicCommode_01
+- `stable_yard` set, Poly Haven models: wine_barrel_01
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here
