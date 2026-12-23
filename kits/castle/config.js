@@ -15,9 +15,11 @@ export const CASTLE = {
     plaster: { layer: 'plaster', tile: 3.0, rough: 0.85, to: '#ddd6c6', by: 0.86 },
     hide: { layer: 'cloth', tile: 2.4, rough: 0.8, to: '#d3c9b2', by: 0.74 },
     flag: { layer: 'plain', tile: 2.0, rough: 0.42, to: '#ffffff', by: 0 },
+    banner: { layer: 'plain', tile: 2.0, rough: 0.42, to: '#ffffff', by: 0 }, // a flag that waves (surfaces.js); u = 0 at the pole
     iron: { layer: 'plain', tile: 1.0, rough: 0.5, to: '#26282d', by: 0.9 },
     void: { layer: 'plain', tile: 1.0, rough: 0.95, to: '#0c0d10', by: 0.97 }, // the dark inside a slit or a doorway
   },
+  wave: { length: 3.4, speed: 5.2, hold: 0.8, size: 0.14 }, // a flag's ripple: radians a metre, radians a second, how soon it is loose, metres
   // Levels of detail: 0 near, 1 game distance, 2 far. How many sides a round tower gets, whether edges are bevelled, whether small things are drawn (pen.near, pen.mid).
   levels: [{ round: 28, bevel: true }, { round: 18, bevel: false }, { round: 10, bevel: false }],
 };

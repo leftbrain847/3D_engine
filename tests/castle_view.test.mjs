@@ -1,0 +1,47 @@
+// A castle's plan (which piece stands where, how built and how hit) and the view that keeps one packed mesh in step with it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { shapePen } from '../src/shape_pen.js';
+import { planCastle, ringSides, castleLibrary, castleView, castlePen, PLAN, VIEW } from '../kits/castle/index.js';
+
+const ring = (wall = 'stone', r = 28, o = {}) => ({ r, wall, gates: [0], hpMax: 100, hp: 2400, segs: new Array(24).fill(100), ...o });
+const castle = (o = {}) => ({ x: 5, z: -3, rings: [ring()], buildings: [], town: {}, ...o });
+const walls = (P) => P.filter((p) => p.make === 'wall'), box = (h) => (T, d, o) => ({ geometry: castlePen(d.shapePen, o).step(0).block('stone', 0, 0, 0, 2, h, 2).step(1).block('roof', 0, h, 0, 2, 1, 2).geometry(T) });
+const view = () => { const lib = castleLibrary(THREE, { shapePen }, { house: box(3), tower: box(12), gatehouse: box(9) }); return castleView(THREE, lib, { material: new THREE.MeshBasicMaterial(), full: { house: 180, tower: 900 } }); };
+
+test('plan: a ring is walls, corners and a gate that close all the way round, at the gate angle asked for', () => {
+  for (const g of [0, 1.234, -2.5]) for (const r of [12, 20, 28, 45]) {
+    const P = planCastle(castle({ rings: [ring('stone', r, { gates: [g] })] })), gate = P.find((p) => p.make === 'gate'); assert.equal(P.filter((p) => p.make === 'corner').length, ringSides(r));
+    const a = Math.atan2(gate.x - 5, gate.z + 3); assert.ok(Math.abs(Math.sin((a - g) / 2)) < 1e-6, `gate at ${a}, asked ${g}`);
+    for (const p of P) { const d = Math.hypot(p.x - 5, p.z + 3); assert.ok(Math.abs(d - r) < r * 0.05 + 0.1, `${p.make} at ${d}, ring ${r}`); }
+  }
+});
+test('plan: a hole in the ring is a breached piece in that very place, and the walls beside it still meet it', () => {
+  for (const hit of [5, 9, 14]) {
+    const segs = new Array(24).fill(100); segs[hit] = 0; const whole = walls(planCastle(castle())), P = walls(planCastle(castle({ rings: [ring('stone', 28, { segs })] }))), holes = P.filter((p) => p.o.damage === 2), want = ((hit + 0.5) / 24) * Math.PI * 2;
+    assert.ok(holes.length >= 1); let near = 9; for (const h of holes) { const a = Math.atan2(h.x - 5, h.z + 3); near = Math.min(near, Math.abs(Math.atan2(Math.sin(a - want), Math.cos(a - want))) * 28); } assert.ok(near < 3.2, `hole ${near} m off`);
+    const sum = (W) => W.reduce((t, p) => t + p.o.length, 0); assert.ok(Math.abs(sum(P) - sum(whole)) < 0.2, `${sum(P)} ${sum(whole)}`); assert.ok(P.every((p) => p.o.length > 0));
+  }
+});
+test('plan: battered walls, a new wall rising where the old one stood, towers in a corner\'s place, a gatehouse for a gate', () => {
+  assert.ok(walls(planCastle(castle({ rings: [ring('stone', 28, { segs: new Array(24).fill(50) })] }))).every((p) => p.o.damage === 1));
+  const job = (done) => planCastle(castle({ rings: [ring('stakes', 16)], town: { work: [{ kind: 'wall', ring: 0, to: 'palisade', done }] } })), kinds = (P) => [...new Set(walls(P).map((p) => p.o.kind))].sort();
+  assert.deepEqual(kinds(job(0.1)), ['palisade', 'stakes']); assert.deepEqual(kinds(job(0.6)), ['palisade']); assert.ok(walls(job(0.6)).every((p) => p.done === 0.6));
+  const c = planCastle(castle()).find((p) => p.make === 'corner'), b = { kind: 'tower', x: c.x + 0.5, z: c.z, ry: 0, done: 1, hp: 900 }, P = planCastle(castle({ buildings: [b] })); assert.equal(P.filter((p) => p.make === 'corner').length, ringSides(28) - 1); assert.ok(P.some((p) => p.make === 'tower'));
+  const g = planCastle(castle({ buildings: [{ kind: 'gatehouse', x: 5, z: 25, ry: 0, done: 1, hp: 1 }] })); assert.ok(!g.some((p) => p.make === 'gate')); const len = (Q) => walls(Q).reduce((t, p) => t + p.o.length, 0); assert.ok(len(g) < len(planCastle(castle())) - 4); assert.ok(g.some((p) => p.make === 'gatehouse'));
+});
+test('view: everything finished is one mesh; a building under way is its own, then joins it', () => {
+  const v = view(), house = { kind: 'house', x: 9, z: 0, ry: 0.5, done: 0.5, hp: 90 }, c = castle({ buildings: [house] }); v.sync(c); while (!v.work(1)); assert.equal(v.level, VIEW.start);
+  const meshes = () => v.group.children.filter((m) => m.visible); assert.equal(meshes().length, 1 + 1 + 2, 'packed, house, two gate leaves'); assert.ok(v.posts.length > 8); const before = v.triangles;
+  house.done = 0.9; assert.equal(v.sync(c), false, 'progress alone does not repack'); house.done = 1; house.hp = 180; assert.equal(v.sync(c), true); while (!v.work(1)); assert.equal(meshes().length, 3); assert.ok(v.triangles >= before);
+  const P = v.group.children.find((m) => m.visible).geometry.attributes.position.array; assert.ok(P.every(Number.isFinite)); assert.equal(v.sync(c), false);
+});
+test('view: work stops at its time and carries on; levels change with distance without flicker; gates swing', () => {
+  const v = view(); v.sync(castle()); let t = 0, n = 0; while (!v.work(1, () => (t += 0.6))) assert.ok(++n < 400); assert.ok(n > 3, 'spread over several frames');
+  assert.equal(v.look(VIEW.near), 1); assert.equal(v.look(10), 0); assert.equal(v.look(VIEW.near), 0); assert.equal(v.look(400), 2); while (!v.work(5)); assert.equal(v.level, 2);
+  const leaf = v.group.children.at(-1), shut = leaf.rotation.y; v.gate = 1; for (let i = 0; i < 100; i++) v.update(0.05); assert.ok(Math.abs(leaf.rotation.y - shut) > 1); v.dispose();
+});
+test('view: a breach swaps the wall, and the packed mesh is reused, not rebuilt from nothing', () => {
+  const v = view(), c = castle(); v.sync(c); while (!v.work(9)); const G = v.group.children.find((m) => m.visible).geometry, n = v.triangles; c.rings[0].segs[8] = 0; assert.equal(v.sync(c), true); while (!v.work(9)); assert.equal(v.group.children.find((m) => m.visible).geometry, G); assert.notEqual(v.triangles, n); assert.ok(PLAN.hole.min > 0);
+});

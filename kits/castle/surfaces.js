@@ -4,6 +4,7 @@
 //   const tex = castleTexture(THREE);                       // once per game
 //   const blue = castleMaterial(THREE, tex, '#2f6fde');     // once per side: same shader, other colours
 //   blue.userData.setTeam('#8a3fd0');
+//   blue.userData.time.value = seconds;                     // cloth in the 'banner' slot waves: held where its picture starts (u = 0), loose at the other end
 import { CASTLE } from './config.js';
 import { castleTones } from './tones.js';
 
@@ -61,15 +62,15 @@ export function castleTexture(THREE, size = CASTLE.texture.size) {
 export function castleMaterial(THREE, tex, team = CASTLE.team, o = {}) {
   const names = Object.keys(CASTLE.slots), N = names.length, m = new THREE.MeshStandardMaterial({ metalness: 0.02, roughness: 1, ...o });
   const tones = names.map(() => new THREE.Vector3()), info = names.map((k) => new THREE.Vector2(CASTLE.layers.indexOf(CASTLE.slots[k].layer), CASTLE.slots[k].rough));
-  const setTeam = (c) => { const T = castleTones(c); names.forEach((k, i) => tones[i].fromArray(T[k])); m.userData.team = c; }; setTeam(team); m.userData.setTeam = setTeam;
+  const setTeam = (c) => { const T = castleTones(c); names.forEach((k, i) => tones[i].fromArray(T[k])); m.userData.team = c; }; setTeam(team); m.userData.setTeam = setTeam; const time = m.userData.time = { value: 0 }, W = CASTLE.wave, banner = names.indexOf('banner');
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { castleTex: { value: tex }, castleTone: { value: tones }, castleInfo: { value: info }, castleBump: { value: CASTLE.texture.bump }, castleLift: { value: CASTLE.texture.lift } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 paint; uniform vec3 castleTone[${N}]; uniform vec2 castleInfo[${N}]; varying vec3 vCastle; varying vec2 vCastleUv; flat varying vec2 vCastleInfo;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nint castleSlot = int(paint.w * 255.0 + 0.5); vCastle = castleTone[castleSlot] * paint.rgb; vCastleInfo = castleInfo[castleSlot]; vCastleUv = uv;');
+    Object.assign(s.uniforms, { castleTime: time, castleTex: { value: tex }, castleTone: { value: tones }, castleInfo: { value: info }, castleBump: { value: CASTLE.texture.bump }, castleLift: { value: CASTLE.texture.lift } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 paint; uniform float castleTime; uniform vec3 castleTone[${N}]; uniform vec2 castleInfo[${N}]; varying vec3 vCastle; varying vec2 vCastleUv; flat varying vec2 vCastleInfo;`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nint castleSlot = int(paint.w * 255.0 + 0.5); vCastle = castleTone[castleSlot] * paint.rgb; vCastleInfo = castleInfo[castleSlot]; vCastleUv = uv;\nif (castleSlot == ' + banner + ') { float u = uv.x * ' + CASTLE.slots.banner.tile.toFixed(2) + ', w = sin(u * ' + W.length.toFixed(2) + ' - castleTime * ' + W.speed.toFixed(2) + ' + position.x * 0.7 + position.z * 0.9) * min(1.0, u * ' + W.hold.toFixed(2) + ') * ' + W.size.toFixed(3) + '; transformed += normal * (dot(normal, vec3(0.31, 0.12, 0.94)) < 0.0 ? -w : w); }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray castleTex; uniform float castleBump, castleLift; varying vec3 vCastle; varying vec2 vCastleUv; flat varying vec2 vCastleInfo;')
       .replace('#include <map_fragment>', 'vec4 castlePx = texture(castleTex, vec3(vCastleUv, vCastleInfo.x)); diffuseColor.rgb *= vCastle * castlePx.r * castlePx.a * castleLift;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vCastleInfo.y;')
       .replace('#include <normal_fragment_maps>', `{ vec3 e = -vViewPosition, a0 = dFdx(e), a1 = dFdy(e); vec2 b0 = dFdx(vCastleUv), b1 = dFdy(vCastleUv); vec3 c1 = cross(a1, normal), c0 = cross(normal, a0), t = c1 * b0.x + c0 * b1.x, b = c1 * b0.y + c0 * b1.y; float d = max(dot(t, t), dot(b, b)), k = d == 0.0 ? 0.0 : inversesqrt(d); vec2 g = (castlePx.gb * 255.0 - 128.0) / 127.0 * castleBump; normal = normalize(t * (g.x * k * faceDirection) + b * (g.y * k * faceDirection) + normal * sqrt(max(0.05, 1.0 - dot(g, g)))); }`);
   };
-  m.customProgramCacheKey = () => 'castle_1'; return m;
+  m.customProgramCacheKey = () => 'castle_2'; return m;
 }
