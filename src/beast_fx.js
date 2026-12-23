@@ -53,8 +53,8 @@ export const BEAST_FX = {
   },
   chip: { life: [2.2, 3.4], shrink: 0.45, bounce: 0.4, roll: 0.4, spin: [6, 14], rough: 0.72, lift: 3.2 },
   // real arrows are far thinner: these are thick enough to read at 45 m. Stuck: bury is how deep, sink and tilt how much each one differs
-  arrow: { length: 0.95, shaft: 0.026, head: [0.055, 0.15], fletch: [0.145, 0.3], band: [0.05, 0.17], streak: 1.2, streakAlpha: 0.45, bury: 0.27, sink: 0.14, tilt: 0.3, glow: 0.3, wood: '#b3966d', iron: '#34373c' },
-  stone: { size: 0.45, mute: 0.28, grey: '#9d978b' },     // mute: how far a boulder is from the side colour towards grey
+  arrow: { length: 1.2, shaft: 0.024, head: [0.046, 0.15], fletch: [0.075, 0.27], band: [0.036, 0.26], streak: 1.5, streakAlpha: 0.45, bury: 0.27, sink: 0.14, tilt: 0.3, glow: 0.3, wood: '#b3966d', iron: '#34373c' },
+  stone: { size: 0.45, mute: 0.12, grey: '#9d978b' },     // mute: how far a boulder is from the side colour towards grey
 };
 const G = BEAST_FX.gravity;
 
