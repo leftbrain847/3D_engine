@@ -39,7 +39,7 @@ export const GAIT = {
   duty: [[0.4, 0.7], [0.8, 0.66], [1.4, 0.62], [2.0, 0.58], [2.29, 0.565], [2.3, 0.35], [2.7, 0.325], [3.8, 0.265], [5.2, 0.225], [6, 0.21], [8, 0.19], [9.5, 0.18]],
   /** Share of the contact spent in front of the hips; each foot's line out from the middle (m); toes turned out. */
   ahead: [[0.4, 0.43], [1.4, 0.42], [2.29, 0.42], [2.3, 0.3], [3.8, 0.27], [5.2, 0.27], [8, 0.3]],
-  width: [[0.4, 0.075], [1.4, 0.06], [2.3, 0.05], [4.6, 0.03], [8, 0.02]],
+  width: [[0.4, 0.09], [1.4, 0.078], [2.3, 0.055], [4.6, 0.045], [8, 0.035]],
   toeOut: [[0.4, 8], [1.4, 7], [3, 5], [8, 2]],
   /** The sole's pitch when it lands and as it leaves (degrees, toes up +), and the parts of the contact it is flat between. */
   landPitch: [[0.4, 11], [1.4, 19], [2.29, 21], [2.3, 7], [3.2, 6], [4.6, 1], [6, -4], [8, -5.5]],
@@ -51,7 +51,7 @@ export const GAIT = {
   kneeStance: [[0, 7], [0.2, 1], [0.5, 0.45], [0.7, 0.4]], kneeLoad: [[0.4, 12], [1.4, 19], [2.29, 27]], kneeOff: [[0.4, 34], [1.4, 40], [2.29, 44]],
   kneeLand: [[2.3, 12], [3.8, 13], [5.2, 16], [8, 22]],
   /** The free leg: most knee bend and when (share of the swing), furthest thigh lift and when. */
-  kneeSwing: [[0.4, 52], [1.4, 60], [2.29, 66], [2.3, 80], [3.2, 94], [4.6, 110], [6, 119], [8, 126]], kneeAt: [[0.4, 0.3], [2.29, 0.3], [2.3, 0.4], [4.6, 0.42], [8, 0.43]],
+  kneeSwing: [[0.4, 52], [1.4, 60], [2.29, 66], [2.3, 88], [2.7, 96], [3.8, 114], [5.2, 124], [8, 138]], kneeAt: [[0.4, 0.3], [2.29, 0.3], [2.3, 0.44], [4.6, 0.47], [8, 0.5]],
   thighLift: [[0.4, 20], [1.4, 27], [2.29, 33], [2.3, 36], [3.2, 44], [4.6, 58], [6, 68], [8, 78]], thighAt: [[0.4, 0.8], [2.29, 0.78], [2.3, 0.72], [4.6, 0.71], [8, 0.74]],
   /** A runner's shin stays folded as the knee comes through: this share of the bend is left late in the swing. */
   kneeHold: [[2.3, 0.3], [5, 0.4], [8, 0.32]],
