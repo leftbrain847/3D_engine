@@ -368,9 +368,9 @@ def loft(m, rings, cap=(True, True), smooth=60):
     bm = bmesh.new(); V = [[bm.verts.new(Vector(p)) for p in r] for r in rings]; n = len(V[0])
     for A, B in zip(V, V[1:]):
         for k in range(n): bm.faces.new((A[k], A[(k + 1) % n], B[(k + 1) % n], B[k]))
-    if cap[0]: bm.faces.new(V[0][::-1])
-    if cap[1]: bm.faces.new(V[-1])
+    ends = [bm.faces.new(r) for r, on in ((V[0][::-1], cap[0]), (V[-1], cap[1])) if on]
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=ends, ngon_method='EAR_CLIP')  # an end may be hollow-sided: cut it here, not at export
     return _obj(bm, m, smooth=smooth)
 
 

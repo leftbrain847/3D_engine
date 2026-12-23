@@ -97,7 +97,7 @@ def kit_bag():
         o.append(tube(rope, [(sx * .012, -.016, .73), (sx * .04, -.075, .71), (sx * .06, -.125, .66), (sx * .055, -.17, .73 - L)], .006, 7, smooth_path=5))
         o.append(lathe(rope, [(0, 0), (.012, .004), (.01, .025), (.006, .03), (0, .032)], 8, sx * .055, -.17, .73 - L - .025))
     # carrying strap down the front, riveted to a leather tab
-    path = [pt(z, r, f, l, -math.pi / 2, .02 + .02 * math.sin(math.pi * min(1, max(0, (z - .2) / .42)))) for z, r, f, l in dense if .14 < z < .63]
+    path = [pt(z, r, f, l, -math.pi / 2, .029 + .022 * math.sin(math.pi * min(1, max(0, (z - .2) / .42)))) for z, r, f, l in dense if .14 < z < .63]
     o.append(tube(lt, path, .02, 8, smooth_path=3, flat=.16))
     for p in (path[0], path[-1]):
         o.append(box(lt, .065, .02, .07, p[0], p[1] + .008, p[2] - .035, bevel=.007))
