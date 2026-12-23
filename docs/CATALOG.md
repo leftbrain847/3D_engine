@@ -267,7 +267,7 @@ const L = actLoader(lib, figure.skeleton, TABLE_ACTS);          // or a few ms a
 setAction(m, 'stir', { target: [0.1, 1.02, 0.5] });             // in, then on and on; the hands work over the target (35 cm at most)
 setAction(m, 'stir_out');                                       // and out, back to the stand; `carry_pot_move` walks with it
 ```
-Each act names its `grips`, what is `held`, its `events`, and for a climb where it ends (`goes`) or how fast it travels (`pace`):
+Each act names its `grips`, what is `held` (and its `roll`: degrees to turn it about its own handle), its `events`, and for a climb where it ends (`goes`) or how fast it travels (`pace`):
 your game moves the root (and turns it by `turns` degrees). Riders and drivers sit on an anchor: see the top of
 `src/acts_ride.js`. Write your own: a few key poses, with `tool()` to put a spoon's tip or a knife's edge on a point and
 `touch()` to lay a palm on one. Fingers need `addHands` (Hands with real fingers). Stand-in props: `tools/motion_props.js`.
