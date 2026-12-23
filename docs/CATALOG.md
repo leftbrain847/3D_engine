@@ -14,7 +14,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 
 ## Contents
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
-[casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) ·
+[casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
@@ -113,6 +113,25 @@ I need to parse the engine's own glTF assets from bytes (app-store builds that m
 const gltf = await parseGltf(bytes, { read, base: 'players/' });   // nodes, skins, quantized meshes, animations
 ```
 Used by: uc and fg through `readFigureAssets` / `readMotionLibrary`. Limits: the subset the engine's assets use.
+
+## Streaming detail
+I need a big world that starts fast, sharpens as you walk up or zoom in, and lets go of what is behind you, with no hitch → `src/stream.js`
+```js
+const S = createStreamer({ device: 'phone' });
+S.add({ id: 'lamp', x, z, size: 3.4, levels: [{ share: 0.02, load, jobs, show, hide }, { share: 0.25, load, jobs, show, hide, free }] });
+S.add({ id: 'kitchen', x, z, near: 22, levels: [{ load, jobs, show, hide, free }] });      // a room: by metres to its door
+S.update({ x, z, y, vx, vz, dirX, dirZ, fov: camera.fov }, dt);                             // each frame
+```
+`load()` runs off the main thread (fetch, worker, image decode); `jobs(data)` returns small main-thread steps that run for
+`STREAM.frameMs` a frame. Pure; nothing about it is a town. Limits: a single job is never split, so keep each under ~2 ms.
+
+I need clothes fitted without a dropped frame when someone walks up → `src/gear_worker.js`
+```js
+serveGear(self, makeKit);                              // worker.js; makeKit: a promise of { assets, outfitOf: (id) => outfit }
+const gear = createGearWorker(worker, assets);         // page; worker: a module Worker running the line above
+await gear.want(outfit, id, 0, spec); fig.setLevel(0);                                                        // already in the cache
+```
+Limits: only the fitting moves off the page; the first upload to the GPU and the shaders are still the page's.
 
 ## Crowds
 I need 20-25 dressed people on a phone without a load freeze → `src/crowd.js`

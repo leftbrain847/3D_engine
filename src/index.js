@@ -35,6 +35,8 @@ export * from './gear.js';
 export * from './gltf.js';
 export * from './figures.js';
 export * from './crowd.js';
+export * from './stream.js';
+export * from './gear_worker.js';
 export * from './crowd_skin.js';
 export * from './tailored.js';
 export * from './underwear.js';

@@ -270,14 +270,16 @@ export function fitFor(assets, spec) {
   assets.cache.set(key, f); return f;
 }
 
+/** Where gearLevel() keeps an outfit's level in assets.cache (gear_worker.js fills it from a worker). Its own prefix: an outfit key may hold '|', so gearFor's keys can't collide with these. */
+export const gearKey = (spec, outfit, level) => `gearL|${level}|${specKey(spec)}|${outfit.key}`;
+
 /**
  * One detail level's gear for a body spec and an outfit shape: { gear, bodyIndex, pins? } for the body mesh `level`
  * (a mesh name such as 'body_lod2'), or null if the body has no such mesh. Cached on the assets under its own key, and
  * gearFor fills every level from here, so the two never disagree. A game that draws only one level builds only that one.
  */
 export function gearLevel(assets, spec, outfit, level) {
-  // its own prefix: an outfit key may hold '|', so gearFor's keys can't collide with these
-  const key = `gearL|${level}|${specKey(spec)}|${outfit.key}`; if (assets.cache.has(key)) return assets.cache.get(key);
+  const key = gearKey(spec, outfit, level); if (assets.cache.has(key)) return assets.cache.get(key);
   const body = bodyFor(assets, spec), geo = body.geos[level];
   if (!geo) { assets.cache.set(key, null); return null; }
   const boneIndex = Object.fromEntries(assets.skeleton.bones.map((b, i) => [b.name, i]));
