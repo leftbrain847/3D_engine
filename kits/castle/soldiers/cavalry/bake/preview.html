@@ -72,6 +72,11 @@ window.shot = (name, arg) => {
     const f = clipFrame('hold', 0), views = [['front', 0], ['left', -Math.PI / 2], ['back', Math.PI], ['quarter', -Math.PI / 4]];
     return sheet(1600, 1400, views.map(([, t], i) => { const s = stage(5); put(s, K, 0, f, i === 2 ? P.red : P.blue, 0, 0, t); return { x: (i % 2) * 800, y: Math.floor(i / 2) * 700, w: 800, h: 700, scene: s, camera: cam(800, 700, [0, 1.5, 0], 3.9, 0.14) }; }));
   }
+  if (name === 'one') { // arg: clip, frame, turn (rad)
+    const [cl = 'hold', f = 0, turn = -1.57] = arg ?? [], s = stage(6);
+    put(s, K, 0, clipFrame(cl, +f), P.blue, 0, 0, +turn);
+    return sheet(1500, 1200, [{ x: 0, y: 0, w: 1500, h: 1200, scene: s, camera: cam(1500, 1200, [0, 1.35, 0], 3.7, 0.12) }]);
+  }
   if (name === 'close') {
     return sheet(1600, 900, [-0.8, -1.5].map((t, i) => { const s = stage(5); put(s, K, 0, clipFrame('hold', 0), i ? P.red : P.blue, 0, 0, t); return { x: i * 800, y: 0, w: 800, h: 900, scene: s, camera: cam(800, 900, [0, 1.8, 0.1], 2.1, 0.22) }; }));
   }

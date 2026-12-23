@@ -40,7 +40,8 @@ test('castle cavalry: offsets, ranges, caps, bones and size', () => {
   checkArmyBudget(data, { ...ARMY, triCaps: C.triCaps });
   assert.ok(bin.byteLength < LIMITS.bytes, `${bin.byteLength} bytes`);
   assert.ok(json.frames < LIMITS.frames && B < LIMITS.bones, `${json.frames} frames, ${B} bones`);
-  assert.deepEqual(json.bones.slice(-2), C.gear);
+  assert.deepEqual(json.bones.slice(-C.gear.length), C.gear);
+  assert.deepEqual(json.bones.slice(-2), ['prop_r', 'prop_l']);
   assert.equal(json.poses.offset % 4, 0);
   assert.ok(kind.height > 2 && kind.radius > 0.4);
   kind.lods.forEach((l, level) => {

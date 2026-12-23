@@ -19,7 +19,7 @@ export function keys(list, t) {
  * The rider in the saddle, as offsets from his hip joint: hands, the way the lance points (wpn) and the shield faces.
  * lean: pitch of pelvis, back, chest; head keeps level.
  */
-const UPRIGHT = { hips: [0, 0, 0], lean: [0, 2, -1], twist: 0, handR: [-0.34, 0.14, 0.2], handL: [0.14, 0.24, 0.33], poleR: [-0.8, -0.6, -0.4], wpn: [-0.04, 1, 0.14], shd: [0.85, 0, 0.55], shdUp: [0, 1, 0.1], look: [0, 0] };
+const UPRIGHT = { hips: [0, 0, 0], lean: [0, 2, -1], twist: 0, handR: [-0.34, 0.14, 0.2], handL: [0.15, 0.2, 0.33], poleR: [-0.8, -0.6, -0.4], wpn: [-0.04, 1, 0.14], shd: [0.85, 0, 0.55], shdUp: [0, 1, 0.1], look: [0, 0] };
 const COUCHED = { ...UPRIGHT, lean: [6, 8, 2], handR: [-0.24, 0.24, 0.17], poleR: [-0.7, -0.5, -0.8], wpn: [0.07, 0.01, 1], handL: [0.13, 0.25, 0.31], shd: [0.6, 0, 0.8], look: [-6, 0] };
 
 /** Horse turns by joint for a lazy stand: weight, head, ears, tail. a runs 0..2pi once a loop. */
@@ -41,7 +41,8 @@ export function clips(horse) {
     const p = t / walk, s = Math.sin(TAU * p), f = Math.sin(2 * TAU * p), g = Math.cos(2 * TAU * p);
     return { ...UPRIGHT, hips: [0.014 * s, 0.004 * g, 0.012 * f], lean: [-3 * f, 2 + 3 * f, -1], twist: 4 * s, handR: [-0.34, 0.15 + 0.008 * g, 0.2 + 0.012 * f], handL: [0.14, 0.24 + 0.006 * g, 0.33 + 0.02 * f], look: [1 + f, 0] };
   } };
-  D.run = { duration: canter, loop: true, gait: 'canter', speed: 5.25, horse: () => ({}), rider: (t) => {
+  // the engine's canter, with more nod of the neck and a streaming tail: a charge, not a rocking horse
+  D.run = { duration: canter, loop: true, gait: 'canter', speed: 5.25, horse: (t) => { const a = (TAU * t) / canter, s = Math.sin(a), c = Math.cos(a); return { neck1: [6 + 7 * s, 0, 0], neck3: [3 * s, 0, 0], head: [-4 - 5 * c, 0, 0], ear_L: [-14, 0, 0], ear_R: [-14, 0, 0], tail1: [-24 - 8 * s, 0, 0], tail3: [-12 - 8 * c, 0, 0] }; }, rider: (t) => {
     const a = (TAU * t) / canter, s = Math.sin(a), c = Math.cos(a);
     return { ...COUCHED, hips: [0, 0.012 * (1 - c), 0.014 * s], lean: [9 + 5 * s, 9 + 3 * c, 2], handR: [-0.24, 0.245 + 0.012 * c, 0.17 + 0.015 * s], wpn: [0.07, 0.01 + 0.035 * s, 1], handL: [0.13, 0.25 + 0.02 * c, 0.33 + 0.05 * s], look: [-10 - 4 * s, 0] };
   } };
@@ -71,8 +72,8 @@ export function fallHorse(kind, t) {
   const F = C.seconds.fall;
   // thrown: the forehand gives way first; with: it rears a touch and topples
   const w = kind === 'fall_thrown'
-    ? { side: 1, roll: keys([[0, 0], [0.3, 0.03], [0.62, 0.4], [1.0, 1], [F, 1]], t), pitch: keys([[0, 0], [0.34, 13], [0.62, 10], [1.0, 0], [F, 0]], t), fore: keys([[0, 0], [0.36, 1], [1.0, 0.45], [1.3, 0.3], [F, 0.3]], t), hind: keys([[0, 0], [0.4, 0.15], [0.9, 0.55], [1.3, 0.25], [F, 0.25]], t) }
-    : { side: -1, roll: keys([[0, 0], [0.34, -0.02], [0.66, 0.28], [1.02, 1], [F, 1]], t), pitch: keys([[0, 0], [0.3, -10], [0.6, -3], [1.0, 0], [F, 0]], t), fore: keys([[0, 0], [0.3, 0.7], [0.66, 0.85], [1.2, 0.3], [F, 0.3]], t), hind: keys([[0, 0], [0.5, 0.7], [1.0, 0.45], [1.3, 0.25], [F, 0.25]], t) };
+    ? { side: -1, roll: keys([[0, 0], [0.3, 0.03], [0.62, 0.4], [1.0, 1], [F, 1]], t), pitch: keys([[0, 0], [0.34, 13], [0.62, 10], [1.0, 0], [F, 0]], t), fore: keys([[0, 0], [0.36, 1], [1.0, 0.45], [1.3, 0.3], [F, 0.3]], t), hind: keys([[0, 0], [0.4, 0.15], [0.9, 0.55], [1.3, 0.25], [F, 0.25]], t) }
+    : { side: 1, roll: keys([[0, 0], [0.34, -0.02], [0.66, 0.28], [1.02, 1], [F, 1]], t), pitch: keys([[0, 0], [0.3, -10], [0.6, -3], [1.0, 0], [F, 0]], t), fore: keys([[0, 0], [0.3, 0.7], [0.66, 0.85], [1.2, 0.3], [F, 0.3]], t), hind: keys([[0, 0], [0.5, 0.7], [1.0, 0.45], [1.3, 0.25], [F, 0.25]], t) };
   const laid = keys([[0, 0], [0.8, 0.2], [1.2, 1], [1.34, 0.86], [F, 1]], t), toss = keys([[0, 0], [0.18, 1], [0.6, 0.2], [1.0, 0]], t);
   const s = w.side;
   const turns = {
@@ -102,8 +103,8 @@ export function fallRider(kind, t, from) {
     return { ...FREE, ...pose, hips };
   }
   // with the horse: carried over, then rolls out of the saddle onto his back
-  const end = [-1.0, 0.14, -0.25];
-  const hips = keys([[0, from], [0.3, [from[0], from[1] + 0.05, from[2] - 0.08]], [0.66, [-0.5, 1.2, -0.2]], [1.04, end], [F, end]], t);
+  const end = [-1.85, 0.14, -0.25];
+  const hips = keys([[0, from], [0.3, [from[0], from[1] + 0.05, from[2] - 0.08]], [0.66, [-0.95, 1.35, -0.2]], [1.04, end], [F, end]], t);
   const pose = keys([[0.2, { ...FLAIL, pelvis: [-20, 0, -8] }], [0.66, { ...FLAIL, pelvis: [-45, -10, -30] }], [1.06, BACK], [F, BACK]], t);
   return { ...FREE, ...pose, hips };
 }

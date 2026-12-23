@@ -147,16 +147,18 @@ export function decimate(mesh, target, cost = () => 1) {
 }
 
 /** Where a ray from o along d first meets the mesh from outside: the farthest hit (m), or 0. */
-export function reach(mesh, o, d) {
-  let best = 0;
+export function reach(mesh, o, d, first = false) {
+  let best = 0, close = Infinity;
   for (const t of mesh.tris) {
     const [a, b, c] = t.map((i) => mesh.verts[i].p), e1 = sub(b, a), e2 = sub(c, a), p = cross(d, e2), det = dot(e1, p);
     if (Math.abs(det) < 1e-10) continue;
     const s = sub(o, a), u = dot(s, p) / det; if (u < 0 || u > 1) continue;
     const q = cross(s, e1), v = dot(d, q) / det; if (v < 0 || u + v > 1) continue;
-    best = Math.max(best, dot(e2, q) / det);
+    const h = dot(e2, q) / det;
+    best = Math.max(best, h); if (h > 0) close = Math.min(close, h);
   }
-  return best;
+  // first: the skin next to a point inside (a head's ray must not run on to the legs); else the outermost
+  return first ? (close < Infinity ? close : 0) : best;
 }
 const nearest = (mesh, p) => { let best = null, d = Infinity; for (const v of mesh.verts) { const x = sub(v.p, p), l = dot(x, x); if (l < d) { d = l; best = v; } } return best; };
 
@@ -168,6 +170,18 @@ function hideTone(v) {
   if ((top === 'head' || top === 'jaw') && y < 1.47 && z > 1.22) return T.muzzle;
   if (Math.hypot(Math.abs(x) - 0.105, y - 1.7, z - 1.08) < 0.035) return T.eye;
   return T.hide;
+}
+
+const LEG = /radius|tibia|cannon|pastern|hoof/;
+/** A toy's legs are sturdier than a horse's: each leg vertex stands further out from the bone it goes with. */
+export function stouten(mesh, rest, k = C.stout) {
+  for (const v of mesh.verts) {
+    const top = v.w.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+    if (!LEG.test(top)) continue;
+    const e = rest[top].elements, share = v.w.reduce((a, [n, s]) => a + (LEG.test(n) ? s : 0), 0), g = 1 + (k - 1) * share;
+    v.p = [e[12] + (v.p[0] - e[12]) * g, v.p[1], e[14] + (v.p[2] - e[14]) * g];
+  }
+  return mesh;
 }
 
 /** The hide into a mesh under way. B: bone index by name. */
@@ -186,7 +200,7 @@ export function addTack(m, body, B, level) {
   /** A sheet over the back: rows of z, columns of angle, its own thickness at the edge. tone(i, j) a face. */
   const drape = (zs, angles, off, tone, cy) => {
     const grid = zs.map((z) => angles.map((a) => on(z, a, off, cy))), W = grid.map((r) => r.map(weights));
-    const vert = (i, j, t, o = 0) => { const p = grid[i][j]; return m.verts.push({ p: o ? add(p, mul(norm([p[0], p[1] - (cy ?? 1.2), 0]), o)) : p, ...skin(W[i][j]), tone: t }) - 1; };
+    const made = new Map(), vert = (i, j, t) => { const k = `${i},${j},${t}`; if (!made.has(k)) made.set(k, m.verts.push({ p: grid[i][j], ...skin(W[i][j]), tone: t }) - 1); return made.get(k); };
     for (let i = 0; i + 1 < zs.length; i++) for (let j = 0; j + 1 < angles.length; j++) {
       const t = tone(i, j), a = vert(i, j, t), b = vert(i, j + 1, t), c = vert(i + 1, j + 1, t), d = vert(i + 1, j, t);
       m.tris.push([a, c, b], [a, d, c]);
@@ -195,8 +209,15 @@ export function addTack(m, body, B, level) {
   const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
   // ---- saddle cloth, with a darker border
   const zs = near ? [-0.42, -0.37, -0.22, -0.06, 0.1, 0.22, 0.27] : [-0.42, -0.08, 0.27];
-  const as = near ? [-1.95, -1.78, -1.25, -0.7, -0.25, 0, 0.25, 0.7, 1.25, 1.78, 1.95] : [-1.9, -1.1, 0, 1.1, 1.9];
-  drape(zs, as, 0.018, (i, j) => (near && (i === 0 || i === zs.length - 2 || j === 0 || j === as.length - 2) ? T.border : T.cloth), 1.18);
+  const as = near ? [-2.02, -1.82, -1.25, -0.7, -0.25, 0, 0.25, 0.7, 1.25, 1.82, 2.02] : [-1.9, -1.1, 0, 1.1, 1.9];
+  drape(zs, as, 0.02, (i, j) => (near && (i === 0 || i === zs.length - 2 || j === 0 || j === as.length - 2) ? T.border : T.cloth), 1.18);
+  // its dagged hem: moulded points hanging from each side
+  for (const s of [-1, 1]) for (let i = 0, n = near ? 5 : 2; i < n; i++) {
+    const z0 = zs[0] + ((zs[zs.length - 1] - zs[0]) * i) / n, z1 = zs[0] + ((zs[zs.length - 1] - zs[0]) * (i + 1)) / n, a = s * as[as.length - 1];
+    const pts = [on(z0, a, 0.022, 1.18), on(z1, a, 0.022, 1.18), add(on((z0 + z1) / 2, a, 0.035, 1.18), [0, -0.13, 0])];
+    const ids = pts.map((p) => m.verts.push({ p, n: [s, 0, 0], ...skin(weights(p)), tone: T.border }) - 1);
+    m.tris.push(s > 0 ? [ids[0], ids[1], ids[2]] : [ids[0], ids[2], ids[1]]);
+  }
   // ---- the saddle: seat rising to a tall pommel and cantle
   const top = (z) => on(z, 0, 0, 1.2)[1], w = [[B.back, 1]];
   const sec = (z, rx, ry, dy) => ({ c: [0, top(z) + dy, z], u: [rx, 0, 0], v: [0, ry, 0], e: 2.6, tone: T.saddle, skin: w });
@@ -215,16 +236,16 @@ export function addTack(m, body, B, level) {
   // ---- bridle: noseband, headpiece, cheek pieces
   if (near) {
     const head = [[B.head, 1]], axis = norm([0, -0.82, 0.57]), side = [1, 0, 0], front = norm(cross(side, axis)), poll = [0, 1.76, 1.02];
-    const round = (k, off) => { const o = add(poll, mul(axis, k)); return span(0, 2 * Math.PI, 10).map((a) => { const d = add(mul(side, Math.sin(a)), mul(front, Math.cos(a))); return add(o, mul(d, reach(body, o, d) + off)); }); };
+    const round = (k, off) => { const o = add(poll, mul(axis, k)); return span(0, 2 * Math.PI, 10).map((a) => { const d = add(mul(side, Math.sin(a)), mul(front, Math.cos(a))); return add(o, mul(d, Math.min(0.16, reach(body, o, d, true)) + off)); }); };
     for (const k of [0.36, 0.06]) { const pts = round(k, 0.008), ids = pts.map((p) => [-0.016, 0.016].map((s) => m.verts.push({ p: add(p, mul(axis, s)), ...skin(head), tone: T.strap }) - 1)); for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = ids[i], [c, d] = ids[i + 1]; m.tris.push([a, c, d], [a, d, b]); } }
-    for (const s of [-1, 1]) band([0.06, 0.2, 0.36].map((k) => { const o = add(poll, mul(axis, k)), d = [s, 0, 0]; return add(o, mul(d, reach(body, o, d) + 0.01)); }), 0.028, T.strap, front);
+    for (const s of [-1, 1]) band([0.06, 0.2, 0.36].map((k) => { const o = add(poll, mul(axis, k)), d = [s, 0, 0]; return add(o, mul(d, Math.min(0.14, reach(body, o, d, true)) + 0.01)); }), 0.028, T.strap, front);
   }
   // ---- mane: one moulded mass along the crest, falling to the right, with locks cut in its lower edge
   const crest = [[0.47, 0], [0.57, 0], [0.68, 0], [0.79, 0], [0.89, 0], [0.97, 0]].map(([z]) => [0, 0.9 + reach(body, [0, 0.9, z], [0, 1, 0]), z]);
   const picks = near ? [0, 1, 2, 3, 4, 5] : [0, 2, 5];
   loft(m, picks.map((i, k) => {
-    const c = crest[i], deep = [0.05, 0.1, 0.13, 0.12, 0.09, 0.035][i] * (near && k % 2 ? 0.8 : 1);
-    return { c: add(c, [-deep * 0.45, 0.03 - deep * 0.55, 0]), u: [0.035, 0, 0], v: mul(norm([-0.5, -0.87, 0]), deep), e: 2.2, tone: T.mane, skin: weights(c) };
+    const c = crest[i], deep = [0.07, 0.15, 0.19, 0.18, 0.13, 0.05][i] * (near && k % 2 ? 0.74 : 1);
+    return { c: add(c, [-deep * 0.42, 0.06 - deep * 0.55, 0]), u: [0.05, 0, 0], v: mul(norm([-0.5, -0.87, 0]), deep), e: 2.2, tone: T.mane, skin: weights(c) };
   }), near ? 7 : 4);
   // the forelock
   if (near) {

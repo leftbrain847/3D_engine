@@ -10,7 +10,7 @@ import { occlusion } from '../../bake/ao.mjs';
 import { normals } from '../../bake/army.mjs';
 import { CASTLE_CAVALRY as C } from '../config.js';
 import { ACTIONS, clips as makeClips, fallHorse, fallRider } from '../poses.js';
-import { readHorse, weld, decimate, addHide, addTack, farHorse } from './horse.mjs';
+import { readHorse, weld, decimate, addHide, addTack, farHorse, stouten } from './horse.mjs';
 
 const ROOT = new URL('../../../../../', import.meta.url);
 const read = async (p) => { const b = readFileSync(new URL(p, ROOT)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -24,14 +24,14 @@ const HOOVES = ['fhoof_L', 'fhoof_R', 'hhoof_L', 'hhoof_R'];
 const euler = ([p, y, r]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(p * D2R, y * D2R, r * D2R, 'YXZ'));
 const basis = (y, z) => { const Y = v3(y).normalize(), Z = v3(z).addScaledVector(Y, -v3(z).dot(Y)).normalize(), X = Y.clone().cross(Z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); };
 
-/** A two-bone rein from the bit (on the horse's head) to the bridle hand, its ends each wholly on one bone. */
+/** A rein from the bit (on the horse's head) to the bridle hand, its ends each wholly on one bone. */
 function reins(m, J, level) {
   if (level) return;
   const hand = fist(J, 'Left');
   for (const s of [-1, 1]) {
     const bit = [0.082 * s, 1.415, 1.285], w = 0.011;
-    const v = (p, bone, dy) => m.verts.push({ p: [p[0], p[1] + dy, p[2]], n: [0, 1, 0], b: [bone, bone], w: 1, tone: C.tone.strap }) - 1;
-    const a = v(bit, B.head, -w), b = v(bit, B.head, w), c = v(hand, B.LeftHand, -w), d = v(hand, B.LeftHand, w);
+    const v = (p, bone, dy) => m.verts.push({ p: [p[0], p[1] + dy, p[2]], n: [0, 1, 0], b: [bone, bone], w: 1, tone: C.tone.strap }) - 1; // the hand end has its own bone, to let go in a fall
+    const a = v(bit, B.head, -w), b = v(bit, B.head, w), c = v(hand, B.rein, -w), d = v(hand, B.rein, w);
     m.tris.push([a, c, d], [a, d, b], [a, d, c], [a, b, d]);
   }
 }
@@ -81,7 +81,7 @@ export async function bakeCavalry() {
   const bindQ = {}, bindP = {};
   for (const n of C.riderBones) { const b = poser.bones[n]; bindQ[n] = b.getWorldQuaternion(new THREE.Quaternion()); bindP[n] = b.getWorldPosition(new THREE.Vector3()); }
   const horse = await readHorse(new URL(C.horse.glb, ROOT));
-  horse.full = horse.mesh(C.horse.mesh);
+  horse.full = stouten(horse.mesh(C.horse.mesh), horse.rest);
   const welded = weld(horse.full);
   const cost = (v) => C.protect[v.w.reduce((a, b) => (b[1] > a[1] ? b : a))[0]] ?? 1;
   horse.hides = C.hide.map((n) => decimate(welded, n, cost));
@@ -141,6 +141,7 @@ export async function bakeCavalry() {
       handL: [hips[0] + r.handL[0], hips[1] + r.handL[1], hips[2] + r.handL[2]], handR: [hips[0] + r.handR[0], hips[1] + r.handR[1], hips[2] + r.handR[2]],
       poleL: [0.8, -0.7, -0.3], poleR: r.poleR };
   }
+  const bit = v3([0, 1.415, 1.285]);
   const seatOf = (hf) => seatBind.clone().applyQuaternion(hf[B.back].q).add(hf[B.back].p);
 
   function gearOf(f, wpn, shdUp, shd, drop, lay) {
@@ -167,6 +168,7 @@ export async function bakeCavalry() {
     const f = riderFrame(saddle(r, hip));
     hf.forEach((x, i) => { f[i] = x; });
     gearOf(f, r.wpn, r.shdUp, r.shd, 0, { lance: new THREE.Vector3(), shield: new THREE.Vector3() });
+    f[B.rein] = f[B.LeftHand];
     return f;
   }
 
@@ -185,9 +187,12 @@ export async function bakeCavalry() {
     const off = Math.min(1, Math.max(0, (t - 0.12) / 0.7));
     const lay = kind === 'fall_thrown'
       ? { lance: new THREE.Vector3(-1.72, 0.072, 0.3), shield: new THREE.Vector3(-0.42, 0.03, 1.35) }
-      : { lance: new THREE.Vector3(-1.65, 0.072, -0.5), shield: new THREE.Vector3(-0.85, 0.03, 0.75) };
+      : { lance: new THREE.Vector3(-2.45, 0.072, -0.4), shield: new THREE.Vector3(-1.75, 0.03, 0.95) };
     gearOf(f, [-0.3, 1, 0.3], [0, 1, 0.2], [0.85, 0, 0.5], off * off * (3 - 2 * off), lay);
     for (const i of [B.prop_r, B.prop_l]) f[i].p.y += Math.sin(Math.PI * off) * 0.25;
+    // he lets go: the reins' free end drops back along the horse's jaw
+    const held = f[B.LeftHand], loose = Math.min(1, t / 0.45), hand = fists.L, slack = bit.clone().applyQuaternion(f[B.head].q).add(f[B.head].p).sub(hand);
+    f[B.rein] = { q: held.q.clone().slerp(new THREE.Quaternion(), loose), p: held.p.clone().lerp(slack, loose), s: 1 };
     // the man lies on the ground, never in it
     const rl = lowest(riderVerts, f), lie = Math.min(1, Math.max(0, (t - 0.6) / 0.4));
     const ry = lie * (C.rest - rl) + (1 - lie) * Math.max(0, -rl - 0.02);
