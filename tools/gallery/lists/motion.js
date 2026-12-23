@@ -13,6 +13,7 @@ import { actStage, holdThings } from '../../motion_props.js';
 import { loadMount } from '../../mounts.js';
 import { pairAt, ACT_PAIRS } from '../../../src/acts_pair.js';
 import { withMoves, climbName, MOVES } from '../../../src/moves.js';
+import { crowdFace } from '../../../src/crowd_skin.js';
 import { SCORES } from './motion_scores.js';
 
 const words = (s) => s.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()), BODIES = Object.keys(GALLERY.bodies), OUTFITS = GALLERY.outfits;
@@ -27,6 +28,10 @@ let tiles = null; function tileMap() { if (tiles) return tiles; const c = docume
 function ground() { const t = new THREE.CanvasTexture(tileMap()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 })); m.position.y = 0.002; m.receiveShadow = true; return m; }
 const free = (o) => o.traverse((x) => { if (x.isMesh) { x.geometry.dispose(); for (const m of [x.material].flat()) if (m.map) m.map.dispose(); } });
 
+/** Everyone has his own face, hair and skin from the shared range (src/crowd_skin.js), always the same one for a motion. */
+const HAIR = ['side_part', 'slick', 'crew', 'textured', 'buzz', 'curly_top']; // cuts a man of 1924 could have
+const faceOf = (id) => { for (let k = 0; ; k++) { const f = crowdFace(`${id} ${k}`); if (HAIR.includes(f.choices.hair_style) || k > 40) return f; } };
+
 /** One person doing one thing. o: { action, speed, act, grips: true for the hands' item } */
 async function player(o) {
   const { assets, load } = await ready(), a = o.act, root = new THREE.Group(), floor = ground(), stage = a ? actStage(a) : null; root.add(floor); if (stage) root.add(stage); const mount = a?.mount ? await loadMount(a.mount, a.side) : null, sway = new THREE.Vector3(), at2 = [new THREE.Vector3(), new THREE.Vector3()], pace = a?.mount ? a.pace?.[0] ?? 7 : 0; if (mount) root.add(mount.object);
@@ -34,7 +39,7 @@ async function player(o) {
   if (a) { load.need(a.name); for (const x of ALL_ACTS) if (a.next?.startsWith(x.name) || x.name === 'attention' || x.name === 'seated') load.need(x.name); }
   let body = 'average', outfit = a?.outfit ?? o.outfit ?? (a?.group === 'Kitchen' ? 'chef' : 'casual'), grip = 'relaxed', fig, m, things, z = 0, t = 0, phase = 'in';
   const begin = () => { m?.dispose?.(); m = createMotion(fig, load.lib, { facing: false }); t = 0; phase = 'in'; };
-  const dress = () => { if (fig) { things?.dispose(); root.remove(fig.root); m?.dispose?.(); m = null; fig.dispose?.(); } fig = makeFigure(assets, { spec: { kind: 'character', values: { ...GALLERY.bodies[body] } }, outfit: galleryOutfit(outfit), team: teamCache(), skin: 'medium', device: 'phone', level: 0 }); addHands(fig); root.add(fig.root); things = holdThings(fig, a); begin(); };
+  const dress = () => { if (fig) { things?.dispose(); root.remove(fig.root); m?.dispose?.(); m = null; fig.dispose?.(); } fig = makeFigure(assets, { spec: { kind: 'character', values: { ...GALLERY.bodies[body] } }, face: faceOf(a?.name ?? o.action), outfit: galleryOutfit(outfit), team: teamCache(), device: 'phone', level: 0 }); addHands(fig); root.add(fig.root); things = holdThings(fig, a); begin(); };
   dress();
   const loops = a && !a.once ? Math.max(1, Math.round(5 / a.seconds)) * a.seconds : 0, clip = (n) => (load.lib.table.clips[n] ?? load.lib.table.clips[`${n}_in`]).duration;
   const update = (dt) => {
@@ -57,7 +62,7 @@ async function player(o) {
 /** Two people, each playing his part of a pair (src/acts_pair.js). */
 async function couple(kind, outfits) {
   const { assets, load } = await ready(), P = pairAt(kind, { x: 0, z: 0, heading: 0 }), acts = ['a', 'b'].map((k) => ALL_ACTS.find((x) => x.name === P[k].action)), root = new THREE.Group(), floor = ground(); root.add(floor); for (const a of acts) if (a) load.need(a.name);
-  const make = (k, i) => { const fig = makeFigure(assets, { spec: { kind: 'character', values: i ? { weight: -0.2 } : {} }, outfit: galleryOutfit(outfits[i]), team: teamCache(), skin: i ? 'tan' : 'medium', device: 'phone', level: 0 }); addHands(fig); fig.root.position.set(P[k].x, fig.ground, P[k].z); fig.root.rotation.y = P[k].heading; root.add(fig.root); return { fig, act: acts[i], action: P[k].action, x: P[k].x, z: P[k].z, things: holdThings(fig, acts[i]), m: null }; };
+  const make = (k, i) => { const fig = makeFigure(assets, { spec: { kind: 'character', values: i ? { weight: -0.2 } : {} }, face: faceOf(`${kind} ${i}`), outfit: galleryOutfit(outfits[i]), team: teamCache(), device: 'phone', level: 0 }); addHands(fig); fig.root.position.set(P[k].x, fig.ground, P[k].z); fig.root.rotation.y = P[k].heading; root.add(fig.root); return { fig, act: acts[i], action: P[k].action, x: P[k].x, z: P[k].z, things: holdThings(fig, acts[i]), m: null }; };
   const both = [make('a', 0), make('b', 1)], mid = [(P.a.x + P.b.x) / 2, 0.95, (P.a.z + P.b.z) / 2], long = P.walk ? 0 : Math.max(...acts.map((a) => a.once.at(-1)[0])); let t = 0, z = 0;
   const begin = () => { t = 0; for (const p of both) { p.m?.dispose?.(); p.m = createMotion(p.fig, load.lib, { facing: false }); if (P.walk) p.m.setAction(p.action, { speed: P.walk, phase: 0 }); } }; begin();
   const update = (dt) => { t += dt; if (long && t > long + 0.8) begin(); z += P.walk * dt; for (const p of both) { p.m.setAction(P.walk || t < p.act.once.at(-1)[0] ? p.action : 'stand', { speed: P.walk, heading: 0 }); p.fig.root.position.z = p.z + z; p.m.update(dt); p.things.update(p.m.state.entries.at(-1)?.name, t); p.fig.stepCloth?.(dt); } root.position.z = -z; floor.position.z = Math.round(z); };
