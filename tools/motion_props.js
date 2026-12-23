@@ -22,7 +22,8 @@ export const HELD = {
   cigar: () => group(cyl(0.008, 0.008, 0.12, 'wood', [0, 0.02, 0])), match: () => group(cyl(0.0015, 0.0015, 0.05, 'wood', [0, 0.02, 0])), pen: () => group(cyl(0.005, 0.003, 0.16, 'wood', [0, 0.02, 0])),
   cards: () => group(...[-24, -12, 0, 12, 24].map((d) => { const c = box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0]); const h = new THREE.Group(); h.add(c); h.rotation.z = (d * Math.PI) / 180; return h; })), card: () => group(box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0])),
   watch: () => group(cyl(0.024, 0.024, 0.008, 'brass', [0, 0, 0.012], [Math.PI / 2, 0, 0])), phone: () => group(cyl(0.012, 0.012, 0.2, 'iron'), cyl(0.032, 0.024, 0.04, 'iron', [0, 0.11, 0])), gavel: () => group(cyl(0.01, 0.01, 0.24, 'wood', [0, 0.07, 0]), cyl(0.032, 0.032, 0.09, 'wood', [0, 0.19, 0], [Math.PI / 2, 0, 0])),
-  stamp: () => group(cyl(0.012, 0.018, 0.08, 'wood'), box(0.05, 0.015, 0.03, 'brass', [0, -0.045, 0])), key: () => group(cyl(0.004, 0.004, 0.08, 'iron', [0, 0.05, 0])), brush: () => group(box(0.05, 0.14, 0.03, 'wood')), cloth: () => group(box(0.1, 0.1, 0.012, 'white')), crate: () => group(box(0.4, 0.28, 0.3, 'wood')), rifle: () => group(),
+  stamp: () => group(cyl(0.012, 0.018, 0.08, 'wood'), box(0.05, 0.015, 0.03, 'brass', [0, -0.045, 0])), key: () => group(cyl(0.004, 0.004, 0.08, 'iron', [0, 0.05, 0])), brush: () => group(box(0.05, 0.14, 0.03, 'wood')), cloth: () => group(box(0.1, 0.1, 0.012, 'white')), crate: () => group(box(0.4, 0.28, 0.3, 'wood')), receiver: () => group(cyl(0.012, 0.012, 0.12, 'iron'), cyl(0.026, 0.02, 0.04, 'iron', [0, 0.07, 0])),
+  rifle_up: () => { const g = group(cyl(0.012, 0.014, 0.75, 'iron', [0, 0.72, 0]), box(0.035, 0.42, 0.06, 'wood', [0, 0.17, 0]), box(0.03, 0.4, 0.04, 'wood', [0, 0.54, 0])); return g; },
 };
 /** Things in both hands: their middle between the hands, x from right to left. */
 export const HELD_BOTH = {

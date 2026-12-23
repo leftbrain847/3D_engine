@@ -7,6 +7,8 @@ import { withGaits } from '../src/gaits.js';
 import { withGaitStyles } from '../src/gait_styles.js';
 import { withActs } from '../src/acts.js';
 import { KITCHEN_ACTS } from '../src/acts_kitchen.js';
+import { TABLE_ACTS } from '../src/acts_table.js';
+import { DUTY_ACTS } from '../src/acts_duty.js';
 import { actStage } from './motion_props.js';
 import { casualOutfit } from '../src/casual_outfit.js';
 import { underwearOutfit } from '../src/underwear.js';
@@ -29,7 +31,7 @@ export const GALLERY = {
 };
 
 /** Every act the engine has, by name (its exit, loop and carried action too). */
-export const ALL_ACTS = [...KITCHEN_ACTS];
+export const ALL_ACTS = [...KITCHEN_ACTS, ...TABLE_ACTS, ...DUTY_ACTS];
 export const actOf = (action) => ALL_ACTS.find((a) => a.name === action || [`${a.name}_loop`, `${a.name}_out`, `${a.name}_move`].includes(action)) || null;
 
 /** Every motion set the engine has, on one library. -> { lib, props(action) -> Object3D | null } */
