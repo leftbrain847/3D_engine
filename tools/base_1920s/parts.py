@@ -154,10 +154,10 @@ def _mean(im):
 
 # named surfaces the recipes share
 def wood(kind='walnut', **o):
-    W = {'walnut': ('walnut_veneer', '#6b4128', .42, 1.0), 'mahogany': ('rosewood_veneer1', '#6e2f1d', .36, 1.0), 'oak': ('oak_veneer_01', '#a5713d', .5, 1.0),
+    W = {'walnut': ('walnut_veneer', '#6b4128', .42, 1.0), 'mahogany': ('walnut_veneer', '#5a3020', .36, 1.0), 'oak': ('oak_veneer_01', '#a5713d', .5, 1.0),
          'dark': ('dark_wood', '#4a2f1f', .48, 1.2), 'pine': ('white_oak_veneer', '#b98f5d', .65, .9), 'raw': ('rough_wood', '#8b6a48', .82, 1.0),
          'grey': ('weathered_planks', '#857a6b', .88, .7), 'ebony': ('dark_wood', '#1d1714', .28, 1.2)}[kind]
-    d = dict(color=W[1], rough=W[2], tex=W[0], scale=W[3], gray_tex=True, contrast={'walnut': 1.9, 'mahogany': 1.25, 'oak': 2.0, 'dark': 1.0, 'pine': 1.9, 'raw': 1.2, 'grey': 1.1, 'ebony': 1.0}[kind], blotch=.14, rough_var=.05, bump=.35, bevel=.0025, wear=.38, wear_color='#a98458' if kind not in ('grey', 'raw', 'pine') else '#cbb28c', wear_rough=.65, grime=.6)
+    d = dict(color=W[1], rough=W[2], tex=W[0], scale=W[3], gray_tex=True, contrast={'walnut': 1.9, 'mahogany': 1.5, 'oak': 2.0, 'dark': 1.0, 'pine': 1.9, 'raw': 1.2, 'grey': 1.1, 'ebony': 1.0}[kind], blotch=.14, rough_var=.05, bump=.35, bevel=.0025, wear=.38, wear_color='#a98458' if kind not in ('grey', 'raw', 'pine') else '#cbb28c', wear_rough=.65, grime=.6)
     key = o.pop('key', None) or 'wood_' + kind + '_'.join(f'{k}{v}' for k, v in sorted(o.items()))
     d.update(o); return mat(key, **d)
 
