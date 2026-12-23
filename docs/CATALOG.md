@@ -219,6 +219,17 @@ couched), two attacks, hit, two falls. Its own `createArmy` (another skeleton), 
 Made by `node tools/castle_cavalry/bake.mjs` (rerun it after changing the soldier's body); sheets from
 `tools/castle_cavalry/preview.mjs`. Limits: attacks are made standing; no turning in place.
 
+I need townsfolk, a captain or a banner carrier for that army → `kits/castle/soldiers/people/index.js`
+```js
+const folk = createArmy(readArmyData(peopleJson, peopleBin), { max: 80, cfg: { triCaps: CASTLE_PEOPLE.officerCaps }, sides, scale: 1.25 });
+```
+Files: `PEOPLE_FILES`. Four kinds: `worker` and `woman` (idle, walk, carry, hammer with its `strike`, cheer, run, hit, two falls;
+no arms), `captain` (great helm and plume, cloak, the soldiers' sword strokes, a rallying cheer) and `banner` (a rippling flag
+that flows back at a run; a jab with the pole, a wave as its cheer). Numbers: `CASTLE_PEOPLE`. Made by
+`node tools/castle_people/bake.mjs` (rerun it after changing the soldier's body or motions); sheets from
+`tools/castle_people/preview.mjs`. Limits: the officers are over the soldiers' triangle caps (pass `officerCaps`); long cloth
+is not solved against the ground, so the woman's dress dips into it for a few frames as she goes down.
+
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
 ```js

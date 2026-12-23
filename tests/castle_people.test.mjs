@@ -82,9 +82,9 @@ test('castle people: feet on the ground, the dead lie on it, the flag flows with
       const low = Math.min(...feet.map((v) => height(v, f)));
       assert.ok(Math.abs(low) <= LIMITS.foot, `${kind} ${name} frame ${f}: lowest foot ${low.toFixed(3)}`);
     }
-    // Long cloth is not solved against the ground: the captain's cloak lies under it when he is on his back (not checked
-    // here), and the woman's dress dips into it for a few frames as she goes down (allowed LIMITS.dress, not at the end).
-    if (kind !== 'captain') for (const name of json.kinds[kind].actions.fall) {
+    // Long cloth is not solved against the ground: the woman's dress dips into it for a few frames as she goes down
+    // (allowed LIMITS.dress, not at the end).
+    for (const name of json.kinds[kind].actions.fall) {
       const all = frames(name), last = all[all.length - 1];
       for (const f of all) assert.ok(Math.min(...body.map((v) => height(v, f))) > -(kind === 'woman' ? LIMITS.dress : LIMITS.sink), `${kind} ${name} frame ${f}: sinks`);
       assert.ok(Math.min(...body.map((v) => height(v, last))) > -LIMITS.sink, `${kind} ${name}: ends under the ground`);
