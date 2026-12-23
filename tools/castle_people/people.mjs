@@ -19,7 +19,7 @@ import { clips as makeClips, ACTIONS } from './poses.mjs';
 const ROOT = new URL('../../', import.meta.url);
 const read = async (p) => { const b = readFileSync(new URL(p, ROOT)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const v3 = (a) => new THREE.Vector3(...a);
-export const KINDS = { worker: { height: 1.95, radius: 0.32 }, woman: { height: 1.9, radius: 0.34 }, captain: { height: 2.2, radius: 0.36 }, banner: { height: 3.45, radius: 0.36 } };
+export const KINDS = { worker: { height: 1.95, radius: 0.32 }, woman: { height: 1.9, radius: 0.34 }, captain: { height: 2.4, radius: 0.36 }, banner: { height: 3.45, radius: 0.36 } };
 export const BONES = [...C.bones, ...C.gear];
 const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 /** How far in front of the fist the shield's middle sits; where the load rides from the left shoulder. */
@@ -43,6 +43,21 @@ export function personMesh(J, kind, level) {
   }
   return m;
 }
+
+/** Where separate lofts meet at a shoulder or an elbow their normals are shared out, so the joint reads as one piece. */
+const SOFT = { joints: ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm'], reach: 0.12, near: 0.055 };
+function soften(m, J, nrm) {
+  const at = m.verts.map((v, i) => i).filter((i) => m.verts[i].b[0] < C.bones.length && SOFT.joints.some((j) => Math.hypot(...V3.sub(m.verts[i].p, J[j])) < SOFT.reach));
+  const out = [...nrm];
+  for (const i of at) {
+    let sum = [0, 0, 0];
+    for (const j of at) { const d = Math.hypot(...V3.sub(m.verts[i].p, m.verts[j].p)); if (d < SOFT.near && V3.dot(nrm[i], nrm[j]) > 0) sum = V3.add(sum, V3.mul(nrm[j], 1 - d / SOFT.near)); }
+    out[i] = V3.norm(sum);
+  }
+  return out;
+}
+/** How far a flag's normals lean up, so that the cloth is bright from either side and not only toward the sun. */
+const FLAG_UP = 1.3;
 
 const basis = (y, z) => { const Y = v3(y).normalize(), Z = v3(z).addScaledVector(Y, -v3(z).dot(Y)).normalize(), X = Y.clone().cross(Z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); };
 
@@ -79,6 +94,9 @@ export async function bakePeople() {
   const meshes = Object.fromEntries(Object.keys(KINDS).map((k) => [k, [0, 1, 2].map((l) => personMesh(J, k, l))]));
   // the body alone, to find how low a pose reaches
   const bare = createMesh(); body(bare, J, B, 0, 'spear'); { const c = crown(J); hat(bare, 0, 'kettle', B.Head, c.top, c.z); }
+  // (the officers also rest on the captain's cloak, so that it is never under the ground)
+  const cloaked = createMesh(); cloak(cloaked, B, 0); { const c = crown(J); greatHelm(cloaked, 0, B.Head, c.top, c.z); }
+  const rests = [...bare.verts, ...cloaked.verts];
   const fists = { R: v3(fist(J, 'Right')), L: v3(fist(J, 'Left')) };
 
   /** The skinning transforms of the pose the channels ask for. */
@@ -103,7 +121,7 @@ export async function bakePeople() {
     const wd = ch.wpn && v3(ch.wpn).normalize(), up = ch.shdUp && v3(ch.shdUp).normalize(), pd = ch.pole ? v3(ch.pole).normalize() : up;
     const R = grip('R', 'RightHand', wd), L = grip('L', 'LeftHand', officer ? pd : up);
     let low = Infinity; const p = new THREE.Vector3();
-    for (const v of bare.verts) low = Math.min(low, place(v, f, p).y);
+    for (const v of officer ? rests : bare.verts) low = Math.min(low, place(v, f, p).y);
     const dy = lie * (CASTLE_SOLDIERS.rest - low) + (1 - lie) * Math.max(0, -low - 0.02);
     for (const t of f) t.p.y += dy;
     R.y += dy; L.y += dy;
@@ -152,13 +170,15 @@ export async function bakePeople() {
   for (const [kind, lods] of Object.entries(meshes)) {
     const guard = frames[table[ACTIONS[kind].hold[0]].start];
     shade[kind] = lods.map((m, level) => {
-      const nrm = normals(m);
+      const flat = level ? normals(m) : soften(m, J, normals(m));
+      const flags = new Set([B.flag1, B.flag2, B.flag3]);
+      const isFlag = (v) => flags.has(v.b[0]) || (v.b[0] === B.pole && v.p[2] !== 0 && Math.abs(v.p[0]) < 0.01 && v.p[1] < C.flag.top);
+      const nrm = flat.map((n, i) => (isFlag(m.verts[i]) ? V3.norm(V3.add(n, [0, FLAG_UP, 0])) : n));
       const hid = (v) => guard[v.b[0]].s === 0;
       const posedPos = m.verts.map((v) => (hid(v) ? v3(v.p).add(new THREE.Vector3(3, 3, 0)).toArray() : place(v, guard).toArray()));
       const posedNrm = m.verts.map((v, i) => { if (hid(v)) return nrm[i]; const t = { p: V3.add(v.p, V3.mul(nrm[i], 0.01)), b: v.b, w: v.w }; return V3.norm(V3.sub(place(t, guard).toArray(), posedPos[i])); });
       const ao = occlusion(posedPos, posedNrm, m.tris, CASTLE_SOLDIERS.ao), far = level === 2 ? CASTLE_SOLDIERS.ao.far : 0;
-      const flags = new Set([B.flag1, B.flag2, B.flag3]);
-      return { nrm, ao: ao.map((x, i) => { const v = m.verts[i], cl = flags.has(v.b[0]) || (flags.has(v.b[1]) && v.b[0] === B.pole) || (v.b[0] === B.pole && v.p[2] < 0 && v.tone >= C.tone.device && v.p[1] < C.flag.top && Math.abs(v.p[0]) < 0.01); return Math.max(x, far, cl ? 0.92 : 0, kind === 'captain' && v.b[0] === B.prop_l ? CASTLE_SOLDIERS.ao.shield : 0); }) };
+      return { nrm, ao: ao.map((x, i) => { const v = m.verts[i]; return Math.max(x, far, isFlag(v) ? 1 : 0, kind === 'captain' && v.b[0] === B.prop_l ? CASTLE_SOLDIERS.ao.shield : 0); }) };
     });
   }
   return { meshes, shade, frames, table, J, ...pack(meshes, shade, frames, table) };

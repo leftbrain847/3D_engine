@@ -39,15 +39,15 @@ export function greatHelm(m, level, bone, top, z) {
   const s = at(bone), k = CASTLE_SOLDIERS.big.head;
   const r = (dy, rx, rz, tone = T.helm, dz = 0, e = 2.3) => along([0, top + dy * k, z + dz * k], [0, 1, 0], rx * k, rz * k, tone, s, e, [1, 0, 0]);
   if (level === 2) return;
-  loft(m, level ? [r(-0.23, 0.11, 0.125), r(-0.02, 0.128, 0.14), r(0.05, 0.09, 0.1)]
-    : [r(-0.245, 0.104, 0.118), r(-0.23, 0.12, 0.136), r(-0.12, 0.124, 0.14), r(-0.02, 0.129, 0.142), r(0.035, 0.112, 0.124), r(0.055, 0.062, 0.07)], level ? 6 : 14, { cap: [true, true] });
+  loft(m, level ? [r(-0.23, 0.11, 0.125), r(0.02, 0.128, 0.14), r(0.11, 0.09, 0.1)]
+    : [r(-0.245, 0.104, 0.118), r(-0.23, 0.12, 0.136), r(-0.12, 0.124, 0.14), r(0.01, 0.129, 0.142), r(0.085, 0.112, 0.124), r(0.11, 0.062, 0.07)], level ? 6 : 14, { cap: [true, true] });
   if (!level) {
     // the eye slit and the upright reinforcing bar, proud of the face
     loft(m, [r(-0.118, 0.127, 0.145, T.slit, 0.001), r(-0.095, 0.128, 0.146, T.slit, 0.001)], 14, { cap: [false, false] });
     rod(m, [0, top - 0.225 * k, z + 0.142 * k], [0, top + 0.02 * k, z + 0.147 * k], 0.014, 0.014, 4, T.finial, s, { side: [1, 0, 0] });
   }
   // the plume: a crest that sweeps up and back
-  const big = 1.3, p = (y, zz, w, h) => ({ c: [0, top + (0.05 + (y - 0.05) * big) * k, z + zz * big * k], u: [w * big * k, 0, 0], v: [0, h * big * k * 0.8, h * big * k * 0.6], e: 2, tone: T.plume, skin: s });
+  const big = 1.7, p = (y, zz, w, h) => ({ c: [0, top + (0.1 + (y - 0.05) * big) * k, z + zz * big * k], u: [w * big * k, 0, 0], v: [0, h * big * k * 0.8, h * big * k * 0.6], e: 2, tone: T.plume, skin: s });
   loft(m, [p(0.05, 0.02, 0.02, 0.025), p(0.17, -0.01, 0.05, 0.065), p(0.23, -0.11, 0.055, 0.075), p(0.17, -0.22, 0.042, 0.055), p(0.06, -0.27, 0.008, 0.01)], level ? 4 : 8, { cap: [false, false] });
 }
 
@@ -55,9 +55,9 @@ export function greatHelm(m, level, bone, top, z) {
 export function cloak(m, b, level) {
   const chest = [[b.Spine1, 1]], waist = [[b.Spine, 0.6], [b.Hips, 0.4]];
   const low = (leg) => (p) => [[b.Hips, 1 - leg], [p[0] >= 0 ? b.LeftUpLeg : b.RightUpLeg, leg]];
-  const rows = [[1.57, 0.17, -0.11, chest], [1.49, 0.265, -0.19, chest], [1.25, 0.25, -0.2, chest], [1.04, 0.27, -0.2, waist], [0.76, 0.31, -0.24, low(0.45)], [0.44, 0.34, -0.29, low(0.6)]];
+  const rows = [[1.58, 0.2, -0.11, chest], [1.5, 0.31, -0.185, chest], [1.25, 0.31, -0.195, chest], [1.04, 0.35, -0.195, waist], [0.76, 0.43, -0.2, low(0.45)], [0.4, 0.5, -0.21, low(0.6)]];
   if (level === 2) {
-    const v = [[1.55, 0.2, -0.16, chest], [0.5, 0.33, -0.27, low(0.55)]].flatMap(([y, w, z, sk]) => [-w, w].map((x) => ({ x, y, z, sk })));
+    const v = [[1.55, 0.26, -0.16, chest], [0.45, 0.48, -0.21, low(0.55)]].flatMap(([y, w, z, sk]) => [-w, w].map((x) => ({ x, y, z, sk })));
     const put = (dz) => v.map((c) => m.verts.push({ p: [c.x, c.y, c.z + dz], ...skin(typeof c.sk === 'function' ? c.sk([c.x]) : c.sk), tone: T.cloak }) - 1);
     const out = put(-0.008), inn = put(0.008);
     m.tris.push([out[0], out[1], out[3]], [out[0], out[3], out[2]], [inn[0], inn[3], inn[1]], [inn[0], inn[2], inn[3]]);

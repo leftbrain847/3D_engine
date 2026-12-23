@@ -25,30 +25,31 @@ export function townBody(m, J, b, level, kind) {
   const knee = J.LeftLeg[1];
   const skirtSkin = (p) => {
     const S = p[0] >= 0 ? 'Left' : 'Right', side = ease(Math.abs(p[0]) / 0.1);
-    // (a long dress hangs from the hips and only gives to the legs, or a running stride would tear it in two)
-    const give = woman ? 0.62 : 0.93;
-    // its back goes more with the legs than its front, so that lying down it lies along them and not through the ground
-    const rear = woman ? ease(-p[2] / 0.15) : 0;
-    return mix('Hips', `${S}UpLeg`, (give + (0.95 - give) * rear) * ease((hy + 0.06 - p[1]) / 0.34) * (0.3 + 0.7 * Math.max(side, rear)));
+    if (!woman) return mix('Hips', `${S}UpLeg`, 0.93 * ease((hy + 0.06 - p[1]) / 0.34) * (0.3 + 0.7 * side));
+    // a long dress spreads a stride over its whole bell: it hangs from the hips, the legs only drawing its sides, its back
+    // (which lies under her when she is down) going more with them than its front
+    const rear = ease(-p[2] / 0.15), wideSide = ease(Math.abs(p[0]) / 0.24);
+    return mix('Hips', `${S}UpLeg`, ease((hy + 0.06 - p[1]) / 0.5) * (0.16 + 0.36 * wideSide + 0.45 * rear));
   };
   const tr = (y, rx, rz, z, tone, e = 2.4) => flat([0, y, z], rx, rz, tone, torsoSkin, e);
-  const sk = (y, rx, rz, tone = under) => flat([0, y, -0.008], rx, rz, tone, skirtSkin, 2.2);
+  // (hers sits a little forward toward the hem, so that she lies on her back rather than in it)
+  const sk = (y, rx, rz, tone = under) => flat([0, y, -0.008 + (woman ? 0.035 * ease((1 - y) / 0.6) : 0)], rx, rz, tone, skirtSkin, 2.2);
   const slim = woman ? 0.86 : 1;
   // ---- torso and skirt
-  const hem = woman ? 0.1 : 0.66, wide = woman ? 0.3 : 0.232, deep = woman ? 0.23 : 0.174;
+  const hem = woman ? 0.1 : 0.66, wide = woman ? 0.33 : 0.232, deep = woman ? 0.25 : 0.174;
   if (level === 2) {
     loft(m, [sk(hem, wide, deep), flat([0, 1.1, 0], 0.15 * slim, 0.11, T.belt, one('Spine')), flat([0, 1.51, -0.01], 0.23 * slim, 0.12, cloth, one('Spine1'))], 4, { cap: [false, true] });
   } else if (level === 1) {
     loft(m, [tr(1.09, 0.165 * slim, 0.122, -0.012, T.belt), tr(1.15, 0.155 * slim, 0.118, -0.015, cloth), tr(1.4, 0.215 * slim, 0.145, -0.02, cloth), tr(1.52, 0.2 * slim, 0.112, -0.012, cloth), tr(1.6, 0.066, 0.062, 0.005, cloth)], 6, { cap: [false, true] });
-    loft(m, woman ? [sk(hem, wide, deep), sk(0.55, 0.23, 0.18), sk(1.09, 0.165 * slim, 0.122)] : [sk(hem, wide, deep), sk(0.87, 0.2, 0.15), sk(1.09, 0.165, 0.122)], 6, { cap: [true, false] });
+    loft(m, woman ? [sk(hem, wide, deep), sk(0.55, 0.27, 0.212), sk(1.09, 0.165 * slim, 0.122)] : [sk(hem, wide, deep), sk(0.87, 0.2, 0.15), sk(1.09, 0.165, 0.122)], 6, { cap: [true, false] });
   } else {
-    loft(m, [tr(1.05, 0.155 * slim, 0.11, -0.012, cloth), tr(1.16, 0.15 * slim, 0.112, -0.014, cloth), tr(1.28, 0.185 * slim, 0.138, -0.016, cloth), tr(1.41, 0.222 * slim, woman ? 0.158 : 0.148, -0.016, cloth), tr(1.5, 0.214 * slim, 0.122, -0.018, cloth), tr(1.555, 0.15 * slim, 0.092, -0.008, cloth, 2.2), tr(1.6, 0.064, 0.06, 0.008, cloth, 2)], 10, { cap: [false, true] });
+    loft(m, [tr(1.05, 0.155 * slim, 0.11, -0.012, cloth), tr(1.28, 0.185 * slim, 0.138, -0.016, cloth), tr(1.41, 0.222 * slim, woman ? 0.158 : 0.148, -0.016, cloth), tr(1.5, 0.214 * slim, 0.122, -0.018, cloth), tr(1.555, 0.15 * slim, 0.092, -0.008, cloth, 2.2), tr(1.6, 0.064, 0.06, 0.008, cloth, 2)], 10, { cap: [false, true] });
     const be = (y, g) => flat([0, y, -0.012], 0.155 * slim + g, 0.114 + g, T.belt, torsoSkin, 2.4);
     loft(m, [be(1.06, 0.01), be(1.118, 0.01)], 10, { cap: [false, false] });
     // the skirt: soft folds, a turned hem, shut underneath
     const fold = (r, k, p) => (k % 2 && r.c[1] < 0.9 ? [p[0] * 0.91, p[1], r.c[2] + (p[2] - r.c[2]) * 0.91] : p);
     const rows = woman
-      ? [sk(hem + 0.05, 0.2, 0.15, T.hem), sk(hem, wide - 0.02, deep - 0.015), sk(hem + 0.02, wide, deep), sk(0.3, 0.27, 0.215), sk(0.62, 0.22, 0.174), sk(0.94, 0.188, 0.146), sk(1.07, 0.158 * slim, 0.114)]
+      ? [sk(hem + 0.05, 0.2, 0.15, T.hem), sk(hem, wide - 0.02, deep - 0.015), sk(hem + 0.02, wide, deep), sk(0.34, 0.298, 0.232), sk(0.66, 0.246, 0.19), sk(0.94, 0.19, 0.148), sk(1.07, 0.158 * slim, 0.114)]
       : [sk(hem + 0.05, 0.15, 0.11, T.belt), sk(hem, wide - 0.018, deep - 0.012), sk(hem + 0.015, wide, deep), sk(0.82, 0.21, 0.158), sk(0.95, 0.188, 0.14), sk(1.07, 0.158, 0.114)];
     loft(m, rows, 10, { cap: [true, false], points: fold, tone: (r, k) => (k % 2 && r.tone === under && r.c[1] < 0.9 ? Math.round(r.tone * 0.86) : r.tone) });
   }
@@ -79,21 +80,23 @@ export function townBody(m, J, b, level, kind) {
     const d1 = sub(el, sh), d2 = sub(wr, el);
     const ar = (from, d, q, r, tone, skin) => ring(add(from, mul(d, q)), mul(d, -1), r * slim, r * slim * 0.96, { tone, skin, side: [1, 0, 0] });
     const sleeve = woman ? T.dress : T.sleeve, rolled = woman ? 0.42 : 0.02;
-    const root = { c: [sx * 0.11 * slim, 1.47, -0.012], u: [0.02 * sx, -0.062, 0], v: [0, 0, 0.074], tone: sleeve, skin: mix('Spine1', `${S}Shoulder`, 0.5) };
+    const root = { c: [sx * 0.1 * slim, 1.45, -0.012], u: [0.02 * sx, -0.055, 0], v: [0, 0, 0.066], tone: sleeve, skin: mix('Spine1', `${S}Shoulder`, 0.5) };
+    // inside the fist: the arm runs on into it, so no light shows at the wrist whichever way the hand is turned
+    const grip = fist(J, S), into = () => ({ c: add(wr, mul(sub(grip, wr), 0.75)), u: [0.028 * slim, 0, 0], v: [0, 0, -0.028 * slim * sx * sx], tone: T.skin, skin: one(hand) });
     if (level === 2) {
       loft(m, [ar(sh, d1, -0.02, 0.088, sleeve, one(arm)), ar(el, d2, 1.25, 0.052, T.skin, one(fore))], 3, { cap: [false, false] });
       continue;
     }
     if (level === 1) {
-      loft(m, [ar(sh, d1, -0.04, 0.084, sleeve, mix(arm, `${S}Shoulder`, 0.35)), ar(el, d2, 0, 0.064, sleeve, mix(arm, fore, 0.5)), ar(el, d2, 0.96, 0.038, T.skin, one(fore))], 5, { cap: [true, false] });
+      loft(m, [ar(sh, d1, -0.04, 0.084, sleeve, mix(arm, `${S}Shoulder`, 0.35)), ar(el, d2, 0, 0.064, sleeve, mix(arm, fore, 0.5)), ar(el, d2, 0.92, 0.042, T.skin, mix(fore, hand, 0.4)), into()], woman ? 4 : 5, { cap: [true, false] });
     } else {
-      loft(m, [root, ar(sh, d1, -0.06, 0.086, sleeve, mix(`${S}Shoulder`, arm, 0.5)), ar(sh, d1, 0.26, 0.08, sleeve, one(arm)), ar(sh, d1, 0.75, 0.064, sleeve, one(arm)), ...(woman
+      loft(m, [root, ar(sh, d1, -0.14, 0.05, sleeve, mix(`${S}Shoulder`, arm, 0.5)), ar(sh, d1, -0.05, 0.075, sleeve, mix(`${S}Shoulder`, arm, 0.6)), ar(sh, d1, 0.08, 0.082, sleeve, mix(`${S}Shoulder`, arm, 0.8)), ar(sh, d1, 0.3, 0.074, sleeve, one(arm)), ar(sh, d1, 0.75, 0.064, sleeve, one(arm)), ...(woman
         ? [ar(el, d2, 0, 0.058, sleeve, mix(arm, fore, 0.5)), ar(el, d2, rolled, 0.054, sleeve, one(fore))]
         : [ar(el, d2, -0.06, 0.062, sleeve, mix(arm, fore, 0.4))])], 6, { cap: [false, true] });
       // the roll itself, a fat band
       const rr = (q, r) => ar(el, d2, rolled + q, r, sleeve, q < 0.05 && !woman ? mix(arm, fore, 0.55) : one(fore));
-      loft(m, [rr(-0.08, 0.06), rr(-0.02, 0.074), rr(0.07, 0.074), rr(0.11, 0.05)], 6, { cap: [false, false] });
-      loft(m, [ar(el, d2, rolled, 0.049, T.skin, mix(arm, fore, woman ? 1 : 0.6)), ar(el, d2, Math.max(0.35, rolled + 0.15), 0.052, T.skin, one(fore)), ar(el, d2, 0.7, 0.043, T.skin, one(fore)), ar(el, d2, 0.98, 0.033, T.skin, mix(fore, hand, 0.4))], 6, { cap: [false, false] });
+      loft(m, [rr(-0.08, 0.062), rr(0, 0.074), rr(0.1, 0.054)], 6, { cap: [false, false] });
+      loft(m, [ar(el, d2, rolled, 0.049, T.skin, mix(arm, fore, woman ? 1 : 0.6)), ar(el, d2, Math.max(0.35, rolled + 0.15), 0.052, T.skin, one(fore)), ar(el, d2, 0.7, 0.043, T.skin, one(fore)), ar(el, d2, 0.93, 0.036, T.skin, mix(fore, hand, 0.4)), into()], 6, { cap: [false, false] });
     }
     const c = fist(J, S), g = CASTLE_SOLDIERS.big.hand * slim, h1 = one(hand);
     const fr = (dz, rx, ry, dx = 0) => ({ c: [c[0] + dx * sx * g, c[1], c[2] + dz * g], u: [rx * g, 0, 0], v: [0, ry * g, 0], e: 3, tone: T.skin, skin: h1 });
@@ -109,7 +112,7 @@ export function townBody(m, J, b, level, kind) {
 function apron(m, b, level, woman, torsoSkin, skirtSkin) {
   if (level === 2) return;
   // [y, half width, z of the middle]
-  const rows = woman ? [[1.08, 0.112, 0.115], [0.94, 0.14, 0.152], [0.76, 0.16, 0.176], [0.52, 0.175, 0.19], [0.3, 0.19, 0.226]] : [[1.38, 0.09, 0.14], [1.25, 0.095, 0.132], [1.09, 0.13, 0.118], [0.95, 0.15, 0.148], [0.82, 0.16, 0.168], [0.62, 0.165, 0.196]];
+  const rows = woman ? [[1.08, 0.112, 0.115], [0.94, 0.14, 0.153], [0.76, 0.16, 0.186], [0.52, 0.18, 0.218], [0.3, 0.2, 0.248]] : [[1.38, 0.09, 0.14], [1.25, 0.095, 0.132], [1.09, 0.13, 0.118], [0.95, 0.15, 0.148], [0.82, 0.16, 0.168], [0.62, 0.165, 0.196]];
   const use = level ? [rows[0], rows[2], rows[rows.length - 1]] : rows, cols = level ? 2 : 4;
   const ids = use.map(([y, w, z], i) => Array.from({ length: cols + 1 }, (_, c) => {
     const u = (c / cols) * 2 - 1, p = [u * w, y, z - 0.052 * u * u];
@@ -132,7 +135,7 @@ function head(m, J, b, level, woman) {
   if (level === 1) {
     loft(m, [neck(1.55, 0.06, 0, [[b.Spine1, 1]]), r(-0.075, 0.056, 0.082, 0.04), r(0, 0.078, 0.092, 0.084), r(0.08, 0.082, 0.09, 0.092), r(0.145, 0.02, 0.02, 0.03)], 5, { cap: [false, true] });
   } else {
-    loft(m, [neck(1.565, 0.062, 0.002, [[b.Spine1, 1]]), neck(1.62, 0.052, 0.01, [[b.Neck, 1]]), neck(hj - 0.03, 0.055, 0.016, [[b.Head, 0.6], [b.Neck, 0.4]])], 8, { cap: [false, false] });
+    loft(m, [neck(1.565, 0.062, 0.002, [[b.Spine1, 1]]), neck(1.62, 0.052, 0.01, [[b.Neck, 1]]), neck(hj - 0.03, 0.055, 0.016, [[b.Head, 0.6], [b.Neck, 0.4]])], 5, { cap: [false, false] });
     loft(m, [r(-0.09, 0.03, 0.072, -0.008), r(-0.066, 0.056, 0.09, 0.022, 2.7), r(-0.04, 0.061, 0.084, 0.052, 2.6), r(-0.012, 0.078, 0.092, 0.074, 3), r(0.012, 0.074, 0.068, 0.084), r(0.027, 0.078, 0.07, 0.088), r(0.035, 0.086, 0.102, 0.092, 3), r(0.08, 0.082, 0.088, 0.093), r(0.135, 0.05, 0.05, 0.062), r(0.155, 0.006, 0.006, 0.01)], 10, { cap: [true, false] });
     const n = (y, w, d, zz) => ({ c: [0, hj + y * k, z + zz * k], u: [w * k, 0, 0], v: [0, 0, d * k], e: 2, turn: Math.PI / 2, tone: T.skin, skin: one });
     loft(m, [n(0.028, 0.012, 0.013, 0.086), n(-0.022, woman ? 0.02 : 0.025, 0.028, 0.09), n(-0.036, 0.015, 0.015, 0.084)], 4);
@@ -149,17 +152,16 @@ function head(m, J, b, level, woman) {
     // its drape: out over the shoulders from the nape, open at the throat, and a point down the back
     const d = (y, rx, rz, zz, s) => flat([0, y, zz], rx, rz, T.scarf, s, 2.1);
     const open = (ring_, j, p) => (p[2] > 0.02 && Math.abs(p[0]) < 0.07 ? [p[0], p[1], 0.02] : p);
-    loft(m, [d(hj - 0.02, 0.088, 0.078, -0.03, one), d(1.62, 0.115, 0.096, -0.028, [[b.Neck, 1]]), d(1.545, 0.205, 0.132, -0.02, [[b.Spine1, 1]]), d(1.47, 0.215, 0.142, -0.022, [[b.Spine1, 1]])], level ? 6 : 12, { cap: [false, false], points: open });
+    loft(m, [d(hj - 0.02, 0.088, 0.078, -0.03, one), d(1.62, 0.115, 0.096, -0.028, [[b.Neck, 1]]), d(1.545, 0.205, 0.132, -0.02, [[b.Spine1, 1]]), d(1.47, 0.215, 0.142, -0.022, [[b.Spine1, 1]])], level ? 5 : 12, { cap: [false, false], points: open });
     const t = (y, zz, w) => ({ c: [0, y, zz], u: [w, 0, 0], v: [0, 0.012, 0.016], e: 2.4, tone: T.scarf, skin: [[b.Spine1, 1]] });
     loft(m, [t(1.5, -0.175, 0.14), t(1.3, -0.185, 0.008)], level ? 3 : 6, { cap: [false, true] });
     return;
   }
   // hair at the back and sides, a soft cap with a short peak
-  loft(m, [r(-0.06, 0.07, 0.0, 0.09, 2.4, T.hair), r(0.02, 0.09, 0.005, 0.104, 2.4, T.hair), r(0.085, 0.093, 0.02, 0.105, 2.4, T.hair)], level ? 5 : 10, { cap: [false, false] });
-  const c = (y, rx, front, back) => r(y, rx, front, back, 2.3, T.cap);
-  loft(m, [c(0.07, 0.096, 0.11, 0.106), c(0.085, 0.108, 0.122, 0.118), c(0.135, 0.104, 0.108, 0.122), c(0.175, 0.066, 0.06, 0.09), c(0.188, 0.008, 0.008, 0.02)], level ? 5 : 10, { cap: [true, false] });
+  loft(m, [r(-0.06, 0.07, 0.0, 0.09, 2.4, T.hair), r(0.02, 0.09, 0.005, 0.104, 2.4, T.hair), r(0.085, 0.093, 0.02, 0.105, 2.4, T.hair)], level ? 5 : 7, { cap: [false, false] });
+  const c = (y, rx, front, back, tone = T.cap) => r(y, rx, front, back, 2.2, tone);
+  loft(m, [c(0.064, 0.097, 0.106, 0.106, T.hood), c(0.082, 0.107, 0.118, 0.12, T.hood), c(0.098, 0.099, 0.104, 0.112), c(0.155, 0.098, 0.082, 0.13), c(0.19, 0.068, 0.02, 0.135), c(0.172, 0.01, -0.09, 0.15)], level ? 5 : 10, { cap: [true, false] });
   if (level) return;
-  loft(m, [c(0.078, 0.07, 0.1, -0.06), c(0.066, 0.05, 0.17, -0.12)], 6, { cap: [false, true] });
   // the hood pushed back: a roll round the neck and its point down the back
   const h = (y, rx, rz, zz, s = [[b.Spine1, 1]]) => flat([0, y, zz], rx, rz, T.hood, s, 2.2);
   loft(m, [h(1.53, 0.15, 0.115, -0.014), h(1.572, 0.165, 0.128, -0.016), h(1.612, 0.098, 0.092, -0.006), h(1.598, 0.068, 0.064, 0.006)], 8, { cap: [false, false] });
