@@ -30,3 +30,10 @@ test('garbage still on its way out when a run starts does not hide a leak', asyn
   await assert.rejects(assertNoAlloc((i) => { if (i % 400 === 0) held.push(doubles(128)); }, 'leak', {}, retainedOnly), /retained heap grew/);
   assert.equal(old, null);
 });
+
+test('something let go part-way through a pass does not hide a leak', async () => {
+  const held = []; let calls = 0, old = doubles(50000); // about 400 KB, more than the leak hides behind in one pass
+  const leak = (i) => { if (++calls === NO_ALLOC.warmup + 1000) old = null; if (i % 400 === 0) held.push(doubles(128)); };
+  await assert.rejects(assertNoAlloc(leak, 'leak', {}, retainedOnly), /retained heap grew/);
+  assert.equal(old, null);
+});
