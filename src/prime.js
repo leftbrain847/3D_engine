@@ -6,7 +6,7 @@
 //   await prime(renderer, group, scene, camera);                                                              // behind a loading screen
 import * as THREE from 'three';
 
-export const PRIME = { target: 1, vertsPerJob: 30_000, before: null }; // px of the throwaway target; geometry sent up per job, vertices; before(object): called before its shaders are asked for (fold_looks.js)
+export const PRIME = { target: 1, vertsPerJob: 30_000, before: null, pack: null }; // px of the throwaway target; geometry sent up per job, vertices; before(object): called before its shaders are asked for (fold_looks.js); pack(texture) -> promise of true: sends it in a smaller form (pack_textures.js)
 
 const MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'emissiveMap', 'alphaMap', 'bumpMap', 'envMap'];
 let target = null, flat = null, stage = null, eye = null;
@@ -30,9 +30,9 @@ export function sendGeometry(renderer, geometries) {
 export function primeJobs(renderer, get, scene, camera, C = PRIME) {
   let list = null, geo = null; const more = [];
   const compile = () => { const o = get(), hid = []; C.before?.(o); o.traverse((q) => { if (!q.visible) { hid.push(q); q.visible = true; } }); list = primeList(o); let p; try { p = renderer.compileAsync(o, camera, scene); } finally { for (const q of hid) q.visible = false; } return p; };
-  const plan = () => { geo = []; let n = 0, lot = []; for (const g of new Set(list.meshes.map((m) => m.geometry))) { const v = g.attributes.position?.count ?? 0; if (lot.length && n + v > C.vertsPerJob) { geo.push(lot); lot = []; n = 0; } lot.push(g); n += v; } if (lot.length) geo.push(lot); more.push(...list.textures.map((t) => () => renderer.initTexture(t)), ...geo.map((l) => () => sendGeometry(renderer, l))); };
+  const plan = () => { geo = []; let n = 0, lot = []; for (const g of new Set(list.meshes.map((m) => m.geometry))) { const v = g.attributes.position?.count ?? 0; if (lot.length && n + v > C.vertsPerJob) { geo.push(lot); lot = []; n = 0; } lot.push(g); n += v; } if (lot.length) geo.push(lot); more.push(...list.textures.map((t) => () => (C.pack ? C.pack(t).then((did) => { if (!did) renderer.initTexture(t); }) : renderer.initTexture(t))), ...geo.map((l) => () => sendGeometry(renderer, l))); };
   // the number of steps is only known once it is built, so one job works through them and asks to be called again
-  return [compile, plan, () => new Promise((ok, no) => { const next = () => { const j = more.shift(); if (!j) return ok(get()); try { j(); } catch (e) { return no(e); } (C.wait ?? later)(next); }; next(); })];
+  return [compile, plan, () => new Promise((ok, no) => { const next = () => { const j = more.shift(); if (!j) return ok(get()); let r; try { r = j(); } catch (e) { return no(e); } const on = () => (C.wait ?? later)(next); if (r?.then) r.then(on, no); else on(); }; next(); })];
 }
 const later = (f) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : setTimeout(f, 0));
 

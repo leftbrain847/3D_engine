@@ -14,7 +14,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 
 ## Contents
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [sewn clothes](#sewn-clothes) · [uniforms and staff](#uniforms-and-staff) ·
-[casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
+[casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [armies](#armies) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
@@ -27,7 +27,7 @@ Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stic
 [evening light and the edge of town](#evening-light-and-the-edge-of-town) ·
 [rooms you walk into](#rooms-you-walk-into) ·
 [townspeople in period clothes](#townspeople-in-period-clothes) ·
-[far stand-ins](#far-stand-ins)
+[far stand-ins](#far-stand-ins) · [beasts and siege engines](#beasts-and-siege-engines)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -183,6 +183,24 @@ const face = crowdFace(person.seed);                           // a close-up fac
 ```
 Limits: the range is one population (`CROWD_SKIN`: light to deep tan); one material per shade (same shader program);
 `crowdFace` keeps faces.js's own skin colour for the face.
+
+## Armies
+I need hundreds of animated soldiers on a phone in a few draws → `src/army.js`, `src/army_data.js`, `src/army_shader.js`
+```js
+const data = readArmyData(json, arrayBuffer);                       // army.json + army.bin: typed views, validated
+const army = createArmy(data, { max: 700, sides: ['#2f6fde', '#d8432f'], scale: 1.25 }); scene.add(army.group);
+army.begin(dt);                                                     // each frame
+army.put(slot, data.kindIndex.spear, side, x, y, z, heading, ARMY_ACTIONS.indexOf('march'), speed, -1); // each man
+army.end(camera, viewportHeight);                                   // levels by screen size, culling, uploads
+army.setSide(0, '#2f6fde'); army.stats(); army.prime(); army.dispose();
+```
+One instanced mesh per kind and level (both sides in it) plus one draw of soft contact blobs; three shader programs
+(men, their shadows, blobs). Poses are read from a float texture; a change of action blends over `ARMY.fade`; `march`
+keeps step within a kind; `attack` picks another variant each swing. `actT` >= 0 drives a clip by the game's clock, -1
+uses the army's own. `checkArmyBudget(data)` asserts the triangle caps (`ARMY.triCaps`); `ARMY.trisBudget` (150k)
+demotes the farthest men first. Lab: `tools/army_lab.html?units=600&data=synthetic`. Also in `src/army_data.js`
+without three: `poseMatrices`, `armyRestCentres`, `createArmyClips`, `armyLevel`, `fitArmyBudget`. Used by: castle_wars. Limits: keep
+`army.group` at the origin (positions are the scene's own); at most 65,535 slots; far men blend no bones.
 
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
@@ -806,6 +824,15 @@ canvas.addEventListener('webglcontextrestored', () => whiteByDefault(renderer));
 ```
 Used by: uc. README: this entry. Limits: WebGL only; hand-written shaders are left alone unless `also(material)` says yes. A mesh without
 colours is drawn white, so call `whiteByDefault` before the first `foldLooks`.
+## Pictures a quarter the size in memory
+I need textures to stop filling a phone's memory → `src/pack_textures.js`
+```js
+const packer = createPacker(renderer); PRIME.pack = packer.pack;        // what streams in is packed into ASTC on the GPU as it arrives
+await packer.packAll(scene);                                           // what is there at the start, before the first frame
+```
+Used by: uc. README: this entry. Limits: phones and tablets with ASTC (iPhone 6 and later, nearly all Androids); elsewhere it does nothing.
+Pictures from 128 px, not canvases or data textures. After a lost context call `packer.unpack(t)`, give it its picture and pack again.
+`scripts/fake_astc.js` stands in for the chip in tests.
 
 ## A real opening in something solid
 I need a doorway or window you can see through in a finished building → `src/cut_opening.js`
@@ -849,6 +876,17 @@ const geo = latheStandIn(lamp);                       // once a kind: a few hund
 const far = createFarSwap({ near: 16, gone: 80 }); far.add(lamp, geo, material); far.update(hero);
 ```
 Used by: uc. README: this entry. Limits: for upright, roughly round things (lamp posts, barrels, bins); one flat colour.
+
+## Beasts and siege engines
+I need machines or animals with moving parts, many at once, any side's colour, in a draw per kind → `src/beast_rig.js` (packed sculpted shapes: `src/beast_pack.js`)
+```js
+const herd = createBeasts([crane], { sides: ['#2f6fde', '#d8432f'] }); scene.add(herd.group);  // one material, one draw per kind and level
+const t = herd.add('crane', { side: 0 }); t.place(x, y, z, heading); t.act('lift');       // blends from what it was doing
+herd.update(dt, camera);                                       // poses, detail levels, off-screen ones skipped
+herd.anchor(t, 'hook', out);                                   // a named point of it, now, in the world
+```
+A kind: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
+Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
