@@ -1,5 +1,14 @@
-// Until src/land.js lands: the grid as one plain mesh.
-export default function plain({ THREE, scene, ground: G }) {
-  const g = new THREE.PlaneGeometry(G.size, G.size, G.n - 1, G.n - 1); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, G.h[i]); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#8b9174', roughness: 0.92 })); m.receiveShadow = m.castShadow = true; scene.add(m); return {};
+// The land lab's terrain: the sample map through src/land.js, with a path to the gate and a worn yard painted in.
+import { createLand } from '/src/land.js';
+
+export default function use({ scene, ground: G }) {
+  const { n, cell, size } = G, path = new Float32Array(n * n);
+  const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = i * cell - size / 2, z = j * cell - size / 2, road = z > 40 ? 1 - ss(1.8, 5, Math.abs(x - 4 * Math.sin(z * 0.06))) : 0, yard = 1 - ss(25, 33, Math.hypot(x, z));
+    path[j * n + i] = Math.max(road * 0.9, yard * 0.8);
+  }
+  const land = createLand(G, { sand: G.sand, path, seed: 3, config: { waterLevel: G.level } });
+  scene.add(land.group);
+  return { land, update: ({ camera }) => land.update(camera) };
 }
