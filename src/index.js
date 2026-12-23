@@ -59,6 +59,8 @@ export * from './acts.js';
 export { KITCHEN_ACTS } from './acts_kitchen.js';
 export { TABLE_ACTS, SEAT } from './acts_table.js';
 export { DUTY_ACTS, ATTENTION } from './acts_duty.js';
+export { CLIMB_ACTS, STAIR, RUNG } from './acts_climb.js';
+export { EVERYDAY_ACTS, DOOR } from './acts_everyday.js';
 export * from './moves.js';
 export * from './faces.js';
 export * from './face_render.js';
