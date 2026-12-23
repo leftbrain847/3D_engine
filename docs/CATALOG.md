@@ -789,8 +789,10 @@ screen; the dressing is one merged mesh (move a piece by rebuilding).
 I need a doorway or window you can see through in a finished building → `src/cut_opening.js`
 ```js
 cutOpening(buildingGroup, { at: { x: 0.8, y: 6.25, z: 0 }, turn: doorHeading, size: [1.2, 2.5, 0.8] });   // once, at build time
+const { plug } = cutOpening(house, { at, size, keep: true });   // the piece comes back as meshes to show and hide
 ```
-Used by: uc (the general's balcony door). README: this entry. Limits: plain meshes only (skinned and instanced ones are left alone);
+Used by: uc (the general's balcony door). README: this entry. Limits: skinned meshes are left alone, and of an instanced one the copies whose middle
+is in the box go whole (not with keep);
 it opens the wall but adds no reveal, so stand a frame or a room behind it.
 
 ## Rooms you walk into

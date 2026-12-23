@@ -14,5 +14,13 @@ test('what is not in the way is left as it is', () => {
 });
 test('through a turned building, every mesh, whatever its material groups', () => {
   const b = new THREE.Group(); b.position.set(20, 0, -7); b.rotation.y = 0.7; const wall = new THREE.Mesh(new THREE.BoxGeometry(6, 6, 0.4), [0, 1, 2, 3, 4, 5].map(() => new THREE.MeshBasicMaterial())), sill = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 0.2), new THREE.MeshBasicMaterial()), far = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()); far.position.x = 9; const was = far.geometry; b.add(wall, sill, far);
-  assert.equal(cutOpening(b, { at: { x: 0, y: 0, z: 0 }, size: [2, 2, 1] }), 2); assert.equal(far.geometry, was); assert.equal(wall.geometry.groups.length, 6); assert.equal(sill.geometry.attributes.position.count, 0);
+  assert.equal(cutOpening(b, { at: { x: 0, y: 0, z: 0 }, size: [2, 2, 1] }).meshes, 2); assert.equal(far.geometry, was); assert.equal(wall.geometry.groups.length, 6); assert.equal(sill.geometry.attributes.position.count, 0);
+});
+test('the piece taken out can be kept, and the two together are the whole', () => {
+  const b = new THREE.Group(), wall = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), new THREE.MeshBasicMaterial()); wall.position.z = 0.2; b.add(wall); const { plug } = cutOpening(b, { at: { x: 1, y: 0, z: 0 }, size: [2, 1, 1], keep: true });
+  assert.equal(plug.length, 1); assert.equal(plug[0].material, wall.material); assert.ok(Math.abs(area(plug[0].geometry) - 2) < 1e-4); assert.ok(Math.abs(area(wall.geometry) - 22) < 1e-4); assert.equal(plug[0].position.z, 0.2);
+});
+test('of an instanced mesh, the copies in the box go and the others stay', () => {
+  const b = new THREE.Group(), w = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 1, 0.1), new THREE.MeshBasicMaterial(), 3), m = new THREE.Matrix4(); [-3, 0.2, 3].forEach((x, i) => w.setMatrixAt(i, m.makeTranslation(x, 0, 0))); b.add(w);
+  assert.equal(cutOpening(b, { at: { x: 0, y: 0, z: 0 }, size: [1, 1, 1] }).meshes, 1); assert.equal(w.count, 2); w.getMatrixAt(1, m); assert.equal(m.elements[12], 3);
 });
