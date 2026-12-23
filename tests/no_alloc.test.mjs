@@ -23,3 +23,10 @@ test('something kept once, part-way through a pass, is not a leak', async () => 
   const { retained } = await measureAlloc(() => { if (++calls === NO_ALLOC.warmup + 1000) kept = doubles(60000); });
   assert.ok(kept && retained < NO_ALLOC.maxRetainedBytes, `retained ${retained}`);
 });
+
+test('garbage still on its way out when a run starts does not hide a leak', async () => {
+  let old = doubles(400000); setTimeout(() => { old = null; }, 0); // about 3 MB, let go one turn from now
+  const held = [];
+  await assert.rejects(assertNoAlloc((i) => { if (i % 400 === 0) held.push(doubles(128)); }, 'leak', {}, retainedOnly), /retained heap grew/);
+  assert.equal(old, null);
+});
