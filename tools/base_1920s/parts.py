@@ -34,7 +34,7 @@ def _img(name, kind):
 
 
 def mat(key, color='#808080', rough=.6, metal=0, tex=None, tex_amount=1.0, scale=1.0, bump=.4, bevel=.002,
-        wear=0.0, wear_color='#b0a08a', wear_metal=None, wear_rough=None, grime=.5, grime_color='#1c150e', grime_dist=.05,
+        wear=0.0, wear_color='#b0a08a', wear_metal=None, wear_rough=None, grime=.5, grime_color='#1c150e', grime_dist=.05, blotch=.35,
         spots=0.0, spot_color='#5a3a22', spot_scale=18, rough_var=.12, gray_tex=False, contrast=1.0, noise_bump=0.0, noise_scale=60,
         emission=0.0):
     """One surface. tex: a Poly Haven surface whose brightness (gray_tex) or colour tints `color`; scale: tiles per metre."""
@@ -95,7 +95,7 @@ def mat(key, color='#808080', rough=.6, metal=0, tex=None, tex_amount=1.0, scale
     nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 7; nz.inputs['Detail'].default_value = 6
     L.new(co, nz.inputs['Vector']); nf = nz.outputs[0]
     r = math_('ADD', r, math_('MULTIPLY', math_('SUBTRACT', nf, .5), rough_var * 2), True)
-    dark = math_('ADD', math_('MULTIPLY', math_('SUBTRACT', nf, .5), .35), 1)
+    dark = math_('ADD', math_('MULTIPLY', math_('SUBTRACT', nf, .5), blotch), 1)
     g = N.new('ShaderNodeCombineColor')
     for i in range(3): L.new(dark, g.inputs[i])
     col = mix(1.0, col, g.outputs[0], 'MULTIPLY')
@@ -154,10 +154,10 @@ def _mean(im):
 
 # named surfaces the recipes share
 def wood(kind='walnut', **o):
-    W = {'walnut': ('walnut_veneer', '#6b4128', .42, 1.4), 'mahogany': ('rosewood_veneer1', '#6e2f1d', .33, 1.4), 'oak': ('oak_veneer_01', '#a5713d', .5, 1.4),
-         'dark': ('dark_wood', '#4a2f1f', .48, 1.2), 'pine': ('white_oak_veneer', '#b98f5d', .65, 1.2), 'raw': ('rough_wood', '#8b6a48', .82, 1.0),
+    W = {'walnut': ('walnut_veneer', '#6b4128', .42, 1.0), 'mahogany': ('rosewood_veneer1', '#6e2f1d', .36, 1.0), 'oak': ('oak_veneer_01', '#a5713d', .5, 1.0),
+         'dark': ('dark_wood', '#4a2f1f', .48, 1.2), 'pine': ('white_oak_veneer', '#b98f5d', .65, .9), 'raw': ('rough_wood', '#8b6a48', .82, 1.0),
          'grey': ('weathered_planks', '#857a6b', .88, .7), 'ebony': ('dark_wood', '#1d1714', .28, 1.2)}[kind]
-    d = dict(color=W[1], rough=W[2], tex=W[0], scale=W[3], gray_tex=True, contrast=1.1, bump=.25, bevel=.0025, wear=.55, wear_color='#a98458' if kind not in ('grey', 'raw', 'pine') else '#cbb28c', wear_rough=.65, grime=.6)
+    d = dict(color=W[1], rough=W[2], tex=W[0], scale=W[3], gray_tex=True, contrast={'walnut': 1.9, 'mahogany': 1.25, 'oak': 2.0, 'dark': 1.0, 'pine': 1.9, 'raw': 1.2, 'grey': 1.1, 'ebony': 1.0}[kind], blotch=.14, rough_var=.05, bump=.35, bevel=.0025, wear=.38, wear_color='#a98458' if kind not in ('grey', 'raw', 'pine') else '#cbb28c', wear_rough=.65, grime=.6)
     key = o.pop('key', None) or 'wood_' + kind + '_'.join(f'{k}{v}' for k, v in sorted(o.items()))
     d.update(o); return mat(key, **d)
 
@@ -171,20 +171,20 @@ def metal(kind='iron', **o):
          'copper': dict(color='#b8623a', metal=1, rough=.3, spots=.25, spot_color='#5a2c1a', noise_bump=.12, noise_scale=30, wear=.6, wear_color='#e9a27c', wear_rough=.18, grime=.8),
          'gold': dict(color='#c79a45', metal=.9, rough=.38, spots=.2, spot_color='#6a4a1c', wear=.6, wear_color='#7a2f1c', wear_metal=.1, grime=.9, grime_color='#2c1c0a'),
          'tin': dict(color='#9a9a96', metal=.9, rough=.45, noise_bump=.15, noise_scale=20, spots=.3, spot_color='#6b5846', wear=.4, wear_color='#c8c6be')}[kind]
-    d = dict(bevel=.0015); d.update(M)
+    d = dict(bevel=.0015, blotch=.2, rough_var=.07); d.update(M)
     key = o.pop('key', None) or 'metal_' + kind + '_'.join(f'{k}{v}' for k, v in sorted(o.items()))
     d.update(o); return mat(key, **d)
 
 
 def paint(color, over='#5e5148', chips=.6, **o):
-    d = dict(color=color, rough=.5, bevel=.002, wear=chips, wear_color=over, wear_rough=.7, spots=.12 * chips, spot_color=over, spot_scale=30, noise_bump=.12, noise_scale=80, grime=.6)
+    d = dict(color=color, rough=.5, blotch=.12, rough_var=.05, bevel=.002, wear=chips, wear_color=over, wear_rough=.7, spots=.12 * chips, spot_color=over, spot_scale=30, noise_bump=.12, noise_scale=80, grime=.6)
     key = o.pop('key', None) or 'paint_' + color + over + str(chips) + '_'.join(f'{k}{v}' for k, v in sorted(o.items()))
     d.update(o); return mat(key, **d)
 
 
 def cloth(kind='linen', color='#d8ccb0', **o):
-    T = {'linen': ('rough_linen', 5), 'canvas': ('hessian_230', 4), 'wool': ('poly_wool_herringbone', 6), 'velvet': ('velour_velvet', 4), 'cotton': ('cotton_jersey', 7), 'towel': ('terry_cloth', 4)}[kind]
-    d = dict(color=color, rough=.9, tex=T[0], scale=T[1], gray_tex=True, contrast=.9, bump=.5, bevel=.001, grime=.35, grime_color='#3a2c1c', grime_dist=.08, rough_var=.05)
+    T = {'linen': ('rough_linen', 2.2), 'canvas': ('hessian_230', 1.6), 'wool': ('poly_wool_herringbone', 2.4), 'velvet': ('velour_velvet', 2), 'cotton': ('cotton_jersey', 3), 'towel': ('terry_cloth', 1.6)}[kind]
+    d = dict(color=color, rough=.9, tex=T[0], scale=T[1], gray_tex=True, contrast=1.6, blotch=.12, bump=.8, bevel=.001, grime=.35, grime_color='#3a2c1c', grime_dist=.08, rough_var=.05)
     key = o.pop('key', None) or 'cloth_' + kind + color + '_'.join(f'{k}{v}' for k, v in sorted(o.items()))
     d.update(o); return mat(key, **d)
 
@@ -203,7 +203,7 @@ def ticking(color='#d3ccb8', stripe='#3f4c66', every=.06):
 
 
 def leather(color='#5a2f1c', **o):
-    d = dict(color=color, rough=.45, tex='brown_leather', scale=2.2, gray_tex=True, bump=.5, bevel=.004, wear=.45, wear_color='#a5744a', wear_rough=.6, grime=.7)
+    d = dict(color=color, rough=.45, tex='brown_leather', scale=1.5, gray_tex=True, contrast=1.8, blotch=.2, rough_var=.07, bump=.8, bevel=.004, wear=.45, wear_color='#a5744a', wear_rough=.6, grime=.7)
     key = o.pop('key', None) or 'leather' + color + '_'.join(f'{k}{v}' for k, v in sorted(o.items()))
     d.update(o); return mat(key, **d)
 
