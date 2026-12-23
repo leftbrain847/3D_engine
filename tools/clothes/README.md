@@ -16,6 +16,7 @@ Offline tools that make the garments `src/garments.js` wears. Nothing here ships
 | `hard.py` | Boots, belts, caps, boards: shapes with their detail as height, all on one shared sheet |
 | `wardrobe.py` | Every garment: its pattern, cut, cloth, pockets, stitches, buttons |
 | `build.py` | Runs it all; draped states are cached in `.drape_cache/` |
+| `worn_from_kit.py` | Reads the finished garments back in, so `build.py gear` works in seconds on a machine without the drapes |
 
 **How a pose becomes folds.** Each garment is draped standing, then with elbows bent, arms forward, back and out, knees bent, and
 sitting. What the cloth does in each, beyond what skinning gives, is stored as an offset per point (three strongest joints each)

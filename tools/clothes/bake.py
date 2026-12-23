@@ -211,6 +211,7 @@ class Baker:
         from pattern import rays
         Lw = self.low; G = Lw['G']; q = self.loop(G, b); X0 = self.rig.skin(Lw['P'], Lw['W'], self.M['stand']); P = X0[q]; n = len(q); st, lf = b['st'], b.get('lf', 0)
         for _ in range(3): P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
+        if b.get('closed'): P[0] = P[-1] = (P[1] + P[-2]) / 2 # a band knitted in one, with no opening
         along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s = along / along[-1]; e = np.minimum(s, 1 - s) * along[-1] # metres from the nearer end (the throat)
         c = np.array([0, 0, P[:, 2].mean() - .004]); o = (P - c) * [1, 0, 1]; o = norm(o); d = norm(np.gradient(P, axis=0)); up = np.array([0, 1., 0]) + o * b.get('lean', -.12); up = norm(up)
         h = st * (1 - .30 * np.exp(-(e / .03) ** 2) * bool(lf)); base = P - up * .004; top = base + up * (h + .004)[:, None]; t = .0026; rows = [base - o * .001, base + up * (h * .55)[:, None] - o * .001, top - up * .002 - o * .0008]
@@ -220,6 +221,7 @@ class Baker:
             for j in range(n): v_ = nk[np.abs(nk[:, 1] - x[j, 1]) < .014] - x[j]; side = np.abs(v_ @ np.cross(o[j], [0, 1., 0])) < .010; e_ = (v_[side] @ o[j]).max(initial=-1); push[j] = max(push[j], min(e_ + .003, .016) if e_ < .025 else 0)
         push = np.array([push[max(0, j - 2):j + 3].max() for j in range(n)])
         for _ in range(3): push[1:-1] = (push[:-2] + 2 * push[1:-1] + push[2:]) / 4
+        if b.get('closed'): push[0] = push[-1] = max(push[0], push[-1])
         rows = [x + o * (push * f_)[:, None] for x, f_ in zip(rows, (.5, 1, 1))]
         top = rows[2] + up * .002 + o * .0008
         T = Lw['tri_all']; torso = np.isin(G.pid[T[:, 0]], [i for i, p in enumerate(G.pieces) if p.part == 'body']); T = T[torso]

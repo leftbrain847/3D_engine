@@ -26,7 +26,7 @@ class Shop:
     def body(self, p, lev='body'): B = self.r.meshes[lev]; return self.r.skin(B['P'], B['W'], self.r.mats(rotations(self.r.J, p)) if isinstance(p, dict) else self.M[p]).astype(np.float32)
     def drape(self, name, redo=False):
         S = WARDROBE[name]; r, T = self.r, self.B['T']; pc, sm = getattr(GM, S['pattern'])(r, S.get('cut', {})); out = outward(r.JS); G = Sewn(pc, sm, self.h, out); ph = {k: S.get('sim', {}).get(k) for k in S.get('sim', {})}
-        key = hashlib.sha1(repr((S.get('drape_as', name), self.h, [(p.name, p.poly.round(6).tobytes(), p.layer) for p in pc], sm, sorted(ph.items(), key=str), {k: getattr(S.get(k), '__name__', S.get(k)) for k in ('belt', 'waist', 'thick', 'rest', 'keys', 'over', 'bend', 'mass', 'stiff_parts', 'tie')}, [os.path.getsize(f'{HERE}/.drape_cache/worn_{q}.npz') for q in S.get('over', [])], POSES, GM.VERSION, SIM) + (('armless',) if S.get('armless') else ()) + ((S['robe'],) if 'robe' in S else ())).encode()).hexdigest()[:12]
+        key = hashlib.sha1(repr((S.get('drape_as', name), self.h, [(p.name, p.poly.round(6).tobytes(), p.layer) for p in pc], sm, sorted(ph.items(), key=str), {k: getattr(S.get(k), '__name__', S.get(k)) for k in ('belt', 'waist', 'thick', 'rest', 'keys', 'over', 'bend', 'mass', 'stiff_parts', 'tie')}, [os.path.getsize(f'{HERE}/.drape_cache/worn_{q}.npz') for q in S.get('over', [])], POSES, GM.VERSION, SIM) + (('armless',) if S.get('armless') else ()) + ((S['robe'],) if 'robe' in S else ()) + ((S['tie_up'],) if 'tie_up' in S else ())).encode()).hexdigest()[:12]
         os.makedirs(HERE + '/.drape_cache', exist_ok=True); f = f"{HERE}/.drape_cache/{S.get('drape_as', name)}_{key}.npz"
         if os.path.exists(f) and not redo: z = np.load(f); return pc, G, out, {k: z[k] for k in z.files}
         t0 = time.time(); CB, CT, T = self.collide(S.get('over', []), S.get('armless')); b0 = CB(POSES['sew']); fold = {i: p.kw['fold'] for i, p in enumerate(pc) if p.kw.get('fold')}; sk = S.get('stiff_parts', {})
@@ -50,7 +50,7 @@ class Shop:
         if 'neckhold' in S: # a cape hangs from its neck: held to what lies there
             q = np.unique(np.concatenate([G.edge[(p.name, 'neck')] for p in pc])); V0 = b0; t, b, d = nearest(s.x[q], V0, CT, .3); s.pin(q, t, b, np.full(len(q), S['neckhold']), np.full(len(q), 1e-6))
         if 'tie' in S: # an end that stays put: under a boot, a puttee or a glove
-            q = np.unique(np.concatenate([G.edge[(p.name, e)] for p in pc for e, _ in p.edges if e in S['tie']])); x = s.x[q].copy(); x[:, 1] = G.x0[q, 1]; t, b, d = nearest(x, b0, T, .3); P_ = (q, t, b, np.full(len(q), S.get('tie_off', .005)), np.full(len(q), 1e-6)); held = P_; s.pin(*(join(waisted, P_) if 'waist' in S else P_)); s.run([b0], T, 20, **(kw | dict(g=0, damp=6)))
+            q = np.unique(np.concatenate([G.edge[(p.name, e)] for p in pc for e, _ in p.edges if e in S['tie']])); x = s.x[q].copy(); x[:, 1] = G.x0[q, 1] + S.get('tie_up', 0); t, b, d = nearest(x, b0, T, .3); P_ = (q, t, b, np.full(len(q), S.get('tie_off', .005)), np.full(len(q), 1e-6)); held = P_; s.pin(*(join(waisted, P_) if 'waist' in S else P_)); s.run([b0], T, 20, **(kw | dict(g=0, damp=6)))
         if S.get('over'): s.run([CB(POSES['sew'], grow=g) for g in np.linspace(.1, 1, 10)], CT, 45, **(kw | dict(g=0, damp=4))) # what is worn under it swells out from the bone, so the cloth ends up outside
         s.run([b0], CT, 15, **kw); s.run(path, CT, 60, **kw)
         if 'belt' in S: # drawn in at the waist, with a little blouse over the belt, and flat under the trousers below it

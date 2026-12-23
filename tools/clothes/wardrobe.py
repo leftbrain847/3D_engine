@@ -75,7 +75,26 @@ WARDROBE = {
         bands=[hem([('frontL', 'hem'), ('back', 'hem'), ('frontR', 'hem')]), hem([('sleeveL', 'hem')]), hem([('sleeveR', 'hem')]), collar(.016, 0, part=0, lean=-.25)], sleeve=.46,
         details=[dict(piece='sleeveR', at=[(-.15, -.27), (-.05, -.265), (-.055, -.38), (-.155, -.375)], stitch=(.005,), **{'raise': .0018}), dict(piece='frontL', at=[(.09, -.44), (.19, -.445), (.185, -.55), (.088, -.54)], stitch=(.005,), **{'raise': .0018})],
         hang=lambda b, G: np.where(np.isin(G.pid, [i for i, p in enumerate(G.pieces) if p.part == 'body']), np.clip((1.05 - b.S['stand'][:, 1]) / .16, 0, 1) ** 1.3 * .7, 0.)),
+    # ---- the hero's fatigues: a knitted undershirt tucked into full trousers, their ends drawn in over the boot tops ----
+    'field_boots': dict(hard='boot', opts=dict(height=.235, crease=.8), hides=('Foot', 'Toe'), hide=[('leg', 0, .205)]),
+    'fatigue_trousers': dict(over=['field_boots'], tie=('hem',), tie_up=.075,
+        pattern='trousers', cut=dict(waist=1.08, yb=.012, hip=.285, len=-.925, hf=.235, hb=.255, kf=.25, kb=.272), h=.026, bend=2.4, mass=.34, thick=.006, keys=['knee', 'hip'], sim=dict(kb=3e-3, mu=.38), waist=.012, avoid={'front': {'Arm': .1, 'Hand': .1}, 'back': {'Arm': .1, 'Hand': .1}}, part={}, parts=['cloth', 'button'], crumple=.0007, pucker=.0004,
+        topstitch={'outU': (.0035, .0085), 'outL': (.0035, .0085), 'in': (.0035,), 'cro': (.0035,), 'cf': (.0035,)}, hang=None, hide=[('leg', .24, 1.2), ('torso', .8, 1.0)],
+        details=[d for x, s in ((1, 'L'), (-1, 'R')) for d in (
+            dict(piece='tb' + s, at=pocket(.155 * x, -.085, .125, .14), stitch=(.0035, .0085)),
+            dict(piece='tf' + s, at=[(.150 * x, .02), (.158 * x, .02), (.232 * x, -.155), (.224 * x, -.158)], stitch=(), **{'raise': .0018}),
+            dict(piece='tf' + s, at=[(.095 * x, -.345), (.225 * x, -.345), (.225 * x, -.515), (.095 * x, -.515)], stitch=(.0035, .0085), shadow=.7, **{'raise': .0032}), # the thigh pocket
+            dict(piece='tf' + s, at=[(.154 * x, -.385), (.166 * x, -.385), (.166 * x, -.512), (.154 * x, -.512)], stitch=(), shadow=.4, **{'raise': .0012}), # its pleat
+            dict(piece='tf' + s, at=[(.091 * x, -.335), (.229 * x, -.335), (.229 * x, -.392), (.160 * x, -.400), (.091 * x, -.392)], stitch=(.0035,), shadow=.7, **{'raise': .0036}), # and its flap
+            dict(piece='tf' + s, at=[(.075 * x, -.545), (.195 * x, -.545), (.190 * x, -.690), (.080 * x, -.690)], stitch=(.0035, .0085), **{'raise': .0018}))], # a second layer at the knee
+        trims=[b for x, s in ((1, 'L'), (-1, 'R')) for b in buttons('tf' + s, .160 * x, (-.386,), r=.0075, h=.005)],
+        worn={'front': [(.13, -.62, .06, .25), (-.13, -.62, .06, .25)], 'back': [(.13, -.24, .09, .4), (-.13, -.24, .09, .4)]}),
+    'fatigue_tee': dict(calm={'back': (.75, 1.10), 'frontL': (.5, 1.12), 'frontR': (.5, 1.12)}, over=['fatigue_trousers'],
+        pattern='shirt', cut=dict(collar=False, slen=.225, cuff=.178, bic=.192, open=.004, hem=-.66, chest=.258, hemw=.250, sh=.214, neck=.084, neckd=.098), h=.021, bend=.9, mass=.2, thick=.0035, keys=['elbow', 'arm_fwd', 'arm_back', 'arm_out', 'hip'], sim=dict(kb=3e-3, mu=.45), belt=dict(blouse=.022, off=.005),
+        avoid=ARM_AVOID, part={}, parts=['cloth', 'button', 'collar'], crumple=.0005, pucker=.0003, topstitch={'sho': (.004,), 'shoR': (.004,)}, noseam={'frontL': ('cf', 'cfo'), 'frontR': ('cf', 'cfo')},
+        details=[], sleeve=.2, bands=[collar(.019, 0, lean=-.30, closed=True), hem([('sleeveL', 'hem')], depth=.022), hem([('sleeveR', 'hem')], depth=.022)], cut_y=BELT_Y - .035, hang=shirt_hang, hide=[('torso', 1.0, 1.44)] + SHOULDERS),
     'work_belt': dict(hard='belt', on=['work_trousers', 'work_shirt'], cover=False),
+    'fatigue_belt': dict(hard='belt', on=['fatigue_trousers', 'fatigue_tee'], cover=False),
 
     # ---- the military ----
     'service_shoes': dict(hard='boot', opts=dict(height=.092, dress=True, crease=.5), hides=('Foot', 'Toe')),
