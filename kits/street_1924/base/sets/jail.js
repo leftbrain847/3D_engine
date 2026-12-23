@@ -1,7 +1,7 @@
 // Written by tools/base_1920s/pack.mjs from items/jail.py: change the recipe there and run it again.
 export default {
   name: 'jail',
-  bytes: {"mesh":434176, "sheet":1794598, "phone":573176},
+  bytes: {"mesh":435240, "sheet":1811086, "phone":574418},
   items: {
     cell_bunk: {"label":"Cell cot", "size":[0.807,0.62,1.916], "tris":[4992,424,195], "spots":[{"verb":"lie", "at":[0,0.43,0], "face":0},{"verb":"sit", "at":[0.3,0.43,0.1], "face":90}]},
     enamel_bucket: {"label":"Enamel bucket", "size":[0.345,0.375,0.324], "tris":[1808,440,124], "solid":false},
@@ -14,7 +14,7 @@ export default {
     oil_lantern: {"label":"Oil lantern", "size":[0.208,0.398,0.172], "tris":[2324,438,153], "solid":false, "parts":{"glass":{"item":"oil_lantern_glass", "at":[0,0.12,0]}}},
     oil_lantern_glass: {"label":"Lantern glass", "size":[0.124,0.114,0.124], "tris":[160,120,39], "solid":false, "partOf":"oil_lantern"},
     warden_ledger: {"label":"Warden's ledger and inkstand", "size":[0.71,0.104,0.352], "tris":[2260,423,137], "solid":false},
-    wooden_stool: {"label":"Wooden stool", "size":[0.34,0.481,0.34], "tris":[1392,416,92], "spots":[{"verb":"sit", "at":[0,0.47,0], "face":0}]},
+    wooden_stool: {"label":"Wooden stool", "size":[0.34,0.48,0.34], "tris":[1520,456,106], "spots":[{"verb":"sit", "at":[0,0.47,0], "face":0}]},
     tin_plate_cup: {"label":"Tin plate and cup", "size":[0.396,0.098,0.255], "tris":[2244,440,156], "solid":false},
   },
 };
