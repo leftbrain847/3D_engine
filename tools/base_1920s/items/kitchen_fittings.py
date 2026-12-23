@@ -1,5 +1,6 @@
 """The kitchen's fittings: butcher's block, enamel sink, hanging pan rack and wine rack."""
 import math, random
+import numpy as np
 from mathutils import Vector, noise
 from parts import *
 
@@ -19,24 +20,126 @@ def knob(m, x, y, z, r=.022):
     return front(m, [(r * .55, 0), (r * .6, .004), (r * .32, .009), (r * .3, .016), (r * .9, .022), (r, .028), (r * .75, .035), (0, .038)], x, y, z, 16)
 
 
+def picture(name, rgba):
+    """A painted RGBA array (row 0 at the bottom) as a packed image."""
+    h, w = rgba.shape[:2]
+    img = bpy.data.images.new(name, w, h, alpha=True); img.pixels.foreach_set(np.ascontiguousarray(rgba, np.float32).ravel()); img.pack(); return img
+
+
+def overlay(m, name, rgba, axes=(0, 2), box_=None, depth=None, uv=None, bump=0.0, repeat=False, facing=None):
+    """Lay a painted picture over a material: by world position (box_ = u0, v0, width, height on `axes`,
+    depth = axis, low, high) or by a UV layer. Alpha says how much; bump cuts the painted marks in."""
+    N, L = m.node_tree.nodes, m.node_tree.links
+    if name in N: return
+    b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
+    def math_(op, a, c):
+        n = N.new('ShaderNodeMath'); n.operation = op
+        for i, v in enumerate((a, c)):
+            if hasattr(v, 'links'): L.new(v, n.inputs[i])
+            else: n.inputs[i].default_value = v
+        return n.outputs[0]
+    t = N.new('ShaderNodeTexImage'); t.name = name; t.image = picture(name, rgba); t.extension = 'REPEAT' if repeat else 'CLIP'
+    mask = 1.0
+    if uv:
+        u = N.new('ShaderNodeUVMap'); u.uv_map = uv; L.new(u.outputs[0], t.inputs[0])
+    else:
+        geo = N.new('ShaderNodeNewGeometry'); sp = N.new('ShaderNodeSeparateXYZ'); L.new(geo.outputs['Position'], sp.inputs[0]); cv = N.new('ShaderNodeCombineXYZ')
+        for i in range(2): L.new(math_('DIVIDE', math_('SUBTRACT', sp.outputs[axes[i]], box_[i]), box_[i + 2]), cv.inputs[i])
+        L.new(cv.outputs[0], t.inputs[0])
+        if depth: mask = math_('MULTIPLY', math_('GREATER_THAN', sp.outputs[depth[0]], depth[1]), math_('LESS_THAN', sp.outputs[depth[0]], depth[2]))
+        if facing is not None:  # only faces turned along this axis, so the picture does not smear across the others
+            nr = N.new('ShaderNodeSeparateXYZ'); L.new(geo.outputs['True Normal'], nr.inputs[0]); mask = math_('MULTIPLY', mask, math_('GREATER_THAN', math_('MULTIPLY', nr.outputs[facing], nr.outputs[facing]), .5))
+    f = math_('MULTIPLY', t.outputs['Alpha'], mask)
+    mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; was = b.inputs['Base Color'].links[0].from_socket
+    L.new(f, mx.inputs[0]); L.new(was, mx.inputs[6]); L.new(t.outputs['Color'], mx.inputs[7]); L.new(mx.outputs[2], b.inputs['Base Color'])
+    if bump:
+        bp = N.new('ShaderNodeBump'); bp.invert = True; bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = .004
+        L.new(f, bp.inputs['Height'])
+        if b.inputs['Normal'].links: L.new(b.inputs['Normal'].links[0].from_socket, bp.inputs['Normal'])
+        L.new(bp.outputs[0], b.inputs['Normal'])
+
+
+def grid(w, h):
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32); return (x + .5) / w, (y + .5) / h
+
+
+def paint_on(rgba, f, color):
+    """Alpha-composite `color` with coverage f onto a painted array."""
+    f = np.clip(f, 0, 1)[..., None]; a0 = rgba[..., 3:4]; a = f + a0 * (1 - f)
+    rgba[..., :3] = (np.asarray(color, np.float32) * f + rgba[..., :3] * a0 * (1 - f)) / np.maximum(a, 1e-5); rgba[..., 3:4] = a
+
+
+def value_noise(w, h, cells, seed):
+    g = np.random.default_rng(seed).random((cells[1] + 2, cells[0] + 2)).astype(np.float32); u, v = grid(w, h)
+    x, y = u * cells[0], v * cells[1]; i, j = x.astype(int), y.astype(int); fx, fy = x - i, y - j; fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    return (g[j, i] * (1 - fx) + g[j, i + 1] * fx) * (1 - fy) + (g[j + 1, i] * (1 - fx) + g[j + 1, i + 1] * fx) * fy
+
+
+def rings(seed, w=256, h=256):
+    """End grain: growth rings about a pith outside the piece, pores and a drying check."""
+    rnd = random.Random(seed); u, v = grid(w, h); px, py = rnd.uniform(.1, .9), rnd.choice((-.35, -.15, 1.2))
+    r = np.hypot(u - px, v - py) + (value_noise(w, h, (7, 7), seed) - .5) * .07
+    wave = .5 + .5 * np.cos(r * 2 * PI * rnd.uniform(9, 12) + value_noise(w, h, (4, 4), seed + 1) * 3)
+    rgba = np.zeros((h, w, 4), np.float32); tone = rnd.uniform(-.05, .05)
+    paint_on(rgba, np.ones((h, w), np.float32), (.66 + tone, .49 + tone, .30 + tone))
+    paint_on(rgba, wave ** 4 * .85, (.34, .20, .10))
+    paint_on(rgba, np.clip(value_noise(w, h, (90, 90), seed + 2) - .62, 0, 1) * 2.2, (.25, .15, .08))
+    a = np.arctan2(v - py, u - px); a0 = math.atan2(.5 - py, .5 - px) + rnd.uniform(-.25, .25)
+    paint_on(rgba, np.exp(-((a - a0) / .012) ** 2) * (r < abs(py - .5) + rnd.uniform(-.1, .2)) * .8, (.18, .10, .05))
+    edge = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)); paint_on(rgba, np.clip(1 - edge / .045, 0, 1) * .75, (.20, .12, .06))
+    return rgba
+
+
+def face_uv(o, cx, cy, sx, sy, axes):
+    """Map a part's end face 0..1 in its own 'ring' layer."""
+    me = o.data; L = me.uv_layers.get('ring') or me.uv_layers.new(name='ring'); me.uv_layers.active = me.uv_layers['src']
+    for p in me.polygons:
+        for i in p.loop_indices:
+            c = me.vertices[me.loops[i].vertex_index].co; L.data[i].uv = ((c[axes[0]] - cx) / sx + .5, (c[axes[1]] - cy) / sy + .5)
+
+
 def arch(w, h, rise=None, n=12):
     rise = w / 2 if rise is None else rise
     return [(-w / 2, 0), (w / 2, 0)] + [(w / 2 * math.cos(PI * i / n), h - rise + rise * math.sin(PI * i / n)) for i in range(n + 1)]
 
 
+def block_marks(W, D):
+    """Dark oil soaked into the middle and along the edges, blood-brown stains and the cuts of years."""
+    w, h = 768, 640; u, v = grid(w, h); x, y = (u - .5) * W, (v - .5) * D; rnd = random.Random(23)
+    rgba = np.zeros((h, w, 4), np.float32); n = value_noise(w, h, (16, 13), 31); n2 = value_noise(w, h, (64, 52), 32)
+    for cx, cy, r, a in ((-.2, .14, .14, .6), (.23, -.17, .1, .55), (.19, .19, .075, .5), (-.25, -.2, .07, .45), (.02, 0, .2, .26)):
+        d = np.hypot(x - cx, (y - cy) * 1.25) / r + (n - .5) * 1.4 + (n2 - .5) * .6
+        paint_on(rgba, np.clip((1.1 - d) * 1.8, 0, 1) * a, (.16, .085, .035))
+    for k in range(230):
+        busy = k < 180; cx, cy = (rnd.gauss(0, .12), rnd.gauss(-.02, .09)) if busy else (rnd.uniform(-.34, .34), rnd.uniform(-.28, .28))
+        ang = rnd.gauss(.35, .3) if k % 3 else rnd.gauss(1.9, .25); ln = rnd.uniform(.03, .15); dx, dy = math.cos(ang), math.sin(ang)
+        along = (x - cx) * dx + (y - cy) * dy; off = -(x - cx) * dy + (y - cy) * dx
+        line = np.clip(1 - np.abs(off) / .0024, 0, 1) * np.clip(1 - (np.abs(along) / (ln / 2)) ** 2, 0, 1)
+        paint_on(rgba, line * rnd.uniform(.7, 1.0), (.14, .08, .035) if k % 4 else (.90, .74, .50))
+    return rgba
+
+
 def butcher_block():
     W, D = .72, .6; o = []; top, H = .66, .88; rnd = random.Random(7)
-    woods = [wood('raw', key=f'end{i}', color=c, rough=.7, tex='oak_veneer_01', scale=4, wear=.5, grime=.65) for i, c in enumerate(('#b98a55', '#a5743f', '#c59a63', '#946535'))]
+    woods = [wood('raw', key=f'end{i}', color=c, rough=.66, tex='oak_veneer_01', scale=4, wear=.45, grime=.55) for i, c in enumerate(('#b98a55', '#a5743f', '#c59a63', '#946535'))]
+    marks = block_marks(W, D)
+    for i, m in enumerate(woods):
+        overlay(m, f'block_rings{i}', rings(70 + i), uv='ring')
+        overlay(m, f'block_marks{i}', marks, axes=(0, 1), box_=(-W / 2, -D / 2, W, D), depth=(2, H - .06, H + .02), bump=.6, facing=2)
     dk = wood('oak', key='bb_leg', color='#7d5229')
-    nx, ny = 10, 8; cw, cd = W / nx, D / ny
+    nx, ny = 8, 6; cw, cd = W / nx, D / ny
     for i in range(nx):
         for j in range(ny):
             x, y = -W / 2 + cw * (i + .5), -D / 2 + cd * (j + .5)
-            hollow = .012 * math.exp(-((x / .2) ** 2 + (y / .18) ** 2))  # years of chopping
-            o.append(box(woods[(i * 3 + j * 5 + rnd.randrange(2)) % 4], cw, cd, H - top - .005 - hollow + rnd.uniform(-.0012, .0012), x, y, top, grain='xy'[(i + j) % 2]))
-    o.append(box(woods[1], W - .01, D - .01, H - top - .03, 0, 0, top + .002, bevel=.004))
-    for sx in (-1, 1): o.append(box(woods[3], .014, D + .012, H - top - .006, sx * (W / 2 + .004), 0, top, bevel=.006, grain='y'))
-    for sy in (-1, 1): o.append(box(woods[3], W + .024, .014, H - top - .006, 0, sy * (D / 2 + .004), top, bevel=.006, grain='x'))
+            b = box(woods[(i + 2 * j + rnd.randrange(2)) % 4], cw - .0012, cd - .0012, H - top - .004 + rnd.uniform(-.0012, .0012), x, y, top, grain='xy'[(i + j) % 2])
+            face_uv(b, x, y, cw * rnd.choice((-1, 1)), cd * rnd.choice((-1, 1)), (0, 1))
+            for v in b.data.vertices:
+                if v.co.z > H - .03: v.co.z -= .034 * math.exp(-((v.co.x / .19) ** 2 + (v.co.y / .16) ** 2))  # dished by years of chopping
+            o.append(b)
+    o.append(box(mat('gap', '#2a1a0e', rough=.9), W - .01, D - .01, H - top - .05, 0, 0, top + .002))
+    side = wood('oak', key='bb_side', color='#8d5f31', wear=.6)
+    for sx in (-1, 1): o.append(box(side, .014, D + .012, H - top - .006, sx * (W / 2 + .004), 0, top, bevel=.006, grain='y'))
+    for sy in (-1, 1): o.append(box(side, W + .024, .014, H - top - .006, 0, sy * (D / 2 + .004), top, bevel=.006, grain='x'))
     iron = metal('iron')
     for sy in (-1, 1):
         o.append(box(iron, W + .034, .006, .03, 0, sy * (D / 2 + .013), top + .05, bevel=.002))
@@ -58,13 +161,41 @@ def butcher_block():
     c.append(rod(st, .019, .012, -.13, 0, .085, axis='x'))
     for x in (-.165, -.215): c.append(front(metal('brass'), [(.006, 0), (.004, .003), (0, .004)], x, -.0215, .084, 8))
     c.append(box(metal('steel', key='edge', color='#cfcdc6', rough=.18), .17, .0095, .008, -.008, 0, -.002, bevel=.002))
-    move(c, ry=.32); move(c, .04, -.02, H - .05, rz=-.5); o += c
+    move(c, ry=.32); move(c, .16, -.05, H - .058, rz=-.5); o += c
     return o
 
 
+def sink_marks(cx, D, top):
+    """Enamel knocked off to the black iron along the rim and corners, and rust run down under each tap."""
+    x0, w_, z0, h_ = cx - .4, .8, top - .22, .5; w, h = 800, 500; u, v = grid(w, h); x, z = x0 + u * w_, z0 + v * h_
+    n = value_noise(w, h, (60, 38), 41); n2 = value_noise(w, h, (180, 110), 42); rnd = random.Random(19)
+    front_, floor, rust = (np.zeros((h, w, 4), np.float32) for _ in range(3))
+    def chip(rgba, x, y, cx_, cy_, r):
+        d = np.hypot(x - cx_, (y - cy_) * 1.3) / r + (n - .5) * 1.3 + (n2 - .5) * .6
+        paint_on(rgba, np.clip((1.45 - d) * 4, 0, 1) * .75, (.45, .24, .10)); paint_on(rgba, np.clip((1.0 - d) * 6, 0, 1), (.12, .10, .095))
+    for sx in (-1, 1):
+        xt = cx + sx * .13; wob = (value_noise(w, h, (8, 22), 43 + sx) - .5) * .022
+        run = np.clip((z - (top - .19)) / .08, 0, 1) * np.clip((top + .105 - z) / .02, 0, 1)
+        paint_on(rust, np.exp(-((x - xt - wob) / (.011 + .016 * np.clip(top + .1 - z, 0, 1))) ** 2) * run * (.55 + .7 * n), (.55, .27, .08))
+        paint_on(rust, np.exp(-((x - xt - wob) / .0045) ** 2) * run * .7, (.36, .16, .05))
+    for k in range(17): chip(front_, x, z, cx + rnd.uniform(-.36, .36), top + rnd.uniform(-.008, .012), rnd.uniform(.007, .02))
+    for cx_, cz_, r in ((cx - .33, top - .12, .022), (cx + .31, top - .17, .017), (cx - .12, top - .19, .013), (cx + .2, top + .25, .014), (cx - .3, top + .2, .019)): chip(front_, x, z, cx_, cz_, r)
+    xf, yf = x0 + u * w_, (v - .5) * h_
+    for sx in (-1, 1):
+        d = np.hypot((xf - (cx + sx * .13)) / .045, (yf - (D / 2 - .15)) / .07) + (n - .5) * 1.2
+        paint_on(floor, np.clip(1.15 - d, 0, 1) * .95, (.52, .26, .08))
+    d = np.hypot(xf - cx, yf - .04); paint_on(floor, np.exp(-((d - .045) / .012) ** 2) * (.3 + .6 * n), (.45, .30, .14))
+    for k in range(5): chip(floor, xf, yf, cx + rnd.choice((-1, 1)) * rnd.uniform(.28, .34), rnd.uniform(-.21, .2), rnd.uniform(.008, .018))
+    return front_, floor, rust, (x0, z0, w_, h_), (x0, -h_ / 2, w_, h_)
+
+
 def enamel_sink():
-    white = mat('enamel', '#e8e5d8', rough=.14, wear=.55, wear_color='#2a2826', wear_rough=.5, grime=.55, grime_color='#4a3a22', spots=.05, spot_color='#3a2a1c', rough_var=.04, bevel=.004)
+    white = mat('enamel', '#e8e5d8', rough=.14, wear=.6, wear_color='#2a2826', wear_rough=.5, grime=.55, grime_color='#4a3a22', spots=.05, spot_color='#3a2a1c', rough_var=.04, bevel=.004)
     blue = mat('enamel_rim', '#27365c', rough=.2, wear=.5, wear_color='#201c1a', grime=.3)
+    front_, floor, rust, b1, b2 = sink_marks(-.23, .5, .9)
+    for m in (white, blue): overlay(m, 'sink_front', front_, box_=b1, depth=(1, -.3, .29), bump=.5)
+    overlay(white, 'sink_rust', rust, box_=b1, depth=(1, .17, .29))  # only the splash plate and the basin's back wall
+    overlay(white, 'sink_floor', floor, axes=(0, 1), box_=b2, depth=(2, .68, .73), bump=.35, facing=2)
     br, iron = metal('brass'), metal('cast'); o = []
     W, D, top = .72, .5, .9; h = .2; t = .022; z = top - h; cx = -.23  # basin to the left, drainboard to the right
     o.append(box(white, W - .03, D - .03, .025, cx, 0, z, bevel=.012, seg=3))
@@ -109,8 +240,16 @@ def enamel_sink():
     o.append(tube(lead, [(cx, .04, z - .04), (cx, .04, z - .2), (cx, .07, z - .27), (cx, .12, z - .25), (cx, .14, z - .19), (cx, .18, z - .17), (cx, .2, z - .24), (cx, .2, .01)], .022, 12, smooth_path=5))
     for zz in (z - .075, .3): o.append(lathe(br, [(.024, 0), (.03, .004), (.03, .024), (.024, .028)], 16, cx, .04 if zz > .5 else .2, zz))
     o.append(lathe(lead, [(.05, 0), (.048, .008), (.03, .014), (.023, .016)], 20, cx, .2, 0))
-    # supply pipes
-    for sx in (-1, 1): o.append(tube(metal('copper'), [(cx + sx * .13, D / 2 + .02, top + .12), (cx + sx * .13, D / 2 + .035, top - .1), (cx + sx * .13, D / 2 + .035, .01)], .009, 8, smooth_path=4))
+    # supply pipes: from each tap back through the splash plate, down to a flange on the floor, with a stop valve
+    cu = metal('copper'); yp = D / 2 + .05
+    for sx in (-1, 1):
+        x = cx + sx * .13; zt = top + .13
+        o.append(tube(cu, [(x, D / 2 - .012, zt), (x, yp - .012, zt), (x, yp, zt - .012), (x, yp, top - .2), (x, yp, .02)], .0125, 10))
+        o.append(front(br, [(.03, 0), (.028, .005), (.017, .009), (.016, .02), (0, .02)], x, D / 2 + .038, zt, 16))  # nut at the plate
+        o.append(lathe(br, [(.05, 0), (.05, .007), (.036, .013), (.022, .018), (.019, .045), (0, .045)], 20, x, yp, 0))
+        o.append(lathe(br, [(.018, 0), (.022, .006), (.022, .048), (.018, .054)], 12, x, yp, .42))
+        o.append(rod(br, .009, .04, x, yp - .03, .447, axis='y', seg=8))
+        o.append(tube(br, [(x + .032 * math.cos(a), yp - .052, .447 + .032 * math.sin(a)) for a in (2 * PI * j / 12 for j in range(12))], .006, 6, closed=True))
     return o
 
 
@@ -213,7 +352,7 @@ def wine_rack():
 
 
 ITEMS = {
-    'butcher_block': dict(build=butcher_block, tris=3000, density=1.4, label="Butcher's block", spots=[dict(verb='use', at=[0, 0, .6], face=180)]),
+    'butcher_block': dict(build=butcher_block, tris=3000, density=1.5, label="Butcher's block", spots=[dict(verb='use', at=[0, 0, .6], face=180)]),
     'enamel_sink': dict(build=enamel_sink, tris=4500, label='Enamel sink', spots=[dict(verb='wash', at=[-.23, 0, .55], face=180)]),
     'pan_rack': dict(build=pan_rack, tris=5600, hero=True, density=1.2, label='Hanging pan rack', solid=False),
     'wine_rack': dict(build=wine_rack, tris=8200, hero=True, density=1.2, label='Wine rack', spots=[dict(verb='take', at=[0, 0, .6], face=180)]),

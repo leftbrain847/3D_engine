@@ -23,9 +23,9 @@ function stairs(dir, C = STAIR) {
   };
   const loop = []; for (let i = 0; i < N; i++) {
     const p = i / N, l = leg(p), r = leg((p + 0.5) % 1), w = Math.sin(2 * Math.PI * p), c = Math.cos(4 * Math.PI * (p - (dir > 0 ? 0.34 : 0.05)));
-    loop.push([p * T, { hips: [0.028 * Math.sin(2 * Math.PI * (p + 0.02)), (dir > 0 ? 0.965 : 0.93) + 0.018 * c, dir > 0 ? 0.03 : -0.05], pelvis: [dir > 0 ? 8 : 0, -5 * Math.cos(2 * Math.PI * p), 2.5 * w], back: [dir > 0 ? 6 : 3, 3 * Math.cos(2 * Math.PI * p), -2 * w], chest: [0, 4 * Math.cos(2 * Math.PI * p), -1 * w], neck: [dir > 0 ? 0 : 7, -2 * Math.cos(2 * Math.PI * p), 0], head: [dir > 0 ? 6 : 12, 0, 0],
+    loop.push([p * T, { hips: [0.028 * Math.sin(2 * Math.PI * (p + 0.02)), (dir > 0 ? 0.992 : 0.94) + (dir > 0 ? 0.03 : 0.036) * c, dir > 0 ? 0.045 : -0.04], pelvis: [dir > 0 ? 7 : 3, -5 * Math.cos(2 * Math.PI * p), 2.5 * w], back: [dir > 0 ? 4 : 3, 3 * Math.cos(2 * Math.PI * p), -2 * w], chest: [0, 4 * Math.cos(2 * Math.PI * p), -1 * w], neck: [dir > 0 ? 0 : 7, -2 * Math.cos(2 * Math.PI * p), 0], head: [dir > 0 ? 6 : 12, 0, 0],
       footL: [0.09, 0.078 + l.y, l.z], footR: [-0.09, 0.078 + r.y, r.z], soleL: [l.pitch, 7, 1], soleR: [r.pitch, -7, 1],
-      armL: [-4 - (dir > 0 ? 20 : 13) * Math.cos(2 * Math.PI * p), 7, 8], armR: [-4 + (dir > 0 ? 20 : 13) * Math.cos(2 * Math.PI * p), 7, 8], elbowL: [30 - 10 * Math.cos(2 * Math.PI * p), 6], elbowR: [30 + 10 * Math.cos(2 * Math.PI * p), 6] }]);
+      armL: [-3 - (dir > 0 ? 25 : 16) * Math.cos(2 * Math.PI * p), 7, 8], armR: [-3 + (dir > 0 ? 25 : 16) * Math.cos(2 * Math.PI * p), 7, 8], elbowL: [34 - 18 * Math.cos(2 * Math.PI * p), 6], elbowR: [34 + 18 * Math.cos(2 * Math.PI * p), 6] }]);
   }
   return { seconds: T, loop, pace: [L / T, (dir * 2 * C.rise) / T] };
 }
@@ -35,16 +35,18 @@ function ladder(dir, C = RUNG) {
   // height on the ladder relative to the root, for a limb that takes hold at `top` (going up) and is carried down by the climb
   const limb = (p, top) => { p = ((p % 1) + 1) % 1; const at = (q) => (dir > 0 ? top - q * L : top - C.gap + q * L); if (p < hold) return { y: at(p), off: 0 }; const q = (p - hold) / (1 - hold); return { y: mix(at(hold), at(0), smooth(q)), off: Math.sin(q * Math.PI) }; };
   const loop = []; for (let i = 0; i < N; i++) {
-    const p = i / N, a = limb(p, 0.5), b = limb(p + 0.5, 0.5), hA = limb(p, 1.7), hB = limb(p + 0.5, 1.7), w = Math.sin(2 * Math.PI * p), y0 = -0.02;
+    const p = i / N, a = limb(p, 0.5), b = limb(p + 0.5, 0.5), hA = limb(p, 2.0), hB = limb(p + 0.5, 2.0), w = Math.sin(2 * Math.PI * p), y0 = -0.02;
     const grip = (side, h) => { const s = side === 'left' ? 1 : -1; return tool(side, 'handle', { at: [s * 0.17, h.y - 0.014 + h.off * 0.03, C.z - h.off * 0.07], along: [-s, 0, 0], palm: [0, -0.35, 1] }); };
-    loop.push([p * T, { hips: [0.03 * w, 0.985 + y0, -0.05 - 0.01 * Math.cos(4 * Math.PI * p)], pelvis: [10, 4 * w, 3 * w], back: [6, -2 * w, -2 * w], chest: [-2, -2 * w, 0], neck: [dir > 0 ? -14 : 4, 0, 0], head: [dir > 0 ? -10 : 8, dir > 0 ? 0 : 10, 0],
-      footL: [0.1, 0.078 + a.y, C.z - 0.115 - a.off * 0.1], footR: [-0.1, 0.078 + b.y, C.z - 0.115 - b.off * 0.1], soleL: [4 - a.off * 14, 8, 1], soleR: [4 - b.off * 14, -8, 1], ...grip('left', hB), ...grip('right', hA), poleL: [0.7, -0.8, -0.3], poleR: [-0.7, -0.8, -0.3] }]);
+    loop.push([p * T, { hips: [0.045 * w, 1.055 + y0 + 0.028 * Math.cos(4 * Math.PI * (p - 0.3)), 0.095], pelvis: [2, 4 * w, 7 * w], back: [2, -4 * w, -5 * w], legL: [60, -6, -6], legR: [60, -6, -6], chest: [-2, -4 * w, -4 * w], neck: [dir > 0 ? -16 : 6, 0, 0], head: [dir > 0 ? -12 : 18, dir > 0 ? 0 : 26, 0],
+      footL: [0.085, 0.078 + a.y, C.z - 0.115 - a.off * 0.1], footR: [-0.085, 0.078 + b.y, C.z - 0.115 - b.off * 0.1], soleL: [4 - a.off * 14, 8, 1], soleR: [4 - b.off * 14, -8, 1], ...grip('left', hB), ...grip('right', hA), poleL: [0.3, -1, -0.25], poleR: [-0.3, -1, -0.25] }]);
   }
-  return { seconds: T, loop, pace: [0, (dir * L) / T] };
+  // on and off it: both hands on their rungs with a foot still on the ground
+  const { handL, handR, palmL, palmR, poleL, poleR } = loop[0][1];
+  return { seconds: T, loop, pace: [0, (dir * L) / T], via: { handL, handR, palmL, palmR, poleL, poleR, hips: [0, 0.985, 0.06], footL: [0.1, 0.078, 0.1], footR: loop[0][1].footR, soleR: loop[0][1].soleR } };
 }
 const up = stairs(1), down = stairs(-1), lup = ladder(1), ldown = ladder(-1);
 const flight = (dir) => [...Array(9)].map((_, i) => { const k = i - 4; return [1.1, STAIR.rise, STAIR.run - 0.004, 0, dir * k * STAIR.rise - STAIR.rise / 2, (k + 0.5) * STAIR.run, 'white']; });
-const treads = (dir) => ({ run: STAIR.run, rise: STAIR.rise, at: dir > 0 ? 0.16 : 0.11 }); // where a tread's middle is under the foot that lands
+const treads = (dir) => ({ run: STAIR.run, rise: STAIR.rise, at: dir > 0 ? 0.21 : 0.085, front: dir > 0 ? 0.25 : 0.2 }); // the edge of the tread the leading foot lands on, and that foot's ankle (m ahead)
 
 const LEDGE = 0.17; // a ledge to shuffle along, his back to the wall
 const slide = (x, l, r, more = {}) => ({ hips: [x, 0.985, 0.0], footL: foot(0.17 + l, 0.05), footR: foot(-0.17 + r, 0.05), soleL: [0, 62, 1], soleR: [0, -62, 1],
@@ -66,8 +68,8 @@ export const CLIMB_ACTS = [
       [0.7, { hips: [0, 0.03, 0.5], footL: foot(0.15, 0.57, -0.9), soleL: [0, 12, 1], footR: foot(-0.15, 0.53, -0.9), soleR: [0, -12, 1], armL: [36, 34, 8], armR: [36, 34, 8] }], [0.86, { hips: [0, -0.36, 0.42], pelvis: [44, 0, 0], back: [20, 0, 0], neck: [-24, 0, 0], armL: [44, 22, 8], armR: [44, 22, 8], elbowL: [40, 6], elbowR: [40, 6] }], [1.35, { ...landed(0.55, -0.9), footL: foot(0.15, 0.57, -0.9), footR: foot(-0.15, 0.53, -0.9), soleL: [0, 12, 1], soleR: [0, -12, 1] }]] },
   { name: 'climb_stairs', group: G, in: 0.4, out: 0.4, seconds: up.seconds, pace: up.pace, treads: treads(1), slope: 1, view: 1.35, blocks: flight(1), pose: {}, loop: up.loop },
   { name: 'descend_stairs', group: G, in: 0.4, out: 0.4, seconds: down.seconds, pace: down.pace, treads: treads(-1), slope: -1, view: 1.35, blocks: flight(-1), pose: {}, loop: down.loop },
-  { name: 'ladder_up', group: G, in: 0.6, out: 0.6, seconds: lup.seconds, pace: lup.pace, view: 1.2, rungs: RUNG, grips: { left: 'handle', right: 'handle' }, pose: {}, loop: lup.loop },
-  { name: 'ladder_down', group: G, in: 0.6, out: 0.6, seconds: ldown.seconds, pace: ldown.pace, view: 1.2, rungs: RUNG, grips: { left: 'handle', right: 'handle' }, pose: {}, loop: ldown.loop },
+  { name: 'ladder_up', group: G, in: 0.95, out: 0.95, via: lup.via, seconds: lup.seconds, pace: lup.pace, view: 1.2, rungs: RUNG, grips: { left: 'handle', right: 'handle' }, pose: {}, loop: lup.loop },
+  { name: 'ladder_down', group: G, in: 0.95, out: 0.95, via: ldown.via, seconds: ldown.seconds, pace: ldown.pace, view: 1.2, rungs: RUNG, grips: { left: 'handle', right: 'handle' }, pose: {}, loop: ldown.loop },
   { name: 'climb_window', group: G, seconds: 3.4, goes: [0.85, 0], grips: { left: 'relaxed', right: 'relaxed' }, blocks: [[1.4, SILL.y, 0.16, 0, SILL.y / 2, SILL.z + 0.02, 'white'], [0.25, 2.3, 0.16, 0.58, 1.15, SILL.z + 0.02, 'white'], [0.25, 2.3, 0.16, -0.58, 1.15, SILL.z + 0.02, 'white'], [1.4, 0.35, 0.16, 0, 2.12, SILL.z + 0.02, 'white']],
     // hands on the sill, one leg over and astride it, duck under the sash, the other leg, and down
     once: [[0, {}], [0.5, { hips: [0, 0.93, 0.0], pelvis: [26, 0, 0], back: [14, 0, 0], neck: [-4, 0, 0], ...sill('left', 0.2), ...sill('right', -0.24) }], [0.75, { hips: [0.05, 0.96, 0.05], footR: [-0.26, 0.5, 0.2], soleR: [-10, -15, 1] }], [0.95, { hips: [0.05, 0.99, 0.1], pelvis: [14, 20, 12], back: [20, 0, 0], footR: [-0.27, 0.9, 0.36], soleR: [-4, -15, 1], footL: [0.12, 0.09, 0.03], soleL: [-14, 10, 1] }], [1.2, { hips: [0.02, 1.02, 0.26], pelvis: [22, 42, 6], back: [30, 0, 0], spine: [12, 0, 0], neck: [6, 0, 0], footR: [-0.2, 0.74, 0.74], soleR: [-14, -8, 1], footL: [0.14, 0.16, 0.05], soleL: [-46, 20, 1] }],

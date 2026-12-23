@@ -18,7 +18,7 @@ def obj_of(bm, m, name='part', smooth=60):
     o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); lay(o); return o
 
 
-def horn(o, br, inner, spine, radii, seg=36, petals=9):
+def horn(o, br, inner, spine, radii, seg=54, petals=9):
     """A fluted brass horn along a spine: an outer and an inner skin and a rolled rim, the flutes opening with the bell."""
     P = [Vector(p) for p in spine]; R = radii
     Q, S = [], []
@@ -30,16 +30,19 @@ def horn(o, br, inner, spine, radii, seg=36, petals=9):
     for i in range(n):
         t = (Q[min(i + 1, n - 1)] - Q[max(i - 1, 0)]).normalized(); s = t.cross(up).normalized(); u = s.cross(t).normalized(); frames.append((s, u, t))
     def ring(i, k, shrink=0.0):
-        a = 2 * PI * k / seg; fl = min(1, max(0, (S[i] - .02) / .12)); r = S[i] * (1 + .085 * fl * (abs(math.sin(a * petals / 2)) - .5)) - shrink
-        s, u, t = frames[i]; lip = .022 * fl ** 4 * (abs(math.sin(a * petals / 2)) - .5)
+        a = 2 * PI * k / seg; fl = min(1, max(0, (S[i] - .02) / .12)); r = S[i] * (1 + .12 * fl * (abs(math.sin(a * petals / 2)) - .5)) - shrink
+        s, u, t = frames[i]; lip = 0
         return Q[i] + (s * math.cos(a) + u * math.sin(a)) * r + t * (lip if i == n - 1 else 0)
     for m, shrink, flip in ((br, 0, False), (inner, .0035, True)):
         bm = bmesh.new(); V = [[bm.verts.new(ring(i, k, shrink)) for k in range(seg)] for i in range(n)]
         for i in range(n - 1):
             for k in range(seg):
-                f = (V[i][k], V[i][(k + 1) % seg], V[i + 1][(k + 1) % seg], V[i + 1][k]); bm.faces.new(f[::-1] if flip else f)
+                f = (V[i][k], V[i][(k + 1) % seg], V[i + 1][(k + 1) % seg], V[i + 1][k]); bm.faces.new(f if flip else f[::-1])  # outer skin faces out, inner skin faces in
         me = bpy.data.meshes.new('horn'); bm.to_mesh(me); bm.free(); me.materials.append(m)
         for p in me.polygons: p.use_smooth = True
+        if flip:  # the valleys of the flutes are a deeper gold, so they read from across the room
+            me.materials.append(metal('brass', key='horn_valley', color='#b98a3c', metal=.55, rough=.35, spots=.04, grime=.12))
+            for j, p in enumerate(me.polygons): p.material_index = 1 if abs(math.sin(2 * PI * (j % seg + .5) / seg * petals / 2)) < .5 else 0
         q = bpy.data.objects.new('horn', me); bpy.context.collection.objects.link(q); lay(q); o.append(q)
     o.append(tube(br, [ring(n - 1, k, .0015) for k in range(seg)], .0055, 5, closed=True))
     for i in (0, n // 3): o.append(tube(br, [ring(i, k, -.001) for k in range(seg)], .0045, 4, closed=True))
@@ -86,7 +89,7 @@ def gramophone():
     o.append(tube(ni, [(W / 2 - .01, -.02, z), (W / 2 + .05, -.02, z), (W / 2 + .065, -.02, z - .012), (W / 2 + .066, -.075, z - .065), (W / 2 + .075, -.08, z - .075), (W / 2 + .09, -.08, z - .075)], .0065, 8, smooth_path=3))
     o.append(lathe(wood('dark', key='crank_knob'), [(0, 0), (.011, .002), (.016, .02), (.012, .045), (.016, .055), (0, .06)], 14, W / 2 + .08, -.08, z - .075, axis='x'))
     # elbow and horn
-    hb = metal('brass', key='horn_brass', color='#c29246', rough=.24, spots=.14); hi = metal('brass', key='horn_in', color='#a87a34', rough=.3)
+    hb = metal('brass', key='horn_brass', color='#c29246', rough=.24, spots=.14); hi = metal('brass', key='horn_in', color='#f0c670', metal=.55, rough=.3, spots=.04, grime=.12)
     o.append(lathe(iron, [(0, 0), (.04, 0), (.042, .01), (.026, .018), (0, .02)], 18, -.13, .15, top))
     o.append(tube(iron, [(-.13, .15, top + .015), (-.13, .165, top + .09), (-.13, .19, top + .13)], .016, 8, smooth_path=4))
     spine = [(-.13, .19, top + .125), (-.13, .235, top + .2), (-.13, .23, top + .3), (-.125, .17, top + .385), (-.115, .06, top + .44), (-.1, -.045, top + .47), (-.09, -.12, top + .485), (-.085, -.16, top + .492)]
@@ -192,12 +195,24 @@ def potted_palm():
     return o
 
 
-def console_table(): return ph_model('ClassicConsole_01')
+def console_table():
+    """The carved console, its photographed wood retinted a clear dark walnut."""
+    o = ph_model('ClassicConsole_01')
+    for m in {q.material for q in o.material_slots}:
+        N, L = m.node_tree.nodes, m.node_tree.links; b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
+        was = b.inputs['Base Color'].links[0].from_socket; im = was.node.image
+        bw = N.new('ShaderNodeRGBToBW'); L.new(was, bw.inputs[0])
+        px = np.empty(im.size[0] * im.size[1] * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(-1, 4)[::11, :3]; mean = float((np.where(px <= .04045, px / 12.92, ((px + .055) / 1.055) ** 2.4) @ [.2126, .7152, .0722]).mean())
+        k = N.new('ShaderNodeMath'); k.operation = 'MULTIPLY'; k.inputs[1].default_value = 1 / max(mean, .01); L.new(bw.outputs[0], k.inputs[0])
+        g = N.new('ShaderNodeCombineColor')
+        for i in range(3): L.new(k.outputs[0], g.inputs[i])
+        mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1; mx.inputs[6].default_value = srgb('#5c3720'); L.new(g.outputs[0], mx.inputs[7]); L.new(mx.outputs[2], b.inputs['Base Color'])
+    return o
 
 
 ITEMS = {
     'gramophone': dict(build=gramophone, tris=5000, density=1.3, label='Gramophone', solid=False, spots=[dict(verb='play', at=[0, 0, .55], face=180)]),
     'portrait': dict(build=portrait, tris=3200, density=1.3, label='Landscape in a gilt frame', solid=False),
     'potted_palm': dict(build=potted_palm, tris=8800, hero=True, rays=False, label='Potted palm'),
-    'console_table': dict(build=console_table, tris=4500, label='Carved console table'),
+    'console_table': dict(build=console_table, tris=8000, hero=True, label='Carved console table'),
 }
