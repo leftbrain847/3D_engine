@@ -37,7 +37,7 @@ export const BEAST = {
     iron: { mix: 0.86, to: '#3f4247', rough: 0.38 },
     rope: { mix: 0.8, to: '#b7a37c', rough: 0.8 },
     stone: { mix: 0.74, to: '#c3beb2', rough: 0.7 },
-    hide: { mix: 0.7, to: '#a07e5c', rough: 0.6 },
+    hide: { mix: 0.76, to: '#b79a72', rough: 0.72 },
   },
 };
 export const BEAST_TONES = Object.keys(BEAST.tones);
