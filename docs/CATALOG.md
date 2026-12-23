@@ -616,6 +616,22 @@ scene.add(steppingStone(slab, { seed: 4 }));
 ```
 Used by: tr (built for it). Preview: `tools/asset_lab.html`. Limits: tuned for tomb_run's look (`?look=tomb`).
 
+I need to change that ground while the game runs: flatten a building site, dig a moat or ditch, raise a rampart, show it
+being dug, undo it, wear paths where people walk → `src/land_edit.js` (pure math on the same grid, no three.js)
+```js
+const site = levelSite(grid, { x: 60, z: 40, r: 18 });   land.setHeights(site);      // site.y: cut and fill balance
+digRing(grid, { x: 60, z: 40, r0: 24, r1: 34, slope: 2, gaps: [{ angle: Math.PI / 2, width: 6 }] });
+digLine(grid, { points, w: 8 });  raiseMound(grid, { points, h: 3, w: 10 });          // each returns the rect, or null
+const before = snapshot(grid);  const job = startEdit(grid, { type: 'ring', x: 60, z: 40, r0: 36, r1: 44 }, 90);
+const r = job.step(dt); if (r) land.setHeights(r);                                    // every frame until job.done
+land.setHeights(restore(grid, before));
+const wear = createWear(grid, { path });  wear.walk(xz, count, 0.5);  wear.stamp({ points, w: 4, amount: 0.7 });
+const p = wear.step(dt); if (p) land.setKinds(p);                                     // path: the array createLand got
+```
+Numbers: `LAND_EDIT`. See it: `node tools/land_lab/shot.mjs top,far,game --parts land,edit --out <folder>`. Used by: castle_wars (built for it).
+Limits: walls are no steeper than the grid can draw (one cell); causeways come out about 1.4 cells wider on each side
+than asked; a job must not overlap another change of the same points; wear's rect covers every walker's changes at once.
+
 ---
 
 ## Moving people (tap-to-go and crowd avoidance)
