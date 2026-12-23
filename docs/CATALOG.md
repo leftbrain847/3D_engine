@@ -146,6 +146,15 @@ moves: hurdle, slide, catch_high, stumble, fall_*, get_up, backpedal...). For an
 the locomotion set below; vaults, climbs, crouch-walks and drags are the street moves. Planted knees keep at least
 `MOTION.plant.minKnee` (8°) of bend, for every game.
 
+I need to know what is wrong with a clip (skin caving in, sliding feet, a knee bent backwards, a jump, an open loop) → `src/motion_check.js`
+```js
+const ck = createMotionChecker(assets.skeleton, { geometry: assets.meshes.body.geometry });   // in a test or a tool, not in a game
+const { fails, m } = ck.check(lib.clips.loco_walk, lib.table.clips.loco_walk);                  // fails: [] when clean
+```
+Every clip at once: `node scripts/motion_report.mjs`. Look at one: `tools/motion_gallery.html` (every motion on eight
+outfits and seven bodies) or `node scripts/motion_strip.mjs --action move --speed 4.6 --cams side,front --out /tmp/strips`.
+What it found on 2026-12-23: docs/MOTION_CHECK.md.
+
 ## Locomotion for anyone
 I need a street or uniformed person to stand, walk, jog, run and sprint naturally (shoulders down, soft knees) → `src/locomotion.js`
 ```js
