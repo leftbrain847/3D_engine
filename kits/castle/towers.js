@@ -6,8 +6,8 @@
 import { castlePen } from './pen.js';
 
 export const TOWERS = {
-  round: { r: 2.9, h: 11, foot: -1.5, plinth: 1.4, flare: 1.16, batter: 0.95, parapet: 1.18, merlons: 12, corbels: 16, drum: 0.76, drumH: 2.6, eave: 1.34, cone: 1.75, slits: [[0.32, 1.95], [0.32, 0.5], [0.32, -1], [0.6, 1.2], [0.6, 2.7], [0.6, -0.35]] },
-  watch: { h: 8.3, deck: 4.2, base: 2.1, top: 1.6, rail: 1.1, eave: 2.6, roof: 1.5 },
+  round: { r: 2.8, h: 11, foot: -1.5, plinth: 1.4, flare: 1.16, batter: 0.95, parapet: 1.18, merlons: 12, corbels: 16, drum: 0.76, drumH: 2.6, eave: 1.34, cone: 1.75, slits: [[0.32, 1.95], [0.32, 0.5], [0.32, -1], [0.6, 1.2], [0.6, 2.7], [0.6, -0.35]] },
+  watch: { h: 8.3, deck: 4.2, base: 1.5, top: 1.25, rail: 1.1, eave: 2.6, roof: 1.5 },
   square: { w: 5.4, h: 11, foot: -1.5, roof: 3.6, merlons: 3, course: 1.2 },
   opening: { reveal: 0.2 },
   // a broken tower is cut between these parts of its height, sloping from one side to the other
@@ -166,7 +166,7 @@ function watchTower(pen, o) {
   const C = TOWERS.watch, h = o.h ?? C.h, s = h / C.h, deck = C.deck * s, b = C.base, t = C.top, eave = deck + C.eave, damage = o.damage, broken = damage > 1, posts = [];
   const at = (sx, sz, y) => { const k = b + (t - b) * Math.min(1, Math.max(0, y / deck)); return [sx * k, y, sz * k]; };
   const CORNER = [[-1, 1], [1, 1], [1, -1], [-1, -1]], beam = (a, c, r = 0.09, slot = 'wood') => pen.rod(slot, a, c, r, { seg: 4 });
-  pen.step(0); if (pen.mid) for (const [sx, sz] of CORNER) pen.block('dark', sx * b, -0.4, sz * b, 0.7, 0.62, 0.7, { b: 0.08 });
+  pen.step(0); if (pen.mid) for (const [sx, sz] of CORNER) pen.block('dark', sx * b, -0.4, sz * b, 0.66, 0.62, 0.66, { b: 0.08 });
   pen.step(1);
   for (let i = 0; i < 4; i++) { const [sx, sz] = CORNER[i], lost = broken && i === 1, end = lost ? deck * 0.45 : deck; if (pen.mid) beam(at(sx, sz, -1.5), at(sx, sz, end), 0.2); else pen.block('wood', sx * (b + t) / 2, -0.5, sz * (b + t) / 2, 0.36, lost ? 2 : deck + 0.5, 0.36, { b: 0 }); }
   pen.step(2);
@@ -179,10 +179,10 @@ function watchTower(pen, o) {
   if (broken) pen.turn(0, deck, 0, 0.12, 0, -0.34, () => { for (let i = 0; i < N; i++) if (i % 3 !== 2) pen.block('planks', -W / 2 + (i + 0.5) * W / N, -0.3, (pen.R() - 0.5) * 0.4, W / N - 0.03, 0.16, W * (0.6 + pen.R() * 0.4), { b: 0.03 }); });
   else { for (let i = 0; i < N; i++) if (!(damage && i === N - 2 && pen.near)) pen.block('planks', -W / 2 + (i + 0.5) * W / N, deck - 0.02, 0, W / N - (N > 1 ? 0.03 : 0), 0.18, W + (N > 1 ? pen.R() * 0.14 : 0), { b: 0.03, k: damage && i < 2 ? 0.4 : 1 });
     if (pen.mid) for (const sz of [-1, 1]) pen.block('wood', 0, deck - 0.3, sz * (t - 0.05), W + 0.3, 0.28, 0.24, { b: 0.04, k: 0.8 }); }
-  if (pen.mid) { const lx = 0, lz = (y) => b + 0.55 - y / deck * (b - t + 0.2), top = broken ? deck * 0.6 : deck + 0.3; // ladder up the front
+  if (pen.mid) { const lx = 0, lz = (y) => b + 0.36 - y / deck * (b - t + 0.02), top = broken ? deck * 0.6 : deck + 0.3; // ladder up the front
     for (const sx of [-0.45, 0.45]) beam([lx + sx, -0.2, lz(0)], [lx + sx, top, lz(top)], 0.07);
     for (let y = 0.4, i = 0; y < top - 0.2; y += pen.near ? 0.42 : 0.84, i++) if (!(damage && i === 4)) beam([-0.45, y, lz(y)], [0.45, y, lz(y)], 0.045); }
-  if (broken) { rubbleWood(pen, 1.6, 1.6, pen.near ? 11 : pen.mid ? 5 : 3); return { posts, flag: null }; }
+  if (broken) { rubbleWood(pen, 0.6, 0.6, pen.near ? 11 : pen.mid ? 5 : 3); return { posts, flag: null }; }
   pen.step(4); // rail
   const e = W / 2 - 0.1;
   if (pen.mid) for (let i = 0; i < 4; i++) pen.at(0, deck + 0.16, 0, i * Math.PI / 2, () => {
@@ -190,19 +190,18 @@ function watchTower(pen, o) {
     const parts = i === 0 ? [[-e * 0.72, e * 0.62], [e * 0.72, e * 0.62]] : [[0, e * 2]];
     for (const [cx, w] of parts) { if (damage && i === 1) { pen.block('wood', cx - w * 0.25, C.rail - 0.3, e, w * 0.55, 0.11, 0.11, { rz: -0.35, b: 0.02 }); continue; } pen.block('wood', cx, C.rail - 0.04, e, w + 0.12, 0.12, 0.16, { b: 0.03 }); if (pen.near) pen.block('planks', cx, 0.05, e + 0.075, w, 0.55, 0.06, { b: 0.015, k: 0.85 }); }
   });
-  else pen.block('planks', 0, deck + 0.16, e, W, 0.8, 0.1, { b: 0 });
   pen.step(5);
   for (const [sx, sz] of CORNER) if (pen.mid) pen.block('wood', sx * (t - 0.15), deck + 0.1, sz * (t - 0.15), 0.18, eave - deck, 0.18, { b: 0.03 });
-  if (!pen.mid) pen.block('wood', 0, deck, -t * 0.8, 0.5, C.eave, 0.25, { b: 0 });
+  if (!pen.mid) for (const sx of [-1, 1]) pen.block('wood', sx * t * 0.82, deck, -t * 0.82, 0.3, C.eave, 0.3, { b: 0 }); // the roof must not float
   if (pen.near) for (const [sx, sz] of CORNER) { beam([sx * (t - 0.15), eave - 0.7, sz * (t - 0.15)], [sx * (t - 0.8), eave - 0.05, sz * (t - 0.15)], 0.055); beam([sx * (t - 0.15), eave - 0.7, sz * (t - 0.15)], [sx * (t - 0.15), eave - 0.05, sz * (t - 0.8)], 0.055); }
   pen.step(6);
   const R = t * 2 + 0.55, rh = C.roof * s; hipRoof(pen, 0, eave, 0, R, R, rh, { skip: damage && pen.mid ? 0 : undefined });
   if (damage && pen.mid) { for (let i = -2; i <= 2; i++) beam([i * R / 5, eave, R / 2 - 0.05], [i * R / 16, eave + rh * 0.95, 0.08], 0.06); for (const [q, v] of [[-0.25, 0.3], [0.22, 0.62]]) pen.block('planks', q * R * 0.7, eave + rh * v, R / 2 * (1 - v), R * 0.3 * (1.2 - v), 0.08, 0.45, { rx: Math.atan2(rh, R / 2), b: 0.02, k: 0.5 }); }
   pen.step(7); const flag = finial(pen, 0, eave + rh, 0, 0.8);
-  for (const [sx, sz] of CORNER) posts.push({ x: sx * 0.9, y: deck + 0.16, z: sz * 0.9, ry: Math.atan2(sx, sz) });
+  for (const [sx, sz] of CORNER) posts.push({ x: sx * t * 0.56, y: deck + 0.16, z: sz * t * 0.56, ry: Math.atan2(sx, sz) });
   return { posts, flag };
 }
-function rubbleWood(pen, x, z, n) { pen.step(5); for (let i = 0; i < n; i++) pen.block(i % 3 ? 'wood' : 'planks', x + (pen.R() - 0.5) * 3.4, pen.R() * 0.4, z + (pen.R() - 0.5) * 2.4, 1 + pen.R() * 1.6, 0.14, 0.2 + pen.R() * 0.3, { ry: pen.R() * 3, rz: (pen.R() - 0.5) * 0.6, b: pen.near ? 0.03 : 0, k: i % 4 ? 0.9 : 0.35 }); }
+function rubbleWood(pen, x, z, n) { pen.step(5); for (let i = 0; i < n; i++) pen.block(i % 3 ? 'wood' : 'planks', x + (pen.R() - 0.5) * 2.6, pen.R() * 0.4, z + (pen.R() - 0.5) * 1.8, 1 + pen.R() * 1.6, 0.14, 0.2 + pen.R() * 0.3, { ry: pen.R() * 3, rz: (pen.R() - 0.5) * 0.6, b: pen.near ? 0.03 : 0, k: i % 4 ? 0.9 : 0.35 }); }
 
 function squareTower(pen, o) {
   const C = TOWERS.square, w = o.r ? o.r * 2 : C.w, h = o.h ?? C.h, e = w / 2, damage = o.damage, broken = damage > 1, posts = [], lo = broken ? h * 0.55 : h, mid = h * 0.5;

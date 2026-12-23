@@ -7,7 +7,7 @@ import { castlePen } from './pen.js';
 import { roundTower, opening, hipRoof, coneRoof, finial, rubbleAt, flat, onWall, packed } from './towers.js';
 
 export const KEEP = {
-  1: { w: 12, d: 11, h: 13, roof: 5.6, turret: { r: 1.35, over: 2.6, cone: 4 } },
+  1: { w: 10.5, d: 9.5, h: 13, roof: 5.2, turret: { r: 1.15, over: 2.6, cone: 4 } },
   2: { w: 17, d: 13.5, h: 13, roof: 5.5, towers: { r: 2.5, x: 8.8, z: 7, h: [15.5, 17.5, 21, 18.5] }, hall: { w: 11, d: 9, h: 20 }, spire: { r: 2.3, z: -1.6, h: 30, cone: 10 } },
   door: { y: 3.6, x: -2.2, w: 1.6, h: 2.5 }, step: { rise: 0.3, run: 0.44 },
   shear: 0.56, // a broken keep stands to about this part of its height
@@ -43,7 +43,7 @@ function parapet(pen, w, d, y, damage, steps) {
 function turret(pen, x, z, r, y0, top, cone, o = {}) {
   const seg = pen.near ? 16 : pen.mid ? 8 : 6, damage = o.damage ?? 0, cut = o.cut;
   pen.step(o.step ?? 1);
-  if (!pen.mid) pen.drum('stone', x, y0, z, [[r, 0], [r, (cut ?? top) - y0]], { seg, k: [0.65, 1] });
+  if (!pen.mid) pen.drum('stone', x, y0, z, [[r, 0], [r, (cut ?? top + 0.7) - y0]], { seg, k: [0.65, 1] }); // no crown far off: the shaft reaches the roof
   else { pen.drum('dark', x, y0, z, [[r * 1.22, 0], [r * 1.18, 1.8], [r, 2.6]], { seg, k: [0.55, 0.75, 0.92] }); pen.step(2); pen.drum('stone', x, y0 + 2.6, z, [[r, 0], [r * 0.97, (cut ?? top - 0.5) - y0 - 2.6]], { seg, k: [0.85, cut ? 1 : 0.7] }); }
   if (cut) { pen.step(3); pen.drum('rubble', x, cut - 0.1, z, [[r * 0.97, 0.1], [r * 0.5, 0.45], [0, 0.3]], { seg }); if (pen.mid) for (let i = 0; i < 4; i++) { const a = 1.9 + i * 0.55; onWall(pen, x, z, a, cut - 0.1, r - 0.25, () => pen.block('stone', 0, 0, 0, 0.55, 0.3 + (i % 3) * 0.35, 0.4, { b: 0.06, rz: (pen.R() - 0.5) * 0.3 })); } return; }
   if (pen.near) for (const [y, da] of [[top - 4.6, 0.1]]) { const [a, rf] = flat(pen, (o.facing ?? Math.PI / 2) + da, r, seg); onWall(pen, x, z, a, y, rf, () => opening(pen, 0.2, 1, { t: 0.14, plain: true })); }
@@ -114,20 +114,20 @@ function small(pen, damage) {
   const K = KEEP[1], { w, d, h } = K, T = K.turret, broken = damage > 1, top = broken ? h * KEEP.shear : h, posts = [];
   plinth(pen, w, d); walls(pen, w, d, 1.25, top, [1, 2], [0.74, 1, broken ? 1 : 0.84]);
   band(pen, w, d, 3.45); if (!broken) band(pen, w, d, 8.1);
-  buttresses(pen, w, d, top, [[2.6], [-1.8, 1.8], [-2, 2], [-1.8, 1.8]]);
+  buttresses(pen, w, d, top, [[1.75], [-1.8, 1.8], [-2, 2], [-1.8, 1.8]]);
   const door = forebuilding(pen, d, damage);
-  windows(pen, w, d, 0, [[4.2, 4.6, 0.6, 1.4], ...(broken ? [] : [[-2.8, 8.9, 0.95, 2.1], [0.4, 8.9, 0.95, 2.1], [4.1, 8.9, 0.95, 2.1]])]);
-  for (const f of [1, 2, 3]) windows(pen, w, d, f, [[0, 4.6, 0.55, 1.3], ...(broken ? [] : [[f === 2 ? -3.6 : -3.4, 8.9, 0.8, 1.9], [f === 2 ? 3.6 : 3.4, 8.9, 0.8, 1.9], [0, 9.2, 0.6, 1.5]])]);
-  if (damage) { pen.step(3); face(pen, w, d, 0, () => breach(pen, 1.9, broken ? 4.2 : 7, 1.15)); if (broken) face(pen, w, d, 1, () => breach(pen, 1.5, 4.4)); rubbleAt(pen, 3.5, 0, d / 2 + 2.6, broken ? 2.6 : 1.1, pen.near ? (broken ? 24 : 7) : pen.mid ? (broken ? 10 : 3) : 2, pen.mid ? 0.65 : 1.2); }
+  windows(pen, w, d, 0, [[3.1, 4.6, 0.6, 1.4], ...(broken ? [] : [[-2.4, 8.9, 0.95, 2.1], [0.4, 8.9, 0.95, 2.1], [3.1, 8.9, 0.95, 2.1]])]);
+  for (const f of [1, 2, 3]) windows(pen, w, d, f, [[0, 4.6, 0.55, 1.3], ...(broken ? [] : [[f === 2 ? -3.3 : -2.8, 8.9, 0.8, 1.9], [f === 2 ? 3.3 : 2.8, 8.9, 0.8, 1.9], [0, 9.2, 0.6, 1.5]])]);
+  if (damage) { pen.step(3); face(pen, w, d, 0, () => breach(pen, 1.3, broken ? 4.2 : 7, 1.15)); if (broken) face(pen, w, d, 1, () => breach(pen, 1.5, 4.4)); rubbleAt(pen, 3.5, 0, d / 2 + 2.6, broken ? 2.6 : 1.1, pen.near ? (broken ? 24 : 7) : pen.mid ? (broken ? 10 : 3) : 2, pen.mid ? 0.65 : 1.2); }
   CORNERS.forEach(([sx, sz], i) => turret(pen, sx * w / 2, sz * d / 2, T.r, -1.5, h + T.over - (i % 2) * 0.5, T.cone + (i % 3) * 0.3, { facing: Math.atan2(sz, sx), damage: damage && i === 0 ? 1 : 0, cut: broken ? [h * 0.66, h * 0.5, h * 1.02, h * 0.8][i] : null }));
   if (broken) { stumps(pen, w, d, top, 4.5); return { posts, door, flag: null, banners: [] }; }
   parapet(pen, w, d, h, damage, [3, 4]);
   pen.step(6); hipRoof(pen, 0, h + 0.05, 0, w - 2, d - 2, K.roof);
   if (damage) roofHole(pen, w - 2, d - 2, h + 0.05, K.roof);
   pen.step(7); const flag = finial(pen, 0, h + K.roof + 0.05, 0, 1.2);
-  face(pen, w, d, 0, () => hung(pen, 0.9, 7.9, 1.15, 3.4));
+  face(pen, w, d, 0, () => hung(pen, 0.6, 7.9, 1.1, 3.4));
   around(posts, w, d, h, [[0, -0.22], [0, 0.04], [0, 0.26], [1, -0.2], [1, 0.2], [2, -0.2], [2, 0.2], [3, -0.2], [3, 0.2]]);
-  return { posts, door, flag, banners: [[0.9, 7.9, d / 2 + 0.16]] };
+  return { posts, door, flag, banners: [[0.6, 7.9, d / 2 + 0.16]] };
 }
 const CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
 /** A hole smashed in the front slope of a hipped roof, its rafters bare. */
@@ -171,7 +171,7 @@ function great(pen, damage) {
   } else stumps(pen, H.w, H.d, top, 4);
   // the spire: a great round turret through the roof
   const sh = broken ? h + 8 : S.h, seg = pen.round;
-  pen.step(5); pen.drum('stone', 0, h - 0.1, S.z, [[S.r, 0], [S.r * 0.94, sh - h + 0.1]], { seg, k: [0.75, broken ? 1 : 0.8] });
+  pen.step(5); pen.drum('stone', 0, h - 0.1, S.z, [[S.r, 0], [S.r * 0.94, sh - h + (pen.mid ? 0.1 : 0.85)]], { seg, k: [0.75, broken ? 1 : 0.8] });
   let flag = null;
   if (broken) { pen.drum('rubble', 0, sh - 0.1, S.z, [[S.r * 0.94, 0.1], [S.r * 0.4, 0.8], [0, 0.6]], { seg }); if (pen.mid) for (let i = 0; i < 7; i++) onWall(pen, 0, S.z, 2 + i * 0.5, sh - 0.1, S.r - 0.45, () => pen.block('stone', 0, 0, 0, 0.7, 0.3 + Math.max(0, 3 - Math.abs(i - 3)) * 0.45 * (0.6 + pen.R()), 0.5, { b: 0.07, rz: (pen.R() - 0.5) * 0.25 })); }
   else {

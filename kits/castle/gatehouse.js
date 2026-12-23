@@ -69,7 +69,7 @@ function bridge(pen, o) {
   if (pen.mid) for (const z of [1.5, L * 0.5, L - 0.9]) if (!(broken && z === L * 0.5)) pen.block('wood', 0, -0.56, z, w - 0.2, 0.14, 0.34, { b: 0, k: 0.7 }); // the ties that show when it is raised
   for (const s of [-1, 1]) pen.block('wood', s * (w / 2 - 0.14), -0.3, L / 2, 0.28, 0.38, L, { b: 0.04, k: 0.8 });
   pen.step(1); const n = pen.near ? 26 : pen.mid ? 12 : 1, d = L / n;
-  for (let i = 0; i < n; i++) { const gone = o.damage && (i === Math.floor(n * 0.62) || broken && i > n * 0.34 && i < n * 0.55); const burnt = o.damage && Math.abs(i - n * 0.68) < 1.2;
+  for (let i = 0; i < n; i++) { const gone = n > 1 && o.damage && (i === Math.floor(n * 0.62) || broken && i > n * 0.34 && i < n * 0.55); const burnt = n > 1 && o.damage && Math.abs(i - n * 0.68) < 1.2;
     if (gone) { if (broken && i % 2) pen.block('planks', -1.2 - pen.R() * 0.4, -0.2, (i + 0.5) * d, w * 0.3, 0.14, d * 0.8, { rz: -0.25 - pen.R() * 0.2, b: 0.02, k: 0.5 }); continue; }
     pen.block(i % 3 === 1 ? 'wood' : 'planks', 0, -0.24, (i + 0.5) * d, w - 0.56 - pen.R() * 0.02, 0.22 + pen.R() * 0.03, d - (n > 1 ? 0.03 : 0), { b: 0, k: burnt ? 0.35 : 1, grain: false, vary: 0.25 }); }
   pen.step(2);
@@ -79,11 +79,11 @@ function bridge(pen, o) {
 }
 
 function portcullis(pen, o) {
-  const w = o.width - 0.08, H = GATEHOUSE.spring + o.width / 2 - 0.1, broken = o.damage > 1, n = pen.near ? 9 : pen.mid ? 6 : 3, rows = pen.near ? 8 : pen.mid ? 4 : 2;
+  const w = o.width - 0.08, H = GATEHOUSE.spring + o.width / 2 - 0.1, broken = o.damage > 1, n = pen.near ? 9 : pen.mid ? 6 : 3, rows = pen.near ? 8 : pen.mid ? 4 : 1;
   for (let i = 0; i < n; i++) { const x = -w / 2 + 0.12 + i * (w - 0.24) / (n - 1), snapped = broken && i > 1 && i < n - 3, y0 = snapped ? 1.6 + pen.R() * 1.4 : 0.28;
     pen.step(0); pen.block('wood', x, y0, 0, 0.14, H - y0, 0.14, { b: 0, k: 0.6, rz: o.damage && i === 2 ? 0.035 : 0 });
     if (pen.mid && !snapped) { pen.step(2); pen.drum('iron', x, 0, 0, [[0.02, 0], [0.11, 0.24], [0.1, 0.34]], { seg: 4 }); } }
-  for (let j = 0; j < rows; j++) { const y = 0.55 + j * (H - 0.75) / (rows - 1), snapped = broken && y < 2.4; pen.step(1); pen.block('wood', snapped ? -w * 0.36 : 0, y, 0.02, snapped ? w * 0.28 : w, 0.13, 0.13, { b: 0, k: 0.72 });
+  for (let j = 0; j < rows; j++) { const y = rows > 1 ? 0.55 + j * (H - 0.75) / (rows - 1) : H * 0.55, snapped = broken && y < 2.4; pen.step(1); pen.block('wood', snapped ? -w * 0.36 : 0, y, 0.02, snapped ? w * 0.28 : w, 0.13, 0.13, { b: 0, k: 0.72 });
     if (pen.near && j % 3 === 0 && !snapped) { pen.step(2); for (let i = 0; i < n; i++) pen.block('iron', -w / 2 + 0.12 + i * (w - 0.24) / (n - 1), y + 0.015, 0.1, 0.09, 0.09, 0.04, { b: 0 }); } }
 }
 
