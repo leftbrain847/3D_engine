@@ -6,9 +6,10 @@ import { shapePen } from '../src/shape_pen.js';
 import { builtTo } from '../kits/castle/index.js';
 import { BUILDINGS, castleBuilding } from '../kits/castle/buildings.js';
 
+const KINDS = Object.entries(BUILDINGS).filter(([, s]) => s.tier);
 const make = (kind, o) => castleBuilding(THREE, { shapePen }, { kind, ...o });
 const tris = (g) => g.index.count / 3, seeds = [1, 2, 3, 4, 5, 6, 7, 8], levels = [0, 1, 2], damages = [0, 1, 2];
-const each = (fn) => { for (const [kind, spec] of Object.entries(BUILDINGS.kinds)) for (const level of levels) for (const damage of damages) for (const seed of seeds) fn(make(kind, { level, damage, seed }), { kind, spec, level, damage, seed, at: `${kind} level ${level} damage ${damage} seed ${seed}` }); };
+const each = (fn) => { for (const [kind, spec] of KINDS) for (const level of levels) for (const damage of damages) for (const seed of seeds) fn(make(kind, { level, damage, seed }), { kind, spec, level, damage, seed, at: `${kind} level ${level} damage ${damage} seed ${seed}` }); };
 
 test('buildings: inside their footprint and budget, foundations below ground', () => {
   each((g, { spec, level, at }) => {
@@ -26,7 +27,7 @@ test('buildings: sound numbers and every triangle faces out', () => {
   });
 });
 test('buildings: the same options give the same geometry, a new seed a new one, damage changes the shape', () => {
-  for (const kind of Object.keys(BUILDINGS.kinds)) for (const level of levels) {
+  for (const kind of KINDS.map(([k]) => k)) for (const level of levels) {
     const g = [0, 1, 2].map((damage) => make(kind, { level, damage, seed: 3 })), again = make(kind, { level, seed: 3 });
     assert.deepEqual(g[0].attributes.position.array, again.attributes.position.array, kind); assert.deepEqual(g[0].index.array, again.index.array, kind);
     assert.notDeepEqual(g[0].attributes.position.array, g[1].attributes.position.array, `${kind} battered`); assert.notDeepEqual(g[1].attributes.position.array, g[2].attributes.position.array, `${kind} broken`);
@@ -36,7 +37,7 @@ test('buildings: the same options give the same geometry, a new seed a new one, 
   assert.throws(() => make('chapel', {}), /no building 'chapel'/);
 });
 test('buildings: built from the ground up in five to eight steps, with marks for the game', () => {
-  for (const [kind, spec] of Object.entries(BUILDINGS.kinds)) for (const level of [0, 1]) {
+  for (const [kind, spec] of KINDS) for (const level of [0, 1]) {
     const g = make(kind, { level }), S = g.userData.steps; assert.ok(S.length >= 5 && S.length <= 8, `${kind}: ${S.length} steps`);
     assert.equal(builtTo(g, 0).drawRange.count, 0); assert.ok(builtTo(g, 0.4).drawRange.count < g.index.count, kind); assert.equal(builtTo(g, 1).drawRange.count, g.index.count);
     const { door, smoke, flag } = g.userData.marks; for (const q of [door, smoke, flag]) if (q) assert.ok(q.length === 3 && q.every(Number.isFinite) && Math.abs(q[0]) <= spec.w / 2 && Math.abs(q[2]) <= spec.d / 2 && q[1] <= spec.h + 0.5, `${kind}: ${q}`);

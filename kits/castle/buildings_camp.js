@@ -98,12 +98,13 @@ function bell(p, { damage }) {
     if (damage === 0) p.drum('hide', 0, 0.05, 0, far ? [roof[0], roof[2]] : roof, { ...round, k: far ? [0.9, 1] : [0.9, 0.97, 1] });
     else { p.drum('hide', 0, 0.05, 0, roof, { a0: FRONT - 0.6, a1: FRONT + 2.6, seg: far ? 3 : 7, k: 0.9 }); p.drum('hide', 0, 0.05, 0, roof.slice(0, 2), { a0: FRONT + 2.6, a1: FRONT + 3.7, seg: 2, k: 0.4 }); p.drum('hide', 0, 0.05, 0, roof, { a0: FRONT + 3.7, a1: FRONT - 0.6 + TAU, seg: far ? 3 : 6, k: 0.5 }); }
     p.step(STEP.trim);
-    if (!far) p.drum('flag', 0, 0.7, 0, [[R + 0.11, 0], [R + 0.01, 0.2]], open);
+    if (!far) p.drum('flag', 0, 0.7, 0, [[R + 0.13, 0], [R + 0.08, 0.2]], open);
     // the doorway: dark, following the canvas and closing to a point, with a flap tied back on each side
-    const out = (y) => (y < 0.85 ? R + 0.09 : y < 1.9 ? R + 0.08 - (y - 0.8) * (R * 0.48 + 0.08) / 1.1 : R * 0.52) + 0.07;
-    const at = (q, v) => { const y = 0.06 + v * 1.85; return polar(out(y), FRONT - q * GAP * (1 - v * 0.96), y); };
-    p.sheet('void', (u, v) => at(u * 2 - 1, v), { nu: far ? 1 : 4, nv: far ? 1 : 3, one: true });
-    if (!far) for (const s of [-1, 1]) p.sheet('hide', (u, v) => { const [x, y, z] = at(s * (1 + u * 0.85 * (1 - v)), v); return [x * (1 + 0.07 * u), y, z * (1 + 0.07 * u)]; }, { nu: 2, nv: 3, w: 0.6, h: 1.9, vary: 0.14 });
+    const out = (y) => (y < 0.87 ? R + 0.15 : R + 0.15 - (y - 0.86) / 1.05 * (R * 0.48 + 0.08));
+    // (a knot at the eave, so the canvas never pokes through)
+    const at = (q, v) => { const y = v < 0.5 ? 0.06 + v * 1.6 : 0.86 + (v - 0.5) * 2.1; return polar(out(y), FRONT - q * GAP * (1 - v * 0.96), y); };
+    p.sheet('void', (u, v) => at(u * 2 - 1, v), { nu: far ? 1 : 4, nv: 2, one: true });
+    if (!far) for (const s of [-1, 1]) p.sheet('hide', (u, v) => { const [x, y, z] = at(s * (1 + u * 0.85 * (1 - v)), v); return [x * (1 + 0.07 * u), y, z * (1 + 0.07 * u)]; }, { nu: 2, nv: 2, w: 0.6, h: 1.9, vary: 0.14 });
     if (!far) for (let i = 0; i < 6; i++) { const a = FRONT + (i + 0.5) / 6 * TAU; guy(p, polar(R * 0.62, a, 1.65), Math.cos(a) * 2.65, Math.sin(a) * 2.65); }
   } else { p.step(STEP.roof); p.drum('hide', 0, 0, 0, [[R, 0], [R * 0.75, 0.7], [0.3, 0.35]], { a0: 1, a1: 5, seg: far ? 4 : 9, k: 0.45 }); rubble(p, 0.8, 0.8, 1.2, 6); }
   return { door: [0, 0, R + 0.3], smoke: undefined, flag: damage > 1 ? undefined : flagPole(p, 0, TOP - 0.1, 0, 0.75, { size: 0.8 }) };

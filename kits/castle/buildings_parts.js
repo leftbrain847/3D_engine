@@ -7,20 +7,19 @@ export const BUILDINGS = {
   door: { w: 1.3, h: 2.5 }, // a soldier is 2.25 m tall
   charred: 0.22, scorch: 0.3,
   budget: { small: [1500, 450, 80], house: [2600, 800, 120], big: [4500, 1300, 200] },
-  kinds: {
-    yurt: { w: 8.6, d: 8.6, h: 7, tier: 'house' },
-    tent: { w: 5.6, d: 6, h: 4.2, tier: 'small' },
-    pavilion: { w: 6.6, d: 6.6, h: 6.4, tier: 'house' },
-    house_small: { w: 8, d: 7.4, h: 6.6, tier: 'house' },
-    house_big: { w: 10.6, d: 9, h: 10, tier: 'big' },
-    well: { w: 3.6, d: 3.6, h: 3.8, tier: 'small' },
-    market: { w: 12, d: 7, h: 4, tier: 'big' },
-    granary: { w: 7.4, d: 8, h: 7.6, tier: 'big' },
-    barracks: { w: 15, d: 9.6, h: 7.4, tier: 'big' },
-    archery_range: { w: 13, d: 11, h: 4.4, tier: 'big' },
-    stables: { w: 13, d: 9.4, h: 4.8, tier: 'big' },
-    workshop: { w: 14, d: 11, h: 9, tier: 'big' },
-  },
+  // the kinds: BUILDINGS.house_small -> { w, d, h, tier }
+  yurt: { w: 8.6, d: 8.6, h: 7, tier: 'house' },
+  tent: { w: 5.6, d: 6, h: 4.2, tier: 'small' },
+  pavilion: { w: 6.6, d: 6.6, h: 6.4, tier: 'house' },
+  house_small: { w: 8, d: 7.8, h: 6.6, tier: 'house' },
+  house_big: { w: 10.6, d: 9, h: 10, tier: 'big' },
+  well: { w: 3.6, d: 3.6, h: 3.8, tier: 'small' },
+  market: { w: 12, d: 7, h: 4, tier: 'big' },
+  granary: { w: 7.4, d: 8, h: 7.6, tier: 'big' },
+  barracks: { w: 15, d: 9.6, h: 7.4, tier: 'big' },
+  archery_range: { w: 13, d: 11, h: 4.4, tier: 'big' },
+  stables: { w: 13, d: 9.4, h: 4.8, tier: 'big' },
+  workshop: { w: 14, d: 11, h: 9, tier: 'big' },
 };
 const C = BUILDINGS, FLAT = { b: 0 }; // small things get no bevel: it would cost 44 triangles for nothing seen
 export const small = (o = {}) => ({ ...FLAT, ...o });
@@ -69,7 +68,9 @@ export function gableRoof(p, { slot = 'roof', x = 0, z = 0, w, d, y, rise, over 
       if (damage < 2) p.block('wood', 0, y + rise - 0.2, 0, w + side, 0.18, 0.18, small());
       else for (let i = 0; i < 3; i++) p.block('wood', between(p, -w, w) * 0.25, between(p, 0.1, y * 0.5), between(p, -d, d) * 0.2, between(p, 2, Math.min(w, d) * 0.8), 0.2, 0.2, small({ ry: between(p, -1, 1), rz: between(p, -0.35, 0.35), k: C.charred }));
     }
-    if (gables && damage < 2) { p.step(STEP.walls); for (const s of [-1, 1]) p.at(s * (w / 2 - 0.01), y, 0, s * Math.PI / 2, () => gable(p, gables, d, rise)); }
+    // the gable ends come with the rafters: the wall under them may be a storey up
+    if (damage === 1 && gables) { p.step(STEP.rafters); p.sheet('void', (u, v) => [(u - 0.5) * (w - 0.1), y + 0.015, (0.5 - v) * (d - 0.1)], { nu: 1, nv: 1, one: true }); } // the dark under a hole
+    if (gables && damage < 2) { p.step(STEP.rafters); for (const s of [-1, 1]) p.at(s * (w / 2 - 0.01), y, 0, s * Math.PI / 2, () => gable(p, gables, d, rise)); }
     p.step(STEP.roof);
     const rows = p.level ? 1 : 3, cols = damage === 1 ? (p.level > 1 ? 3 : 4) : 1, n = t / 2 + 0.05;
     for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => {
@@ -84,7 +85,7 @@ export function gableRoof(p, { slot = 'roof', x = 0, z = 0, w, d, y, rise, over 
     if (damage > 1) return;
     p.step(STEP.trim);
     if (p.level < 2) {
-      for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => { for (const s of [-1, 1]) slab('wood', s * (W / 2 + 0.05), -0.02, L + 0.06, 0.12, n, t + 0.14, small({ k: 0.92 })); });
+      for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => { if (!(damage && p.level && h)) for (const s of [-1, 1]) slab('wood', s * (W / 2 + 0.05), -0.02, L + 0.06, 0.12, n, t + 0.14, small({ k: 0.92 })); });
       p.block(slot === 'thatch' ? 'thatch' : 'wood', 0, y + rise + (t + 0.05) / cos - 0.16, 0, W + 0.3, 0.24, slot === 'thatch' ? 0.6 : 0.3, small({ k: slot === 'thatch' ? 0.75 : 0.9 }));
     }
   });
