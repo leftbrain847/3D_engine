@@ -109,3 +109,5 @@ export * from './lathe_lod.js';
 export * from './garments.js';
 export * from './cloth_weave.js';
 export * from './prop_sets.js';
+export * from './army.js';
+export * from './army_data.js';
