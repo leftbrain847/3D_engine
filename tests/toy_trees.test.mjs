@@ -121,3 +121,7 @@ test('groundUnder: how the ground tilts and bulges under a tree, so its contact 
   fill((x, z) => 0.3 * x - 0.1 * z); let g = groundUnder(grid, 1, 3); assert.ok(Math.abs(g.sx - 0.3) < 1e-3 && Math.abs(g.sz + 0.1) < 1e-3 && Math.abs(g.bump) < 1e-3, JSON.stringify(g));
   fill((x, z) => 0.05 * (x * x + z * z)); g = groundUnder(grid, 0, 0); assert.ok(Math.abs(g.sx) < 1e-3 && Math.abs(g.sz) < 1e-3); assert.ok(Math.abs(g.bump) > 0.05, 'ground rising round the trunk is noticed');
 });
+
+test('plantForest refuses a forest that is not one value per grid point (it used to plant trees everywhere)', () => {
+  const G = flat(); for (const bad of [undefined, { density: G.forest }, new Float32Array(9)]) assert.throws(() => plantForest(G, bad), /one 0\.\.1 value per grid point/);
+});

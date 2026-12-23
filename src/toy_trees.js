@@ -317,6 +317,7 @@ export function groundUnder(grid, x, z, r = 2.5) {
  * Deterministic. -> [{ x, y, z, kind, s, ry, sx, sz, bump }] (the last three from groundUnder, for the contact patch).
  */
 export function plantForest(grid, forest, { seed = 1, spacing = 3.6, keepOut = [], minHeight = 0.2, maxSlope = 0.55, clump = 15 } = {}) {
+  if (forest?.length !== grid.n * grid.n) throw new Error('plantForest: forest needs one 0..1 value per grid point');
   const R = rand(seed * 7919 + 5), half = grid.size / 2, step = spacing * 0.75, out = [], buckets = new Map(), reach = spacing * 1.8;
   const out_ = typeof keepOut === 'function' ? keepOut : (x, z) => keepOut.some((k) => (x - k.x) ** 2 + (z - k.z) ** 2 < k.r * k.r);
   const spots = [];
