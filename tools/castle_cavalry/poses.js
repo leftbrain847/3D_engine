@@ -39,9 +39,9 @@ export function clips(horse) {
     return { ...UPRIGHT, hips: [0.012 * s, 0.004 * up, 0], lean: [0, 2 - 2 * up, -1 - 2 * up], twist: 9 * s, look: [1.5 * up, 30 * Math.sin(a + 2)], handR: [-0.38, 0.16 + 0.025 * up, 0.2], handL: [0.34, 0.14 + 0.02 * up, 0.2] };
   } };
   const walk = horse.clips.walk.seconds;
-  D.march = { duration: walk, loop: true, gait: 'walk', speed: 1.6, horse: () => ({}), rider: (t) => {
+  D.march = { duration: walk, loop: true, gait: 'walk', speed: 1.6, horse: (t) => { const a = (2 * TAU * t) / walk, n = Math.sin(a), h = Math.sin(a - 0.7); return { neck1: [9 * n, 0, 0], neck3: [3 * n, 0, 0], head: [8 * h, 0, 0] }; }, rider: (t) => {
     const p = t / walk, s = Math.sin(TAU * p), f = Math.sin(2 * TAU * p), g = Math.cos(2 * TAU * p);
-    return { ...UPRIGHT, hips: [0.014 * s, 0.004 * g, 0.012 * f], lean: [-3 * f, 2 + 3 * f, -1], twist: 4 * s, handR: [-0.38, 0.17 + 0.008 * g, 0.2 + 0.012 * f], handL: [0.34, 0.14 + 0.006 * g, 0.2 + 0.02 * f], look: [1 + f, 0] };
+    return { ...UPRIGHT, hips: [0.012 * s, 0.022 * g, 0.014 * f], lean: [-4 * f, 2 + 4 * f, -1], twist: 4 * s, handR: [-0.38, 0.17 + 0.008 * g, 0.2 + 0.012 * f], handL: [0.34, 0.14 + 0.006 * g, 0.2 + 0.02 * f], look: [1 + 4 * f, 0] };
   } };
   // the made gallop (gallop.mjs): the man crouches forward off his seat, lance level and still, against the horse's pitch
   const g = C.gallop;
@@ -56,11 +56,12 @@ export function clips(horse) {
     shift: (t) => [0, -0.025 * Math.abs(lunge(t)), 0.13 * lunge(t)],
     horse: (t) => { const k = lunge(t); return { neck1: [12 * k, 0, 0], neck3: [6 * k, 0, 0], head: [-8 * k, 0, 0], ear_L: [-25 * Math.abs(k), 0, 0], ear_R: [-25 * Math.abs(k), 0, 0], tail1: [-14 * Math.abs(k), 0, 0] }; },
     rider: (t) => keys([[0, UPRIGHT], [0.3, { ...COUCHED, lean: [-4, -4, -4], twist: -16, handR: [-0.36, 0.27, -0.06], wpn: [-0.05, 0.05, 1] }], [0.52, { ...COUCHED, lean: [14, 14, 8], twist: 10, handR: [-0.32, 0.22, 0.44], wpn: [-0.04, -0.05, 1] }], [0.7, { ...COUCHED, lean: [13, 13, 7], twist: 9, handR: [-0.32, 0.22, 0.42], wpn: [-0.04, -0.08, 1] }], [A, UPRIGHT]], t) };
-  // ---- overarm: lance up beside the head, then driven down past the shoulder of the horse
+  // ---- overarm: lance drawn back at the shoulder, elbow high, then driven down past the horse's neck;
+  // the shaft stays below the helm even seen side on
   D.lance_over = { duration: A, loop: false, gait: 'stand', strike: 0.56,
     shift: (t) => [0, 0, keys([[0, 0], [0.36, -0.05], [0.56, 0.07], [A, 0]], t)],
     horse: (t) => { const k = keys([[0, 0], [0.36, -1], [0.56, 0.6], [0.75, 0.4], [A, 0]], t); return { neck1: [6 * k, 14 * Math.abs(k), 0], head: [4 * k, 10 * Math.abs(k), 0], ear_L: [-22 * Math.abs(k), 0, 0], ear_R: [-22 * Math.abs(k), 0, 0] }; },
-    rider: (t) => keys([[0, UPRIGHT], [0.18, { ...UPRIGHT, handR: [-0.5, 0.46, 0.12], poleR: [-1, 0, -0.3], wpn: [-0.1, 0.55, 0.85] }], [0.38, { ...UPRIGHT, lean: [-4, -6, -8], twist: -22, handR: [-0.52, 0.8, -0.04], poleR: [-1, 0.1, -0.3], wpn: [-0.02, -0.2, 1], look: [6, -8] }], [0.56, { ...UPRIGHT, lean: [8, 16, 10], twist: 8, handR: [-0.52, 0.52, 0.42], poleR: [-1, 0.2, -0.3], wpn: [-0.08, -0.6, 0.8], look: [8, -16] }], [0.74, { ...UPRIGHT, lean: [8, 17, 10], twist: 8, handR: [-0.52, 0.46, 0.44], poleR: [-1, 0.2, -0.3], wpn: [-0.09, -0.66, 0.75], look: [10, -16] }], [A, UPRIGHT]], t) };
+    rider: (t) => keys([[0, UPRIGHT], [0.18, { ...UPRIGHT, handR: [-0.5, 0.46, 0.12], poleR: [-1, 0, -0.3], wpn: [-0.1, 0.55, 0.85] }], [0.38, { ...UPRIGHT, lean: [-4, -6, -8], twist: -22, handR: [-0.56, 0.42, -0.1], poleR: [-1, 0.1, -0.3], wpn: [-0.12, -0.04, 1], look: [6, -8] }], [0.56, { ...UPRIGHT, lean: [8, 16, 10], twist: 8, handR: [-0.54, 0.24, 0.42], poleR: [-1, 0.2, -0.3], wpn: [-0.12, -0.26, 0.96], look: [8, -16] }], [0.74, { ...UPRIGHT, lean: [8, 17, 10], twist: 8, handR: [-0.54, 0.22, 0.44], poleR: [-1, 0.2, -0.3], wpn: [-0.13, -0.3, 0.94], look: [10, -16] }], [A, UPRIGHT]], t) };
   // ---- hit: the horse throws its head and half rears, forelegs folding, and the man is slammed back
   const H = S.hit, jolt = (t) => keys([[0, 0], [0.12, 1], [0.3, -0.25], [H, 0]], t);
   D.hit = { duration: H, loop: false, gait: 'stand',
