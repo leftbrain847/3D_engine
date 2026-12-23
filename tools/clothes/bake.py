@@ -59,6 +59,12 @@ class Baker:
         """G: the fine Sewn; states: { pose: positions } incl. 'stand'; mats: { pose: bone matrices }; spec: parts, bands, trims, details, bones (which skin each part may follow)."""
         self.rig, self.B, self.G, self.S, self.M, self.spec, self.size = rig, B, G, states, mats, spec, size; W = G.weld; n = G.n
         self.L = laplacian(n, G.tri, W); flip = np.array([G.flip[p.name] for p in G.pieces])[G.pid[G.tri[:, 0]]]; self.fl = flip; self.wtri = W[G.tri]
+        if spec.get('calm'): # cloth cut to lie flat (a tunic's back, a yoke): the fine gathers a belt sets off above it are smoothed away, the broad folds stay
+            m = np.zeros(n); lay = states['stand'][:, 1]; ramp = lambda a, b_, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b_ - a), 0, 1))
+            for i, p in enumerate(G.pieces):
+                if p.name in spec['calm']: k_, y_ = spec['calm'][p.name]; m[G.pid == i] = (k_ * ramp(y_ - .06, y_ + .10, lay))[G.pid == i]
+            m = np.maximum.reduceat(m[np.argsort(W, kind='stable')], np.r_[0, np.where(np.diff(np.sort(W)))[0] + 1])[np.searchsorted(np.unique(W), W)]; it = int((.036 / G.h) ** 2)
+            states = {k: v + (smooth(v.astype(float), self.L, it, W) - v) * m[:, None] for k, v in states.items()}; self.S = states
         stand = states['stand'].astype(float); body = rig.skin(B['P'], B['W'], mats['stand'])
         # weights: the nearest skin's (of the bones this part may follow), smoothed over the cloth
         w = np.zeros((n, B['W'].shape[1])); self.near = {}
@@ -138,6 +144,7 @@ class Baker:
         cy = self.spec.get('cut_low'); cut = None if cy is None else (lambda X: (X[:, 1] < cy))
         if cut is not None: X = self.rig.skin(P, w, self.M["stand"]); arm = w[:, [i for i, b in enumerate(self.rig.bones) if "Arm" in b or "Hand" in b]].sum(1); keep = ~(cut(X[T].mean(1)) & (arm[T].mean(1) < .5)); T = T[keep]
         if self.spec.get('cut_band'): X = self.rig.skin(P, w, self.M['stand']); lo, hi = self.spec['cut_band']; arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); T = T[~((X[T][:, :, 1].min(1) > lo) & (X[T][:, :, 1].max(1) < np.where(np.abs(X[T][:, :, 0]).min(1) > .095, hi + .09, hi)) & (arm[T].max(1) < .5) & (np.abs(X[T][:, :, 0]).max(1) < .24))] # what a waistcoat covers completely isn't there
+        if self.spec.get('cut_arms'): arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); X = self.rig.skin(P, w, self.M['stand']); T = T[(arm[T].min(1) < .35) & (np.abs(X[T][:, :, 0]).max(1) < .15)] # only what shows in a jacket's opening
         if self.spec.get('cut_leg'): X = self.rig.skin(P, w, self.M['stand']); T = T[X[T][:, :, 1].max(1) > self.spec['cut_leg']]
         used = np.unique(T); remap = np.full(Gl.n, -1); remap[used] = np.arange(len(used))
         D2 = D * 1.; self.low = dict(tri_all=Gl.tri, G=Gl, P=P, N=N, W=w, D=D, M=M, imp=imp, uv=uv, hang=hang)
@@ -161,6 +168,13 @@ class Baker:
                 if closed:
                     for V in (N, U): V[0] = V[-1] = (V[1] + 2 * V[0] + V[-2]) / 4
                 N, U = norm(N), norm(U)
+            if b.get('level') and closed: # a cuff runs square round the sleeve and clears all of it that it covers, whatever its edge does at the seam
+                ax = norm(U[:-1].mean(0)[None])[0]; c0 = P[:-1].mean(0); up_ = max(p_[0] for p_ in b['profile']); f1 = norm(np.cross(ax, [.3, .2, .9])[None])[0]; f2 = np.cross(ax, f1); ang = lambda V: np.arctan2(V @ f2, V @ f1)
+                own = np.concatenate([np.arange(*G.start[p][:2]) for p, *_ in b['edges']]); V = Lw['P'][own] - c0; s_ = V @ ax; V = V[(s_ > -.02) & (s_ < up_ + .01)]; av_, rv = ang(V), np.hypot(V @ f1, V @ f2); lo_ = np.quantile((P - c0) @ ax, .3); t_ = ang(P - c0); t_[-1] = t_[0]
+                R_ = np.array([rv[np.abs((av_ - a + np.pi) % (2 * np.pi) - np.pi) < .18].max(initial=.02) for a in t_[:-1]])
+                for _ in range(3): R_ = np.maximum(R_, (np.roll(R_, 1) + np.roll(R_, -1)) / 2)
+                for _ in range(2): R_ = (np.roll(R_, 1) + 2 * R_ + np.roll(R_, -1)) / 4
+                N = np.cos(t_)[:, None] * f1 + np.sin(t_)[:, None] * f2; P = c0 + ax * lo_ + N * np.r_[R_, R_[0]][:, None]; U = np.tile(ax, (n, 1)); d_ = np.cross(U, N); d = d_ * np.sign((d_ * d).sum())
             pr = np.array(b['profile'], float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pr, axis=0), axis=1))]; r = len(pr); along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; along *= b['len'] / along[-1]
             if lod == 2: keep = [0, r // 2, r - 1]; pr, s, r = pr[keep], s[keep], 3
             X = (P[:, None] + U[:, None] * pr[None, :, :1] + N[:, None] * pr[None, :, 1:]).reshape(-1, 3); org = np.array(self.at[len(self.G.pieces) + bi]); uv = (np.stack(np.broadcast_arrays(along[:, None], s[None]), 2).reshape(-1, 2) + org) / self.side
