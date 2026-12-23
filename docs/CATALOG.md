@@ -72,6 +72,8 @@ Cut from patterns and draped by an offline simulator (`tools/clothes/README.md`)
 elbows, raised arms, knees and hips blend in the folds cloth really took there, and loose hems trail and settle. One draw for a whole
 outfit; `looks` set each part's colour, cloth (`CLOTHS`: serge, cotton, drill, linen, canvas, leather, silk, brass, braid...), wear, dirt, stripes;
 `marks` paint or pin on numbers, chevrons and badges. Fits every body shape. Look: `tools/gallery/lists/clothes_1924.js`.
+Sets: hero, prisoner, mechanic, clerk; chef, line_cook, waiter, bus_boy; private, sergeant, lieutenant, colonel, general, military_police, medic, telegraph_operator, cavalry_officer,
+bandsman (`variantOf` names the set it only recolours or trims differently).
 Limits: draped on one body, then moved with the others' shapes; up to four sheets of maps an outfit (all boots, belts and caps share one);
 a cap is fitted to the body's own head, not a baked face's; nothing collides with a chair or a wall.
 
@@ -269,8 +271,19 @@ Each act names its `grips`, what is `held`, its `events`, and for a climb where 
 your game moves the root (and turns it by `turns` degrees). Riders and drivers sit on an anchor: see the top of
 `src/acts_ride.js`. Write your own: a few key poses, with `tool()` to put a spoon's tip or a knife's edge on a point and
 `touch()` to lay a palm on one. Fingers need `addHands` (Hands with real fingers). Stand-in props: `tools/motion_props.js`.
-Limits: made for the average body (the hands follow a target on others); no two-person acts; a door or an oven follows
+Limits: made for the average body (the hands follow a target on others); a door or an oven follows
 the hand only if your game turns it.
+
+## Two people together (pairs)
+I need two people to shake hands, one to hand the other an envelope, one to help a hurt man walk, or a guard to walk a prisoner → `src/acts_pair.js`
+```js
+import { withActs, PAIR_ACTS, pairAt } from '3d-engine';
+const p = pairAt('handshake', { x, z, heading });              // also 'hand_over', 'help_along', 'escort' -> { a, b, walk }
+setAction(mA, p.a.action); setAction(mB, p.b.action);          // on the same frame, each at his { x, z, heading }
+setAction(mA, 'escort', { speed: 1, phase: 0 });               // the walking pairs come with the gait styles: same speed, same phase, both
+```
+Events: `clasp`, `given`, `taken` (give the envelope to the other hand then). Limits: made for two average bodies; the walking pairs
+hold together only while both keep the pair's place, speed and phase, on level ground.
 
 ## An arm in a sling
 I need a hurt person with his arm in a sling, standing, walking or running → `src/arm_sling.js`
@@ -442,7 +455,12 @@ const cups = props.many('tin_cup', [{ x: 1, y: 0.9, z: 2 }]);  // copies in one 
 S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', renderer)] });   // full-size textures up close (src/stream.js)
 ```
 The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets`), each set loaded only when asked for; see them all with
-`tools/gallery/lists/base_pieces.js`. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+`tools/gallery/lists/base_pieces.js`. Set `tribunal`: judge_bench judge_chair witness_stand courtroom_bench gavel_block flag_on_stand
+law_books brass_scales office_typewriter filing_cabinet clerk_desk. Set `jail`: cell_bunk enamel_bucket cell_door (leaf swings) key_rack
+warden_desk swivel_chair wall_shackles oil_lantern warden_ledger wooden_stool tin_plate_cup. Set `telegraph`: telegraph_key telegraph_sounder
+wet_cells switchboard candlestick_phone pigeonhole_cabinet wall_clock operator_desk tape_reel desk_lamp. Set `card_room`: card_table bentwood_chair chip_stacks
+card_hand bar_counter bar_stool bottle_row billiard_table cue_rack upright_piano spittoon. Set `barracks_small`: army_boots kit_bag tin_plates
+boot_brush_box lantern bugle folded_blankets field_drum water_pail. Set `church`: church_pew church_altar confessional church_pulpit baptismal_font votive_stand bell_frame (bell swings). Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built
@@ -472,6 +490,17 @@ weathered(wall, { grime: 0.5, low: 1.4 });
 Costs two more reads of the surface's own picture. Drawn grounds to use it on (`DRAWN_SURFACES` in the street kit): `earth`, `grass`, `cobbles`,
 `stone_slabs`, `stucco_old`, in the phone size, made by `tools/surfaces/make_ground.py`. Limits: needs a map; the ground is taken to be level.
 
+## Things to hold
+I need the ladle, glass, cards, cigar or pen an act asks for → `kits/street_1924/held.js`: `heldThing(THREE, shapePen(1), 'ladle')`, 21 of them, in the
+frame `fig.hands.hold()` gives. Names are the acts' own `held` names; a name with no drawing gives null.
+
+## Building sides and backs
+I need a building that isn't a bare box once you walk round it → `kits/street_1924/facades.js`
+```js
+const pen = shapePen(seed); dressFacade(pen, built, spec); const { solid, glass } = pen.shapes(THREE);   // built: buildBuilding()'s result
+```
+Windows with frames, sills and shutters on the sides and back, a stone base, corner stones, clay-tile eaves, rain pipes, lanterns at the door. 6,000 to 9,000 triangles for an ordinary building, up to 23,000 for a big hall; two draws.
+
 ## Market stalls
 I need a market square that isn't boxes → `kits/street_1924/market.js`
 ```js
@@ -485,8 +514,8 @@ I need the rooms `buildInterior` lays out to look lived in: real wood, bedding, 
 ```js
 const pen = shapePen(7); furnishRoom(pen, 'tribunal', room); hangPictures(pen, room.size, { pictures, rugs }); const geometry = pen.shapes(THREE);   // one per material, about 8 draws
 ```
-36 kinds of furniture on the layout's own footprints (walking and hiding don't change), 15,000 to 95,000 triangles a room, plus painted portraits, landscapes, a map,
-notices and a woven rug. `FURNITURE_SLOTS` names each slot's surface. `furnishSteps` does it a piece at a time for a streamer; `skip` leaves a kind out where a baked piece stands.
+40 kinds of furniture on the layout's own footprints (walking and hiding don't change), 15,000 to 95,000 triangles a room, plus painted portraits, landscapes, a map,
+notices and a woven rug. A `home` with `variant: 'full'` also gets a wardrobe to hide in, dresser, washstand, bookshelf and armchair. `FURNITURE_SLOTS` names each slot's surface. `furnishSteps` does it a piece at a time for a streamer; `skip` leaves a kind out where a baked piece stands.
 
 ## Drawing things in code
 I need a detailed object without a model file → `src/shape_pen.js`: `shapePen()` draws boards with rounded edges, turned legs, rods, cushions and cloth, with texture
@@ -738,7 +767,7 @@ const rings = createNoiseRings(); const who = heardBy({ x, z, radius: 14 }, peop
 let alert = raiseAlert(calmState(), 'hunting', { x, z }); alert = stepAlert(alert, dt); const jobs = searchPlan({ searchers, last: alert.last, spots });
 const strip = mountTimelineStrip(hud, { width: 180 }); strip.update(clockMin, { length: 20, events });
 ```
-Used by: uc. README: this entry. Limits: cones are flat fans on the ground (six nearest); marks and bubbles are sprites with
+Used by: uc. README: this entry. Limits: cones are flat fans on the ground (six nearest); a mark nearer than `mark.hold` metres keeps its screen size; marks and bubbles are sprites with
 system fonts; the rules of who suspects whom are the game's.
 
 ## Evening light and the edge of town

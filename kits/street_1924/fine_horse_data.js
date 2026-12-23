@@ -62,5 +62,5 @@ export const FINE_HORSE_DATA = {
     hhoof_R: [-0.145,0.1,-0.685],
   },
   tris: {"horse_lod0":9000,"horse_lod1":2600,"horse_lod2":700,"harness_lod0":6212,"harness_lod1":1599,"saddle_lod0":6999,"saddle_lod1":1599,"hair_lod0":3092,"hair_lod1":1254,"hair_lod2":454},
-  bytes: {"mesh":549628,"horse_color":166182,"horse_color.s":52732,"horse_normal":141940,"horse_normal.s":44318,"horse_mask":177454,"horse_mask.s":73944,"tack_color":135772,"tack_color.s":45498,"tack_normal":113628,"tack_normal.s":33496,"tack_orm":180698,"tack_orm.s":62622,"hair":65056},
+  bytes: {"mesh":549740,"horse_color":166182,"horse_color.s":52732,"horse_normal":141940,"horse_normal.s":44318,"horse_mask":177454,"horse_mask.s":73944,"tack_color":171824,"tack_color.s":49730,"tack_normal":162452,"tack_normal.s":41576,"tack_orm":185284,"tack_orm.s":62812,"hair":66070},
 };

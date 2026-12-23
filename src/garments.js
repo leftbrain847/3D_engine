@@ -20,11 +20,15 @@ export const GARMENTS = {
   /** Joint angles (degrees from hanging) at which each joint shape is full: the poses the cloth was draped in (tools/clothes/rig.py). */
   full: { elbow: [22, 105], arm_fwd: [0, 70], arm_back: [0, 50], arm_out: [8, 80], arms: 1.05, knee: [8, 95], hip: [2, 80] },
   over: 1.15,                 // a joint bent past its draped pose carries its shape on by up to this much
-  range: 0.3,                 // m: a joint shape's int16 range (build.py)
+  range: 0.6,                 // m: how far a joint shape may carry the cloth (int16, on the GPU); a garment's own file is packed to its `range`, 0.3 unless it says
+  /** m nearer the eye the cloth is sorted than it is drawn: the coarser levels cut straight across a shoulder or a calf, a few millimetres under the skin. */
+  front: 0.014,
   /** Fitting to a body: passes that soften the body's change over the cloth; how near the skin cloth may come (m). */
   fit: { smooth: 8, clear: 0.003 },
   /** Loose hems and tails trail the body: how far (s of its speed), at most (m), spring rate (1/s2) and damping (1/s). */
   sway: { lag: 0.05, max: 0.07, k: 120, damp: 9, maxDt: 1 / 20 },
+  /** How deep the hanging folds and a bent joint's creases read. */
+  folds: { hang: 0.85, bent: 1.5 },
   shade: { ao: 0.85, inside: 0.45 },
 };
 
@@ -117,13 +121,13 @@ class Clothes {
     const tri = new Uint16Array(bin, L.tri, L.nt * 3), base = this.baseOf(nb), body = geo.attributes.position.array;
     if (base !== body) fitTo(P, N, tri, A(Uint16Array, 'bind', 3), A(Uint8Array, 'bary', 3), base, body, geo.attributes.normal, (i) => A(Uint16Array, 'uv', 2)[i * 2] < 1640);
     const uq = A(Uint16Array, 'uv', 2), uv = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) uv[i] = (uq[i] - 8192) / 16384;
-    const sq = A(Int16Array, 'shape', 9), sl = A(Uint8Array, 'slot', 6), pq = A(Uint8Array, 'part', 2), part = new Uint8Array(n * 4), out = new THREE.BufferGeometry();
+    const sq = A(Int16Array, 'shape', 9), sl = A(Uint8Array, 'slot', 6), reach = (g.head.range ?? 0.3) / GARMENTS.range, pq = A(Uint8Array, 'part', 2), part = new Uint8Array(n * 4), out = new THREE.BufferGeometry();
     for (let i = 0; i < n; i++) { part[i * 4] = from[pq[i * 2]]; part[i * 4 + 1] = tex; part[i * 4 + 2] = pq[i * 2 + 1]; }
     out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     out.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(A(Uint8Array, 'si', 4)), 4)); out.setAttribute('skinWeight', new THREE.BufferAttribute(A(Uint8Array, 'sw', 4).slice(), 4, true));
     out.setAttribute('gtan', new THREE.BufferAttribute(A(Int8Array, 'tan', 4).slice(), 4, true)); out.setAttribute('gpart', new THREE.BufferAttribute(part, 4));
     for (let s = 0; s < 3; s++) { // a joint shape: its offset, and which joint (whole part) and how much of its folds (fraction) in w
-      const a = new Int16Array(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) a[i * 4 + c] = sq[i * 9 + s * 3 + c]; a[i * 4 + 3] = Math.round(((sl[i * 6 + s * 2] + (sl[i * 6 + s * 2 + 1] / 255) * 0.96 + 0.02) / 16) * 32767); }
+      const a = new Int16Array(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) a[i * 4 + c] = Math.round(sq[i * 9 + s * 3 + c] * reach); a[i * 4 + 3] = Math.round(((sl[i * 6 + s * 2] + (sl[i * 6 + s * 2 + 1] / 255) * 0.96 + 0.02) / 16) * 32767); }
       out.setAttribute(`gshape${s}`, new THREE.BufferAttribute(a, 4, true));
     }
     out.setIndex(new THREE.BufferAttribute(tri.slice(), 1)); out.userData.garment = g.name; return out;
@@ -279,7 +283,9 @@ vec3 sShape(vec4 s, inout float bent) { float q = s.w * 16.0; int k = int(q); fl
   sTan = vec4(skinMatrix * vec4(sTan, 0.0)).xyz;
 #endif
   vStan = vec4(normalMatrix * sTan, gtan.w);`)
-      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed += sSway * (gpart.z / 255.0);');
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed += sSway * (gpart.z / 255.0);')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+  { vec4 sF = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ${GARMENTS.front.toFixed(3)}, 1.0); if (sF.w > 0.0 && gl_Position.w > 0.0) gl_Position.z = sF.z / sF.w * gl_Position.w; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D sMap[${MG}]; uniform sampler2D sBent[${MG}]; uniform highp sampler2DArray sWeave; uniform float sSide[${MG}];
 uniform vec3 sCol[${ML}]; uniform vec3 sCol2[${ML}]; uniform vec3 sWorn[${ML}]; uniform vec4 sA[${ML}]; uniform vec4 sB[${ML}]; uniform vec4 sP[${ML}]; uniform vec2 sIn[${ML}]; uniform sampler2D sMarks; uniform vec4 sMk[${MK}]; uniform vec4 sMkC[${MK}]; uniform vec4 sMkM[${MK}]; uniform int sMkN;
@@ -292,7 +298,7 @@ float sNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     int L = int(vSpart.x + 0.5), G = int(vSpart.y + 0.5); vec2 dx = dFdx(vSuv), dy = dFdy(vSuv); vec4 a = vec4(0.5, 0.5, 1.0, 1.0), b = vec4(0.5, 0.5, 0.0, 1.0); float side = 1.0;
     if (vSuv.x > -0.4) { ${Array.from({ length: MG }, (_, i) => `if (G == ${i}) { a = textureGrad(sMap[${i}], vSuv, dx, dy); b = textureGrad(sBent[${i}], vSuv, dx, dy); side = sSide[${i}]; }`).join(' else ')} }
     vec4 A = sA[L], B = sB[L], P = sP[L]; vec2 m = vSuv * side; // m: metres on the pattern, so weave, stripes and checks run with the cut
-    vec2 h = a.xy * 2.0 - 1.0, j = b.xy * 2.0 - 1.0; vec2 n = mix(h, j, vSbent) * P.w;
+    vec2 h = a.xy * 2.0 - 1.0, j = b.xy * 2.0 - 1.0; vec2 n = mix(h * ${GARMENTS.folds.hang.toFixed(2)}, j * ${GARMENTS.folds.bent.toFixed(2)}, vSbent) * P.w; // a bent joint's creases read deeper than the folds that only hang
     vec4 w = textureGrad(sWeave, vec3(m / A.y, A.x), dx * side / A.y, dy * side / A.y); vec2 wn = (w.xy * 2.0 - 1.0) * A.z;
     float z = sqrt(max(0.05, 1.0 - dot(n, n))); sN = normalize(vec3(n / z + wn, 1.0));
     vec3 c = sCol[L];
@@ -315,7 +321,7 @@ float sNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       .replace('#include <opaque_fragment>', `{ float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight += sSheen * pow(1.0 - nv, 3.0) * (0.5 * diffuseColor.rgb + 0.04) * sAo * (reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.02)) + 0.25); }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'sewn-1';
+  m.customProgramCacheKey = () => 'sewn-2';
   return m;
 }
 export { UPS as JOINT_SHAPES };

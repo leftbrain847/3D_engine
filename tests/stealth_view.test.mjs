@@ -44,3 +44,9 @@ test('the strip: known events only, the one just happening first', () => {
 test("a game's own starting side, until the player picks one", () => {
   const S = (v) => ({ getItem: () => v }); assert.equal(loadControlsSide(S(null), 'k', 'stickLeft'), 'stickLeft'); assert.equal(loadControlsSide(S('stickRight'), 'k', 'stickLeft'), 'stickRight'); assert.equal(loadControlsSide({ getItem() { throw new Error('no'); } }, 'k', 'stickLeft'), 'stickLeft');
 });
+
+test('a mark over someone right beside you is no bigger on screen than six metres off', async () => {
+  const { markScale, OVERHEAD } = await import('../src/overhead.js'); const M = OVERHEAD.mark, onScreen = (d) => markScale(d) / d;
+  for (const d of [0.5, 1, 2, 4, 5.9]) assert.ok(Math.abs(onScreen(d) - onScreen(M.hold)) < 1e-9, `${d} m`);
+  assert.ok(onScreen(12) < onScreen(M.hold)); assert.equal(markScale(30), overheadScale(30));
+});

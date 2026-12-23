@@ -68,6 +68,11 @@ class Baker:
             q = np.where(G.pid == i)[0]; T = B['T'][ok]; t, bc, d = nearest(stand[q], body, T, .3); w[q] = np.einsum('ij,ijk->ik', bc, B['W'][T[t]])
         w = np.stack([np.bincount(W, w[:, k], n) for k in range(w.shape[1])], 1) / np.maximum(np.bincount(W, minlength=n), 1)[:, None]; w = w[W]
         sm = spec.get('weight_smooth', .035); self.w = smooth(w, self.L, int((sm / G.h) ** 2 * 2) + 1, W); self.w[self.w < .004] = 0; self.w /= self.w.sum(1, keepdims=True)
+        if spec.get('skirt'): # a skirt spans the legs: each side follows its own leg, the middle hangs between them
+            ix = rig.index; X = stand; y0 = spec['skirt']; ramp = lambda a, b_, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b_ - a), 0, 1)); t = ramp(y0, y0 - .28, X[:, 1]); sg = np.sign(rig.J['LeftUpLeg'][0]); l = ramp(-.2, .2, X[:, 0] * sg); a_ = spec.get('skirt_legs', .12) * ramp(y0, y0 - .3, X[:, 1]); kn = 0 # mostly the hips: the raised knee's own shape carries the front forward, and nothing drags it back between the legs
+            v = np.zeros_like(self.w); v[:, ix['Hips']] = 1 - a_
+            for s_, q in (('Left', l), ('Right', 1 - l)): v[:, ix[s_ + 'UpLeg']] = a_ * q * (1 - kn); v[:, ix[s_ + 'Leg']] = a_ * q * kn
+            self.w = self.w * (1 - t[:, None]) + v * t[:, None]
         self.w = self.top4(self.w)
         self.rest = rig.unskin(stand, self.w, mats['stand']); self.nw = {k: norm(vnormals(v[W].astype(float), self.wtri, flip))[W] for k, v in states.items()}
         self.nr = {k: self.to_rest(v, k) for k, v in self.nw.items()}
@@ -125,11 +130,14 @@ class Baker:
         k = max(0, int((h * .22 / G.h) ** 2)); P = av(s(smooth(self.rest, self.L, k, G.weld))); N = norm(av(s(self.base))); w = self.top4(av(s(self.w))); D = av(s(smooth(self.D.reshape(G.n, -1), self.L, k, G.weld).reshape(self.D.shape))); M = av(s(self.mask)); imp = av(s(self.imp))
         for i, p in enumerate(G.pieces): # a turned collar's leaf lies clear of the cloth under it (coarse triangles would cut through)
             if p.kw.get('fold'): q = Gl.pid == i; st = p.kw['fold']; P[q] -= N[q] * (.0028 * np.clip((Gl.uv[q, 1] - st) / .012, 0, 1))[:, None]
+        lift = self.spec.get('lift', (0, 0, 0))[self.lod] # worn over other clothes: a coarse mesh stands a little further off, or theirs cut through
+        if lift: P = P + N * lift
         fl = np.array([Gl.flip[p.name] for p in G.pieces]); T = Gl.tri.copy(); f = fl[Gl.pid[T[:, 0]]]; T[f] = T[f][:, ::-1]; uv = np.vstack([self.atlas(i, Gl.uv[Gl.start[p.name][0]:Gl.start[p.name][1]]) for i, p in enumerate(G.pieces)])
         Tn = self.tangents(P, N, Gl.uv, Gl.tri, np.where(fl[Gl.pid], -1., 1.)); part = np.array([self.spec['part'].get(p.name, self.spec['part'].get(p.part, 0)) for p in G.pieces])[Gl.pid]
         hang = av(s(self.hang)) if getattr(self, 'hang', None) is not None else np.zeros(Gl.n)
         cy = self.spec.get('cut_low'); cut = None if cy is None else (lambda X: (X[:, 1] < cy))
         if cut is not None: X = self.rig.skin(P, w, self.M["stand"]); arm = w[:, [i for i, b in enumerate(self.rig.bones) if "Arm" in b or "Hand" in b]].sum(1); keep = ~(cut(X[T].mean(1)) & (arm[T].mean(1) < .5)); T = T[keep]
+        if self.spec.get('cut_band'): X = self.rig.skin(P, w, self.M['stand']); lo, hi = self.spec['cut_band']; arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); T = T[~((X[T][:, :, 1].min(1) > lo) & (X[T][:, :, 1].max(1) < np.where(np.abs(X[T][:, :, 0]).min(1) > .095, hi + .09, hi)) & (arm[T].max(1) < .5) & (np.abs(X[T][:, :, 0]).max(1) < .24))] # what a waistcoat covers completely isn't there
         if self.spec.get('cut_leg'): X = self.rig.skin(P, w, self.M['stand']); T = T[X[T][:, :, 1].max(1) > self.spec['cut_leg']]
         used = np.unique(T); remap = np.full(Gl.n, -1); remap[used] = np.arange(len(used))
         D2 = D * 1.; self.low = dict(tri_all=Gl.tri, G=Gl, P=P, N=N, W=w, D=D, M=M, imp=imp, uv=uv, hang=hang)
@@ -172,6 +180,14 @@ class Baker:
         along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s = along / along[-1]; e = np.minimum(s, 1 - s) * along[-1] # metres from the nearer end (the throat)
         c = np.array([0, 0, P[:, 2].mean() - .004]); o = (P - c) * [1, 0, 1]; o = norm(o); d = norm(np.gradient(P, axis=0)); up = np.array([0, 1., 0]) + o * b.get('lean', -.12); up = norm(up)
         h = st * (1 - .30 * np.exp(-(e / .03) ** 2) * bool(lf)); base = P - up * .004; top = base + up * (h + .004)[:, None]; t = .0026; rows = [base - o * .001, base + up * (h * .55)[:, None] - o * .001, top - up * .002 - o * .0008]
+        B_ = self.rig.meshes['body']; bx = self.rig.skin(B_['P'], B_['W'], self.M['stand']); nk = bx[np.abs(bx[:, 1] - P[:, 1].mean()) < .14] # it clears the neck inside it
+        push = np.zeros(n)
+        for x in rows:
+            for j in range(n): v_ = nk[np.abs(nk[:, 1] - x[j, 1]) < .014] - x[j]; side = np.abs(v_ @ np.cross(o[j], [0, 1., 0])) < .010; e_ = (v_[side] @ o[j]).max(initial=-1); push[j] = max(push[j], min(e_ + .003, .016) if e_ < .025 else 0)
+        push = np.array([push[max(0, j - 2):j + 3].max() for j in range(n)])
+        for _ in range(3): push[1:-1] = (push[:-2] + 2 * push[1:-1] + push[2:]) / 4
+        rows = [x + o * (push * f_)[:, None] for x, f_ in zip(rows, (.5, 1, 1))]
+        top = rows[2] + up * .002 + o * .0008
         T = Lw['tri_all']; torso = np.isin(G.pid[T[:, 0]], [i for i, p in enumerate(G.pieces) if p.part == 'body']); T = T[torso]
         if lf:
             pt = np.exp(-(e / .030) ** 2); W = lf * (1 + b.get('point', .18) * pt); fwd = d * np.where(s < .5, -1, 1)[:, None]; crest = top + o * .0022 + up * .0012
@@ -208,7 +224,7 @@ class Baker:
                 for q in range(k): u, v = a * k + q, a * k + (q + 1) % k; T += [[u, v, v + k], [u, v + k, u + k]]
             for q in range(k): T.append([3 * k + q, 3 * k + (q + 1) % k, 4 * k])
             n = len(P); m.add(T, P=P, N=NN, Tn=np.tile(np.r_[x, 1], (n, 1)), uv=np.zeros((n, 2)) - 1, part=np.full(n, t['part']), hang=np.full(n, self.hang[j] if getattr(self, 'hang', None) is not None else 0.), W=np.tile(self.w[j], (n, 1)), D=np.tile(self.D[j], (n, 1, 1)), M=np.tile(np.stack([self.mask[j], self.imp[j]], 1), (n, 1, 1)))
-    def mesh(self, h, lod): m = Mesh(); self.cloth(h, m); self.bands(m, lod); self.trims(m, lod); return m.done()
+    def mesh(self, h, lod): self.lod = lod; m = Mesh(); self.cloth(h, m); self.bands(m, lod); self.trims(m, lod); return m.done()
 
     # ---- the maps ----
     def raster(self, uv, T, size):
@@ -249,7 +265,7 @@ class Baker:
             if e in sp_.get('noseam', {}).get(p.name, ()): continue
             d = edge_dist(uv, line, False)
             if e in sewn:
-                s = uv @ np.array([1., .7]); h += -.0011 * np.exp(-(d / .0016) ** 2) + .0007 * np.exp(-((d - .004) / .003) ** 2) + sp_.get('pucker', .0005) * np.exp(-d / .006) * np.sin(s * 2 * np.pi / .011 + 6 * noise2(uv / .03, 2)); a *= 1 - .35 * np.exp(-(d / .0022) ** 2); w += .5 * np.exp(-(d / .006) ** 2)
+                s = uv @ np.array([1., .7]); h += -.0007 * np.exp(-(d / .0014) ** 2) + .0004 * np.exp(-((d - .004) / .003) ** 2) + sp_.get('pucker', .0005) * .45 * np.exp(-d / .010) * np.sin(s * 2 * np.pi / .023 + 9 * noise2(uv / .035, 2)) * noise2(uv / .06, 4); a *= 1 - .35 * np.exp(-(d / .0022) ** 2); w += .18 * np.exp(-(d / .006) ** 2)
             for r in sp_.get('topstitch', {}).get((p.name, e), sp_.get('topstitch', {}).get(e, ())): h, a = self.stitch(h, a, d, uv, r)
         if sp_.get('crease'): c0 = .1225 if p.part == 'front' else .12; d = np.abs(np.abs(uv[:, 0]) - c0); k = np.clip((-.18 - uv[:, 1]) / .12, 0, 1); h += .0016 * np.exp(-d / .006) * k; w += .15 * np.exp(-(d / .003) ** 2) * k
         for f in sp_.get('details', []):
