@@ -179,6 +179,9 @@ def tame(o, B):
         if lost > .001:  # what the leg gives up goes to the trunk bones over that point
             t = np.clip(np.interp(v.co.y, [-.46, -.20, .10, .34, .52], [0, 1, 2, 3, 4]), 0, 3.999); i = int(t); T = ('pelvis', 'loin', 'back', 'chest', 'neck1')
             for n, q in ((T[i], (1 - t + i) * lost), (T[i + 1], (t - i) * lost)): j = o.vertex_groups[n].index; w[j] = w.get(j, 0) + q
+        side = 'L' if v.co.x < 0 else 'R'; p = float((1 - ramp(np.array(v.co.y), -.83, -.785)) * ramp(np.array(v.co.z), .53, .59) * (1 - ramp(np.array(v.co.z), .72, .80)))
+        if p > .01:  # the point of the hock is shared, or it stabs backward when the leg folds
+            a, b = o.vertex_groups[f'tibia_{side}'].index, o.vertex_groups[f'hcannon_{side}'].index; t = w.get(a, 0) + w.get(b, 0); m = w.get(b, 0) * (1 - p) + t * .42 * p; w[b] = m; w[a] = t - m
         top = sorted(w.items(), key=lambda q: -q[1])[:4]; s = sum(q for _, q in top)
         for g in list(v.groups): o.vertex_groups[g.group].remove([v.index])
         for i, q in top: o.vertex_groups[i].add([v.index], q / s, 'REPLACE')
