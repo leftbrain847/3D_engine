@@ -17,3 +17,20 @@ const horse = (id, name, tack, coat, start = 'Walk', extra = {}) => ({
   },
 });
 export const items = [horse('horse_harness', 'Carriage horse', 'harness', 'bay'), horse('horse_saddle', "Officer's horse", 'saddle', 'chestnut'), horse('horse_bare', 'Horse without tack', 'none', 'dark_bay', 'Stand')];
+
+// and what it pulls
+import { street1924Kit } from '../../../kits/street_1924/index.js';
+import { makeFineCarriage } from '../../../kits/street_1924/fine_carriage.js';
+import { createPropSets } from '../../../src/prop_sets.js';
+const kit = street1924Kit.base; let props = null;
+const driven = (id, name, kind, coat) => ({
+  id, name, group: 'Carriages', size: kind === 'victoria' ? '5.4 m with its horse' : '4.6 m with its horse', note: 'People can: drive, sit',
+  tris: tris(0, 'harness') + kit.sets.carriage.items[kind].tris[0] + Object.values(kit.sets.carriage.items[kind].parts).reduce((a, p) => a + kit.sets.carriage.items[p.item].tris[0], 0),
+  async build() {
+    model ??= await loadFineHorse(T, { gltf: gltfMeshopt, texture: textureBitmap }); props ??= createPropSets(kit.sets, { base: kit.assets, gltf: gltfMeshopt, texture: textureBitmap }); await props.load('carriage');
+    const c = makeFineCarriage(T, props, model, { kind, coat, gone: false }); let speed = 1.6, steer = 0, level = 0; const force = () => { c.horse.detail(level); c.body.traverse((o) => { if (o.isLOD) { o.autoUpdate = false; o.levels.forEach((l, i) => { l.object.visible = i === level; }); } }); }; force(); c.update(0.4, { speed });
+    return { object: c.root, az: 58, el: 9, radius: 2.5, focus: [0, 0.95, kind === 'victoria' ? 1.9 : 1.4], plays: true, shotAt: 0.9, update: (dt) => c.update(dt, { speed, steer }), dispose: () => c.dispose(),
+      tools: [{ label: 'Gait', options: Object.keys(speeds), value: 1, pick: (i) => { speed = Object.values(speeds)[i]; } }, { label: 'Detail', options: ['Near', 'Middle', 'Far'], pick: (i) => { level = i; force(); } }, ...(kind === 'victoria' ? [{ label: 'Steer', press: (on) => { steer = on ? 0.45 : 0; } }] : [])] };
+  },
+});
+items.push(driven('victoria', "The general's victoria", 'victoria', 'black'), driven('farm_cart', 'Farm cart', 'farm_cart', 'dun'));

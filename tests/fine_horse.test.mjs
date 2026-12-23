@@ -1,6 +1,6 @@
-// The detailed horse (kits/street_1924/fine_horse.js): the file is small enough for a
+// The detailed horse and what it pulls (kits/street_1924/fine_horse.js, fine_carriage.js): the file is small enough for a
 // phone, planted hooves stay put in every gait, detail follows distance, tack and pins are where they should be, coats
-// share textures, reins reach, and everything is freed.
+// share textures, reins reach, wheels roll with the ground, and everything is freed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
@@ -8,8 +8,11 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { gltfMeshoptBytes } from '../src/asset_urls.js';
+import { createPropSets } from '../src/prop_sets.js';
+import { street1924Kit } from '../kits/street_1924/index.js';
 import { FINE_HORSE, fineGait, fineRate, loadFineHorse, makeFineHorse, makeReins } from '../kits/street_1924/fine_horse.js';
 import { FINE_HORSE_DATA as D } from '../kits/street_1924/fine_horse_data.js';
+import { FINE_CARRIAGES, makeFineCarriage } from '../kits/street_1924/fine_carriage.js';
 
 const T = { THREE, SkeletonUtils }, BUDGET = { near: 20000, middle: 6000, far: 3000, phoneBytes: 1.1e6 };
 const gltf = (u) => { const b = readFileSync(fileURLToPath(u)); return gltfMeshoptBytes(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, texture = async (u) => { statSync(fileURLToPath(u)); return new THREE.Texture(); };
@@ -61,4 +64,13 @@ test('tack: harness and saddle bring their own pins; coats share the same textur
 test('reins run from the bit through the ring to the hand without making anything new', () => {
   const r = makeReins(T), V = (x, y, z) => new THREE.Vector3(x, y, z), P = r.mesh.geometry.attributes.position, arr = P.array; r.update([V(0.1, 1.4, 3), V(0.1, 1.55, 2), V(0.1, 1.3, 0)], [V(-0.1, 1.4, 3), V(-0.1, 1.55, 2), V(-0.1, 1.3, 0)]); assert.equal(P.array, arr);
   const z = []; for (let i = 0; i < P.count; i++) { assert.ok(Number.isFinite(P.getX(i) + P.getY(i))); z.push(P.getZ(i)); } assert.ok(Math.abs(Math.max(...z) - 3) < 1e-6 && Math.abs(Math.min(...z)) < 1e-6); r.dispose();
+});
+
+test('a horse in front of a carriage: wheels roll with the ground, the front turns, the reins are held, all of it goes', async () => {
+  const kit = street1924Kit.base, props = createPropSets(kit.sets, { base: kit.assets, gltf, texture, phone: true }); await props.load('carriage');
+  for (const kind of Object.keys(FINE_CARRIAGES)) {
+    const c = makeFineCarriage(T, props, model, { kind }), K = FINE_CARRIAGES[kind], n = Object.keys(K.wheels)[0], w = c.body.userData.parts[n].children[0]; c.update(0.5, { speed: 2, steer: 0.3, distance: 5 }); assert.ok(Math.abs(Math.abs(w.rotation.x) - 1 / K.wheels[n]) < 1e-6);
+    if (kind === 'victoria') assert.ok(Math.abs(c.body.userData.parts.fore.rotation.y - 0.3) < 1e-9); assert.ok(c.seats.some((s) => s.verb === 'drive')); assert.equal(c.horse.gait, 'walk'); const h = c.root.getObjectByName('fine_horse'); assert.ok(h.position.z > 1.5, 'in front'); c.update(0.1, { speed: 2, distance: 50 }); assert.equal(c.root.getObjectByName('reins').visible, false); c.dispose();
+  }
+  props.dispose();
 });
