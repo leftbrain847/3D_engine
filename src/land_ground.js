@@ -1,6 +1,7 @@
-// The ground material for src/land.js and the three small textures it reads, all drawn in code:
+// The ground material for src/land.js and the four small textures it reads, all drawn in code:
 //   shape  (n x n, half float) normal x, normal z, occlusion, rim (how much the point stands proud of its neighbours)
-//   kind   (n x n, bytes)      painted sand, path, rock
+//   kind   (n x n, bytes)      painted sand, path, rock, and how steep the cells beside the point are
+//   bank   (n x n, bytes)      how tall the step around the point is: low banks are earth, tall faces are rock
 //   detail (256, bytes)        tiling noise: broad, clumps, grain, rock cracks
 // One MeshStandardMaterial, patched, so fog, shadows and tone mapping keep working.
 //   const tex = groundTextures(n, seed, config); bakeGround(tex, grid, config, 0, 0, n - 1, n - 1); groundMaterial(tex, grid, config);
@@ -41,10 +42,21 @@ const dataTexture = (data, size, type, aniso) => {
 
 export function groundTextures(n, seed, C) {
   const detail = dataTexture(detailData(256, seed), 256, THREE.UnsignedByteType, C.anisotropy); detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
-  return { shape: dataTexture(new Uint16Array(n * n * 4), n, THREE.HalfFloatType, C.anisotropy), kind: dataTexture(new Uint8Array(n * n * 4), n, THREE.UnsignedByteType, C.anisotropy), detail };
+  const bank = dataTexture(new Uint8Array(n * n), n, THREE.UnsignedByteType, C.anisotropy); bank.format = THREE.RedFormat;
+  return { bank, shape: dataTexture(new Uint16Array(n * n * 4), n, THREE.HalfFloatType, C.anisotropy), kind: dataTexture(new Uint8Array(n * n * 4), n, THREE.UnsignedByteType, C.anisotropy), detail };
 }
 
 const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+
+/** How much the ground rises and falls within a few cells of a point (m). */
+export function reliefAt({ n, h }, i, j) {
+  let lo = Infinity, hi = -Infinity;
+  for (let dj = -3; dj <= 3; dj += 3) for (let di = -3; di <= 3; di += 3) {
+    const y = h[clamp(j + dj, 0, n - 1) * n + clamp(i + di, 0, n - 1)];
+    if (y < lo) lo = y; if (y > hi) hi = y;
+  }
+  return hi - lo;
+}
 
 /** Normals, occlusion and rims for the grid points i0..i1, j0..j1. Only those rows are rewritten. */
 export function bakeGround(tex, grid, C, i0, j0, i1, j1) {
@@ -61,27 +73,31 @@ export function bakeGround(tex, grid, C, i0, j0, i1, j1) {
       occ += worst; around += H(i + dx * 2, j + dz * 2);
     }
     const o = (j * n + i) * 4;
+    // steepness for rock: leans on the steeper side, so a wall only one cell wide still reads as rock
+    const side = (a, b) => (0.4 * Math.abs(b - a) / 2 + 0.6 * Math.max(Math.abs(a - y), Math.abs(b - y))) / cell;
+    tex.kind.image.data[o + 3] = (1 - 1 / Math.hypot(1, side(H(i - 1, j), H(i + 1, j)), side(H(i, j - 1), H(i, j + 1)))) * 255;
+    tex.bank.image.data[j * n + i] = clamp(reliefAt(grid, i, j) / 12, 0, 1) * 255;
     out[o] = half(nx / l); out[o + 1] = half(nz / l); out[o + 2] = half(clamp(1 - C.aoStrength * occ / DIRS.length, 0.25, 1)); out[o + 3] = half(clamp((y - around / DIRS.length) / 1.6, -1, 1));
   }
-  tex.shape.needsUpdate = true;
+  tex.shape.needsUpdate = true; tex.kind.needsUpdate = true; tex.bank.needsUpdate = true;
 }
 
 export function bakeKinds(tex, grid, { sand, path, rock }, i0, j0, i1, j1) {
   const { n } = grid, out = tex.kind.image.data;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const k = j * n + i;
-    out[k * 4] = sand ? clamp(sand[k], 0, 1) * 255 : 0; out[k * 4 + 1] = path ? clamp(path[k], 0, 1) * 255 : 0; out[k * 4 + 2] = rock ? clamp(rock[k], 0, 1) * 255 : 0; out[k * 4 + 3] = 255;
+    out[k * 4] = sand ? clamp(sand[k], 0, 1) * 255 : 0; out[k * 4 + 1] = path ? clamp(path[k], 0, 1) * 255 : 0; out[k * 4 + 2] = rock ? clamp(rock[k], 0, 1) * 255 : 0;
   }
   tex.kind.needsUpdate = true;
 }
 
 const HEAD = /* glsl */`
-uniform sampler2D uShape, uKind, uDetail;
+uniform sampler2D uShape, uKind, uBank, uDetail;
 uniform vec3 uGrid;            // half size, cell, points per side
 uniform vec3 uLevels;          // water level, high-grass from, high-grass to
 uniform vec3 uLow, uGrass, uHigh, uSand, uPath, uRock;
 varying vec3 vLand;
-vec3 landNormal; float landBump;
+vec3 landNormal;
 // 1 where the amount beats the noise: borders break up into tongues and patches
 float landMask(float amount, float noise) { return smoothstep(0.42, 0.58, amount + (noise - 0.5) * 0.75 * smoothstep(0.0, 0.2, amount) * smoothstep(1.0, 0.8, amount)); }
 `;
@@ -92,69 +108,79 @@ const COLOUR = /* glsl */`
   vec2 guv = ((p + uGrid.x) / uGrid.y + 0.5) / uGrid.z;
   vec4 shape = texture2D(uShape, guv), kind = texture2D(uKind, guv);
   vec3 N = vec3(shape.x, sqrt(max(0.0, 1.0 - shape.x * shape.x - shape.y * shape.y)), shape.y);
-  float ao = shape.z, rim = shape.w, slope = 1.0 - N.y, dist = length(vViewPosition), close = 1.0 - smoothstep(30.0, 130.0, dist);
-  vec4 broad = texture2D(uDetail, rp / 173.0), mid = texture2D(uDetail, p / 41.0 + 0.37), fine = texture2D(uDetail, rp / 9.0 + 0.71), tiny = texture2D(uDetail, p / 2.7);
-  float grain = (fine.b - 0.5) + (tiny.b - 0.5) * close;
+  float ao = shape.z, rim = shape.w, dist = length(vViewPosition), close = 1.0 - smoothstep(18.0, 75.0, dist);
+  // screen derivatives are taken here, outside any branch, for the rock's samples
+  vec3 ddx = dFdx(vLand), ddy = dFdy(vLand);
+  float tall = smoothstep(0.34, 0.6, texture2D(uBank, guv).r);
+  vec4 broad = texture2D(uDetail, rp / 173.0), mid = texture2D(uDetail, p / 41.0 + 0.37), fine = texture2D(uDetail, rp / 9.0 + 0.71), tiny = texture2D(uDetail, mat2(0.6, 0.8, -0.8, 0.6) * p / 3.7);
+  float grain = (fine.b - 0.5) * 0.5 + (tiny.b - 0.5) * 0.5 * close;
 
-  // grass: slow drift between the low and middle greens, the high tone up top, then tufts
+  // grass: slow drift between the low and middle greens, the high tone up top; calm and matte close up
   vec3 col = mix(uLow, uGrass, smoothstep(0.22, 0.7, broad.r + (mid.g - 0.5) * 0.35));
   col = mix(col, uHigh, max(smoothstep(uLevels.y, uLevels.z, vLand.y + (mid.r - 0.5) * 6.0), 0.55 * smoothstep(0.62, 0.9, mid.r)));
   col = mix(col, col * vec3(1.09, 1.02, 0.86), smoothstep(0.55, 0.85, broad.g) * 0.7);
-  col *= 1.0 + (mid.g - 0.5) * 0.16 + (fine.g - 0.5) * 0.14 + grain * 0.14;
-  landBump = (fine.g - 0.5) * 0.14 + (tiny.g - 0.5) * 0.06 * close;
+  col *= 1.0 + (mid.g - 0.5) * 0.14 + (fine.g - 0.5) * 0.07 + grain * 0.1;
+  // the ground's own small bumps: a height gradient read from the texture itself (metres per metre)
+  const float E = 1.0 / 128.0;
+  vec2 q = rp / 9.0 + 0.71;
+  vec2 gq = vec2(texture2D(uDetail, q + vec2(E, 0.0)).g - fine.g, texture2D(uDetail, q + vec2(0.0, E)).g - fine.g) / (E * 9.0);
+  vec2 slopeG = (mat2(0.8, 0.6, -0.6, 0.8) * gq) * 0.07 * (1.0 - 0.6 * smoothstep(40.0, 140.0, dist));
 
   float edge = mid.g * 0.55 + fine.g * 0.45;
   float sandW = landMask(max(kind.r, 1.0 - smoothstep(uLevels.x + 0.2, uLevels.x + 1.5, vLand.y)), edge);
-  float pathW = landMask(kind.g, edge);
-  float creep = max(rim, 0.0) * 0.1;
-  float steep = slope + (mid.g - 0.5) * 0.11 + (fine.r - 0.5) * 0.09 - creep;
-  float rockW = max(smoothstep(0.15, 0.2, steep) * (1.0 - 0.8 * sandW * step(slope, 0.3)), landMask(kind.b, edge));
+  float pathW = smoothstep(0.22, 0.78, kind.g + (edge - 0.5) * 0.5 * smoothstep(0.0, 0.25, kind.g) * smoothstep(1.0, 0.75, kind.g));
+  float creep = max(rim, 0.0) * mix(0.16, 0.08, tall);
+  float steep = kind.a + (mid.g - 0.5) * 0.1 * tall + (fine.r - 0.5) * 0.06 * tall - creep;
+  float rockW = max(smoothstep(mix(0.13, 0.16, tall), mix(0.3, 0.23, tall), steep) * (1.0 - smoothstep(0.25, 0.6, kind.r)), landMask(kind.b, edge));
 
-  vec3 sandCol = uSand * (1.0 + (mid.r - 0.5) * 0.14 + grain * 0.09 + max(rim, 0.0) * 0.16);
-  vec3 pathCol = uPath * (1.0 + (mid.g - 0.5) * 0.2 + grain * 0.2);
+  vec3 sandCol = uSand * (1.0 + (mid.r - 0.5) * 0.14 + grain * 0.06 + max(rim, 0.0) * 0.16);
+  vec3 pathCol = uPath * vec3(0.9, 0.93, 0.93) * (1.0 + (mid.g - 0.5) * 0.14 + grain * 0.1);
   col = mix(col, pathCol, pathW);
   col = mix(col, sandCol, sandW);
   // wind ripples on the sand, faded out before they could shimmer
   float phase = dot(p, vec2(0.8, 0.6)) * 4.6 + mid.r * 11.0 + fine.r * 2.5;
-  float ripple = sin(phase) * sandW * (1.0 - smoothstep(0.7, 2.0, fwidth(phase))) * smoothstep(uLevels.x + 0.4, uLevels.x + 1.8, vLand.y);
-  landBump = mix(landBump, ripple * 0.09, sandW);
-  col *= 1.0 + ripple * 0.05;
+  float ripAmp = sandW * (1.0 - smoothstep(0.7, 2.0, length(vec2(dot(ddx.xz, vec2(0.8, 0.6)), dot(ddy.xz, vec2(0.8, 0.6)))) * 4.6)) * smoothstep(uLevels.x + 0.4, uLevels.x + 1.8, vLand.y);
+  slopeG = mix(slopeG, vec2(0.8, 0.6) * cos(phase) * 0.22 * ripAmp, sandW);
+  col *= 1.0 + sin(phase) * ripAmp * 0.05;
+  vec3 bend = vec3(slopeG.x, 0.0, slopeG.y);
 
-  // cliffs: rock sampled from the side, in layers with ledges and upright cracks
+  // cliffs: rock sampled from the side, broad layers first and a few cracks. Low banks are packed earth instead.
   if (rockW > 0.001) {
     float side = smoothstep(-0.25, 0.25, abs(N.x) - abs(N.z));
-    vec2 ux = vec2(p.y, vLand.y), uz = vec2(p.x, vLand.y);
-    vec4 big = mix(texture2D(uDetail, uz / vec2(37.0, 53.0)), texture2D(uDetail, ux / vec2(37.0, 53.0)), side);
-    vec4 small = mix(texture2D(uDetail, uz / vec2(11.0, 8.0)), texture2D(uDetail, ux / vec2(11.0, 8.0)), side);
-    float cr = mix(texture2D(uDetail, uz / vec2(13.0, 27.0)).a, texture2D(uDetail, ux / vec2(13.0, 27.0)).a, side);
-    float cr2 = mix(texture2D(uDetail, uz / vec2(5.0, 7.0) + 0.5).a, texture2D(uDetail, ux / vec2(5.0, 7.0) + 0.5).a, side);
-    float yy = vLand.y / 2.6 + (big.r - 0.5) * 1.5 + (small.g - 0.5) * 0.45, layer = floor(yy), f = yy - layer;
-    float tone = fract(sin(layer * 91.7) * 4375.85), soft = clamp(fwidth(yy) * 1.5, 0.04, 0.5);
-    float under = 1.0 - smoothstep(0.0, 0.1 + soft, f), lip = smoothstep(0.72 - soft, 0.92, f) * (1.0 - smoothstep(1.0 - soft, 1.0, f));
-    float crack = (1.0 - smoothstep(0.0, 0.3, cr)) * smoothstep(0.3, 0.6, small.r + 0.1) + (1.0 - smoothstep(0.0, 0.22, cr2)) * 0.4 * close;
-    vec3 stone = uRock * (0.82 + tone * 0.34 + (big.g - 0.5) * 0.35 + (small.b - 0.5) * 0.22);
-    stone = mix(stone, stone * vec3(1.12, 1.0, 0.84), step(0.62, fract(tone * 7.3)) * 0.8);
-    stone *= 1.0 - under * 0.34 - crack * 0.42;
-    stone *= 1.0 + lip * 0.16 + max(rim, 0.0) * 0.28;
-    col = mix(col, stone, rockW);
-    float rockH = smoothstep(0.0, 0.3, f) * 0.45 + f * 0.25 - crack * 0.3 + small.g * 0.35 + small.b * 0.08;
-    landBump = mix(landBump, rockH, rockW);
-    ao *= 1.0 - 0.12 * rockW * (1.0 - smoothstep(-0.5, 0.1, rim));
+    vec2 ux = vec2(p.y, vLand.y), uz = vec2(p.x, vLand.y), xx = vec2(ddx.z, ddx.y), xy = vec2(ddy.z, ddy.y), zx = vec2(ddx.x, ddx.y), zy = vec2(ddy.x, ddy.y);
+    #define SIDE(S, O) mix(textureGrad(uDetail, uz / S + O, zx / S, zy / S), textureGrad(uDetail, ux / S + O, xx / S, xy / S), side)
+    vec4 big = SIDE(vec2(47.0, 61.0), vec2(0.0));
+    vec4 small = SIDE(vec2(13.0, 10.0), vec2(0.0));
+    float cr = SIDE(vec2(19.0, 67.0), vec2(0.0)).a;
+    float su = SIDE(vec2(13.0, 10.0), vec2(E, 0.0)).g, sv = SIDE(vec2(13.0, 10.0), vec2(0.0, E)).g;
+    const float LAYER = 3.6;
+    float yy = vLand.y / LAYER + (big.r - 0.5) * 0.9 + (small.g - 0.5) * 0.16, layer = floor(yy), f = yy - layer;
+    float tone = fract(sin(layer * 91.7) * 4375.85), soft = clamp((abs(ddx.y) + abs(ddy.y)) / LAYER * 1.5, 0.05, 0.5);
+    float seam = (1.0 - smoothstep(0.0, 0.12 + soft, f)) + smoothstep(1.0 - soft, 1.0, f) * 0.5;
+    float lip = smoothstep(0.7 - soft, 0.92, f) * (1.0 - smoothstep(1.0 - soft, 1.0, f));
+    float crack = (1.0 - smoothstep(0.0, 0.2, cr)) * smoothstep(0.45, 0.75, small.r) * mix(0.4, 1.0, close);
+    vec3 stone = uRock * (0.8 + tone * 0.38 + (big.g - 0.5) * 0.2 + (small.b - 0.5) * 0.05);
+    stone = mix(stone, stone * vec3(1.09, 1.0, 0.88), step(0.62, fract(tone * 7.3)) * 0.6);
+    stone *= 1.0 - seam * 0.32 - crack * 0.28;
+    stone *= 1.0 + lip * 0.16 + max(rim, 0.0) * 0.14;
+    vec3 earth = mix(uPath, uLow, 0.35) * (0.82 + (small.g - 0.5) * 0.18 + (small.b - 0.5) * 0.06 + (big.g - 0.5) * 0.2);
+    col = mix(col, mix(earth, stone, tall), rockW);
+    // bumps from the samples: across the face, and up it (the ledge profile's own slope plus noise)
+    float t0 = clamp(f / 0.3, 0.0, 1.0), t1 = clamp((f - 0.75) / 0.25, 0.0, 1.0);
+    float ledge = (6.0 * t0 * (1.0 - t0) / 0.3 - 6.0 * t1 * (1.0 - t1) / 0.25) * 0.85 / LAYER * (1.0 - smoothstep(0.15, 0.45, soft));
+    float along = (su - small.g) / (E * 13.0) * 0.4, up = (sv - small.g) / (E * 10.0) * 0.3 + ledge * 0.6;
+    vec3 face = vec3(along * (1.0 - side), up, along * side) * mix(0.2, 1.0, tall);
+    bend = mix(bend, face, rockW);
   }
   // wet and dim under the water
   col *= mix(1.0, 0.72, 1.0 - smoothstep(uLevels.x - 1.6, uLevels.x + 0.15, vLand.y));
   diffuseColor.rgb = col * ao;
-  landNormal = N;
+  landNormal = normalize(N - (bend - N * dot(bend, N)));
 }
 `;
 
 const NORMAL = /* glsl */`
-{
-  normal = normalize((viewMatrix * vec4(landNormal, 0.0)).xyz);
-  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
-  float det = dot(sx, r1);
-  normal = normalize(abs(det) * normal - sign(det) * (dFdx(landBump) * r1 + dFdy(landBump) * r2));
-}
+normal = normalize((viewMatrix * vec4(landNormal, 0.0)).xyz);
 `;
 
 export function groundMaterial(tex, grid, C) {
@@ -162,7 +188,7 @@ export function groundMaterial(tex, grid, C) {
   m.name = 'land_ground';
   const col = (c) => ({ value: new THREE.Color(c) });
   const uniforms = {
-    uShape: { value: tex.shape }, uKind: { value: tex.kind }, uDetail: { value: tex.detail },
+    uShape: { value: tex.shape }, uBank: { value: tex.bank }, uKind: { value: tex.kind }, uDetail: { value: tex.detail },
     uGrid: { value: new THREE.Vector3(grid.size / 2, grid.cell, grid.n) }, uLevels: { value: new THREE.Vector3(C.waterLevel, C.highFrom, C.highTo) },
     uLow: col(C.colors.low), uGrass: col(C.colors.grass), uHigh: col(C.colors.high), uSand: col(C.colors.sand), uPath: col(C.colors.path), uRock: col(C.colors.rock),
   };
