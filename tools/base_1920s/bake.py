@@ -96,7 +96,7 @@ def low_copy(o, want, name, uv=False):
         only(c); md = c.modifiers.new('d', 'DECIMATE'); md.ratio = want / tris(c); md.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier='d')
         if uv and tris(c) > want * 1.15: shed(c, want)  # many small boxes cannot be collapsed any further
-        if not uv: only(c); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(CFG['crease']), keep_sharp_edges=True)  # a corner stays a corner after collapsing
+        if not uv: only(c); bpy.ops.mesh.customdata_custom_splitnormals_clear(); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(CFG['crease']), keep_sharp_edges=True)  # a corner stays a corner after collapsing
     return c
 
 
