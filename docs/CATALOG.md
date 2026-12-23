@@ -634,6 +634,22 @@ scene.add(steppingStone(slab, { seed: 4 }));
 ```
 Used by: tr (built for it). Preview: `tools/asset_lab.html`. Limits: tuned for tomb_run's look (`?look=tomb`).
 
+I need to change that ground while the game runs: flatten a building site, dig a moat or ditch, raise a rampart, show it
+being dug, undo it, wear paths where people walk → `src/land_edit.js` (pure math on the same grid, no three.js)
+```js
+const site = levelSite(grid, { x: 60, z: 40, r: 18 });   land.setHeights(site);      // site.y: cut and fill balance
+digRing(grid, { x: 60, z: 40, r0: 24, r1: 34, slope: 2, gaps: [{ angle: Math.PI / 2, width: 6 }] });
+digLine(grid, { points, w: 8 });  raiseMound(grid, { points, h: 3, w: 10 });          // each returns the rect, or null
+const before = snapshot(grid);  const job = startEdit(grid, { type: 'ring', x: 60, z: 40, r0: 36, r1: 44 }, 90);
+const r = job.step(dt); if (r) land.setHeights(r);                                    // every frame until job.done
+land.setHeights(restore(grid, before));
+const wear = createWear(grid, { path });  wear.walk(xz, count, 0.5);  wear.stamp({ points, w: 4, amount: 0.7 });
+const p = wear.step(dt); if (p) land.setKinds(p);                                     // path: the array createLand got
+```
+Numbers: `LAND_EDIT`. See it: `node tools/land_lab/shot.mjs top,far,game --parts land,edit --out <folder>`. Used by: castle_wars (built for it).
+Limits: walls are no steeper than the grid can draw (one cell), and over about 0.7 rise per metre are drawn as rock; causeways come out about 1.4 cells wider on each side
+than asked; a job must not overlap another change of the same points; wear's rect covers every walker's changes at once.
+
 ---
 
 ## Moving people (tap-to-go and crowd avoidance)
@@ -890,9 +906,16 @@ the real machine worked out once (`trebuchetThrow`), so `release` gives where, w
 `elephant` (cloth, girths, wooden tower): `idle`, `walk`, `charge` (planted feet from the ground covered: just `place()` it), `attack` (`ELEPHANT.attack.hit`), `trumpet`, `fall` (`ELEPHANT.fall.knees`, `.down`: shake
 and dust); anchors `driver`, `archer_1..4`, `tusks`, `trunk`, `flag`, `foot_1..4`. `croc`: `float`, `swim`, `lunge` (`CROC.lunge.bite`, `.back`: splash), `die` at the water's height, `walk` on the ground; anchors `jaws`, `nose`, `tail`.
 `ram` (config `RAM`): `ready`, `swing` (loop: a long draw back, one blow, the shed jolting on its wheels; the head is furthest forward `RAM.hit` s into it, `ramSwing` gives the rope angle), `roll`, `wreck` (one side snaps and its roof falls, a wheel comes off); anchors `head`, `crew_1`..`crew_6`. `ladder` (`LADDER`): `carry` (level, foot end forward, bobs with the ground covered), `raise` (foot planted at the origin, top swung up from behind to `LADDER.lean` degrees; put the origin `LADDER.reach` m out from a wall `LADDER.height` high), `up`, `fall` (clatters and snaps a rail); it bends in five lengths; anchors `foot`, `top`, `carry_1`..`carry_4`. `ballista` (`BALLISTA`): `ready`, `shoot` (send your bolt from the `bolt` anchor at `BALLISTA.release` s), `load` (`{ seconds }`), `empty`, `roll`, `wreck` (a spring frame bursts, an arm snaps, a wheel comes off); aim with `vary: { pitch, yaw }`; anchors `bolt`, `crew_left`, `crew_right`.
-A creature of your own: a recipe of soft-blended shapes in `tools/beast/`, sculpted, thinned, weighted, shaded and packed by `node tools/beast/build.mjs`.
+A creature of your own: a recipe of soft-blended shapes in `tools/beast/`, sculpted, thinned, weighted, shaded and packed by `node tools/beast/build.mjs`. Soft shade for a machine drawn in code: list its `fixed` joints and run `node tools/beast/shade.mjs`.
 A kind of your own: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
 Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
+
+Played from a battle sim (`src/beast_drive.js`): give it each unit's place, act and how far into the blow it is; clips line up so blows and shots land when the sim says, throwers load again, the gone are let go.
+```js
+const drive = driveBeasts(herd, moves); drive.begin(dt);       // moves: { ox: { idle: 'graze', attack: { act: 'butt', hit: 0.6 }, fall: 'drop' } }
+drive.put(i, 'ox', side, x, y, z, heading, 'attack', actT, period, blowAt, speed); drive.end(); herd.update(dt, camera);
+```
+The siege kinds' table is `SIEGE_MOVES` (kits/siege/moves.js): acts `idle`, `walk`, `run`, `attack`, `shoot`, `fall`.
 
 Battle effects for them (`src/beast_fx.js`): lit dust and smoke puffs, stone chips and splinters that land and rest, water splashes, arrows and stones in flight and arrows left standing, in at most 5 draws.
 Particles are written once at birth and moved by the shader; `update` writes one number.

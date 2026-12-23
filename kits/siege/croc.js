@@ -11,7 +11,7 @@ const BACK = [0.62, 0.76], LEGS = [['front_L', 1, 0], ['front_R', -1, 0.5], ['ba
 
 /** A bend running from head to tail: phase p (turns), how strong. */
 function wave(J, p, k) {
-  const w = (i) => sin(TAU * p - i * 0.62); J.turn(ID.body, 0, 0.11 * k * w(1), 0.05 * k * w(0)); J.turn(ID.chest, 0, -0.13 * k * w(0.4)); J.turn(ID.neck, 0, -0.12 * k * w(0)); J.turn(ID.head, 0, -0.06 * k * w(-0.4));
+  const w = (i) => sin(TAU * p - i * 0.62); J.turn(ID.body, 0, 0.2 * k * w(1.2), 0.06 * k * w(0)); J.turn(ID.chest, 0, -0.27 * k * w(0.5)); J.turn(ID.neck, 0, -0.2 * k * w(0)); J.turn(ID.head, 0, 0.08 * k * w(0.2));
   for (let i = 0; i < 6; i++) J.turn(ID.tail_1 + i, 0, (0.17 + 0.085 * i) * k * w(1.6 + i));
 }
 /** Legs laid back along the body, as a swimmer holds them. k: how far. */

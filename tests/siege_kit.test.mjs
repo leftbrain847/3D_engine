@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BEAST, beastShape, poseWriter, createBeasts } from '../src/beast_rig.js';
-import { SIEGE_KINDS, TREBUCHET, trebuchet, trebuchetTrack, ELEPHANT, elephant, CROC, croc } from '../kits/siege/index.js';
+import { SIEGE_KINDS, TREBUCHET, trebuchet, trebuchetTrack, ELEPHANT, elephant, CROC, croc, SIEGE_MOVES } from '../kits/siege/index.js';
+import { driveBeasts } from '../src/beast_drive.js';
 import { assertNoAlloc, NO_ALLOC } from './no_alloc.mjs';
 
 const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m ?? ''} ${a} is not within ${e} of ${b}`);
@@ -54,6 +55,12 @@ test('a croc swims with its back out, walks on its feet, and its jaws shut when 
   at(croc, J, { act: 'swim', speed: 2 }); const eye = J.point(head, 0.12, 0.6, 1.42, [0, 0, 0])[1], belly = J.point(J.id.body, 0, 0.08, 0, [0, 0, 0])[1]; assert.ok(eye > 0.04 && belly < -0.2, `${eye} ${belly}`);
   for (let i = 0; i < 20; i++) { at(croc, J, { act: 'walk', dist: i / 20 * CROC.stride }); near(lowest(S, J), 0, 0.09, 'walking'); }
   assert.ok(gape(CROC.lunge.bite - 0.15) > 0.6, 'wide open just before'); assert.ok(gape(CROC.lunge.bite) < 0.1, 'shut at the bite');
+});
+
+test('played from a sim: every move is a real act, and each blow lands on the sim\'s moment', () => {
+  const herd = createBeasts(SIEGE_KINDS), d = driveBeasts(herd, SIEGE_MOVES);
+  for (const [kind, M] of Object.entries(SIEGE_MOVES)) for (const m of Object.values(M)) for (const a of typeof m === 'string' ? [m] : [m.act, m.reload ?? m.act]) assert.ok(herd.kinds[kind].kind.acts[a], `${kind}: ${a}`);
+  let i = 0; for (const [kind, M] of Object.entries(SIEGE_MOVES)) for (const [act, m] of Object.entries(M)) if (typeof m === 'object') { d.begin(0); const P = act === 'shoot' ? 9 : 2.8, at = act === 'shoot' ? 0.6 : 0.5; d.put(++i, kind, 0, 0, 0, 0, 0, act, P * at + 1e-6, P, at); const b = d.of(i); assert.equal(b.action, m.act, kind); near(b.t, m.hit, 0.02, kind); }
 });
 
 // Numbers passed to a pose function that the compiler doesn't inline are boxed (16 bytes each, up to about 60 for an elephant): allowed for. No arrays or objects.

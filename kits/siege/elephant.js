@@ -27,7 +27,7 @@ function gait(c, G, run) {
   for (const L of LEGS) {
     const q = fract(p + 1 - ELEPHANT.order[L.i]), down = q < G.duty, k = down ? q / G.duty : (q - G.duty) / (1 - G.duty);
     if (down) { const off = part(k, 0.78, 1); W.fz[L.i] = L.z + half * (1 - 2 * k); W.fy[L.i] = L.y + off * 0.06; W.fp[L.i] = off * 0.3; W.glide[L.i] = G.glide * (1 - 2 * k); }
-    else { const e = ease(k); W.fz[L.i] = L.z + half * (2 * e - 1); W.fy[L.i] = L.y + G.lift * sin(PI * min(1, k * 1.08)) ** 1.3 + 0.06 * (1 - k) ** 3; W.fp[L.i] = 0.3 * (1 - part(k, 0, 0.2)) + (L.front ? 0.75 : 0.5) * bump(k, 0, 0.85) - 0.12 * bump(k, 0.7, 1); W.glide[L.i] = G.glide * (2 * e - 1); }
+    else { const e = ease(k); W.fz[L.i] = L.z + half * (2 * e - 1); W.fy[L.i] = L.y + G.lift * sin(PI * min(1, k * 1.08)) ** 1.3 + 0.06 * (1 - k) ** 3; W.fp[L.i] = 0.3 * (1 - part(k, 0, 0.2)) + (L.front ? 0.55 : 0.35) * bump(k, 0, 0.85) - 0.12 * bump(k, 0.7, 1); W.glide[L.i] = G.glide * (2 * e - 1); }
   }
   const s = sin(p * TAU), s2 = cos(p * 2 * TAU);
   W.by = -G.drop + (run ? 0.085 : 0.032) * s2; W.roll = (run ? 0.035 : 0.055) * sin(p * TAU + 0.9); W.bx = (run ? 0.03 : 0.06) * sin(p * TAU + 0.9); W.pitch = (run ? 0.055 : 0.02) * sin(p * 2 * TAU + 0.6); W.yaw = 0.02 * s; W.chestYaw = 0.035 * s;
@@ -38,7 +38,7 @@ const ACT = {
   idle(c) { alive(c); const t = c.age * 0.45 + c.seed, s = sin(t); W.bx = 0.05 * s; W.roll = 0.022 * s; W.head = 0.03 * sin(t * 1.9); W.headYaw = 0.09 * sin(t * 0.8 + 1); W.by -= 0.02; W.trunk[4] -= 0.25; W.trunk[5] -= 0.4; },
   walk(c) { gait(c, ELEPHANT.walk, false); const h = W.by; alive(c, 0.7); W.by = h; W.tailSway = 0.3 * sin(c.dist * 3.3); W.trunk[5] -= 0.25; },
   charge(c) {
-    gait(c, ELEPHANT.charge, true); const t = c.age * 7; W.ear = 0.95; W.flap = 0.16 * sin(c.dist * TAU * 2 / ELEPHANT.charge.stride - 1.4); W.head -= 0.1; W.jaw = 0.16; W.tail = 0.62; W.tailCurl = 0.75; W.tailSway = 0.25 * sin(t); // ears wide, tail up, trunk curled out of the way of the tusks
+    gait(c, ELEPHANT.charge, true); const t = c.age * 7; W.ear = 0.95; W.flap = 0.16 * sin(c.dist * TAU * 2 / ELEPHANT.charge.stride - 1.4); W.head -= 0.1; W.jaw = 0.16; W.tail = 0.75; W.tailCurl = -0.85; W.tailSway = 0.25 * sin(t); // ears wide, tail up, trunk curled out of the way of the tusks
     for (let i = 0; i < 6; i++) W.trunk[i] += CURL[i];
   },
   attack(c) {
@@ -87,26 +87,26 @@ function kite(pen, s, x, y, z, near) {
   pen.sheet('tower:team', '#fff', at(1, 0.012), { nu: near ? 6 : 2, nv: near ? 8 : 4, one: true }); if (near) { pen.sheet('tower:wood_dark', '#fff', at(1.13, 0), { nu: 6, nv: 8, one: true }); pen.turned('tower:iron', '#fff', x + s * 0.055, y + 0.12, z, [[0.06, 0], [0.05, 0.03], [0, 0.045]], { seg: 8, rz: -s * PI / 2 }); }
 }
 function draw(pen, level) {
-  const near = level === 0, far = level === 2, flat = { b: far ? 0 : 0.018, corners: near }, board = (s, x, y, z, w, h, d, o) => pen.board(s, '#fff', x, y, z, w, h, d, { ...flat, ...o }), y0 = 3.1, X = 0.86, z0 = -1.2, z1 = 0.46, zc = (z0 + z1) / 2, D = z1 - z0, H = 0.78;
+  const near = level === 0, far = level === 2, flat = { b: far ? 0 : 0.018, corners: near }, board = (s, x, y, z, w, h, d, o) => pen.board(s, '#fff', x, y, z, w, h, d, { ...flat, ...o }), y0 = 3.1, X = 0.77, z0 = -1.08, z1 = 0.36, zc = (z0 + z1) / 2, D = z1 - z0, H = 0.68;
   // the tower: a floor on two padded bearers, corner posts, planked walls with battlements, shields along the sides
   board('tower:wood', 0, y0, zc, X * 2 + 0.12, 0.1, D + 0.12, { k: 0.85 });
-  for (const s of [-1, 1]) if (!far) { pen.rod('tower:hide', '#fff', [s * 0.44, y0 - 0.17, z0 - 0.06], [s * 0.44, y0 - 0.17, z1 + 0.06], 0.14, { seg: near ? 10 : 6, open: false }); for (const z of [z0 + 0.25, z1 - 0.25]) board('tower:wood_dark', s * 0.6, y0 - 0.09, z, 0.6, 0.09, 0.12); }
+  for (const s of [-1, 1]) if (!far) { pen.rod('tower:hide', '#fff', [s * 0.44, y0 - 0.17, z0 - 0.06], [s * 0.44, y0 - 0.17, z1 + 0.06], 0.14, { seg: near ? 10 : 6, open: false }); for (const z of [z0 + 0.25, z1 - 0.25]) board('tower:wood_dark', s * 0.55, y0 - 0.09, z, 0.5, 0.09, 0.12); }
   for (const sx of [-1, 1]) for (const sz of [0, 1]) board('tower:wood_dark', sx * X, y0 + (H + 0.36) / 2, sz ? z1 : z0, 0.13, H + 0.36, 0.13);
   if (far) { for (const s of [-1, 1]) { board('tower:wood', s * X, y0 + H / 2, zc, 0.06, H, D); board('tower:wood', 0, y0 + H / 2, s > 0 ? z1 : z0, X * 2, H, 0.06); } return; }
   const wall = (len, put) => { const n = Math.round(len / (near ? 0.27 : 0.6)), w = len / n; for (let i = 0; i < n; i++) { const up = i % 2 ? 0.02 : 0.2, j = near ? (pen.R() - 0.5) * 0.025 : 0; put(-len / 2 + (i + 0.5) * w, w - (near ? 0.014 : 0), H + up + j); } };
   for (const s of [-1, 1]) {
     wall(D - 0.1, (t, w, h) => board('tower:wood', s * X, y0 + h / 2, zc + t, 0.055, h, w)); wall(X * 2 - 0.1, (t, w, h) => board('tower:wood', t, y0 + h / 2, s > 0 ? z1 : z0, w, h, 0.055));
-    for (const h of [0.17, 0.62]) { board('tower:wood_dark', s * (X + 0.04), y0 + h, zc, 0.05, 0.09, D + 0.1); board('tower:wood_dark', 0, y0 + h, (s > 0 ? z1 : z0) + s * 0.04, X * 2 + 0.1, 0.09, 0.05); }
-    for (const t of [-0.5, 0, 0.5]) kite(pen, s, s * (X + 0.09), y0 + 0.41, zc + t, near);
-    if (near) for (const z of [z0, z1]) board('tower:iron', s * (X + 0.02), y0 + 0.9, z, 0.15, 0.06, 0.17);
+    for (const h of [0.14, 0.54]) { board('tower:wood_dark', s * (X + 0.04), y0 + h, zc, 0.05, 0.09, D + 0.1); board('tower:wood_dark', 0, y0 + h, (s > 0 ? z1 : z0) + s * 0.04, X * 2 + 0.1, 0.09, 0.05); }
+    for (const t of [-0.46, 0, 0.46]) kite(pen, s, s * (X + 0.09), y0 + 0.37, zc + t, near);
+    if (near) for (const z of [z0, z1]) board('tower:iron', s * (X + 0.02), y0 + 0.8, z, 0.15, 0.06, 0.17);
   }
 }
 
 export const elephant = {
   name: 'elephant', radius: 3.6, seed: 5, joints: ELEPHANT_JOINTS, acts: ELEPHANT.acts, shapes: ELEPHANT_DATA.levels, draw,
   anchors: {
-    driver: { joint: 'chest', at: [0, 3.02, 0.98] }, archer_1: { joint: 'tower', at: [0.42, 3.15, 0.2] }, archer_2: { joint: 'tower', at: [-0.42, 3.15, 0.2] }, archer_3: { joint: 'tower', at: [0.42, 3.15, -0.8] }, archer_4: { joint: 'tower', at: [-0.42, 3.15, -0.8] },
-    tusks: { joint: 'head', at: [0, 1.85, 3.0] }, trunk: { joint: 'trunk_6', at: [0, 0.6, 2.8] }, flag: { joint: 'tower', at: [-0.86, 4.2, -1.24] },
+    driver: { joint: 'chest', at: [0, 3.02, 0.98] }, archer_1: { joint: 'tower', at: [0.36, 3.15, 0.05] }, archer_2: { joint: 'tower', at: [-0.36, 3.15, 0.05] }, archer_3: { joint: 'tower', at: [0.36, 3.15, -0.75] }, archer_4: { joint: 'tower', at: [-0.36, 3.15, -0.75] },
+    tusks: { joint: 'head', at: [0, 1.85, 3.0] }, trunk: { joint: 'trunk_6', at: [0, 0.6, 2.8] }, flag: { joint: 'tower', at: [-0.77, 4.1, -1.08] },
     foot_1: { joint: 'front_L_foot', at: [0.46, 0, 0.85] }, foot_2: { joint: 'front_R_foot', at: [-0.46, 0, 0.85] }, foot_3: { joint: 'back_L_foot', at: [0.44, 0, -1.14] }, foot_4: { joint: 'back_R_foot', at: [-0.44, 0, -1.14] },
   },
   pose(J, c) { clear(); ACT[c.act](c); finish(J); },

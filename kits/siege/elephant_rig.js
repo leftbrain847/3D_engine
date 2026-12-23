@@ -1,7 +1,7 @@
 // The war elephant's joints and numbers, shared by the kit (elephant.js) and the sculptor (tools/beast/elephant.mjs).
 export const ELEPHANT = {
   leg: { upper: 0.86, lower: 0.72, foot: 0.2 },                              // hip to knee, knee to ankle, ankle to ground (m)
-  walk: { stride: 1.9, duty: 0.68, lift: 0.17, glide: 0.15, drop: 0.07 }, charge: { stride: 3.4, duty: 0.42, lift: 0.3, glide: 0.24, drop: 0.12 }, // metres a full cycle covers, share of it a foot is down; how far shoulder and hip slide with the leg
+  walk: { stride: 1.9, duty: 0.68, lift: 0.17, glide: 0.15, drop: 0.07 }, charge: { stride: 3, duty: 0.47, lift: 0.22, glide: 0.26, drop: 0.09 }, // metres a full cycle covers, share of it a foot is down; how far shoulder and hip slide with the leg
   order: [0.25, 0.75, 0, 0.5],                                               // when front left, front right, back left, back right set off: an elephant's walk, at any speed
   attack: { hit: 0.95 },                                                     // s: the tusks land
   fall: { knees: 0.7, down: 1.75 },                                          // s: when its knees hit the ground, when its side does (shake, dust)
