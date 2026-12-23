@@ -1015,6 +1015,11 @@ const keep = castleKeep(THREE, { shapePen }, { size: 1, level: 1 });   // size 2
 const { pole, cloth } = castleBanner(THREE, { shapePen }, { kind: 'pole', h: 3 });
 ```
 At most, near / game distance / far: round tower 5,000 / 1,450 / 220 triangles; gatehouse 11,700 / 3,700 / 570; keep 7,600 / 2,600 / 420; great castle 24,000 / 8,000 / 1,200.
+The town inside: yurt, tent, pavilion, house, well, granary, market, barracks, range, stables, workshop, elephant_yard (`kits/castle/buildings.js`):
+```js
+const house = castleBuilding(THREE, { shapePen }, { kind: 'house', level: 1, damage: 0, seed: 2 });   // each inside a circle of BUILDINGS[kind].r; userData.marks: door, smoke, flag
+```
+900 to 3,400 triangles near, 400 to 1,300 at game distance, 62 to 200 far. `buildingSite` (`kits/castle/site.js`) is the scaffolding round one; `castleView` shows it by itself.
 Colours: `castleTones(team)`. Numbers: `CASTLE` (kits/castle/config.js). Look at pieces: `node tools/castle_lab/shot.mjs pieces all --level 0,1,2`.
 
 ## Kits
