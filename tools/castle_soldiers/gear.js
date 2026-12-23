@@ -72,20 +72,20 @@ const at = (bone) => [[bone, 1]];
 
 /** A spear: grip at the origin, point up +y. */
 export function spear(m, level, bone) {
-  const s = at(bone), butt = -0.98, neck = 1.36, tip = 1.72, r = 0.028 * G;
-  if (level === 2) { loft(m, [ring([0, butt, 0], [0, 1, 0], r * 1.3, r * 1.3, { tone: T.wood, skin: s }), ring([0, neck, 0], [0, 1, 0], r * 1.3, r * 1.3, { tone: T.wood, skin: s }), ring([0, tip, 0], [0, 1, 0], 0.004, 0.004, { tone: T.blade, skin: s })], 3, { cap: [false, false] }); return; }
+  const s = at(bone), butt = -0.98, neck = 1.36, tip = 1.72, W = CASTLE_SOLDIERS.thick[level], r = 0.028 * G * W;
+  if (level === 2) { loft(m, [ring([0, butt, 0], [0, 1, 0], r, r, { tone: T.wood, skin: s }), ring([0, neck, 0], [0, 1, 0], r, r, { tone: T.wood, skin: s }), ring([0, tip, 0], [0, 1, 0], 0.004, 0.004, { tone: T.blade, skin: s })], 3, { cap: [false, false] }); return; }
   rod(m, [0, butt, 0], [0, neck, 0], r, r * 0.92, level ? 4 : 6, T.wood, s, { cap: [!level, false] });
   if (!level) rod(m, [0, neck - 0.09, 0], [0, neck + 0.02, 0], r * 1.35, r * 1.25, 6, T.hilt, s);
-  const leaf = (y, a, b) => ring([0, y, 0], [0, 1, 0], a * G, b * G, { tone: T.blade, skin: s, side: [1, 0, 0], e: 1.1, turn: 0 });
+  const leaf = (y, a, b) => ring([0, y, 0], [0, 1, 0], a * G * (0.5 + W / 2), b * G * W, { tone: T.blade, skin: s, side: [1, 0, 0], e: 1.1, turn: 0 });
   loft(m, level ? [leaf(neck, 0.02, 0.02), leaf(neck + 0.12, 0.066, 0.022), leaf(tip, 0.002, 0.002)] : [leaf(neck, 0.022, 0.022), leaf(neck + 0.08, 0.06, 0.022), leaf(neck + 0.16, 0.064, 0.02), leaf(tip, 0.002, 0.002)], 4, { cap: [true, false] });
 }
 
 /** An arming sword: grip at the origin, blade up +y, its width along x. */
 export function sword(m, level, bone) {
-  const s = at(bone), flat = (y, a, b, tone = T.blade) => ring([0, y * G, 0], [0, 1, 0], a * G, b * G, { tone, skin: s, side: [1, 0, 0], e: 1.2, turn: 0 });
+  const s = at(bone), W = CASTLE_SOLDIERS.thick[level], flat = (y, a, b, tone = T.blade) => ring([0, y * G, 0], [0, 1, 0], a * G * (0.4 + 0.6 * W), b * G * W, { tone, skin: s, side: [1, 0, 0], e: 1.2, turn: 0 });
   if (level === 2) { loft(m, [flat(-0.08, 0.02, 0.02), flat(0.7, 0.045, 0.014), flat(0.92, 0.004, 0.004)], 3, { cap: [false, false] }); return; }
   loft(m, [flat(0.075, 0.042, 0.014), flat(0.66, 0.035, 0.012), flat(0.82, 0.002, 0.002)], 4, { cap: [false, false] });
-  rod(m, [-0.125 * G, 0.075 * G, 0], [0.125 * G, 0.075 * G, 0], 0.022, 0.022, level ? 3 : 5, T.hilt, s);
+  rod(m, [-0.125 * G, 0.075 * G, 0], [0.125 * G, 0.075 * G, 0], 0.022 * W, 0.022 * W, level ? 3 : 5, T.hilt, s);
   if (level) return;
   rod(m, [0, -0.085 * G, 0], [0, 0.07 * G, 0], 0.019, 0.019, 6, T.belt, s, { cap: [false, false] });
   loft(m, [flat(-0.14, 0.014, 0.014, T.hilt), flat(-0.11, 0.036, 0.026, T.hilt), flat(-0.08, 0.018, 0.018, T.hilt)], 6);
@@ -94,7 +94,7 @@ export function sword(m, level, bone) {
 /** A heater shield: centre at the origin, face toward +z, top +y, curved round the body; a rim, a boss and a raised device
  *  ('cross' or 'chevron'), so no shield is blank. */
 export function shield(m, level, bone, device = 'cross') {
-  const s = at(bone), k = G * 0.98;
+  const s = at(bone), k = G * CASTLE_SOLDIERS.shield;
   // the outline, clockwise from the top left as seen from the front
   const full = [[-0.26, 0.31], [-0.13, 0.34], [0, 0.35], [0.13, 0.34], [0.26, 0.31], [0.255, 0.04], [0.16, -0.25], [0, -0.41], [-0.16, -0.25], [-0.255, 0.04]];
   const pts = (level ? [[-0.26, 0.32], [0, 0.345], [0.26, 0.32], [0.23, -0.08], [0, -0.41], [-0.23, -0.08]] : full).map(([x, y]) => [x * k, y * k]);
@@ -102,7 +102,12 @@ export function shield(m, level, bone, device = 'cross') {
   const v = (x, y, z, tone) => m.verts.push({ p: [x, y, z + bulge(x)], ...skin(s), tone }) - 1;
   const n = pts.length, fan = (ids, c, front) => { for (let i = 0; i < n; i++) m.tris.push(front ? [c, ids[(i + 1) % n], ids[i]] : [c, ids[i], ids[(i + 1) % n]]); };
   // far: one triangle each way, a hand's breadth apart so neither shades the other
-  if (level === 2) { const tri = (z) => [[-0.24, 0.3], [0.24, 0.3], [0, -0.39]].map(([x, y]) => m.verts.push({ p: [x * k, y * k, z], ...skin(s), tone: T.shield + 20 }) - 1), f = tri(0.028), r = tri(-0.028); m.tris.push([f[0], f[2], f[1]], [r[0], r[1], r[2]]); return; }
+  if (level === 2) {
+    // five corners, clockwise from the top left
+    const five = (z) => [[-0.25, 0.32], [0.25, 0.32], [0.24, -0.04], [0, -0.41], [-0.24, -0.04]].map(([x, y]) => m.verts.push({ p: [x * k, y * k, z], ...skin(s), tone: T.shield }) - 1), f = five(0.028), r = five(-0.028);
+    for (let i = 1; i + 1 < 5; i++) m.tris.push([f[0], f[i + 1], f[i]], [r[0], r[i], r[i + 1]]);
+    return;
+  }
   // the device: flat strips laid just proud of the face, in the full team colour
   const strip = (line) => { const ids = line.map(([a, b]) => [v(a[0] * k, a[1] * k, 0.042, T.device), v(b[0] * k, b[1] * k, 0.042, T.device)]); for (let i = 0; i + 1 < ids.length; i++) m.tris.push([ids[i][0], ids[i][1], ids[i + 1][1]], [ids[i][0], ids[i + 1][1], ids[i + 1][0]]); };
   // each strip is pairs of [first edge, second edge], run so that its face looks out
@@ -131,18 +136,18 @@ export function shield(m, level, bone, device = 'cross') {
 /** A bow: grip at the origin, limbs along y, the target toward +z. String from the tips to the nocking point (bone `nock`). */
 export const BOW = { half: 0.7, tip: -0.15, nock: -0.15 };
 export function bow(m, level, bone, nock) {
-  const s = at(bone), h = BOW.half;
+  const s = at(bone), h = BOW.half, W = CASTLE_SOLDIERS.thick[level];
   const zAt = (t) => BOW.tip * t * t + (Math.abs(t) > 0.8 ? 0.05 * ((Math.abs(t) - 0.8) / 0.2) : 0);
   const seg = level === 2 ? [-1, 0, 1] : level ? [-1, -0.5, 0, 0.5, 1] : [-1, -0.78, -0.45, -0.1, 0.1, 0.45, 0.78, 1];
   loft(m, seg.map((t) => {
-    const grip = Math.abs(t) < 0.1, r = level === 2 ? 0.035 : grip ? 0.036 : 0.033 - 0.018 * Math.abs(t);
+    const grip = Math.abs(t) < 0.1, r = (grip ? 0.031 : 0.029 - 0.014 * Math.abs(t)) * W;
     // a D section: flat on the back, round toward the archer
     return ring([0, t * h, zAt(t)], [0, 1, 0], r * G, r * G * 0.85, { tone: grip ? T.belt : T.wood, skin: s, side: [1, 0, 0], e: 2.6, turn: 0 });
   }), level ? 3 : 5, { cap: [!level, !level] });
-  const tipZ = zAt(1), rs = level ? 0.012 : 0.007;
+  const tipZ = zAt(1), rs = 0.0075 * W * (level ? 1.3 : 1);
   if (level === 2) {
     // far: the string is one ribbon, seen from the bow hand's side
-    const p = (y, z) => m.verts.push({ p: [0, y, z], ...skin(s), tone: T.string }) - 1, a = p(h, tipZ - 0.012), b = p(h, tipZ + 0.012), c = p(-h, tipZ + 0.012), d = p(-h, tipZ - 0.012);
+    const p = (y, z) => m.verts.push({ p: [0, y, z], ...skin(s), tone: T.string }) - 1, a = p(h, tipZ - 0.022), b = p(h, tipZ + 0.022), c = p(-h, tipZ + 0.022), d = p(-h, tipZ - 0.022);
     m.tris.push([a, b, c], [a, c, d]);
     return;
   }
@@ -157,8 +162,9 @@ export function bow(m, level, bone, nock) {
 export function arrow(m, level, bone) {
   if (level === 2) return;
   const s = at(bone);
-  rod(m, [0, 0, 0], [0, 0, 0.8], 0.012, 0.012, 3, T.wood, s, { cap: [false, false], side: [0, 1, 0] });
-  rod(m, [0, 0, 0.78], [0, 0, 0.88], 0.032, 0.001, level ? 3 : 4, T.blade, s, { cap: [true, false], side: [0, 1, 0] });
+  const W = CASTLE_SOLDIERS.thick[level];
+  rod(m, [0, 0, 0], [0, 0, 0.8], 0.012 * W, 0.012 * W, 3, T.wood, s, { cap: [false, false], side: [0, 1, 0] });
+  rod(m, [0, 0, 0.78], [0, 0, 0.88], 0.028 * W, 0.001, level ? 3 : 4, T.blade, s, { cap: [true, false], side: [0, 1, 0] });
   if (level) return;
   for (const side of [[1, 0, 0], [0, 1, 0]]) { const f = (z, w) => ring([0, 0, z], [0, 0, 1], w, 0.003, { tone: T.fletch, skin: s, side, turn: 0 }); loft(m, [f(0.03, 0.04), f(0.16, 0.014)], 3, { cap: [true, false] }); }
 }
@@ -178,7 +184,7 @@ export function hat(m, level, kind, bone, top, z) {
   if (level) return;
   // the nasal: out of the band, down over the brow and along the nose
   const n = (y, dz, w) => ({ c: [0, top + y * k, z + dz * k], u: [w * k, 0, 0], v: [0, 0, 0.011 * k], e: 3, turn: Math.PI / 4, tone: T.helm, skin: s });
-  loft(m, [n(-0.07, 0.122, 0.024), n(-0.115, 0.112, 0.019), n(-0.178, 0.122, 0.014)], 4);
+  loft(m, [n(-0.07, 0.117, 0.024), n(-0.112, 0.103, 0.018), n(-0.157, 0.11, 0.013)], 4);
 }
 
 /** A quiver slung across the back, its arrows' feathers showing over the right shoulder. */

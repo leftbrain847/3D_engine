@@ -59,7 +59,7 @@ export function body(m, J, b, level, kind) {
     const shin = (y, rx, rz, tone, dz = 0) => flat([x, y, -0.006 + dz], rx, rz, tone, y > knee[1] + 0.06 ? one(up) : y < knee[1] - 0.06 ? one(lo) : mix(up, lo, (knee[1] + 0.06 - y) / 0.12), 2.2);
     const sole = ank[1] - 0.078;
     if (level === 2) {
-      loft(m, [flat([x, 0, 0.03], 0.075, 0.1, T.boot, one(ft)), flat([x, knee[1], 0], 0.08, 0.08, T.hose, mix(up, lo, 0.6)), flat([x * 0.95, 0.85, 0], 0.09, 0.09, T.hose, one(up))], 3, { cap: [false, false] });
+      loft(m, [flat([x, 0, 0.03], 0.085, 0.11, T.boot, one(ft)), flat([x * 0.95, 0.85, 0], 0.1, 0.1, T.hose, one(up))], 3, { cap: [false, false] });
     } else if (level === 1) {
       loft(m, [shin(0.085, 0.064, 0.07, T.boot), shin(0.4, 0.098, 0.102, T.boot), shin(knee[1], 0.078, 0.082, T.hose), shin(0.84, 0.108, 0.112, T.hose)], 5, { cap: [false, false] });
       loft(m, [flat([x, sole, 0.04], 0.07, 0.15, T.boot, one(ft), 3), flat([x, sole + 0.13, 0.0], 0.064, 0.075, T.boot, one(ft), 2.4)], 5);
@@ -91,12 +91,12 @@ export function body(m, J, b, level, kind) {
     }
     // ---- fist: a closed hand whose grip runs along +z (the thumb's side), knuckles outward
     const c = fist(J, S), k = CASTLE_SOLDIERS.big.hand, one_ = one(hand);
-    const fr = (dz, rx, ry, dx = 0) => ({ c: [c[0] + dx * sx * k, c[1], c[2] + dz * k], u: [rx * k, 0, 0], v: [0, ry * k, 0], e: 3, tone: T.hand, skin: one_ });
+    const fr = (dz, rx, ry, dx = 0) => ({ c: [c[0] + dx * sx * k, c[1], c[2] + dz * k], u: [rx * k, 0, 0], v: [0, ry * k, 0], e: 2.4, tone: T.hand, skin: one_ });
     if (level === 1) { loft(m, [fr(-0.052, 0.035, 0.048), fr(0.052, 0.035, 0.048)], 4); continue; }
-    loft(m, [fr(-0.055, 0.026, 0.036), fr(-0.04, 0.042, 0.054, 0.002), fr(0.03, 0.044, 0.056, 0.002), fr(0.052, 0.03, 0.042)], 6);
+    loft(m, [fr(-0.058, 0.028, 0.038), fr(-0.038, 0.049, 0.06, 0.002), fr(0.028, 0.052, 0.062, 0.002), fr(0.05, 0.034, 0.046)], 7);
     // the thumb, laid over the top of the grip
     const th = (p, r) => ({ c: [c[0] + p[0] * sx * k, c[1] + p[1] * k, c[2] + p[2] * k], u: [r * k, 0, 0], v: [0, r * k * 0.9, 0], e: 2.4, tone: T.hand, skin: one_ });
-    loft(m, [th([-0.015, 0.035, -0.005], 0.022), th([-0.038, 0.0, 0.05], 0.019), th([-0.026, -0.026, 0.066], 0.012)], 3, { cap: [false, true] });
+    loft(m, [th([0.012, 0.052, -0.012], 0.027), th([-0.036, 0.048, 0.04], 0.025), th([-0.055, 0.004, 0.06], 0.021), th([-0.032, -0.046, 0.066], 0.014)], 3, { cap: [false, true] });
   }
   head(m, J, b, level);
 }
@@ -109,7 +109,7 @@ function head(m, J, b, level) {
   if (level === 2) {
     // head and hat in one
     const r = (y, rx, tone) => flat([0, hj + y * k, 0.03], rx * k, rx * k, tone, one, 2);
-    loft(m, [r(-0.1, 0.06, T.face), r(0.04, 0.13, T.helm), r(0.23, 0.01, T.helm)], 3, { cap: [false, false] });
+    loft(m, [r(-0.09, 0.07, T.face), r(0.06, 0.128, T.helm), r(0.22, 0.012, T.helm)], 5, { cap: [false, false] });
     return;
   }
   const z = 0.035;
@@ -119,13 +119,16 @@ function head(m, J, b, level) {
     return;
   }
   // skull and face: chin, jaw, mouth, flat cheeks, eyes set back under a brow that stands out over them
-  loft(m, [r(-0.092, 0.034, 0.078, -0.01), r(-0.07, 0.06, 0.096, 0.02, 2.9), r(-0.045, 0.063, 0.087, 0.05, 2.7), r(-0.012, 0.081, 0.097, 0.074, 3.2), r(0.012, 0.076, 0.07, 0.084), r(0.027, 0.08, 0.073, 0.088), r(0.033, 0.089, 0.11, 0.092, 3), r(0.075, 0.084, 0.091, 0.093), r(0.145, 0.02, 0.02, 0.03)], 10, { cap: [true, true] });
+  loft(m, [r(-0.092, 0.046, 0.082, -0.01, 2.8), r(-0.07, 0.074, 0.098, 0.02, 3.4), r(-0.045, 0.075, 0.086, 0.05, 3), r(-0.012, 0.081, 0.097, 0.074, 3.2), r(0.012, 0.074, 0.064, 0.084), r(0.027, 0.078, 0.068, 0.088), r(0.033, 0.09, 0.112, 0.092, 3), r(0.075, 0.084, 0.091, 0.093), r(0.145, 0.02, 0.02, 0.03)], 10, { cap: [true, true] });
+  // the brow ridge: a bar standing out over both sockets
+  const bw = (x, y, zz, h) => ({ c: [x * k, hj + y * k, z + zz * k], u: [0, h * k, 0], v: [0, 0, h * k], e: 2, turn: 0, tone: T.face, skin: one });
+  loft(m, [bw(-0.07, 0.034, 0.08, 0.011), bw(0, 0.044, 0.112, 0.017), bw(0.07, 0.034, 0.08, 0.011)], 3);
   // nose
   const n = (y, w, d, zz) => ({ c: [0, hj + y * k, z + zz * k], u: [w * k, 0, 0], v: [0, 0, d * k], e: 2, turn: Math.PI / 2, tone: T.face, skin: one });
   loft(m, [n(0.028, 0.013, 0.014, 0.09), n(-0.024, 0.026, 0.034, 0.094), n(-0.038, 0.017, 0.016, 0.088)], 4);
   // eyes: two dark flecks in the sockets, so a face reads as a face
   for (const x of [-0.033, 0.033]) {
-    const e = (zz, w, h) => ({ c: [x * k, hj + 0.012 * k, z + zz * k], u: [w * k, 0, 0], v: [0, h * k, 0], e: 2, tone: T.belt, skin: one });
+    const e = (zz, w, h) => ({ c: [x * k, hj + 0.01 * k, z + (zz - 0.006) * k], u: [w * k, 0, 0], v: [0, h * k, 0], e: 2, tone: T.eye, skin: one });
     loft(m, [e(0.07, 0.016, 0.008), e(0.082, 0.009, 0.005)], 4, { cap: [false, false] });
   }
 }
