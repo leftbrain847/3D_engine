@@ -419,6 +419,14 @@ weathered(wall, { grime: 0.5, low: 1.4 });
 Costs two more reads of the surface's own picture. Drawn grounds to use it on (`DRAWN_SURFACES` in the street kit): `earth`, `grass`, `cobbles`,
 `stone_slabs`, `stucco_old`, in the phone size, made by `tools/surfaces/make_ground.py`. Limits: needs a map; the ground is taken to be level.
 
+## Market stalls
+I need a market square that isn't boxes → `kits/street_1924/market.js`
+```js
+const m = marketStalls(THREE, { mergeGeometries }, townDressing(plan).flatMap((d) => d.stalls), { y: 0.1 }); scene.add(m.group);   // two draws for the whole square
+```
+Plank counters, sagging striped awnings, crates and baskets of fruit, sacks, a scale. Same footprint as `buildTown`'s plain stalls: hide those (materials `stall`, `stall_roof`).
+About 14,000 triangles a stall; the wood takes any plank surface (`m.wood`).
+
 ## Furniture
 I need modern furniture with states (on, dirty, broken, fire, water) → `src/furniture.js` + `kits/modern/`
 ```js
