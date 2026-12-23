@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CASTLE_PEOPLE as C } from '../kits/castle/soldiers/people/index.js';
-import { ARMY, readArmyData, checkArmyBudget, poseMatrices } from '../src/army_data.js';
+import { ARMY, readArmyData, checkArmyBudget, poseMatrices, armyVertices } from '../src/army_data.js';
 
 const LIMITS = { bytes: 420 * 1024, foot: 0.03, sink: 0.035, dress: 0.1, lying: 0.65, cloth: -0.001, step: 1.25 };
 const dir = new URL('../kits/castle/soldiers/people/assets/', import.meta.url);
@@ -98,4 +98,17 @@ test('castle people: feet on the ground, the dead lie on it, the flag flows with
   const mean = (name) => { const h = frames(name).map((f) => height(tail, f)); return h.reduce((a, b) => a + b, 0) / h.length; };
   assert.ok(mean('charge') > mean('guard') + 0.2, 'the fly lifts at a run');
   for (const name of played('banner')) for (const f of frames(name)) assert.ok(Math.min(...cloth.map((v) => height(v, f))) > LIMITS.cloth, `${name}: cloth under the ground`);
+});
+
+test('castle people: every level is wound the way it is shaded', () => {
+  for (const k of data.kinds) k.lods.forEach((l, level) => {
+    const { position: P, normal: N } = armyVertices(l, data.unit); let wrong = 0, all = 0;
+    for (let t = 0; t < l.index.length; t += 3) {
+      const [a, b, c] = l.index.subarray(t, t + 3), e = [0, 1, 2].map((q) => P[b * 3 + q] - P[a * 3 + q]), g = [0, 1, 2].map((q) => P[c * 3 + q] - P[a * 3 + q]);
+      const x = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], n = [0, 1, 2].map((q) => N[a * 3 + q] + N[b * 3 + q] + N[c * 3 + q]);
+      const area = Math.hypot(...x), dot = x.reduce((s, v, q) => s + v * n[q], 0) / ((area || 1) * (Math.hypot(...n) || 1));
+      all += area; if (dot < -0.2) wrong += area;
+    }
+    assert.ok(wrong / all < 0.02, `${k.name} level ${level}: ${(100 * wrong / all).toFixed(1)}% of it faces the wrong way`);
+  });
 });

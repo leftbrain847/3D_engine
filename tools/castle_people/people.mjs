@@ -13,34 +13,39 @@ import { occlusion } from '../castle_soldiers/ao.mjs';
 import { hat } from '../castle_soldiers/gear.js';
 import { normals, place } from '../castle_soldiers/army.mjs';
 import { townBody } from './body.mjs';
-import { mallet, sack, timber, greatHelm, cloak, scabbard, pole, flag } from './gear.mjs';
+import { mallet, sack, timber, greatHelm, cloak, knife, scabbard, pole, flag } from './gear.mjs';
 import { clips as makeClips, ACTIONS } from './poses.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = async (p) => { const b = readFileSync(new URL(p, ROOT)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const v3 = (a) => new THREE.Vector3(...a);
-export const KINDS = { worker: { height: 1.95, radius: 0.32 }, woman: { height: 1.9, radius: 0.34 }, captain: { height: 2.4, radius: 0.36 }, banner: { height: 3.45, radius: 0.36 } };
+export const KINDS = { worker: { height: 1.95, radius: 0.32 }, woman: { height: 1.9, radius: 0.34 }, captain: { height: 2.9, radius: 0.43 }, banner: { height: 4.9, radius: 0.43 } };
 export const BONES = [...C.bones, ...C.gear];
 const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 /** How far in front of the fist the shield's middle sits; where the load rides from the left shoulder. */
-const SHIELD_OUT = 0.075, LOAD_AT = [0.015, 0.14, 0.02];
+const SHIELD_OUT = 0.075, SHIELD_SIDE = 0.13, LOAD_AT = [0.015, 0.14, 0.02];
 
 /** One kind's mesh at one level, gear and all. Gear verts are in their own bone's space. */
 export function personMesh(J, kind, level) {
   const m = createMesh();
   if (kind === 'worker' || kind === 'woman') {
     townBody(m, J, B, level, kind);
+    const props = m.verts.length;
     if (kind === 'worker') { mallet(m, level, B.prop_r); timber(m, level, B.prop_l); } else { mallet(m, Math.max(1, level), B.prop_r); sack(m, level, B.prop_l); }
+    for (const v of m.verts.slice(props)) v.p = V3.mul(v.p, C.propScale);
+    if (kind === 'worker') knife(m, level, B.Hips);
     return m;
   }
   body(m, J, B, level, kind === 'captain' ? 'sword' : 'spear');
   const c = crown(J);
   if (kind === 'captain') {
-    greatHelm(m, level, B.Head, c.top, c.z); cloak(m, B, level); sword(m, level, B.prop_r);
-    const from = m.verts.length; shield(m, level, B.prop_l, 'cross'); for (let i = from; i < m.verts.length; i++) m.verts[i].p[2] += SHIELD_OUT;
+    greatHelm(m, level, B.Head, c.top, c.z, B.Spine1); cloak(m, B, level); sword(m, level, B.prop_r);
+    const from = m.verts.length; shield(m, level, B.prop_l, 'cross'); for (let i = from; i < m.verts.length; i++) { m.verts[i].p[2] += SHIELD_OUT; m.verts[i].p[0] += SHIELD_SIDE; }
   } else {
     hat(m, level, 'kettle', B.Head, c.top, c.z); scabbard(m, level, B.Hips); pole(m, level, B.pole); flag(m, level, [B.pole, B.flag1, B.flag2, B.flag3]);
   }
+  // an officer stands over his men: everything of him, and (in the bake) all he does, the same amount larger
+  for (const v of m.verts) v.p = V3.mul(v.p, C.officerScale);
   return m;
 }
 
@@ -70,6 +75,9 @@ function cloth(piece, ch, lie) {
   // (a little down as well, so a pole levelled straight ahead still has somewhere for its cloth to hang)
   const back = new THREE.Vector3(lie, -0.3 * (1 - lie), -1 + lie); back.addScaledVector(U, -back.dot(U)).normalize();
   const side = new THREE.Vector3().crossVectors(U, back).normalize();
+  // levelled, the pole takes the cloth with it: it streams back toward the butt and rises, instead of hanging
+  const tilt = (1 - Math.max(0, U.y)) * (1 - lie);
+  const trail = U.clone().multiplyScalar(-1).add(new THREE.Vector3(0, 0.75, 0)).normalize();
   // the pole is round: roll it so that its own -z is downwind, and the hoist's cloth (which rides on it) agrees with the rest
   piece.q.copy(basis(U.toArray(), back.clone().negate().toArray()));
   let at = new THREE.Vector3(0, mid, 0).applyQuaternion(piece.q).add(piece.p);
@@ -77,10 +85,12 @@ function cloth(piece, ch, lie) {
   return [1, 2, 3].map((k) => {
     const yaw = F.ripple * size * (0.45 + 0.2 * k) * Math.sin(phase - (k * F.waves * Math.PI) / 3);
     const flat = back.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(side, Math.sin(yaw));
-    const drop = Math.min(0.95, down * (0.7 + 0.2 * k));
-    at = at.clone().addScaledVector(flat, L * Math.sqrt(1 - drop * drop));
+    const way = flat.clone().lerp(trail, Math.min(1, tilt * 1.6)).normalize();
+    flat.copy(way).addScaledVector(U, -way.dot(U)).normalize();
+    const drop = Math.min(0.95, down * (0.7 + 0.2 * k)) * (1 - Math.min(1, tilt * 1.6));
+    at = at.clone().addScaledVector(way, L * Math.sqrt(1 - drop * drop));
     at.y -= L * drop;
-    at.y = Math.max(0.03 + (Math.abs(U.y) * F.height) / 2, at.y); // cloth lies along the ground, never under it
+    at.y = Math.max(0.03 + (Math.abs(U.y) * F.height) / 2 + F.floor * (1 - lie), at.y); // never under the ground, nor near it while he stands
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(U, flat.clone().negate()), U, flat.clone().negate()));
     return { q, p: at.clone().sub(new THREE.Vector3(0, mid, -k * L).applyQuaternion(q)), s: piece.s };
   });
@@ -95,7 +105,7 @@ export async function bakePeople() {
   // the body alone, to find how low a pose reaches
   const bare = createMesh(); body(bare, J, B, 0, 'spear'); { const c = crown(J); hat(bare, 0, 'kettle', B.Head, c.top, c.z); }
   // (the officers also rest on the captain's cloak, so that it is never under the ground)
-  const cloaked = createMesh(); cloak(cloaked, B, 0); { const c = crown(J); greatHelm(cloaked, 0, B.Head, c.top, c.z); }
+  const cloaked = createMesh(); cloak(cloaked, B, 0); { const c = crown(J); greatHelm(cloaked, 0, B.Head, c.top, c.z, B.Spine1); }
   const rests = [...bare.verts, ...cloaked.verts];
   const fists = { R: v3(fist(J, 'Right')), L: v3(fist(J, 'Left')) };
 
@@ -147,6 +157,7 @@ export async function bakePeople() {
     }
     f[B.prop_r] = propR; f[B.prop_l] = propL; f[B.pole] = staff;
     cloth(staff, ch, drop).forEach((x, i) => { f[B[`flag${i + 1}`]] = x; });
+    if (officer) for (const t of f) t.p.multiplyScalar(C.officerScale);
     return f;
   }
 
@@ -162,7 +173,7 @@ export async function bakePeople() {
       else f.forEach((x) => { if (x.q.w < 0) x.q.set(-x.q.x, -x.q.y, -x.q.z, -x.q.w); });
       frames.push(f);
     }
-    const speed = d.speed ? +((d.speed * d.duration) / (n / C.fps)).toFixed(3) : 0;
+    const speed = d.speed ? +((d.speed * (officerClips.has(name) ? C.officerScale : 1) * d.duration) / (n / C.fps)).toFixed(3) : 0;
     table[name] = { start, frames: n, loop: !!d.loop, speed, events: d.strike != null ? { strike: d.strike } : {} };
   }
   // ---- shade: each kind's levels standing; what hides in that pose (load, mallet) is shaded by itself
@@ -172,7 +183,7 @@ export async function bakePeople() {
     shade[kind] = lods.map((m, level) => {
       const flat = level ? normals(m) : soften(m, J, normals(m));
       const flags = new Set([B.flag1, B.flag2, B.flag3]);
-      const isFlag = (v) => flags.has(v.b[0]) || (v.b[0] === B.pole && v.p[2] !== 0 && Math.abs(v.p[0]) < 0.01 && v.p[1] < C.flag.top);
+      const isFlag = (v) => flags.has(v.b[0]) || (v.b[0] === B.pole && (v.tone === C.tone.flag || v.tone === C.tone.device));
       const nrm = flat.map((n, i) => (isFlag(m.verts[i]) ? V3.norm(V3.add(n, [0, FLAG_UP, 0])) : n));
       const hid = (v) => guard[v.b[0]].s === 0;
       const posedPos = m.verts.map((v) => (hid(v) ? v3(v.p).add(new THREE.Vector3(3, 3, 0)).toArray() : place(v, guard).toArray()));
