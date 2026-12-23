@@ -18,8 +18,12 @@ export const STREET_TEXTURES = {
   },
 };
 
+/** Drawn for this kit by tools/surfaces/make_ground.py, in ground/, in the phone size only (nothing to credit): what each is for. */
+export const DRAWN_SURFACES = { earth: 'packed earth', grass: 'grass', cobbles: 'cobbled street', stone_slabs: 'stone sidewalk', stucco_old: 'old stucco over brick' };
+
 /** { diff, nor, arm } paths of a surface (the phone copies when phone is true). */
 export function streetTexturePaths(name, { phone = false, T = STREET_TEXTURES } = {}) {
+  if (DRAWN_SURFACES[name]) return Object.fromEntries(T.maps.map((m) => [m, new URL(`./ground/${name}/${m}.jpg`, import.meta.url).href]));
   if (!T.surfaces[name]) throw new Error(`street_1924: no surface '${name}' (have ${Object.keys(T.surfaces).join(', ')})`);
   return Object.fromEntries(T.maps.map((m) => [m, `${T.base}${name}/${phone ? 's/' : ''}${m}.jpg`]));
 }

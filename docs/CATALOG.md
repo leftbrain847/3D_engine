@@ -410,6 +410,15 @@ Used by: nobody yet (moved from world_builder 2026-12-21; wb still has its own c
 with 1k textures (phone copies 256 px; surfaces 512 px); 600 to 33,000 triangles each, so instance them and keep them
 near the camera on a phone. Credits in `kits/street_1924/CREDITS.md`.
 
+## Weathered surfaces
+I need streets and walls that don't look tiled or brand new → `src/weather.js`
+```js
+weathered(material);                                           // patches of light and dark over the whole town, dirt at the foot of walls
+weathered(wall, { grime: 0.5, low: 1.4 });
+```
+Costs two more reads of the surface's own picture. Drawn grounds to use it on (`DRAWN_SURFACES` in the street kit): `earth`, `grass`, `cobbles`,
+`stone_slabs`, `stucco_old`, in the phone size, made by `tools/surfaces/make_ground.py`. Limits: needs a map; the ground is taken to be level.
+
 ## Furniture
 I need modern furniture with states (on, dirty, broken, fire, water) → `src/furniture.js` + `kits/modern/`
 ```js

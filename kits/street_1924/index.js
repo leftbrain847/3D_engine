@@ -3,7 +3,7 @@
 // because it carries ~16 MB of models and textures: vendor it only where a game draws real streets
 // (node scripts/vendor.mjs ../game --kits=1924,street_1924). Imports nothing from src/; credits in CREDITS.md.
 import { STREET_PROPS, streetPropUrl, pickStreetProp, loadStreetProp } from './props.js';
-import { STREET_TEXTURES, streetTexturePaths, streetMaterial } from './textures.js';
+import { STREET_TEXTURES, DRAWN_SURFACES, streetTexturePaths, streetMaterial } from './textures.js';
 import { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal } from './vehicles3d.js';
 import { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel } from './horse.js';
 
@@ -25,7 +25,7 @@ export const street1924Kit = {
 };
 // indoor surfaces and finishes for src/room_shell.js (rooms/index.js)
 export { ROOM_SURFACES, ROOM_FINISHES, finishesFor, surfacesFor, roomMaterial, surfaceTexture } from './rooms/index.js';
-export { STREET_PROPS, streetPropUrl, pickStreetProp, loadStreetProp, STREET_TEXTURES, streetTexturePaths, streetMaterial };
+export { STREET_PROPS, streetPropUrl, pickStreetProp, loadStreetProp, STREET_TEXTURES, DRAWN_SURFACES, streetTexturePaths, streetMaterial };
 export { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal };
 export { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel };
 export { basePieces };
