@@ -10,6 +10,7 @@ import civic_street from './civic_street.js';
 import dining from './dining.js';
 import dining_decor from './dining_decor.js';
 import dining_small from './dining_small.js';
+import field_works from './field_works.js';
 import guns_field from './guns_field.js';
 import jail from './jail.js';
 import kitchen from './kitchen.js';
@@ -31,4 +32,4 @@ import tribunal from './tribunal.js';
 import vehicles from './vehicles.js';
 import workshop from './workshop.js';
 
-export const SETS = { balcony, balcony_garden, barracks, barracks_small, card_room, church, civic, civic_street, dining, dining_decor, dining_small, guns_field, jail, kitchen, kitchen_fittings, kitchen_small, market, market_goods, mess_hall, motor_pool, proof, quarters, quarters_small, quarters_study, stable, stable_yard, street, telegraph, tribunal, vehicles, workshop };
+export const SETS = { balcony, balcony_garden, barracks, barracks_small, card_room, church, civic, civic_street, dining, dining_decor, dining_small, field_works, guns_field, jail, kitchen, kitchen_fittings, kitchen_small, market, market_goods, mess_hall, motor_pool, proof, quarters, quarters_small, quarters_study, stable, stable_yard, street, telegraph, tribunal, vehicles, workshop };
