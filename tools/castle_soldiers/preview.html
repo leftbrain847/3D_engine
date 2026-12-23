@@ -6,8 +6,8 @@
 <script type="module">
 // Contact sheets of the baked soldiers, posed on the CPU. window.shot(name) -> a JPEG data URL (preview.mjs saves it).
 import * as THREE from 'three';
-import { SOLDIER_FILES } from '../index.js';
-import { readArmyData } from '../../../../src/army_data.js';
+import { SOLDIER_FILES } from '../../kits/castle/soldiers/index.js';
+import { readArmyData, ARMY } from '../../src/army_data.js';
 
 const P = { blue: '#2f6fde', red: '#d8432f', ground: '#97a274', sky: '#c3cac6' };
 const json = await (await fetch(SOLDIER_FILES.json)).json(), data = readArmyData(json, await (await fetch(SOLDIER_FILES.bin)).arrayBuffer()), U = json.unit, B = json.bones.length;
@@ -18,22 +18,31 @@ const army = {
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const mats = {};
-const material = (c) => (mats[c] ||= new THREE.MeshStandardMaterial({ color: c, roughness: 0.42, metalness: 0.02, vertexColors: true }));
+// lit as src/army_shader.js lights them: occlusion darkens the colour a little and the sky's light more
+const material = (c) => (mats[c] ||= (() => {
+  const m = new THREE.MeshStandardMaterial({ color: c, roughness: ARMY.roughness, metalness: ARMY.metalness, vertexColors: true });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLight;\nvarying float vLight;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLight = aLight;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLight;').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vLight;\nreflectedLight.indirectSpecular *= vLight;');
+  };
+  return m;
+})());
 
 function man(kind, level, frame, colour) {
-  const { verts, count, index } = army.lod(kind, level), pos = new Float32Array(count * 3), nrm = new Float32Array(count * 3), col = new Float32Array(count * 3);
+  const { verts, count, index } = army.lod(kind, level), pos = new Float32Array(count * 3), nrm = new Float32Array(count * 3), col = new Float32Array(count * 3), light = new Float32Array(count);
   const T = json.bones.map((_, b) => { const a = army.pose(frame, b); return { q: new THREE.Quaternion(a[0] / 32767, a[1] / 32767, a[2] / 32767, a[3] / 32767).normalize(), p: new THREE.Vector3(a[4] * U, a[5] * U, a[6] * U), s: a[7] / 32767 }; });
   const v = new THREE.Vector3(), o = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
     const at = i * 16, b0 = verts.getUint8(at + 6), b1 = verts.getUint8(at + 7), w = verts.getUint8(at + 11) / 255;
     const p = [0, 2, 4].map((k) => verts.getInt16(at + k, true) * U), d = [8, 9, 10].map((k) => verts.getInt8(at + k) / 127);
     o.set(0, 0, 0); m.set(0, 0, 0);
-    for (const [b, k] of [[b0, w], [b1, 1 - w]]) { if (k <= 0) continue; const t = T[b]; o.addScaledVector(v.fromArray(p).multiplyScalar(t.s).applyQuaternion(t.q).add(t.p), k); m.addScaledVector(n.fromArray(d).applyQuaternion(t.q), k); }
+    // the far level is drawn from one bone
+    for (const [b, k] of level === 2 ? [[b0, 1]] : [[b0, w], [b1, 1 - w]]) { if (k <= 0) continue; const t = T[b]; o.addScaledVector(v.fromArray(p).multiplyScalar(t.s).applyQuaternion(t.q).add(t.p), k); m.addScaledVector(n.fromArray(d).applyQuaternion(t.q), k); }
     o.toArray(pos, i * 3); m.normalize().toArray(nrm, i * 3);
-    const s = (verts.getUint8(at + 13) / 255) * (verts.getUint8(at + 12) / 255); col.set([s, s, s], i * 3);
+    const ao = verts.getUint8(at + 12) / 255, s = (verts.getUint8(at + 13) / 255) * (1 - ARMY.aoColor * (1 - ao)); col.set([s, s, s], i * 3); light[i] = 1 - ARMY.aoIndirect * (1 - ao);
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aLight', new THREE.BufferAttribute(light, 1)); g.setIndex(new THREE.BufferAttribute(index, 1));
   const mesh = new THREE.Mesh(g, material(colour)); mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -77,6 +86,10 @@ window.shot = (name, arg) => {
   }
   if (name === 'face') {
     return sheet(1500, 700, KINDS.map((k, i) => { const s = stage(4); put(s, k, 0, clipFrame(mid(k, 'hold'), 0), i === 1 ? P.red : P.blue, 0, 0, -0.5); return { x: i * 500, y: 0, w: 500, h: 700, scene: s, camera: cam(500, 700, [0, 1.42, 0], 1.05, 0.12) }; }));
+  }
+  if (name === 'body') { // arg: [turn]: the trunk close, each kind, to read the cloth
+    const turn = +(arg?.[0] ?? 0);
+    return sheet(1800, 800, KINDS.map((k, i) => { const s = stage(4); put(s, k, 0, clipFrame(mid(k, 'hold'), 0), i === 1 ? P.red : P.blue, 0, 0, turn); return { x: i * 600, y: 0, w: 600, h: 800, scene: s, camera: cam(600, 800, [0, 1.12, 0], 1.25, 0.12) }; }));
   }
   if (name === 'strip') { // arg: [kind, ...clip names]
     const [kind, ...clips] = arg;

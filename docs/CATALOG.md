@@ -206,9 +206,9 @@ I need spearmen, swordsmen and archers for that army → `kits/castle/soldiers/i
 ```js
 const data = readArmyData(await (await fetch(SOLDIER_FILES.json)).json(), await (await fetch(SOLDIER_FILES.bin)).arrayBuffer());
 ```
-Kinds `spear`, `sword`, `archer`; hold, march, run, attack (three each), shoot, hit and three falls, in one 375 KB file.
-Numbers: `CASTLE_SOLDIERS`. Change them: edit `kits/castle/soldiers/poses.js` or `kits/castle/soldiers/gear.js`, run `node kits/castle/soldiers/bake/bake.mjs`, look at
-the sheets from `kits/castle/soldiers/bake/preview.mjs`. Limits: life size (scale in `createArmy`); no phone timing yet.
+Kinds `spear`, `sword`, `archer`; hold, march, run, attack (three each), shoot, hit and three falls, in one 390 KB file.
+Numbers: `CASTLE_SOLDIERS`. Change them: edit `tools/castle_soldiers/poses.js` or `tools/castle_soldiers/gear.js`, run `node tools/castle_soldiers/bake.mjs`, look at
+the sheets from `tools/castle_soldiers/preview.mjs`. Limits: life size (scale in `createArmy`); no phone timing yet.
 
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
@@ -642,6 +642,22 @@ scene.add(steppingStone(slab, { seed: 4 }));
 ```
 Used by: tr (built for it). Preview: `tools/asset_lab.html`. Limits: tuned for tomb_run's look (`?look=tomb`).
 
+I need to change that ground while the game runs: flatten a building site, dig a moat or ditch, raise a rampart, show it
+being dug, undo it, wear paths where people walk → `src/land_edit.js` (pure math on the same grid, no three.js)
+```js
+const site = levelSite(grid, { x: 60, z: 40, r: 18 });   land.setHeights(site);      // site.y: cut and fill balance
+digRing(grid, { x: 60, z: 40, r0: 24, r1: 34, slope: 2, gaps: [{ angle: Math.PI / 2, width: 6 }] });
+digLine(grid, { points, w: 8 });  raiseMound(grid, { points, h: 3, w: 10 });          // each returns the rect, or null
+const before = snapshot(grid);  const job = startEdit(grid, { type: 'ring', x: 60, z: 40, r0: 36, r1: 44 }, 90);
+const r = job.step(dt); if (r) land.setHeights(r);                                    // every frame until job.done
+land.setHeights(restore(grid, before));
+const wear = createWear(grid, { path });  wear.walk(xz, count, 0.5);  wear.stamp({ points, w: 4, amount: 0.7 });
+const p = wear.step(dt); if (p) land.setKinds(p);                                     // path: the array createLand got
+```
+Numbers: `LAND_EDIT`. See it: `node tools/land_lab/shot.mjs top,far,game --parts land,edit --out <folder>`. Used by: castle_wars (built for it).
+Limits: walls are no steeper than the grid can draw (one cell), and over about 0.7 rise per metre are drawn as rock; causeways come out about 1.4 cells wider on each side
+than asked; a job must not overlap another change of the same points; wear's rect covers every walker's changes at once.
+
 ---
 
 ## Moving people (tap-to-go and crowd avoidance)
@@ -895,6 +911,17 @@ herd.anchor(t, 'hook', out);                                   // a named point 
 ```
 A kind: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
 Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
+
+Battle effects for them (`src/beast_fx.js`): lit dust and smoke puffs, stone chips and splinters that land and rest, water splashes, arrows and stones in flight and arrows left standing, in at most 5 draws.
+Particles are written once at birth and moved by the shader; `update` writes one number.
+```js
+const fx = createBeastFx({ sides: ['#2f6fde', '#d8432f'] }); scene.add(fx.group);   // fx.update(dt) each frame
+fx.dust(x, y, z, { size: 1, dx: -0.5 }); fx.impact(x, y, z, { kind: 'wood', power: 1, nx, ny, nz, groundY });   // also smoke, splash, trail
+const s = lob(from, to, { speed: 30 }); if (s) lobAt(s, t, out);             // a path that really lands on `to`
+fx.shots.begin(); fx.shots.arrow(x, y, z, dx, dy, dz, side); fx.shots.stone(x, y, z, side, size, spin); fx.shots.end();
+fx.shots.stuck(x, y, z, dx, dy, dz, side);                                   // it stays in the ground
+```
+Numbers in `BEAST_FX`; puffs carry their own light (`BEAST_FX.light`), so set it to your sun. Look: `node tools/beast_shot.mjs views.json out/ tools/beast_fx_lab.html`.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
