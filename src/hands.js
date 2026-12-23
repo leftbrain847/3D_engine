@@ -43,41 +43,41 @@ export const FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb'];
  */
 const four = (m, p, d, more = {}) => ({ index: [m, p, d, 2], middle: [m, p, d, 0], ring: [m, p, d, 2], pinky: [m, p, d, 5], ...more });
 export const GRIPS = {
-  relaxed: four(20, 28, 14, { index: [14, 22, 10, 2], ring: [24, 32, 16, 1], pinky: [27, 34, 17, 3], thumb: [48, 34, 8, 14] }),
-  open: four(4, 6, 4, { index: [2, 5, 3, 7], ring: [5, 7, 4, 6], pinky: [5, 8, 5, 13], thumb: [28, 46, 2, 4] }),
-  flat: four(0, 1, 0, { thumb: [12, 20, 2, 4], pinky: [0, 1, 0, 2] }),
-  push: four(-14, 8, 6, { index: [-14, 7, 5, 6], pinky: [-12, 10, 6, 10], thumb: [20, 50, 2, 2] }),
-  fist: four(84, 98, 62, { index: [80, 100, 62, 0], ring: [88, 98, 62, 0], pinky: [90, 94, 60, 0], thumb: [84, 50, 42, 58] }),
-  point: four(80, 98, 62, { index: [2, 5, 3, 0], ring: [84, 98, 62, 0], pinky: [86, 94, 60, 0], thumb: [84, 50, 42, 58] }),
+  relaxed: four(20, 28, 14, { index: [14, 22, 10, 2], ring: [24, 32, 16, 1], pinky: [27, 34, 17, 3], thumb: [66, 38, 8, 14] }),
+  open: four(4, 6, 4, { index: [2, 5, 3, 7], ring: [5, 7, 4, 6], pinky: [5, 8, 5, 13], thumb: [48, 46, 2, 4] }),
+  flat: four(0, 1, 0, { thumb: [34, 28, 2, 4], pinky: [0, 1, 0, 2] }),
+  push: four(-14, 8, 6, { index: [-14, 7, 5, 6], pinky: [-12, 10, 6, 10], thumb: [42, 50, 2, 2] }),
+  fist: four(84, 98, 62, { index: [80, 100, 62, 0], ring: [88, 98, 62, 0], pinky: [90, 94, 60, 0], thumb: [98, 44, 40, 58] }),
+  point: four(80, 98, 62, { index: [2, 5, 3, 0], ring: [84, 98, 62, 0], pinky: [86, 94, 60, 0], thumb: [98, 44, 40, 58] }),
   cup: { ...four(42, 44, 22, { index: [36, 42, 22, 3], pinky: [52, 50, 28, 0], thumb: [82, 50, 4, 18] }), hold: { at: [0.028, 0.072, 0.05], along: [1, 0, 0], radius: 0.034 } },
   glass: { ...four(38, 40, 18, { index: [34, 38, 18, 4], thumb: [80, 56, 2, 12] }), hold: { at: [0.02, 0.075, 0.055], along: [1, 0, 0], radius: 0.04 } },
   spoon: { ...four(52, 62, 30, { index: [38, 52, 22, 0], middle: [50, 58, 28, 0], ring: [66, 74, 38, 0], pinky: [70, 74, 38, 2], thumb: [72, 40, 14, 30] }), hold: { at: [0.036, 0.084, 0.026], along: [0.55, 0.5, 0.1], radius: 0.005 } },
   pen: { ...four(50, 60, 30, { index: [44, 46, 14, 0], middle: [54, 62, 26, 0], ring: [66, 76, 40, 0], pinky: [70, 74, 40, 2], thumb: [76, 42, 16, 28] }), hold: { at: [0.03, 0.092, 0.04], along: [0.35, 0.75, 0.55], radius: 0.005 } },
-  cigar: { ...four(30, 38, 18, { index: [22, 24, 10, 4], middle: [24, 26, 12, 4], ring: [38, 46, 22, 0], pinky: [44, 48, 24, 2], thumb: [62, 34, 12, 16] }), hold: { at: [0.012, 0.122, 0.018], along: [0.1, 0.2, 1], radius: 0.008 } },
+  cigar: { ...four(30, 38, 18, { index: [22, 24, 10, 4], middle: [24, 26, 12, 4], ring: [38, 46, 22, 0], pinky: [44, 48, 24, 2], thumb: [72, 36, 12, 18] }), hold: { at: [0.012, 0.122, 0.018], along: [0.1, 0.2, 1], radius: 0.008 } },
   pinch: { ...four(46, 44, 20, { middle: [40, 42, 20, 0], ring: [32, 36, 18, 2], pinky: [28, 32, 16, 5], thumb: [80, 44, 14, 24] }), hold: { at: [0.026, 0.096, 0.042], along: [1, 0, 0], radius: 0.003 } },
   /** Round a handle or a rail: a pan, a knife, a broom, a rung. */
-  handle: { ...four(66, 82, 48, { index: [60, 80, 46, 0], pinky: [72, 80, 46, 0], thumb: [88, 52, 26, 44] }), hold: { at: [0.0, 0.07, 0.027], along: [1, 0.12, 0], radius: 0.015 } },
+  handle: { ...four(66, 82, 48, { index: [60, 80, 46, 0], pinky: [72, 80, 46, 0], thumb: [96, 48, 24, 42] }), hold: { at: [0.0, 0.07, 0.027], along: [1, 0.12, 0], radius: 0.015 } },
   knife: { ...four(68, 84, 48, { index: [34, 38, 16, 0], thumb: [70, 42, 20, 34] }), hold: { at: [0.0, 0.07, 0.026], along: [1, 0.35, 0], radius: 0.012 } },
-  rail: { ...four(56, 62, 34, { thumb: [66, 54, 10, 22] }), hold: { at: [0.0, 0.074, 0.036], along: [1, 0, 0], radius: 0.024 } },
+  rail: { ...four(56, 62, 34, { thumb: [82, 52, 10, 24] }), hold: { at: [0.0, 0.074, 0.036], along: [1, 0, 0], radius: 0.024 } },
   /** The trigger hand and the hand under the barrel. */
   rifle: { ...four(62, 78, 44, { index: [30, 46, 20, 4], thumb: [70, 46, 18, 30] }), hold: { at: [0.0, 0.07, 0.03], along: [0.75, 0.66, 0], radius: 0.018 } },
-  fore: { ...four(44, 50, 28, { thumb: [60, 58, 6, 12] }), hold: { at: [0.0, 0.07, 0.04], along: [1, 0.1, 0], radius: 0.026 } },
+  fore: { ...four(44, 50, 28, { thumb: [76, 56, 6, 12] }), hold: { at: [0.0, 0.07, 0.04], along: [1, 0.1, 0], radius: 0.026 } },
   /** A tray over the shoulder on spread fingertips; cards fanned; a page or a plate held at its edge. */
-  tray: four(-6, 14, 8, { index: [-6, 14, 8, 12], ring: [-4, 14, 8, 10], pinky: [-2, 16, 8, 20], thumb: [35, 52, 4, 8] }),
+  tray: four(-6, 14, 8, { index: [-6, 14, 8, 12], ring: [-4, 14, 8, 10], pinky: [-2, 16, 8, 20], thumb: [48, 52, 4, 8] }),
   cards: { ...four(50, 58, 24, { index: [40, 52, 20, 3], thumb: [74, 44, 6, 8] }), hold: { at: [0.03, 0.09, 0.034], along: [1, 0.2, 0.1], radius: 0.002 } },
   page: { ...four(44, 34, 12, { pinky: [50, 38, 14, 4], thumb: [80, 40, 4, 8] }), hold: { at: [0.03, 0.1, 0.03], along: [1, 0, 0], radius: 0.001 } },
-  salute: four(-2, 3, 2, { thumb: [30, 16, 12, 14], pinky: [-2, 4, 2, 0], index: [-2, 3, 2, 0], ring: [-2, 3, 2, 0] }),
-  pray: four(-4, 4, 2, { thumb: [30, 14, 4, 4], pinky: [-4, 5, 2, 0] }),
+  salute: four(-2, 3, 2, { thumb: [48, 20, 12, 14], pinky: [-2, 4, 2, 0], index: [-2, 3, 2, 0], ring: [-2, 3, 2, 0] }),
+  pray: four(-4, 4, 2, { thumb: [44, 18, 4, 4], pinky: [-4, 5, 2, 0] }),
 };
 export const GRIP_NAMES = Object.keys(GRIPS);
 const JOINTS = ['knuckle', 'middle', 'last'];
 const boneName = (S, f, k) => `${S}_${f}_${JOINTS[k]}`;
 const V = (a) => new THREE.Vector3(...a), D2R = Math.PI / 180;
 
-/** The hand's frame from three of its joints: y toward the fingers, x toward the thumb side, z the palm (right-handed on the left hand). -> { at, basis (Matrix4 rotation), size } */
+/** The hand's frame from three of its joints: y toward the fingers, x toward the thumb side, z out of the palm. -> { at, basis (Matrix4 rotation), size } */
 function frameOf(hand, mid, thumb, sd) {
   const y = mid.clone().sub(hand), size = y.length(); y.normalize();
-  const t = thumb.clone().sub(hand), x = t.addScaledVector(y, -t.dot(y)).normalize(), z = new THREE.Vector3().crossVectors(x, y).multiplyScalar(sd);
+  const t = thumb.clone().sub(hand), x = t.addScaledVector(y, -t.dot(y)).normalize(), z = new THREE.Vector3().crossVectors(y, x).multiplyScalar(sd);
   return { at: hand.clone(), x, y, z, size };
 }
 const into = (F, p) => { const d = p.clone().sub(F.at); return [d.dot(F.x) / F.size, d.dot(F.y) / F.size, d.dot(F.z) / F.size]; };
@@ -145,9 +145,9 @@ export function addHands(fig, C = HANDS) {
   for (const side of ['Left', 'Right']) {
     const J = fingerJoints(at, side, C), H = hinges(J), hand = sk.bones[names.indexOf(`${side}Hand`)], hq = quat(`${side}Hand`), hqi = hq.clone().invert(), hp = at(`${side}Hand`), o = { side, J, H, bones: {}, bone: {}, local: {}, hq, hp, now: {}, from: null, t: 1, fade: 0, name: null };
     // the thumb's ball joint: opened from the fingers' line, then rolled round it over the palm (its pad turns to face them)
-    const sg = sideSign(side), bq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(J.frame.x, J.frame.y, J.frame.z.clone().multiplyScalar(sg))); // right-handed for both hands
+    const sg = sideSign(side), bq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(J.frame.x, J.frame.y, J.frame.z.clone().multiplyScalar(-sg))); // right-handed for both hands
     const d = H.thumb.dir[0]; o.thumbRest = [Math.atan2(d.dot(J.frame.z), d.dot(J.frame.x)) / D2R, Math.acos(Math.min(1, d.dot(J.frame.y))) / D2R];
-    o.thumbTurn = (round, open, out) => out.copy(bq).multiply(_qa.setFromAxisAngle(_ax.set(0, 1, 0), -sg * round * D2R)).multiply(_qa.setFromAxisAngle(_ax.set(0, 0, 1), -open * D2R));
+    o.thumbTurn = (round, open, out) => out.copy(bq).multiply(_qa.setFromAxisAngle(_ax.set(0, 1, 0), sg * round * D2R)).multiply(_qa.setFromAxisAngle(_ax.set(0, 0, 1), -open * D2R));
     const r0 = o.thumbTurn(o.thumbRest[0], o.thumbRest[1], new THREE.Quaternion()), flex = new THREE.Vector3(0, 0, 1).applyQuaternion(r0), bent = (u, v) => Math.atan2(u.clone().cross(v).dot(flex), u.dot(v)) / D2R;
     o.thumbInv = r0.clone().invert(); H.thumb.axis = [flex, flex, flex]; H.thumb.rest = [0, bent(H.thumb.dir[0], H.thumb.dir[1]), bent(H.thumb.dir[1], H.thumb.dir[2])];
     for (const f of FINGERS) {
@@ -188,7 +188,7 @@ export function addHands(fig, C = HANDS) {
       if (f === 'thumb') { // a turn in bind space, taken into the hand bone's own
         o.thumbTurn(a[0], a[1], q).multiply(o.thumbInv); b[0].quaternion.copy(o.hqi).multiply(q).multiply(o.hq); b[1].quaternion.setFromAxisAngle(ax[1], (a[2] - r[1]) * D2R); b[2].quaternion.setFromAxisAngle(ax[2], (a[3] - r[2]) * D2R); continue; }
       const away = f === 'index' ? 1 : f === 'middle' ? 0 : -1;
-      b[0].quaternion.setFromAxisAngle(ax[0], (a[0] - r[0]) * D2R).premultiply(q.setFromAxisAngle(L[f].side, sd * away * -a[3] * 0.9 * D2R)); b[1].quaternion.setFromAxisAngle(ax[1], (a[1] - r[1]) * D2R); b[2].quaternion.setFromAxisAngle(ax[2], (a[2] - r[2]) * D2R);
+      b[0].quaternion.setFromAxisAngle(ax[0], (a[0] - r[0]) * D2R).premultiply(q.setFromAxisAngle(L[f].side, sd * away * a[3] * 0.9 * D2R)); b[1].quaternion.setFromAxisAngle(ax[1], (a[1] - r[1]) * D2R); b[2].quaternion.setFromAxisAngle(ax[2], (a[2] - r[2]) * D2R);
     }
   }
   const hands = {
