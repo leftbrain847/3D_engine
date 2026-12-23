@@ -7,6 +7,7 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - Models: vintage_grandfather_clock_01 (grandfather_clock), brass_pot_01 (copper_pot), bolt_action_rifle_7_62 (bolt_rifle, without its scope and wrap)
 - `kitchen` set: all modelled here
 - `kitchen_fittings` set: all modelled here
+- `barracks` set, Poly Haven models: bolt_action_rifle_7_62
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here
