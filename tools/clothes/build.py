@@ -136,7 +136,7 @@ class Shop:
                 if S.get('hides'): ok |= (bd['W'][:, [i for i, b in enumerate(self.r.bones) if any(q in b for q in S['hides'])]].sum(1) > .5) & (bd['P'][:, 1] < S['opts']['height'] - .014)
                 if S.get('sleeve'): # the arm in its sleeve, down to a little short of the end
                     for sd in ('Left', 'Right'):
-                        a, e, h = (self.r.J[sd + q] for q in ('Arm', 'ForeArm', 'Hand')); l1, l2 = np.linalg.norm(e - a), np.linalg.norm(h - e); fw = bd['W'][:, [self.r.index[sd + 'ForeArm'], self.r.index[sd + 'Hand']]].sum(1); t = np.where(fw > .5, l1 + (bd['P'] - e) @ (h - e) / l2, (bd['P'] - a) @ (e - a) / l1); ok |= (groups(self.r, bd['W']) == (1 if sd == 'Left' else 2)) & (t < min(S['sleeve'], l1 + l2 - .045))
+                        a, e, h = (self.r.J[sd + q] for q in ('Arm', 'ForeArm', 'Hand')); l1, l2 = np.linalg.norm(e - a), np.linalg.norm(h - e); fw = bd['W'][:, [self.r.index[sd + 'ForeArm'], self.r.index[sd + 'Hand']]].sum(1); t = np.where(fw > .5, l1 + (bd['P'] - e) @ (h - e) / l2, (bd['P'] - a) @ (e - a) / l1); ok |= (groups(self.r, bd['W']) == (1 if sd == 'Left' else 2)) & (t < min(S['sleeve'], l1 + l2 - .085))
                 for kind, lo, hi in S.get('hide', ()): gr = groups(self.r, bd['W']); y = bd['P'][:, 1]; ok |= np.isin(gr, {'torso': (0,), 'arm': (1, 2), 'leg': (3, 4)}[kind]) & (y > lo) & (y < hi)
                 if S.get('cap'): hd = bd['W'][:, self.r.index['Head']] > .5; ok |= hd & (bd['P'][:, 1] > bd['P'][hd][:, 1].max() - .068)
                 hid = ok.astype(np.uint8)

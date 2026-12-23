@@ -78,7 +78,7 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
     calf = cr([.05, .1, .13, .16, .2, .25, .3, .4], [.040, .0385, .037, .0385, .045, .055, .0605, .061]); topy = cr(F[::-1][-8:][:, 0] if False else np.array(sorted({float(z): float(y) for z, y in F[3:min(len(F), 11)]}.items()))[:, 0], np.array(sorted({float(z): float(y) for z, y in F[3:min(len(F), 11)]}.items()))[:, 1])
     tall = height > .24
     if tall:
-        ease = .009; f0, b0_, c0_ = fz, bz, calf; T_ = lambda y: sm(.12, .20, y); I = lambda y, k: np.interp(y, ys, mid[:, k]); fz = lambda v: f0(v) * (1 - T_(fy(v))) + (I(fy(v), 3) + ease) * T_(fy(v)); bz = lambda y: b0_(np.minimum(y, .4)) * (1 - T_(y)) + (I(y, 2) - ease) * T_(y); calf = lambda y: c0_(np.minimum(y, .4)) * (1 - T_(y)) + (I(y, 1) + ease) * T_(y); shift = lambda y: I(y, 0) * T_(y)
+        ease = .012; f0, b0_, c0_ = fz, bz, calf; T_ = lambda y: sm(.12, .20, y); I = lambda y, k: np.interp(y, ys, mid[:, k]); fz = lambda v: f0(v) * (1 - T_(fy(v))) + (I(fy(v), 3) + ease) * T_(fy(v)); bz = lambda y: b0_(np.minimum(y, .4)) * (1 - T_(y)) + (I(y, 2) - ease) * T_(y); calf = lambda y: c0_(np.minimum(y, .4)) * (1 - T_(y)) + (I(y, 1) + ease) * T_(y); shift = lambda y: I(y, 0) * T_(y)
     def local(u, v):
         th = u * 2 * np.pi; c, s_ = np.cos(th), np.sin(th) # u = 0 behind (the back seam), 1/2 at the front
         zf, yf = fz(v), fy(v); yb = by(v); zb = bz(yb); k = .5 - .5 * c; e = np.sign(-c) * np.abs(c) ** .9 * .5 + .5; z = zb + (zf - zb) * e; y = yb + (yf - yb) * sm(0, 1, e) if height > .1 else yb + (yf - yb) * e
@@ -170,8 +170,8 @@ def puttee(rig, lo=.115, hi=.455, pitch=.043, **k):
     def sh(u, v): t = np.mod(turn(u, v), 1); return 1 - .55 * np.exp(-((1 - t) / .10)) # the shade under each turn's edge
     lift = lambda u, v: .0022 * (1 - np.mod(turn(u, v), 1)) + .004 * sm(.06, .0, v) * 0
     w = lambda P, u, v: weights(rig, len(P), LeftLeg=np.ones(len(P)))
-    H.chart(per, L, lambda u, v: at(u, v, .001 * np.sin(v * L / pitch * 2 * np.pi)), ((20, 14), 14), w, hf, lambda u, v: .35 * noise2(np.c_[u * 14, v * 20], 4) + .3 * sm(.75, 1, v), sh, close=True)
-    H.chart(per, .03, lambda u, v: at(u, -.004 + v * .085, .0032), ((20, 2), 2), w, lambda u, v: stitch(v * .03, u * per, .003) + stitch(v * .03, u * per, .027) + .0005 * bump(v, .5, .1), None, lambda u, v: 1 - .3 * sm(.8, 1, v), part=1, close=True, only=1) # its tape
+    H.chart(per, L, lambda u, v: at(u, v, .001 * np.sin(v * L / pitch * 2 * np.pi) + .009 * sm(.16, 0, v)), ((20, 14), 14), w, hf, lambda u, v: .35 * noise2(np.c_[u * 14, v * 20], 4) + .3 * sm(.75, 1, v), sh, close=True)
+    H.chart(per, .03, lambda u, v: at(u, -.004 + v * .085, .0120 - .003 * v), ((20, 2), 2), w, lambda u, v: stitch(v * .03, u * per, .003) + stitch(v * .03, u * per, .027) + .0005 * bump(v, .5, .1), None, lambda u, v: 1 - .3 * sm(.8, 1, v), part=1, close=True, only=1) # its tape
     H.layout(); H.parts = ['cloth', 'tape']; return H
 
 # ---- on the tunic ------------------------------------------------------------------------------------------------------
@@ -207,7 +207,7 @@ def loop(U, c, n, a0, a1, k, r=.45, smooth=4):
 def boards(rig, under, length=.112, width=.05, **k):
     """Shoulder boards, laid along the tops of the tunic's shoulders, buttoned by the collar. Two parts so a rank can be drawn on them."""
     H = Hard(rig); U = Under(under, rig=rig, arms=True, drop=(2,)); arm = [k for k, b in enumerate(rig.bones) if any(q in b for q in ('Arm', 'Hand'))]; at0 = U.at
-    def at(X): W, D, N = at0(X); W[:, arm] = 0; return W / W.sum(1, keepdims=True), D * .4, N # stiff: it rides the shoulder, not the arm
+    def at(X): W, D, N = at0(X); W[:, arm] *= .45; return W / W.sum(1, keepdims=True), D * .4, N # stiff: it rides the shoulder, not the arm
     U.at = at
     for sg in (1, -1):
         x = np.linspace(.090, .090 + length, 12) * sg; z0 = rig.J['LeftArm'][2] - .012; O = np.c_[x, np.full(12, 1.9), np.full(12, z0)]; X, ok = U.cast(O, np.tile([0, -1., 0], (12, 1)), .6); y = np.interp(np.arange(12), np.where(ok)[0], X[ok][:, 1])
@@ -252,8 +252,8 @@ def armband(rig, under, side='Left', at=.42, width=.10, **k):
     """A band round the upper arm over the sleeve: a military policeman's, a medic's."""
     H = Hard(rig); U = Under(under, rig=rig, arms=True); P0 = {b: U.M['stand'][i][:3] @ np.r_[rig.J[b], 1] if U.M['stand'].ndim == 3 and U.M['stand'].shape[1] >= 3 else rig.JS[b] for i, b in enumerate(rig.bones) if b in (side + 'Arm', side + 'ForeArm')}; a, e = P0[side + 'Arm'], P0[side + 'ForeArm']; ax = norm(e - a); L = np.linalg.norm(e - a); f = norm(np.array([0, 0, 1.]) - ax * ax[2]); s_ = np.cross(ax, f); th = np.arange(25) / 24 * 2 * np.pi; d = np.cos(th)[:, None] * f + np.sin(th)[:, None] * s_; rows = []
     for q in np.linspace(-width / 2, width / 2, 6):
-        o = a + ax * (L * at + q); X, ok = U.cast(o + d * .16, -d, .16); r = np.linalg.norm(X - o, axis=1); r = np.where(ok & (r < .11), r, np.nan); r = np.interp(np.arange(25), np.where(~np.isnan(r))[0], r[~np.isnan(r)]); r = np.maximum(r, np.convolve(np.r_[r[-3:-1], r, r[1:3]], np.ones(5) / 5, 'valid')); rows.append(o + d * (r + .0035)[:, None])
-    R = np.stack(rows); lip = lambda q, v: q - d * .004 + ax * v; R = np.concatenate([lip(R[:1], .0005), R, lip(R[-1:], -.0005)]); m, n = R.shape[:2]; P = R.reshape(-1, 3); T = []
+        o = a + ax * (L * at + q); X, ok = U.cast(o + d * .16, -d, .16); r = np.linalg.norm(X - o, axis=1); r = np.where(ok & (r < .11), r, np.nan); r = np.where(r < 1.22 * np.nanmedian(r), r, np.nan) if (~np.isnan(r)).any() else r; r = np.interp(np.arange(25), np.where(~np.isnan(r))[0], r[~np.isnan(r)]); r = np.minimum(r, 1.16 * np.median(r)); r = np.maximum(r, np.convolve(np.r_[r[-3:-1], r, r[1:3]], np.ones(5) / 5, 'valid')); rows.append(o + d * (r + .0048)[:, None])
+    R = np.stack(rows); lip = lambda q, v: q - d * .007 + ax * v; R = np.concatenate([lip(R[:1], .0005), R, lip(R[-1:], -.0005)]); m, n = R.shape[:2]; P = R.reshape(-1, 3); T = []
     for i in range(m - 1):
         for j in range(n - 1): u = i * n + j; T += [[u, u + n, u + n + 1], [u, u + n + 1, u + 1]]
     T = np.array(T); N = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); T = T if (N * np.repeat(d[None], m, 0).reshape(-1, 3)[T[:, 0]]).sum() > 0 else T[:, ::-1]; W, D, _ = U.at(P); H.solid(rig.unskin(P, W, U.M['stand']), T, W, 0, only=9, D=D); H.layout(); H.parts = ['cloth']; return H
@@ -296,7 +296,7 @@ def plate_(w, h, d): return [_box(0, 0, w, h, d, 0), _box(0, 0, w * .72, h * .72
 
 def sash(rig, under, width=.095, **k):
     """A silk sash from the right shoulder to the left hip, a knot and two fringed ends at the hip."""
-    H = Hard(rig); U = Under(under, rig=rig); a, b = np.array([-.105, 1.565, .01]), np.array([.165, 1.0, .012]); m = (a + b) / 2; n = np.cross(b - a, [0, 0, 1.]); pts = loop(U, m, n, -np.pi, np.pi, 73, smooth=8); i = np.arange(len(pts) - 1); j = np.argmin(pts[:-1, 1]); pts = np.r_[pts[j:-1], pts[:j + 1]]
+    H = Hard(rig); U = Under(under, rig=rig); a, b = np.array([-.105, 1.565, .01]), np.array([.160, 1.01, -.035]); m = (a + b) / 2; n = np.cross(b - a, [0, 0, 1.]); pts = loop(U, m, n, -np.pi, np.pi, 73, smooth=8); i = np.arange(len(pts) - 1); j = np.argmin(pts[:-1, 1]); pts = np.r_[pts[j:-1], pts[:j + 1]]
     fold = lambda s, e: .0010 * np.sin(e / width * 2 * np.pi * 2.5 + 2 * noise2(np.c_[s / .15, e * 0], 3)) + .0008 * noise2(np.c_[s / .12, e / .012], 6); strip(H, U, pts, width, 0, lift=.0055, thick=.0035, nu=48, height=fold)
     p0 = pts[0]; _, _, n0 = U.at(p0[None]); n0 = norm(n0[0] * [1, 0, 1]); x = np.cross([0, 1., 0], n0)
     for q, (dx, L) in enumerate(((-.022, .24), (.024, .20))): s = np.linspace(0, 1, 8); line = p0 + np.outer(s, [0, -L, 0]) + np.outer(np.full(8, dx) + .018 * s * (1 if dx > 0 else -1), x) + np.outer(.016 + .012 * s, n0); X = line; Wq, Dq, _ = U.at(np.tile(p0, (8, 1))); tail(H, U, X, .07, n0, Wq[0], Dq[0], 0, 1)

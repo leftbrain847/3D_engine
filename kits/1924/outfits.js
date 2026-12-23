@@ -27,9 +27,12 @@ const medal = (ribbon, metal) => (c, w, h) => {
   c.fillStyle = ribbon[0]; c.fillRect(w * 0.18, 0, w * 0.64, h * 0.5); c.fillStyle = ribbon[1]; c.fillRect(w * 0.4, 0, w * 0.2, h * 0.5); c.translate(w / 2, h * 0.73); c.fillStyle = metal; c.beginPath();
   for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = (i % 2 ? 0.2 : 0.46) * w; c.lineTo(Math.sin(a) * r, -Math.cos(a) * r); } c.fill(); c.fillStyle = '#7a5a22'; c.beginPath(); c.arc(0, 0, w * 0.1, 0, 7); c.fill();
 };
-const cross = (color, on) => (c, w, h) => { c.fillStyle = on; c.beginPath(); c.arc(w / 2, h / 2, h * 0.48, 0, 7); c.fill(); c.fillStyle = color; c.fillRect(w / 2 - h * 0.1, h * 0.17, h * 0.2, h * 0.66); c.fillRect(w / 2 - h * 0.33, h * 0.4, h * 0.66, h * 0.2); };
+const cross = (color, on) => (c, w, h) => { c.fillStyle = on; c.fillRect(0, 0, w, h); c.strokeStyle = '#a89f8a'; c.lineWidth = h * 0.02; c.setLineDash([h * 0.05, h * 0.03]); c.strokeRect(w * 0.05, h * 0.05, w * 0.9, h * 0.9); c.fillStyle = color; c.fillRect(w / 2 - h * 0.12, h * 0.16, h * 0.24, h * 0.68); c.fillRect(w / 2 - h * 0.34, h * 0.38, h * 0.68, h * 0.24); };
 const bolt = (color) => (c, w, h) => { c.fillStyle = color; c.beginPath(); [[0.62, 0], [0.2, 0.56], [0.46, 0.56], [0.34, 1], [0.8, 0.4], [0.53, 0.4]].forEach(([x, y]) => c.lineTo(x * w, y * h)); c.fill(); };
-const braid = (color) => (c, w, h) => { c.strokeStyle = color; c.lineWidth = h * 0.3; c.lineCap = 'round'; c.beginPath(); c.moveTo(w * 0.06, h / 2); c.lineTo(w * 0.94, h / 2); c.stroke(); for (const x of [0.07, 0.93]) { c.beginPath(); c.arc(w * x, h / 2, h * 0.28, 0, 7); c.stroke(); } };
+const braid = (color, dark = '#6f5423') => (c, w, h) => { // a twisted cord with a loop at each end
+  const strand = (x, y, r) => { const g = c.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y, r); g.addColorStop(0, '#f0d793'); g.addColorStop(0.55, color); g.addColorStop(1, dark); c.fillStyle = g; c.beginPath(); c.ellipse(x, y, r * 0.75, r, 0.7, 0, 7); c.fill(); };
+  const r = h * 0.17; for (let x = w * 0.12; x < w * 0.88; x += r * 0.8) strand(x, h / 2, r); for (const s of [0.09, 0.91]) for (let a = 0; a < 6.28; a += 0.5) strand(w * s + Math.cos(a) * h * 0.27, h / 2 + Math.sin(a) * h * 0.27, r * 0.8);
+};
 
 /** A soldier's field dress: tunic, breeches and cap of one wool. o: { cloth, dark, metal, boards, leather, officer } */
 const field = ({ cloth, dark, metal = dull, board = cloth, leather = brown, band = C.red, dirt = 0.35 }) => ({
@@ -73,15 +76,15 @@ export const outfits = {
     },
     // ---- the army ----
     private: { label: 'Private, field dress', group: 'Army', wear: RANKER, looks: field({ cloth: C.olive, dark: C.oliveDark }) },
-    sergeant: { label: 'Sergeant, field dress', group: 'Army', variantOf: 'private', wear: RANKER, looks: field({ cloth: C.tan, dark: C.tanDark }), marks: sleeves(chevrons(3, '#5e2a1c'), [0, -0.17], [0.085, 0.085]) },
+    sergeant: { label: 'Sergeant, field dress', group: 'Army', variantOf: 'private', wear: RANKER, looks: field({ cloth: C.tan, dark: C.tanDark }), marks: sleeves(chevrons(3, '#3d140d'), [0, -0.17], [0.11, 0.12]) },
     lieutenant: { label: 'Lieutenant, riding boots', group: 'Army', wear: OFFICER, looks: field({ cloth: C.olive, dark: C.oliveDark, metal: brass, board: C.red, dirt: 0.12 }) },
     colonel: { label: 'Colonel, navy', group: 'Army', variantOf: 'lieutenant', wear: OFFICER, looks: field({ cloth: C.navy, dark: C.navyDark, metal: brass, board: C.gold, leather: blackLeather, dirt: 0.06 }), marks: [{ garment: 'field_tunic', piece: 'frontL', at: [0.118, -0.185], size: [0.08, 0.026], draw: ribbons([[['#7a1f24', '#e6dcc0', '#7a1f24'], ['#2f5a3a', '#d8c48c'], ['#23406b', '#e6dcc0']]]), raise: 0.0012 }] },
     general: { label: 'General, dress whites and sash', group: 'Army', wear: [...DRESS, 'sash'], looks: dress({ cloth: C.cream, facing: C.red }), marks: medals },
     military_police: { label: 'Military policeman', group: 'Army', wear: [...RANKER, 'armband'], looks: { ...field({ cloth: C.tan, dark: C.tanDark, leather: { ...brown, color: '#d9d2c2', worn: '#f1ece0', dirt: 0.2 } }), service_boots: boots, armband: { cloth: { color: C.red, cloth: 'felt' } } }, marks: [{ garment: 'field_tunic', piece: 'frontL', at: [0.118, -0.18], size: [0.03, 0.03], draw: bolt('#c9a250'), metal: 0.6 }] },
-    medic: { label: 'Medic', group: 'Army', variantOf: 'military_police', wear: ['field_tunic', 'breeches', 'service_boots', 'puttees', 'boards', 'armband'], looks: { ...field({ cloth: C.olive, dark: C.oliveDark }), armband: { cloth: linen('#e4ded0') } }, marks: sleeves(cross('#2f6b45', '#e4ded0'), [0, -0.17], [0.07, 0.07]) },
-    telegraph_operator: { label: 'Telegraph operator', group: 'Army', variantOf: 'private', wear: ['field_tunic', 'breeches', 'service_boots', 'puttees', 'boards'], looks: field({ cloth: '#5c6470', dark: '#4e5560', metal: brass, dirt: 0.08 }), marks: sleeves(bolt('#c9a250'), [0, -0.17], [0.06, 0.08]) },
+    medic: { label: 'Medic', group: 'Army', variantOf: 'military_police', wear: [...RANKER, 'armband'], looks: { ...field({ cloth: C.olive, dark: C.oliveDark }), armband: { cloth: linen('#e4ded0') } }, marks: sleeves(cross('#2f6b45', '#e4ded0'), [0, -0.17], [0.07, 0.07]) },
+    telegraph_operator: { label: 'Telegraph operator', group: 'Army', variantOf: 'private', wear: ['field_tunic', 'breeches', 'service_boots', 'puttees', 'officer_belt', 'boards'], looks: field({ cloth: '#5c6470', dark: '#4e5560', metal: brass, dirt: 0.08 }), marks: sleeves(bolt('#c9a250'), [0, -0.17], [0.06, 0.08]) },
     cavalry_officer: { label: 'Cavalry officer', group: 'Army', variantOf: 'lieutenant', wear: OFFICER, looks: { ...field({ cloth: '#3f4a3c', dark: '#b7a37c', metal: brass, board: C.gold, band: '#c0a052', dirt: 0.15 }), breeches: { cloth: { color: '#b7a37c', cloth: 'gabardine', wear: 0.3, dirt: 0.3 } } } },
-    bandsman: { label: 'Bandsman', group: 'Army', variantOf: 'general', wear: DRESS, looks: dress({ cloth: '#7d1f22', trousers: C.navy, facing: C.navy }), marks: ['frontL', 'frontR'].flatMap((piece) => [-0.16, -0.24, -0.32, -0.4].map((y) => ({ garment: 'dress_tunic', piece, at: [piece === 'frontL' ? 0.075 : -0.075, y], size: [0.12, 0.02], draw: braid('#c9a250'), metal: 0.3, raise: 0.0016 }))) },
+    bandsman: { label: 'Bandsman', group: 'Army', variantOf: 'general', wear: DRESS, looks: dress({ cloth: '#7d1f22', trousers: C.navy, facing: C.navy }), marks: ['frontL', 'frontR'].flatMap((piece) => [-0.16, -0.24, -0.32, -0.4].map((y) => ({ garment: 'dress_tunic', piece, at: [piece === 'frontL' ? 0.075 : -0.075, y], size: [0.125, 0.03], draw: braid('#c9a250'), metal: 0.3, raise: 0.0024 }))) },
     // ---- the town ----
     mechanic: { label: 'Mechanic', group: 'Town', variantOf: 'hero', wear: WORK, looks: work({ shirt: '#5b6a78', trousers: '#44505c', dirt: 1.1 }) },
   },
