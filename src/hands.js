@@ -37,16 +37,16 @@ export const FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb'];
 
 /**
  * Grips: bend at each joint in degrees from a straight finger: [knuckle, middle, last, spread (away from the middle
- * finger)]; the thumb: [round, open, knuckle, last]: `open` degrees away from the fingers' line, toward the thumb side at
+ * finger; 0: side by side)]; the thumb: [round, open, knuckle, last]: `open` degrees away from the fingers' line, toward the thumb side at
  * round 0, straight out from the palm at 90, on across it past that. `hold`: where the held thing's middle is and which
  * way it runs, in the hand's frame (x toward the thumb side, y toward the fingers, z out of the palm; m).
  */
 const four = (m, p, d, more = {}) => ({ index: [m, p, d, 2], middle: [m, p, d, 0], ring: [m, p, d, 2], pinky: [m, p, d, 5], ...more });
 export const GRIPS = {
-  relaxed: four(20, 28, 14, { index: [14, 22, 10, 2], ring: [24, 32, 16, 1], pinky: [27, 34, 17, 3], thumb: [66, 38, 8, 14] }),
-  open: four(4, 6, 4, { index: [2, 5, 3, 7], ring: [5, 7, 4, 6], pinky: [5, 8, 5, 13], thumb: [48, 46, 2, 4] }),
+  relaxed: four(20, 28, 14, { index: [14, 22, 10, 6], ring: [24, 32, 16, 4], pinky: [27, 34, 17, 9], thumb: [66, 38, 8, 14] }),
+  open: four(4, 6, 4, { index: [2, 5, 3, 12], ring: [5, 7, 4, 10], pinky: [5, 8, 5, 22], thumb: [48, 46, 2, 4] }),
   flat: four(0, 1, 0, { thumb: [34, 28, 2, 4], pinky: [0, 1, 0, 2] }),
-  push: four(-14, 8, 6, { index: [-14, 7, 5, 6], pinky: [-12, 10, 6, 10], thumb: [42, 50, 2, 2] }),
+  push: four(-14, 8, 6, { index: [-14, 7, 5, 11], pinky: [-12, 10, 6, 18], thumb: [42, 50, 2, 2] }),
   fist: four(84, 98, 62, { index: [80, 100, 62, 0], ring: [88, 98, 62, 0], pinky: [90, 94, 60, 0], thumb: [98, 44, 40, 58] }),
   point: four(80, 98, 62, { index: [2, 5, 3, 0], ring: [84, 98, 62, 0], pinky: [86, 94, 60, 0], thumb: [98, 44, 40, 58] }),
   cup: { ...four(42, 44, 22, { index: [36, 42, 22, 3], pinky: [52, 50, 28, 0], thumb: [82, 50, 4, 18] }), hold: { at: [0.028, 0.072, 0.05], along: [1, 0, 0], radius: 0.034 } },
@@ -63,7 +63,7 @@ export const GRIPS = {
   rifle: { ...four(62, 78, 44, { index: [30, 46, 20, 4], thumb: [70, 46, 18, 30] }), hold: { at: [0.0, 0.07, 0.03], along: [0.75, 0.66, 0], radius: 0.018 } },
   fore: { ...four(44, 50, 28, { thumb: [76, 56, 6, 12] }), hold: { at: [0.0, 0.07, 0.04], along: [1, 0.1, 0], radius: 0.026 } },
   /** A tray over the shoulder on spread fingertips; cards fanned; a page or a plate held at its edge. */
-  tray: four(-6, 14, 8, { index: [-6, 14, 8, 12], ring: [-4, 14, 8, 10], pinky: [-2, 16, 8, 20], thumb: [48, 52, 4, 8] }),
+  tray: four(-6, 14, 8, { index: [-6, 14, 8, 16], ring: [-4, 14, 8, 13], pinky: [-2, 16, 8, 28], thumb: [48, 52, 4, 8] }),
   cards: { ...four(50, 58, 24, { index: [40, 52, 20, 3], thumb: [74, 44, 6, 8] }), hold: { at: [0.03, 0.09, 0.034], along: [1, 0.2, 0.1], radius: 0.002 } },
   page: { ...four(44, 34, 12, { pinky: [50, 38, 14, 4], thumb: [80, 40, 4, 8] }), hold: { at: [0.03, 0.1, 0.03], along: [1, 0, 0], radius: 0.001 } },
   salute: four(-2, 3, 2, { thumb: [48, 20, 12, 14], pinky: [-2, 4, 2, 0], index: [-2, 3, 2, 0], ring: [-2, 3, 2, 0] }),
@@ -96,10 +96,12 @@ function hinges(J) {
   const dirs = {}, ax = {}, mean = new THREE.Vector3();
   for (const f of FINGERS) { const p = J[f], d = [0, 1, 2].map((k) => p[k + 1].clone().sub(p[k]).normalize()); dirs[f] = d; ax[f] = d[0].clone().cross(p[3].clone().sub(p[1]).normalize()); if (f !== 'thumb') mean.add(ax[f].clone().normalize()); ax[f].normalize(); }
   mean.normalize(); const out = {}, along = J.frame.y;
+  // how far each finger stands off the middle one at rest, across the palm (degrees): what `spread` 0 closes
+  const across = (d) => Math.atan2(d.dot(J.frame.x), d.dot(J.frame.y)) / D2R, mid = across(J.middle[3].clone().sub(J.middle[0])), splay = (f) => Math.abs(across(J[f][3].clone().sub(J[f][0])) - mid);
   for (const f of FINGERS) {
     const d = dirs[f], a = f === 'thumb' ? ax.thumb : mean.clone().lerp(ax[f], 0.35).normalize(), hinge = d.map((x) => a.clone().addScaledVector(x, -a.dot(x)).normalize());
     const angle = (u, v, h) => Math.atan2(u.clone().cross(v).dot(h), u.dot(v)) / D2R, palmDir = f === 'thumb' ? d[0] : along.clone().addScaledVector(a, -along.dot(a)).normalize();
-    out[f] = { axis: hinge, rest: [f === 'thumb' ? 0 : angle(palmDir, d[0], a), angle(d[0], d[1], a), angle(d[1], d[2], a)], dir: d };
+    out[f] = { axis: hinge, rest: [f === 'thumb' ? 0 : angle(palmDir, d[0], a), angle(d[0], d[1], a), angle(d[1], d[2], a)], dir: d, splay: f === 'thumb' || f === 'middle' ? 0 : splay(f) };
   }
   return out;
 }
@@ -188,7 +190,7 @@ export function addHands(fig, C = HANDS) {
       if (f === 'thumb') { // a turn in bind space, taken into the hand bone's own
         o.thumbTurn(a[0], a[1], q).multiply(o.thumbInv); b[0].quaternion.copy(o.hqi).multiply(q).multiply(o.hq); b[1].quaternion.setFromAxisAngle(ax[1], (a[2] - r[1]) * D2R); b[2].quaternion.setFromAxisAngle(ax[2], (a[3] - r[2]) * D2R); continue; }
       const away = f === 'index' ? 1 : f === 'middle' ? 0 : -1;
-      b[0].quaternion.setFromAxisAngle(ax[0], (a[0] - r[0]) * D2R).premultiply(q.setFromAxisAngle(L[f].side, sd * away * a[3] * 0.9 * D2R)); b[1].quaternion.setFromAxisAngle(ax[1], (a[1] - r[1]) * D2R); b[2].quaternion.setFromAxisAngle(ax[2], (a[2] - r[2]) * D2R);
+      b[0].quaternion.setFromAxisAngle(ax[0], (a[0] - r[0]) * D2R).premultiply(q.setFromAxisAngle(L[f].side, sd * away * (a[3] - o.H[f].splay) * D2R)); b[1].quaternion.setFromAxisAngle(ax[1], (a[1] - r[1]) * D2R); b[2].quaternion.setFromAxisAngle(ax[2], (a[2] - r[2]) * D2R);
     }
   }
   const hands = {
