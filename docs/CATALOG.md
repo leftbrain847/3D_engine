@@ -457,7 +457,10 @@ S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', r
 The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets`), each set loaded only when asked for; see them all with
 `tools/gallery/lists/base_pieces.js`. Set `tribunal`: judge_bench judge_chair witness_stand courtroom_bench gavel_block flag_on_stand
 law_books brass_scales office_typewriter filing_cabinet clerk_desk. Set `jail`: cell_bunk enamel_bucket cell_door (leaf swings) key_rack
-warden_desk swivel_chair wall_shackles oil_lantern warden_ledger wooden_stool tin_plate_cup. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+warden_desk swivel_chair wall_shackles oil_lantern warden_ledger wooden_stool tin_plate_cup. Set `telegraph`: telegraph_key telegraph_sounder
+wet_cells switchboard candlestick_phone pigeonhole_cabinet wall_clock operator_desk tape_reel desk_lamp. Set `card_room`: card_table bentwood_chair chip_stacks
+card_hand bar_counter bar_stool bottle_row billiard_table cue_rack upright_piano spittoon. Set `barracks_small`: army_boots kit_bag tin_plates
+boot_brush_box lantern bugle folded_blankets field_drum water_pail. Set `church`: church_pew church_altar confessional church_pulpit baptismal_font votive_stand bell_frame (bell swings). Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built
@@ -764,7 +767,7 @@ const rings = createNoiseRings(); const who = heardBy({ x, z, radius: 14 }, peop
 let alert = raiseAlert(calmState(), 'hunting', { x, z }); alert = stepAlert(alert, dt); const jobs = searchPlan({ searchers, last: alert.last, spots });
 const strip = mountTimelineStrip(hud, { width: 180 }); strip.update(clockMin, { length: 20, events });
 ```
-Used by: uc. README: this entry. Limits: cones are flat fans on the ground (six nearest); marks and bubbles are sprites with
+Used by: uc. README: this entry. Limits: cones are flat fans on the ground (six nearest); a mark nearer than `mark.hold` metres keeps its screen size; marks and bubbles are sprites with
 system fonts; the rules of who suspects whom are the game's.
 
 ## Evening light and the edge of town
