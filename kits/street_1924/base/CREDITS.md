@@ -19,6 +19,7 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `market` set: all modelled here
 - `kitchen_small` set, Poly Haven models: brass_pan_01, brass_pot_02, fish_knife, jug_01, vintage_oil_lamp, wicker_basket_01, wooden_bowl_02, wooden_cutting_board, wooden_spoon
 - `quarters_small` set, Poly Haven models: jug_01, vintage_suitcase
+- `vehicles` set: all modelled here
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here

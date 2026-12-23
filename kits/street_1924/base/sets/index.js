@@ -20,5 +20,6 @@ import quarters_study from './quarters_study.js';
 import stable from './stable.js';
 import telegraph from './telegraph.js';
 import tribunal from './tribunal.js';
+import vehicles from './vehicles.js';
 
-export const SETS = { balcony, balcony_garden, barracks, barracks_small, card_room, church, dining, dining_decor, jail, kitchen, kitchen_fittings, kitchen_small, market, mess_hall, proof, quarters, quarters_small, quarters_study, stable, telegraph, tribunal };
+export const SETS = { balcony, balcony_garden, barracks, barracks_small, card_room, church, dining, dining_decor, jail, kitchen, kitchen_fittings, kitchen_small, market, mess_hall, proof, quarters, quarters_small, quarters_study, stable, telegraph, tribunal, vehicles };
