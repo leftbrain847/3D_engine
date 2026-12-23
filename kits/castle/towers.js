@@ -46,7 +46,8 @@ export function shellHole(pen, cx, cz, a, y, r, size = 1) {
     pen.block('void', 0, -0.5 * size, -0.04, 1.05 * size, size, 0.2, { b: 0 }).block('void', 0.08, -0.56 * size, -0.05, 0.8 * size, 1.12 * size, 0.2, { b: 0, rz: 0.6 });
     if (pen.mid) for (let i = 0, n = pen.near ? 9 : 4; i < n; i++) { const t = i / n * TAU + pen.R() * 0.4, s = (0.24 + pen.R() * 0.22) * size; pen.block('rubble', Math.cos(t) * 0.68 * size, Math.sin(t) * 0.64 * size - s / 2, 0.04 + i * 0.004, s * 1.5, s, 0.22, { rz: t + pen.R(), b: 0, k: 0.8 + pen.R() * 0.3 }); }
   });
-  cracks(pen, cx, cz, a, y + 0.6 * size, r, 4); cracks(pen, cx, cz, a - 0.5 / r, y - 0.7 * size, r, -3);
+  if (pen.near) cracks(pen, cx, cz, a, y + 0.6 * size, r, 4);
+  cracks(pen, cx, cz, a - 0.5 / r, y - 0.7 * size, r, -3);
 }
 /** A zigzag crack climbing (n > 0) or falling (n < 0) a round wall. */
 export function cracks(pen, cx, cz, a, y, r, n) {
@@ -104,11 +105,11 @@ export function roundTower(pen, x, z, o = {}) {
   pen.step(2);
   if (pen.mid) pen.drum('stone', x, mid, z, broken ? [[at(mid), 0], [at(top), top - mid]] : [[at(mid), 0], [at(h - 2), h - 2 - mid], [at(top), top - mid]], { k: broken ? [0.97, 1] : [0.97, 1, 0.66] });
   else pen.drum('stone', x, ph, z, [[r, 0], [at(top), top - ph]], { k: [0.75, 1] });
-  if (pen.mid && (!broken || top > mid + 0.5)) pen.drum('dark', x, mid - 0.18, z, [[at(mid) - 0.02, 0], [at(mid) + 0.14, 0.1], [at(mid) + 0.14, 0.26], [at(mid) - 0.02, 0.38]], { k: [0.75, 0.9, 1.05, 1.05] });
+  if ((pen.near || pen.mid && !o.lean) && (!broken || top > mid + 0.5)) pen.drum('dark', x, mid - 0.18, z, [[at(mid) - 0.02, 0], [at(mid) + 0.14, 0.1], [at(mid) + 0.14, 0.26], [at(mid) - 0.02, 0.38]], { k: [0.75, 0.9, 1.05, 1.05] });
   if (!broken) lid(top, at(top));
   // arrow slits, on the sides that are seen and fought from
   if (pen.mid) for (const [t, da] of C.slits.slice(0, o.slits ?? (pen.near ? 6 : 4))) { const y = ph + (h - ph) * t; if (y + 1.4 > top || damage === 1 && da === 0.5) continue; /* the shell took that one */ const [q, rf] = flat(pen, front + da + (pen.R() - 0.5) * 0.25, at(y + 0.6)); onWall(pen, x, z, q, y, rf, () => opening(pen, 0.22, 1.15, { t: 0.17 })); }
-  if (damage && !broken) { pen.step(2); shellHole(pen, x, z, front + 0.42, h * 0.5, at(h * 0.5)); cracks(pen, x, z, front - 0.5, ph, r, 6); rubbleAt(pen, x + Math.cos(front + 0.4) * (r * pl + 0.5), 0, z + Math.sin(front + 0.4) * (r * pl + 0.5), 0.9, pen.near ? 4 : pen.mid ? 2 : 1, 0.45); }
+  if (damage && !broken) { pen.step(2); shellHole(pen, x, z, front + 0.42, h * 0.5, at(h * 0.5)); if (pen.near || !o.lean) cracks(pen, x, z, front - 0.5, ph, r, 6); rubbleAt(pen, x + Math.cos(front + 0.4) * (r * pl + 0.5), 0, z + Math.sin(front + 0.4) * (r * pl + 0.5), 0.9, pen.near ? 4 : pen.mid ? 2 : 1, 0.45); }
   if (broken) { shearTop(pen, x, z, r, at, top, h, front); return { posts, flag: null }; }
 
   // corbels carry the parapet out past the wall
@@ -131,8 +132,8 @@ export function roundTower(pen, x, z, o = {}) {
   const rd = r * C.drum, wr = (rd + rp - 0.4) / 2, dh = C.drumH;
   for (let i = 0; i < 6; i++) { const a = front + i / 6 * TAU; posts.push({ x: x + Math.cos(a) * wr, y: h, z: z + Math.sin(a) * wr, ry: Math.PI / 2 - a }); }
   pen.step(5); pen.drum('plaster', x, h, z, pen.near ? [[rd, 0], [rd, dh - 0.5], [rd, dh]] : [[rd, 0], [rd, dh]], { k: pen.near ? [0.72, 1, 0.66] : [0.75, 0.9] });
-  if (pen.mid) { for (const da of pen.near ? [0.25, 1.8, -1.3] : [0.25, -1.3]) { const [q, rf] = flat(pen, front + da, rd); onWall(pen, x, z, q, h + 0.95, rf, () => opening(pen, 0.42, 0.75, { trim: 'wood', arch: true, t: 0.1 })); }
-    if (pen.near) { pen.drum('wood', x, h + dh - 0.22, z, [[rd - 0.02, 0], [rd + 0.12, 0.08], [rd + 0.12, 0.22]], { k: 0.8 }); for (let i = 0; i < 10; i++) { const [q, rf] = flat(pen, i / 10 * TAU + 0.6, rd); onWall(pen, x, z, q, h, rf, () => pen.block('wood', 0, 0, 0, 0.14, dh - 0.2, 0.08, { b: 0, k: 0.85 })); } } }
+  if (pen.mid) { for (const da of o.lean ? (pen.near ? [0.25, 1.8] : [0.25]) : pen.near ? [0.25, 1.8, -1.3] : [0.25, -1.3]) { const [q, rf] = flat(pen, front + da, rd); onWall(pen, x, z, q, h + 0.95, rf, () => opening(pen, 0.42, 0.75, { trim: 'wood', arch: true, t: 0.1 })); }
+    if (pen.near) { pen.drum('wood', x, h + dh - 0.22, z, [[rd - 0.02, 0], [rd + 0.12, 0.08], [rd + 0.12, 0.22]], { k: 0.8 }); for (let i = 0; i < (o.lean ? 0 : 10); i++) { const [q, rf] = flat(pen, i / 10 * TAU + 0.6, rd); onWall(pen, x, z, q, h, rf, () => pen.block('wood', 0, 0, 0, 0.14, dh - 0.2, 0.08, { b: 0, k: 0.85 })); } } }
   const eave = rd * C.eave + 0.05, ch = r * C.cone * (o.tall ?? 1);
   pen.step(6); coneRoof(pen, x, h + dh - 0.02, z, eave, ch, { hole: damage && pen.mid ? front - 0.3 : null });
   pen.step(7); const flag = finial(pen, x, h + dh - 0.02 + ch, z);
