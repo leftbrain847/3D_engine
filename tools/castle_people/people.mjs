@@ -19,7 +19,7 @@ import { clips as makeClips, ACTIONS } from './poses.mjs';
 const ROOT = new URL('../../', import.meta.url);
 const read = async (p) => { const b = readFileSync(new URL(p, ROOT)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const v3 = (a) => new THREE.Vector3(...a);
-export const KINDS = { worker: { height: 1.95, radius: 0.32 }, woman: { height: 1.9, radius: 0.34 }, captain: { height: 2.2, radius: 0.36 }, banner: { height: 3.2, radius: 0.36 } };
+export const KINDS = { worker: { height: 1.95, radius: 0.32 }, woman: { height: 1.9, radius: 0.34 }, captain: { height: 2.2, radius: 0.36 }, banner: { height: 3.45, radius: 0.36 } };
 export const BONES = [...C.bones, ...C.gear];
 const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 /** How far in front of the fist the shield's middle sits; where the load rides from the left shoulder. */
@@ -30,7 +30,7 @@ export function personMesh(J, kind, level) {
   const m = createMesh();
   if (kind === 'worker' || kind === 'woman') {
     townBody(m, J, B, level, kind);
-    if (kind === 'worker') { mallet(m, level, B.prop_r); timber(m, level, B.prop_l); } else sack(m, level, B.prop_l);
+    if (kind === 'worker') { mallet(m, level, B.prop_r); timber(m, level, B.prop_l); } else { mallet(m, Math.max(1, level), B.prop_r); sack(m, level, B.prop_l); }
     return m;
   }
   body(m, J, B, level, kind === 'captain' ? 'sword' : 'spear');
@@ -52,8 +52,11 @@ function cloth(piece, ch, lie) {
   const F = C.flag, U = new THREE.Vector3(0, 1, 0).applyQuaternion(piece.q), mid = F.top - 0.02 - F.height / 2, L = F.length / 3;
   const wind = ch.wind ?? 0.2, phase = ch.phase ?? 0, size = (ch.wave ?? 1) * (1 - lie);
   // downwind: behind him, square to the pole; on the ground, off to the side
-  const back = new THREE.Vector3(lie, 0, -1 + lie).addScaledVector(U, -new THREE.Vector3(lie, 0, -1 + lie).dot(U)).normalize();
+  // (a little down as well, so a pole levelled straight ahead still has somewhere for its cloth to hang)
+  const back = new THREE.Vector3(lie, -0.3 * (1 - lie), -1 + lie); back.addScaledVector(U, -back.dot(U)).normalize();
   const side = new THREE.Vector3().crossVectors(U, back).normalize();
+  // the pole is round: roll it so that its own -z is downwind, and the hoist's cloth (which rides on it) agrees with the rest
+  piece.q.copy(basis(U.toArray(), back.clone().negate().toArray()));
   let at = new THREE.Vector3(0, mid, 0).applyQuaternion(piece.q).add(piece.p);
   const down = F.sag * (1 - wind) ** 1.3 * (1 - lie);
   return [1, 2, 3].map((k) => {
@@ -62,7 +65,7 @@ function cloth(piece, ch, lie) {
     const drop = Math.min(0.95, down * (0.7 + 0.2 * k));
     at = at.clone().addScaledVector(flat, L * Math.sqrt(1 - drop * drop));
     at.y -= L * drop;
-    if (lie > 0.5) at.y = Math.max(0.02, at.y);
+    at.y = Math.max(0.03 + (Math.abs(U.y) * F.height) / 2, at.y); // cloth lies along the ground, never under it
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(U, flat.clone().negate()), U, flat.clone().negate()));
     return { q, p: at.clone().sub(new THREE.Vector3(0, mid, -k * L).applyQuaternion(q)), s: piece.s };
   });

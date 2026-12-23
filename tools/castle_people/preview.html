@@ -90,8 +90,8 @@ window.shot = (name, arg) => {
     return sheet(1600, 2200, KINDS.map((k, row) => {
       const s = stage(8), tall = k === 'banner' ? 1 : 0;
       [0, Math.PI / 2, Math.PI, -Math.PI / 4].forEach((t, i) => put(s, k, 0, at(k, 'hold'), side(k), (i - 1.5) * 1.8, 0, t));
-      const y = [0, 500, 1000, 1500][row], h = tall ? 700 : 500;
-      return { x: 0, y, w: 1600, h, scene: s, camera: cam(1600, h, [0, tall ? 1.45 : 1.08, 0], 7.4) };
+      const y = [0, 450, 900, 1350][row], h = tall ? 850 : 450;
+      return { x: 0, y, w: 1600, h, scene: s, camera: cam(1600, h, [0, tall ? 1.75 : 1.08, 0], 7.6) };
     }));
   }
   if (name === 'face') {

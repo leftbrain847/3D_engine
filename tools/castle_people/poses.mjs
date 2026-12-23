@@ -11,7 +11,7 @@ import { gait } from '../../src/gaits.js';
 import { clips as soldierClips } from '../castle_soldiers/poses.js';
 
 export const PEOPLE_POSES = {
-  seconds: { idle: 1.8, hammer: 1.2, cheer: 1.2, rally: 1.2, jab: 1.04, wave: 1.33 },
+  seconds: { idle: 1.7, hammer: 1.2, cheer: 1.2, rally: 1.2, jab: 1.04, wave: 1.2 },
   walk: 1.3,
   flee: 3.6,
 };
@@ -81,7 +81,7 @@ function work(M) {
   const h = S.cheer / 2;
   const cheer = keyed('cheer', { ...V, ...crouch }, S.cheer, [[h * 0.4, hop], [h * 0.8, {}], [h, {}], [h * 1.4, { ...hop, chest: [-8, 10, 0], head: [-14, 10, 0] }], [h * 1.8, {}]], { loop: true, speed: 0 });
   // fleeing: leaning into it, arms flung high and wide as they pump, a look back over the shoulder
-  const run = travel('flee', M, P.flee, { lean: 16 }, (c, c2) => ({ gripL: 0.2, gripR: 0.2, handL: [0.34, 1.3 + 0.24 * c + 0.02 * c2, 0.14 - 0.34 * c], handR: [-0.34, 1.3 - 0.24 * c + 0.02 * c2, 0.14 + 0.34 * c], poleL: [0.8, -0.6, -0.2], poleR: [-0.8, -0.6, -0.2] }));
+  const run = travel('flee', M, P.flee, { lean: 16 }, (c, c2) => ({ gripL: 0.2, gripR: 0.2, handL: [0.38, 1.46 + 0.3 * c + 0.02 * c2, 0.14 - 0.3 * c], handR: [-0.38, 1.46 - 0.3 * c + 0.02 * c2, 0.14 + 0.3 * c], poleL: [0.8, -0.6, -0.2], poleR: [-0.8, -0.6, -0.2] }));
   return [carry, hammer, cheer, run];
 }
 
@@ -123,9 +123,16 @@ const V = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z 
 export function clips(M) {
   const sc = soldierClips(M);
   const walk = travel('walk', M, PEOPLE_POSES.walk, {});
-  // townsfolk are knocked and fall as the soldiers do, with nothing in their hands
-  const bare = (c, name) => ({ ...c, name, sample: (t) => { const { wpn, shd, shdUp, ...ch } = c.sample(t); void wpn; void shd; void shdUp; return { ...ch, tool: 0, load: 0 }; } });
-  const list = [...idles(), walk, ...work(M), bare(sc.hit, 'flinch'), bare(sc.fall_back, 'drop_back'), bare(sc.fall_side, 'drop_side'), ...officers(M)];
+  // townsfolk are knocked and fall as the soldiers do, with nothing in their hands, from their own easy stand rather than
+  // the soldiers' guard (`ends`: and back to it)
+  const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const bare = (c, name, ends) => ({ ...c, name, sample: (t) => {
+    const { wpn, shd, shdUp, ...ch } = c.sample(t); void wpn; void shd; void shdUp;
+    const own = Math.max(1 - ease(t / 0.16), ends ? 1 - ease((c.duration - t) / 0.16) : 0);
+    for (const n of Object.keys(ch)) if (Array.isArray(ch[n]) && Array.isArray(STAND[n])) ch[n] = ch[n].map((x, i) => x + ((STAND[n][i] ?? 0) - x) * own);
+    return { ...ch, gripL: 0.3, gripR: 0.3, tool: 0, load: 0 };
+  } });
+  const list = [...idles(), walk, ...work(M), bare(sc.hit, 'flinch', true), bare(sc.fall_back, 'drop_back'), bare(sc.fall_side, 'drop_side'), ...officers(M)];
   return Object.fromEntries(list.map((c) => [c.name, c]));
 }
 

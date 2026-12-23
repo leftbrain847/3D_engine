@@ -25,14 +25,17 @@ export function townBody(m, J, b, level, kind) {
   const knee = J.LeftLeg[1];
   const skirtSkin = (p) => {
     const S = p[0] >= 0 ? 'Left' : 'Right', side = ease(Math.abs(p[0]) / 0.1);
-    if (p[1] < knee - 0.02) return mix(`${S}UpLeg`, `${S}Leg`, (0.35 + 0.55 * side) * ease((knee - p[1]) / 0.25));
-    return mix('Hips', `${S}UpLeg`, 0.93 * ease((hy + 0.06 - p[1]) / 0.34) * (0.3 + 0.7 * side));
+    // (a long dress hangs from the hips and only gives to the legs, or a running stride would tear it in two)
+    const give = woman ? 0.62 : 0.93;
+    // its back goes more with the legs than its front, so that lying down it lies along them and not through the ground
+    const rear = woman ? ease(-p[2] / 0.15) : 0;
+    return mix('Hips', `${S}UpLeg`, (give + (0.95 - give) * rear) * ease((hy + 0.06 - p[1]) / 0.34) * (0.3 + 0.7 * Math.max(side, rear)));
   };
   const tr = (y, rx, rz, z, tone, e = 2.4) => flat([0, y, z], rx, rz, tone, torsoSkin, e);
   const sk = (y, rx, rz, tone = under) => flat([0, y, -0.008], rx, rz, tone, skirtSkin, 2.2);
   const slim = woman ? 0.86 : 1;
   // ---- torso and skirt
-  const hem = woman ? 0.1 : 0.66, wide = woman ? 0.31 : 0.232, deep = woman ? 0.25 : 0.174;
+  const hem = woman ? 0.1 : 0.66, wide = woman ? 0.3 : 0.232, deep = woman ? 0.23 : 0.174;
   if (level === 2) {
     loft(m, [sk(hem, wide, deep), flat([0, 1.1, 0], 0.15 * slim, 0.11, T.belt, one('Spine')), flat([0, 1.51, -0.01], 0.23 * slim, 0.12, cloth, one('Spine1'))], 4, { cap: [false, true] });
   } else if (level === 1) {
@@ -45,7 +48,7 @@ export function townBody(m, J, b, level, kind) {
     // the skirt: soft folds, a turned hem, shut underneath
     const fold = (r, k, p) => (k % 2 && r.c[1] < 0.9 ? [p[0] * 0.91, p[1], r.c[2] + (p[2] - r.c[2]) * 0.91] : p);
     const rows = woman
-      ? [sk(hem + 0.05, 0.2, 0.15, T.hem), sk(hem, wide - 0.02, deep - 0.015), sk(hem + 0.02, wide, deep), sk(0.3, 0.27, 0.215), sk(knee, 0.23, 0.182), sk(0.76, 0.212, 0.166), sk(0.94, 0.188, 0.146), sk(1.07, 0.158 * slim, 0.114)]
+      ? [sk(hem + 0.05, 0.2, 0.15, T.hem), sk(hem, wide - 0.02, deep - 0.015), sk(hem + 0.02, wide, deep), sk(0.3, 0.27, 0.215), sk(0.62, 0.22, 0.174), sk(0.94, 0.188, 0.146), sk(1.07, 0.158 * slim, 0.114)]
       : [sk(hem + 0.05, 0.15, 0.11, T.belt), sk(hem, wide - 0.018, deep - 0.012), sk(hem + 0.015, wide, deep), sk(0.82, 0.21, 0.158), sk(0.95, 0.188, 0.14), sk(1.07, 0.158, 0.114)];
     loft(m, rows, 10, { cap: [true, false], points: fold, tone: (r, k) => (k % 2 && r.tone === under && r.c[1] < 0.9 ? Math.round(r.tone * 0.86) : r.tone) });
   }
@@ -60,12 +63,14 @@ export function townBody(m, J, b, level, kind) {
       else loft(m, [flat([x, 0, 0.04], 0.055, 0.09, T.boot, one(ft)), flat([x, 0.16, 0], 0.05, 0.05, T.boot, one(ft))], 3, { cap: [false, true] });
     } else if (level === 1) {
       if (!woman) loft(m, [shin(0.085, 0.056, 0.062, T.boot), shin(0.36, 0.082, 0.086, T.boot), shin(0.84, 0.095, 0.1, T.hose)], 5, { cap: [false, false] });
+      else loft(m, [shin(k[1], 0.056, 0.06, T.hose), shin(0.08, 0.05, 0.056, T.boot)], 3, { cap: [false, false] });
       loft(m, [flat([x, sole, 0.04], 0.064, 0.135, T.boot, one(ft), 3), flat([x, sole + 0.12, 0], 0.056, 0.068, T.boot, one(ft), 2.4)], 5);
     } else {
       if (!woman) {
         loft(m, [shin(0.8, 0.092, 0.096, T.hose), shin(k[1], 0.066, 0.072, T.hose), shin(0.4, 0.075, 0.084, T.hose), shin(0.3, 0.062, 0.07, T.hose)], 6, { cap: [false, false] });
         loft(m, [shin(0.325, 0.064, 0.072, T.boot), shin(0.322, 0.082, 0.09, T.boot), shin(0.28, 0.072, 0.08, T.boot), shin(0.065, 0.06, 0.068, T.boot)], 6, { cap: [false, false] });
-      } else loft(m, [shin(0.24, 0.052, 0.058, T.boot), shin(0.065, 0.054, 0.062, T.boot)], 6, { cap: [true, false] });
+      // hose under the dress, so a kicked-up heel is still on a leg
+      } else loft(m, [shin(k[1], 0.056, 0.062, T.hose), shin(0.24, 0.052, 0.058, T.boot), shin(0.065, 0.054, 0.062, T.boot)], 6, { cap: [false, false] });
       const f = (z, w, h) => ({ c: [x + sx * 0.012 * ease(z / 0.2), sole + h, z], u: [w, 0, 0], v: [0, h, 0], e: 3, tone: T.boot, skin: one(ft) });
       loft(m, [f(-0.08, 0.04, 0.042), f(-0.04, 0.062, 0.058), f(0.1, 0.064, 0.042), f(0.18, 0.034, 0.022)], 6);
     }
@@ -140,9 +145,13 @@ function head(m, J, b, level, woman) {
     // the scarf: close over the crown, open round the face, knotted at the nape with a tail down the back
     const c = (y, rx, front, back) => r(y, rx, front, back, 2.3, T.scarf);
     const face = (ring_, j, p) => { const low = ring_.c[1] < hj + 0.07 * k, ahead = p[2] > z + 0.015; return low && ahead ? [p[0], p[1], z + 0.015] : p; };
-    loft(m, [c(-0.085, 0.082, 0.04, 0.085), c(-0.02, 0.1, 0.06, 0.118), c(0.066, 0.103, 0.1, 0.12), c(0.092, 0.101, 0.11, 0.116), c(0.15, 0.072, 0.075, 0.085), c(0.178, 0.008, 0.008, 0.01)], level ? 6 : 12, { cap: [false, false], points: face });
-    const t = (y, zz, w, s) => ({ c: [0, y, zz], u: [w, 0, 0], v: [0, 0.012, 0.02], e: 2.4, tone: T.scarf, skin: s });
-    loft(m, [t(hj - 0.05, -0.085, 0.07, one), t(hj - 0.14, -0.12, 0.062, [[b.Neck, 1]]), t(1.38, -0.19, 0.012, [[b.Spine1, 1]])], level ? 3 : 6, { cap: [false, true] });
+    loft(m, [c(-0.085, 0.084, 0.04, 0.09), c(-0.02, 0.106, 0.064, 0.126), c(0.066, 0.108, 0.106, 0.128), c(0.092, 0.106, 0.116, 0.124), c(0.155, 0.076, 0.08, 0.09), c(0.182, 0.008, 0.008, 0.01)], level ? 6 : 12, { cap: [false, false], points: face });
+    // its drape: out over the shoulders from the nape, open at the throat, and a point down the back
+    const d = (y, rx, rz, zz, s) => flat([0, y, zz], rx, rz, T.scarf, s, 2.1);
+    const open = (ring_, j, p) => (p[2] > 0.02 && Math.abs(p[0]) < 0.07 ? [p[0], p[1], 0.02] : p);
+    loft(m, [d(hj - 0.02, 0.088, 0.078, -0.03, one), d(1.62, 0.115, 0.096, -0.028, [[b.Neck, 1]]), d(1.545, 0.205, 0.132, -0.02, [[b.Spine1, 1]]), d(1.47, 0.215, 0.142, -0.022, [[b.Spine1, 1]])], level ? 6 : 12, { cap: [false, false], points: open });
+    const t = (y, zz, w) => ({ c: [0, y, zz], u: [w, 0, 0], v: [0, 0.012, 0.016], e: 2.4, tone: T.scarf, skin: [[b.Spine1, 1]] });
+    loft(m, [t(1.5, -0.175, 0.14), t(1.3, -0.185, 0.008)], level ? 3 : 6, { cap: [false, true] });
     return;
   }
   // hair at the back and sides, a soft cap with a short peak

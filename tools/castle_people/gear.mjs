@@ -21,7 +21,7 @@ export function sack(m, level, bone) {
   const s = at(bone), r = (z, a, b, y = 0, tone = T.sack) => along([0, y, z], [0, 0, 1], a, b, tone, s, 2.6, [1, 0, 0]);
   if (level === 2) { loft(m, [r(-0.26, 0.1, 0.08), r(0, 0.18, 0.15), r(0.26, 0.08, 0.06)], 3, { cap: [false, false] }); return; }
   loft(m, level ? [r(-0.27, 0.1, 0.08), r(-0.1, 0.19, 0.155), r(0.16, 0.17, 0.14), r(0.3, 0.05, 0.05)]
-    : [r(-0.29, 0.07, 0.04, -0.02), r(-0.25, 0.15, 0.11), r(-0.1, 0.2, 0.165), r(0.08, 0.185, 0.155), r(0.21, 0.13, 0.11, 0.01), r(0.27, 0.042, 0.042, 0.02, T.tie), r(0.3, 0.038, 0.038, 0.02, T.tie), r(0.37, 0.08, 0.06, 0.03)], level ? 5 : 10);
+    : [r(-0.29, 0.07, 0.04, -0.02), r(-0.25, 0.15, 0.11), r(-0.1, 0.2, 0.165), r(0.08, 0.185, 0.155), r(0.21, 0.13, 0.11, 0.01), r(0.27, 0.042, 0.042, 0.02, T.tie), r(0.3, 0.038, 0.038, 0.02, T.tie), r(0.37, 0.08, 0.06, 0.03)], level ? 4 : 10);
 }
 
 /** A squared beam: its middle at the origin, lying along z. */
@@ -80,7 +80,7 @@ export function cloak(m, b, level) {
 /** A short sword in its scabbard, hung at the left hip. */
 export function scabbard(m, level, bone) {
   if (level === 2) return;
-  const s = at(bone), a = [0.2, 1.08, 0.02], b = [0.29, 0.52, -0.16];
+  const s = at(bone), a = [0.2, 1.08, 0.02], b = [0.31, 0.55, -0.09];
   rod(m, a, b, 0.036, 0.022, level ? 3 : 6, T.scabbard, s, { side: [1, 0, 0] });
   if (level) return;
   const d = norm(sub(a, b)), g = add(a, mul(d, 0.015)), h = add(a, mul(d, 0.15));
