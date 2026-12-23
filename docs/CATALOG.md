@@ -456,7 +456,9 @@ The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets
 `tools/gallery/lists/base_pieces.js`. `barracks_small`: army_boots, kit_bag, tin_plates, boot_brush_box, lantern, bugle, folded_blankets,
 field_drum, water_pail (spots: open, polish, light, play, draw).
 Set `tribunal`: judge_bench judge_chair witness_stand courtroom_bench gavel_block flag_on_stand
-law_books brass_scales office_typewriter filing_cabinet clerk_desk. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+law_books brass_scales office_typewriter filing_cabinet clerk_desk.
+Set `jail`: cell_bunk enamel_bucket cell_door (leaf swings) key_rack
+warden_desk swivel_chair wall_shackles oil_lantern warden_ledger wooden_stool tin_plate_cup. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built
@@ -485,6 +487,10 @@ weathered(wall, { grime: 0.5, low: 1.4 });
 ```
 Costs two more reads of the surface's own picture. Drawn grounds to use it on (`DRAWN_SURFACES` in the street kit): `earth`, `grass`, `cobbles`,
 `stone_slabs`, `stucco_old`, in the phone size, made by `tools/surfaces/make_ground.py`. Limits: needs a map; the ground is taken to be level.
+
+## Things to hold
+I need the ladle, glass, cards, cigar or pen an act asks for → `kits/street_1924/held.js`: `heldThing(THREE, shapePen(1), 'ladle')`, 21 of them, in the
+frame `fig.hands.hold()` gives. Names are the acts' own `held` names; a name with no drawing gives null.
 
 ## Building sides and backs
 I need a building that isn't a bare box once you walk round it → `kits/street_1924/facades.js`
