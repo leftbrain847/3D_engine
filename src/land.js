@@ -25,7 +25,7 @@ export const LAND = {
   hysteresis: 0.12,                 // how far past a boundary the camera goes before the level changes
   push: 0.35, cleft: 0.9, cleftWidth: 11,        // ledges go in and out up to push; wide clefts and buttresses (about cleftWidth m) up to cleft
   pushRise: 0.9, lowBank: 6.5,      // only where the ground is steeper than pushRise and stands over lowBank tall
-  shadowRange: 5,                   // only chunks with a steep face off the sand and this much height cast shadows (m): dunes shade by their normals
+  shadowRange: 5,                   // chunks with this much height cast shadows (m); with dunes in them only if a tall face is too (dunes shade by their normals)
   waterLevel: -1.2,
   aoReach: 12, aoStrength: 0.85,    // occlusion search distance (cells) and how dark
   anisotropy: 4,
@@ -80,7 +80,7 @@ export function createLand(grid, { sand = null, path = null, rock = null, seed =
   const isFace = (i, j) => !(sand && sand[j * n + i] > 0.3) && steepAround(i, j);
 
   function writeChunk(ch) {
-    const { pos, nor } = ch; let lo = Infinity, hi = -Infinity, walls = false;
+    const { pos, nor } = ch; let lo = Infinity, hi = -Infinity, sandy = false, crag = false;
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const gi = Math.min(ch.i0 + i, n - 1), gj = Math.min(ch.j0 + j, n - 1), y = h[gj * n + gi], o = (j * V + i) * 3;
       let x = gi * cell - half, z = gj * cell - half;
@@ -95,7 +95,8 @@ export function createLand(grid, { sand = null, path = null, rock = null, seed =
       }
       pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; nor[o] = nx / l; nor[o + 1] = ny / l; nor[o + 2] = nz / l;
       if (y < lo) lo = y; if (y > hi) hi = y;
-      if (!(sand && sand[gj * n + gi] > 0.05) && Math.hypot(nx, nz) > ny * 0.7) walls = true;
+      if (sand && sand[gj * n + gi] > 0.3) sandy = true;
+      else if (!crag && Math.hypot(nx, nz) > ny * 0.7 && relief(gi, gj) > C.lowBank) crag = true;
     }
     for (let bz = 0; bz < perChunk; bz++) for (let bx = 0; bx < perChunk; bx++) measureBlock(ch.cj * perChunk + bz, ch.ci * perChunk + bx);
     const g = ch.mesh.geometry, pad = C.push + C.cleft;
@@ -103,7 +104,7 @@ export function createLand(grid, { sand = null, path = null, rock = null, seed =
     g.boundingBox.max.set(Math.min(ch.i0 + S, n - 1) * cell - half + pad, hi, Math.min(ch.j0 + S, n - 1) * cell - half + pad);
     g.boundingBox.getBoundingSphere(g.boundingSphere);
     g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true;
-    ch.mesh.castShadow = walls && hi - lo > C.shadowRange;
+    ch.mesh.castShadow = hi - lo > C.shadowRange && (!sandy || crag);
   }
 
   function measureBlock(row, col) {
