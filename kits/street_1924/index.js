@@ -8,6 +8,7 @@ import { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh
 import { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel } from './horse.js';
 
 import { basePieces } from './base/index.js';
+import { FINE_HORSE, fineGait, fineRate, loadFineHorse, makeFineHorse, makeReins } from './fine_horse.js';
 
 /** The props as town object kinds: footprint, height and solid (buildTown doesn't draw them: they load async; loadStreetProp). */
 export const streetObjectKinds = () => Object.fromEntries(Object.entries(STREET_PROPS.props).map(([n, p]) => [n, { footprint: [p.size[0], p.size[2]], height: p.size[1], solid: p.solid }]));
@@ -21,6 +22,7 @@ export const street1924Kit = {
   },
   vehicleMeshes: { CARS, make: makeVehicleMesh, dispose: disposeVehicleMesh, seatPose },
   base: basePieces, // detailed furniture, tools, weapons and clutter in sets (base/index.js, src/prop_sets.js)
+  fineHorse: { FINE_HORSE, load: loadFineHorse, make: makeFineHorse, reins: makeReins, gait: fineGait, rate: fineRate }, // the detailed horse
   horses: { HORSE, GAIT, prepare: prepareHorse, make: makeHorse, disposeModel: disposeHorseModel, gaitFor, gaitRate },
 };
 // indoor surfaces and finishes for src/room_shell.js (rooms/index.js)
@@ -28,7 +30,9 @@ export { ROOM_SURFACES, ROOM_FINISHES, finishesFor, surfacesFor, roomMaterial, s
 export { furnishRoom, furnishSteps, FURNITURE_SLOTS, PIECES as FURNITURE_PIECES, hangPictures, ART } from './rooms/furniture.js';
 export { STREET_PROPS, streetPropUrl, pickStreetProp, loadStreetProp, STREET_TEXTURES, DRAWN_SURFACES, streetTexturePaths, streetMaterial };
 export { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal };
+export { FACADE, dressFacade } from './facades.js';
 export { MARKET, marketStalls } from './market.js';
 export { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel };
 export { basePieces };
+export { FINE_HORSE, fineGait, fineRate, loadFineHorse, makeFineHorse, makeReins };
 export default street1924Kit;

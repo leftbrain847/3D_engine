@@ -259,19 +259,31 @@ The motion player moves the fingers after each clip. Limits: about 45 ms a body 
 while loading or when someone first comes near, not mid-frame; the far levels keep the simple hand.
 
 ## Things people do (acts)
-I need someone to cook, eat, drink, play cards, salute, write, telephone, open a door, climb, kneel, talk or shrug, with hands that hold and touch things → `src/acts.js`, with the sets in `src/acts_kitchen.js`, `src/acts_table.js`, `src/acts_duty.js`, `src/acts_climb.js`, `src/acts_everyday.js`
+I need someone to cook, eat, drink, play cards, salute, write, telephone, open a door, climb, kneel, talk, shrug, ride, drive, or stop and turn, with hands that hold and touch things → `src/acts.js`, with the sets in `src/acts_kitchen.js`, `src/acts_table.js`, `src/acts_duty.js`, `src/acts_climb.js`, `src/acts_everyday.js`, `src/acts_ride.js`, `src/acts_step.js`
 ```js
-import { actLoader, withActs, KITCHEN_ACTS, TABLE_ACTS, DUTY_ACTS, CLIMB_ACTS, EVERYDAY_ACTS } from '3d-engine';
+import { actLoader, withActs, KITCHEN_ACTS, TABLE_ACTS, DUTY_ACTS, CLIMB_ACTS, EVERYDAY_ACTS, RIDE_ACTS, STEP_ACTS } from '3d-engine';
 const lib2 = withActs(lib, figure.skeleton, KITCHEN_ACTS);      // all at once, while loading (about 5 ms an act in node)
 const L = actLoader(lib, figure.skeleton, TABLE_ACTS);          // or a few ms a frame: L.step(4); players use L.lib
 setAction(m, 'stir', { target: [0.1, 1.02, 0.5] });             // in, then on and on; the hands work over the target (35 cm at most)
 setAction(m, 'stir_out');                                       // and out, back to the stand; `carry_pot_move` walks with it
 ```
 Each act names its `grips`, what is `held`, its `events`, and for a climb where it ends (`goes`) or how fast it travels (`pace`):
-your game moves the root. Write your own: a few key poses, with `tool()` to put a spoon's tip or a knife's edge on a point and
+your game moves the root (and turns it by `turns` degrees). Riders and drivers sit on an anchor: see the top of
+`src/acts_ride.js`. Write your own: a few key poses, with `tool()` to put a spoon's tip or a knife's edge on a point and
 `touch()` to lay a palm on one. Fingers need `addHands` (Hands with real fingers). Stand-in props: `tools/motion_props.js`.
-Limits: made for the average body (the hands follow a target on others); no two-person acts; a door or an oven follows
+Limits: made for the average body (the hands follow a target on others); a door or an oven follows
 the hand only if your game turns it.
+
+## Two people together (pairs)
+I need two people to shake hands, one to hand the other an envelope, one to help a hurt man walk, or a guard to walk a prisoner → `src/acts_pair.js`
+```js
+import { withActs, PAIR_ACTS, pairAt } from '3d-engine';
+const p = pairAt('handshake', { x, z, heading });              // also 'hand_over', 'help_along', 'escort' -> { a, b, walk }
+setAction(mA, p.a.action); setAction(mB, p.b.action);          // on the same frame, each at his { x, z, heading }
+setAction(mA, 'escort', { speed: 1, phase: 0 });               // the walking pairs come with the gait styles: same speed, same phase, both
+```
+Events: `clasp`, `given`, `taken` (give the envelope to the other hand then). Limits: made for two average bodies; the walking pairs
+hold together only while both keep the pair's place, speed and phase, on level ground.
 
 ## An arm in a sling
 I need a hurt person with his arm in a sling, standing, walking or running → `src/arm_sling.js`
@@ -421,6 +433,17 @@ each; street props are in the street kit (below); barbed wire is a 2 m run: repe
 top at the wall's height; the flag is a flat two-band board (no cloth); flat-shaded materials. Preview:
 `tools/asset_lab.html?item=occupied_town`.
 
+## The detailed horse
+I need a horse that holds up close (standing, walking, trotting, cantering), with a saddle or in harness → `kits/street_1924/fine_horse.js`
+```js
+const model = await loadFineHorse(T, { gltf: gltfMeshopt, texture: textureBitmap, phone: PHONE });   // T = { THREE, SkeletonUtils }; once
+const h = makeFineHorse(T, model, { coat: 'chestnut', tack: 'saddle' }); scene.add(h.root);          // coats: Object.keys(FINE_HORSE.coats)
+h.update(dt, speed, distance); h.seat;                                    // m/s, metres to the camera; the rider's hips (and h.pin('saddle_stirrup_L'))
+```
+Same interface as the low-poly `horse.js` (`root`, `bit`, `seat`, `gait`, `update`, `dispose`), so a game can swap it in. About 18,000
+triangles near, 5,000 middle, 2,000 far, three draws, 0.9 MB on a phone. Used by: nobody yet (uc next). Limits: riders and
+drivers need MO's seated poses; manes and tails move with the bones, not the wind.
+
 ## Baked prop sets
 I need detailed furniture, tools or clutter that hold up close and stay cheap: many items on one texture sheet, three detail levels each → `src/prop_sets.js` (the loader), with a kit's items as data; make more with `tools/base_1920s/README.md`
 ```js
@@ -432,7 +455,8 @@ const cups = props.many('tin_cup', [{ x: 1, y: 0.9, z: 2 }]);  // copies in one 
 S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', renderer)] });   // full-size textures up close (src/stream.js)
 ```
 The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets`), each set loaded only when asked for; see them all with
-`tools/gallery/lists/base_pieces.js`. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+`tools/gallery/lists/base_pieces.js`. Set `tribunal`: judge_bench judge_chair witness_stand courtroom_bench gavel_block flag_on_stand
+law_books brass_scales office_typewriter filing_cabinet clerk_desk. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built
@@ -462,6 +486,13 @@ weathered(wall, { grime: 0.5, low: 1.4 });
 Costs two more reads of the surface's own picture. Drawn grounds to use it on (`DRAWN_SURFACES` in the street kit): `earth`, `grass`, `cobbles`,
 `stone_slabs`, `stucco_old`, in the phone size, made by `tools/surfaces/make_ground.py`. Limits: needs a map; the ground is taken to be level.
 
+## Building sides and backs
+I need a building that isn't a bare box once you walk round it → `kits/street_1924/facades.js`
+```js
+const pen = shapePen(seed); dressFacade(pen, built, spec); const { solid, glass } = pen.shapes(THREE);   // built: buildBuilding()'s result
+```
+Windows with frames, sills and shutters on the sides and back, a stone base, corner stones, clay-tile eaves, rain pipes, lanterns at the door. 6,000 to 9,000 triangles for an ordinary building, up to 23,000 for a big hall; two draws.
+
 ## Market stalls
 I need a market square that isn't boxes → `kits/street_1924/market.js`
 ```js
@@ -475,8 +506,8 @@ I need the rooms `buildInterior` lays out to look lived in: real wood, bedding, 
 ```js
 const pen = shapePen(7); furnishRoom(pen, 'tribunal', room); hangPictures(pen, room.size, { pictures, rugs }); const geometry = pen.shapes(THREE);   // one per material, about 8 draws
 ```
-36 kinds of furniture on the layout's own footprints (walking and hiding don't change), 15,000 to 95,000 triangles a room, plus painted portraits, landscapes, a map,
-notices and a woven rug. `FURNITURE_SLOTS` names each slot's surface. `furnishSteps` does it a piece at a time for a streamer; `skip` leaves a kind out where a baked piece stands.
+40 kinds of furniture on the layout's own footprints (walking and hiding don't change), 15,000 to 95,000 triangles a room, plus painted portraits, landscapes, a map,
+notices and a woven rug. A `home` with `variant: 'full'` also gets a wardrobe to hide in, dresser, washstand, bookshelf and armchair. `FURNITURE_SLOTS` names each slot's surface. `furnishSteps` does it a piece at a time for a streamer; `skip` leaves a kind out where a baked piece stands.
 
 ## Drawing things in code
 I need a detailed object without a model file → `src/shape_pen.js`: `shapePen()` draws boards with rounded edges, turned legs, rods, cushions and cloth, with texture

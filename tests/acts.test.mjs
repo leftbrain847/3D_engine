@@ -10,6 +10,7 @@ import { createMotionChecker } from '../src/motion_check.js';
 import { withGaits } from '../src/gaits.js';
 import { addHands, GRIP_NAMES } from '../src/hands.js';
 import { withActs, actClips, actLoader, tool, touch, ACT_STAND } from '../src/acts.js';
+import { createPoser } from '../src/motion_author.js';
 import * as sets from './acts_sets.mjs';
 import { footballKit, footballMotionTable } from '../kits/football/index.js';
 
@@ -74,4 +75,19 @@ test('the loader builds the same acts a few at a time, and one at once when need
   const L = actLoader(base, assets.skeleton, ACTS_ALL), n = ACTS_ALL[5].name; assert.equal(L.has(n), false); assert.equal(L.need(n), true); assert.ok(L.lib.clips[`${n}_loop`] || L.lib.clips[n]); assert.equal(base.clips[`${n}_loop`], undefined);
   let left = L.step(0); assert.equal(left, ACTS_ALL.length - 2); while (left) left = L.step(4);
   assert.deepEqual(Object.keys(L.lib.table.actions).sort(), Object.keys(lib.table.actions).sort()); assert.ok(ACT_STAND.hips);
+});
+
+test('pairs: both people exist, meet where they should, and the walking ones share one step', async () => {
+  const { ACT_PAIRS, pairAt, PAIR_ACTS } = await import('../src/acts_pair.js'), { GAIT_STYLES } = await import('../src/gait_styles.js');
+  assert.throws(() => pairAt('waltz', { x: 0, z: 0 }), /no pair/);
+  for (const [kind, p] of Object.entries(ACT_PAIRS)) {
+    const at = pairAt(kind, { x: 3, z: -2, heading: 1 }), d = Math.hypot(at.b.x - 3, at.b.z + 2); assert.ok(d > 0.3 && d < 1.1, `${kind} ${d}`); assert.equal(at.walk, p.walk ?? 0);
+    if (p.walk) { const a = GAIT_STYLES[p.a], b = GAIT_STYLES[p.b]; assert.deepEqual(a.speeds, b.speeds); assert.equal(a.style.cadence, b.style.cadence); assert.equal(a.speeds[0], p.walk); }
+    else for (const n of [p.a, p.b]) assert.ok(PAIR_ACTS.some((x) => x.name === n), n);
+  }
+  // each hand in the other's space: the clasped right hands lie together, and both ends of the envelope are one envelope
+  const poser = createPoser(assets.skeleton), when = (n, t, side = 'RightHand') => { const a = PAIR_ACTS.find((x) => x.name === n), d = actClips(a).defs[0]; poser.pose(d.sample(t)); return poser.joints()[side]; };
+  const over = (kind, [x, y, z]) => { const { x: ax, z: az } = ACT_PAIRS[kind].align; return [ax - x, y, az - z]; }, gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (const t of [1.0, 1.17, 1.34, 1.7]) { const h = when('handshake', t), g = gap(h, over('handshake', h)); assert.ok(g > 0.1 && g < 0.2, `wrists ${g.toFixed(3)} m apart at ${t} s`); }
+  for (const t of [1.45, 1.6]) { const g = gap(when('hand_over', t), over('hand_over', when('hand_take', t))); assert.ok(g > 0.2 && g < 0.42, `envelope: wrists ${g.toFixed(3)} m apart at ${t} s`); }
 });

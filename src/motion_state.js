@@ -97,8 +97,9 @@ export function requestAction(st, name, params = {}) {
 export const currentAction = (st) => st.entries[st.entries.length - 1]?.name ?? null;
 
 /** Clip choice and mix for a locomotion blend at speed v: [[clip, weight], ...] (one or two clips) and the cycle length (m). */
+const SORTED = new WeakMap(); // a blend's clips by speed, worked out once
 export function blendAt(table, names, v) {
-  const cs = names.map((n) => ({ n, s: table.clips[n].speed, d: table.clips[n].duration })).sort((a, b) => a.s - b.s);
+  let cs = SORTED.get(names); if (cs?.table !== table.clips) { cs = names.map((n) => ({ n, s: table.clips[n].speed, d: table.clips[n].duration })).sort((a, b) => a.s - b.s); cs.table = table.clips; SORTED.set(names, cs); }
   if (v <= cs[0].s || cs.length === 1) return { mix: [[cs[0].n, 1]], cycle: cs[0].s * cs[0].d };
   for (let k = 1; k < cs.length; k++) {
     if (v <= cs[k].s) { const w = (v - cs[k - 1].s) / (cs[k].s - cs[k - 1].s); return { mix: [[cs[k - 1].n, 1 - w], [cs[k].n, w]], cycle: (1 - w) * cs[k - 1].s * cs[k - 1].d + w * cs[k].s * cs[k].d }; }
@@ -139,9 +140,11 @@ export function stepMotion(st, dt) {
   }
   const top = st.entries[st.entries.length - 1];
   if (top && !top.fading) top.weight = st.entries.length === 1 || top.fadeIn <= 0 ? 1 : Math.min(1, top.weight + dt / top.fadeIn);
-  st.entries = st.entries.filter((e) => e === top || e.weight > MOTION.minWeight);
+  let kept = 0; for (const e of st.entries) if (e === top || e.weight > MOTION.minWeight) st.entries[kept++] = e;
+  st.entries.length = kept;
   // weights normalized so the pose is never a shrunk average
-  const sum = st.entries.reduce((s, e) => s + e.weight, 0) || 1;
+  let sum = 0; for (const e of st.entries) sum += e.weight;
+  sum ||= 1;
   const samples = [];
   for (const e of st.entries) {
     const a = st.table.actions[e.name], w = e.weight / sum;
