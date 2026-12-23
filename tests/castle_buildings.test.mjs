@@ -12,11 +12,12 @@ const tris = (g) => g.index.count / 3, seeds = [1, 2, 3, 4, 5, 6, 7, 8], levels 
 const each = (fn) => { for (const [kind, spec] of KINDS) for (const level of levels) for (const damage of damages) for (const seed of seeds) fn(make(kind, { level, damage, seed }), { kind, spec, level, damage, seed, at: `${kind} level ${level} damage ${damage} seed ${seed}` }); };
 
 test('buildings: inside their footprint and budget, foundations below ground', () => {
-  each((g, { spec, level, at }) => {
+  each((g, { kind, spec, level, seed, at }) => {
     const b = g.boundingBox, e = 0.02;
     assert.ok(b.max.x <= spec.w / 2 + e && b.min.x >= -spec.w / 2 - e && b.max.z <= spec.d / 2 + e && b.min.z >= -spec.d / 2 - e && b.max.y <= spec.h + e, `${at}: ${JSON.stringify(b)}`);
     assert.ok(b.min.y <= -1.4, `${at}: foundation ${b.min.y}`);
-    const most = BUILDINGS.budget[spec.tier][level]; assert.ok(tris(g) <= most && tris(g) > 10, `${at}: ${tris(g)} of ${most}`);
+    const P = g.attributes.position; let far = 0; for (const i of g.index.array) far = Math.max(far, Math.hypot(P.getX(i), P.getZ(i))); assert.ok(far <= spec.r + BUILDINGS.poke + e, `${at}: reaches ${far.toFixed(2)} of ${spec.r}`);
+    const most = BUILDINGS.budget[kind === 'house' && !((seed >> 1) & 1) ? 'house' : spec.tier][level]; // a small house keeps the smaller budget assert.ok(tris(g) <= most && tris(g) > 10, `${at}: ${tris(g)} of ${most}`);
   });
 });
 test('buildings: sound numbers and every triangle faces out', () => {
@@ -33,7 +34,7 @@ test('buildings: the same options give the same geometry, a new seed a new one, 
     assert.notDeepEqual(g[0].attributes.position.array, g[1].attributes.position.array, `${kind} battered`); assert.notDeepEqual(g[1].attributes.position.array, g[2].attributes.position.array, `${kind} broken`);
     g[2].computeBoundingBox(); assert.ok(make(kind, { level, seed: 3 }).index.count > 0);
   }
-  assert.notDeepEqual(make('house_small', { seed: 1 }).attributes.position.array, make('house_small', { seed: 2 }).attributes.position.array);
+  assert.notDeepEqual(make('house', { seed: 1 }).attributes.position.array, make('house', { seed: 2 }).attributes.position.array);
   assert.throws(() => make('chapel', {}), /no building 'chapel'/);
 });
 test('buildings: built from the ground up in five to eight steps, with marks for the game', () => {

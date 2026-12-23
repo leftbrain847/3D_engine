@@ -7,19 +7,20 @@ export const BUILDINGS = {
   door: { w: 1.3, h: 2.5 }, // a soldier is 2.25 m tall
   charred: 0.22, scorch: 0.3,
   budget: { small: [1500, 450, 80], house: [2600, 800, 120], big: [4500, 1300, 200] },
-  // the kinds: BUILDINGS.house_small -> { w, d, h, tier }
-  yurt: { w: 8.6, d: 8.6, h: 7, tier: 'house' },
-  tent: { w: 5.6, d: 6, h: 4.2, tier: 'small' },
-  pavilion: { w: 6.6, d: 6.6, h: 6.4, tier: 'house' },
-  house_small: { w: 8, d: 7.8, h: 6.6, tier: 'house' },
-  house_big: { w: 10.6, d: 9, h: 10, tier: 'big' },
-  well: { w: 3.6, d: 3.6, h: 3.8, tier: 'small' },
-  market: { w: 12, d: 7, h: 4, tier: 'big' },
-  granary: { w: 7.4, d: 8, h: 7.6, tier: 'big' },
-  barracks: { w: 15, d: 9.6, h: 7.4, tier: 'big' },
-  archery_range: { w: 13, d: 11, h: 4.4, tier: 'big' },
-  stables: { w: 13, d: 9.4, h: 4.8, tier: 'big' },
-  workshop: { w: 14, d: 11, h: 9, tier: 'big' },
+  poke: 0.4, // how far past its radius a corner of a roof or a fence may reach
+  // the kinds: BUILDINGS.well -> { r, w, d, h, tier }. r: the circle the game gives it; w, d: the box it is drawn in; h: its highest point. A house is small or big by seed.
+  yurt: { r: 3.8, w: 8.4, d: 8.4, h: 7, tier: 'house' },
+  tent: { r: 2.2, w: 5, d: 5, h: 4.2, tier: 'small' },
+  pavilion: { r: 3.6, w: 6.6, d: 6.6, h: 6.4, tier: 'house' },
+  house: { r: 3.6, w: 7, d: 7.2, h: 10, tier: 'big' },
+  well: { r: 1.6, w: 3.6, d: 4, h: 3.8, tier: 'small' },
+  granary: { r: 3.4, w: 7.2, d: 7.6, h: 7.6, tier: 'big' },
+  market: { r: 4.2, w: 9, d: 8.4, h: 4, tier: 'big' },
+  barracks: { r: 4.8, w: 9, d: 7.6, h: 7.6, tier: 'big' },
+  range: { r: 4.8, w: 8.6, d: 9.4, h: 4.6, tier: 'big' },
+  stables: { r: 5.2, w: 9.6, d: 7.6, h: 4.8, tier: 'big' },
+  workshop: { r: 5.2, w: 9.6, d: 9.4, h: 9, tier: 'big' },
+  elephant_yard: { r: 6.4, w: 11, d: 11, h: 9, tier: 'big' },
 };
 const C = BUILDINGS, FLAT = { b: 0 }; // small things get no bevel: it would cost 44 triangles for nothing seen
 export const small = (o = {}) => ({ ...FLAT, ...o });

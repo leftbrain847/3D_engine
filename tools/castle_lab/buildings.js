@@ -13,8 +13,9 @@ for (const kind of KINDS) {
   scenes[`damage_${kind}`] = (ctx) => { const gap = s.w + 1.5; [0, 1, 2].forEach((damage, i) => ctx.add(make(ctx, kind, { damage, seed: 2 }), (i - 1) * gap, 0, 0)); return view(gap * 3.2, 1.5, 40, 0, 0.2, 0.55); };
   scenes[`steps_${kind}`] = (ctx) => { const gap = s.w + 1; for (let i = 0; i < 6; i++) ctx.add(builtTo(make(ctx, kind, { seed: 1 }), (i + 1) / 6), ((i % 3) - 1) * gap, 0, (i < 3 ? -1 : 1) * (s.d / 2 + 1.5)); return view(gap * 3.3, 0.5, 40, 0, 0.1, 0.7); };
 }
+scenes.near_house_big = (ctx) => { ctx.add(make(ctx, 'house', { seed: 2 }), 0, 0, 0); ctx.person(2.2, 0, 3.6); return view(15, 3, 40, 0, 0.5, 0.42); };
 /** All of them together, as the reference picture sees a camp. */
-const PLAN = [['barracks', -13, -13], ['house_big', 1, -14], ['granary', 13, -12], ['house_small', 22, -3, 3, -0.5], ['workshop', -20, 1, 1, 0.35], ['yurt', -7, -1], ['well', 1.5, 1], ['pavilion', 8, -2], ['market', 0, 10, 2], ['house_small', 13, 8, 4, -0.3], ['tent', 21, 10, 2, -0.3], ['tent', 25, 4, 1, -0.6], ['stables', -14, 14, 1, 0.3], ['archery_range', 16, 20, 1, -0.2]];
+const PLAN = [['barracks', -12, -13], ['house', -1, -14, 2], ['granary', 9, -13], ['house', 18, -6, 1, -0.5], ['workshop', -20, 0, 1, 0.35], ['yurt', -8, -1], ['well', 0, 1], ['pavilion', 8, -2], ['market', 0, 10, 2], ['house', 11, 8, 4, -0.3], ['tent', 18, 6, 2, -0.3], ['tent', 21, 1, 1, -0.6], ['stables', -14, 12, 1, 0.3], ['range', 17, 18, 1, -0.2], ['elephant_yard', -2, 24, 1]];
 const village = (side, damage = 0) => (ctx) => {
   for (const [kind, x, z, seed = 1, ry = 0] of PLAN) ctx.add(make(ctx, kind, { seed, damage }), x, 0, z, ry, side);
   for (let i = 0; i < 9; i++) ctx.person(-9 + i * 2.6, 0, 4.5 + (i % 3));

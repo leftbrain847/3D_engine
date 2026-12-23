@@ -47,13 +47,13 @@ export function yurt(p, { damage }) {
     }
     // the door: a timber frame proud of the felt and a bright curtain
     const z = R + 0.05;
-    if (!far) { for (const s of [-1, 1]) p.block('wood', s * 0.82, 0.1, z, 0.22, 2.35, 0.36, { b: 0.04, k: [0.65, 1] }); p.block('wood', 0, 2.4, z + 0.04, 2.05, 0.24, 0.45, { b: 0.04 }).block('planks', 0, -0.2, z + 0.3, 1.9, 0.34, 0.6, small()).block('void', 0, 0.14, z - 0.02, 1.44, 2.26, 0.12, small()); }
+    if (!far) { for (const s of [-1, 1]) p.block('wood', s * 0.82, 0.1, z, 0.22, 2.35, 0.36, { b: 0.04, k: [0.65, 1] }); p.block('wood', 0, 2.4, z + 0.04, 2.05, 0.24, 0.45, { b: 0.04 }).block('planks', 0, -0.2, z + 0.2, 1.6, 0.34, 0.45, small()).block('void', 0, 0.14, z - 0.02, 1.44, 2.26, 0.12, small()); }
     p.sheet('flag', (u, v) => [(u - 0.5) * 1.42 + (damage ? (1 - v) * 0.1 : 0), 2.4 - (1 - v) * (damage ? 1.5 : 2.14), z + (far ? 0.12 : 0.13 + Math.sin(u * TAU * 2) * 0.045 * (1 - v))], { nu: p.level ? 4 : 10, nv: 2, w: 1.42, h: 2.2, one: true });
     // felt bolster round the eave
     if (!far) p.drum('hide', 0, H - 0.16, 0, [[R + 0.36, 0], [R + 0.2, 0.16]], { seg: sides, k: 0.7 });
-  } else { p.drum('rubble', 0, 0.19, 0, [[R - 0.12, 0], [0, 0.04]], { seg: sides, k: 0.4 }); rubble(p, 1.6, 2.2, 1.6); rubble(p, -1.4, -0.8, 1.5, 7); }
-  if (p.near && damage < 2) barrel(p, -2.3, 0, R - 0.15, 0.36, 0.85);
-  const flag = flagPole(p, 3.0, 0, -2.6, 6.7, { damage, size: 1.1 });
+  } else { p.drum('rubble', 0, 0.19, 0, [[R - 0.12, 0], [0, 0.04]], { seg: sides, k: 0.4 }); rubble(p, 1.4, 1.9, 1.4); rubble(p, -1.4, -0.8, 1.5, 7); }
+  if (p.near && damage < 2) barrel(p, -1.9, 0, R - 0.35, 0.36, 0.85);
+  const flag = flagPole(p, -2.6, 0, -2.75, 6.7, { damage, size: 1.1 });
   return { door: [0, 0, R + 0.6], smoke: damage < 2 ? [0, EAVE + 0.7, 0] : [0, 0.6, 0], flag };
 }
 
@@ -63,7 +63,7 @@ function guy(p, from, x, z) { beam(p, 'hide', from, [x, 0.08, z], 0.018, { k: 0.
 export function tent(p, o) { return o.seed % 2 ? bell(p, o) : ridge(p, o); }
 
 function ridge(p, { damage }) {
-  const W = 1.8, D = between(p, 1.7, 2.2), H = between(p, 2.75, 3), far = p.level > 1;
+  const W = 1.35, D = between(p, 1.35, 1.6), H = between(p, 2.75, 3), far = p.level > 1;
   p.step(STEP.base); p.block('dark', 0, -C.deep, 0, W * 2 - 0.2, C.deep + 0.06, D * 2 - 0.1, small());
   p.step(STEP.frame);
   if (!far) { for (const s of [-1, 1]) beam(p, 'wood', [0, 0, s * D], [0, damage > 1 && s > 0 ? 1.1 : H + 0.35, s * D], 0.06); if (damage < 2) beam(p, 'wood', [0, H, -D], [0, H, D], 0.05); else beam(p, 'wood', [-1, 0.2, -1], [0.6, 1.2, 1.2], 0.05, { k: C.charred }); }
@@ -79,13 +79,13 @@ function ridge(p, { damage }) {
     p.sheet('hide', (u, v) => [-W * (1 - v) * (1 - u), 0.05 + v * H, D], { nu: 1, nv: 1, w: 1.8, h: H });
     p.sheet('hide', (u, v) => [W * (1 - v) * (1 - u * 0.45) + u * W * 0.1 * (1 - v), 0.05 + v * H, D + u * 0.55 * (1 - v)], { nu: far ? 1 : 3, nv: far ? 1 : 2, w: 1.6, h: H });
     p.sheet('flag', (u, v) => [-W * (1 - v * 0.36) * (1 - u * 0.999) * 0.999, 0.05 + v * 0.36 * H, D + 0.025], { nu: 1, nv: 1, one: true });
-    if (!far) for (const s of [-1, 1]) { p.sheet('flag', (u, v) => [s * (W * (1 - 0.36 - v * 0.08) + 0.035), 0.05 + (0.36 + v * 0.08) * H, (u - 0.5) * D * 2], { nu: 1, nv: 1 }); for (const q of [-1, 1]) guy(p, [s * W * 0.55, H * 0.46, q * D * 0.95], s * 2.55, q * (D + 0.5)); guy(p, [0, H + 0.3, s * D], 0, s * 2.85); }
-  } else { p.step(STEP.trim); rubble(p, 0.5, 1.2, 1.3, 6); }
+    if (!far) for (const s of [-1, 1]) { p.sheet('flag', (u, v) => [s * (W * (1 - 0.36 - v * 0.08) + 0.035), 0.05 + (0.36 + v * 0.08) * H, (u - 0.5) * D * 2], { nu: 1, nv: 1 }); for (const q of [-1, 1]) guy(p, [s * W * 0.55, H * 0.46, q * D * 0.95], s * 1.8, q * (D + 0.3)); guy(p, [0, H + 0.3, s * D], 0, s * (D + 0.8)); }
+  } else { p.step(STEP.trim); rubble(p, 0.3, 0.8, 1.0, 6); }
   return { door: [0, 0, D + 0.5], smoke: undefined, flag: damage > 1 ? undefined : flagPole(p, 0, H + 0.3, -D, 0.75, { size: 0.8 }) };
 }
 
 function bell(p, { damage }) {
-  const R = between(p, 2.05, 2.3), far = p.level > 1, sides = far ? 7 : p.level ? 10 : 16, TOP = between(p, 3.2, 3.5), GAP = 0.34;
+  const R = between(p, 1.75, 1.95), far = p.level > 1, sides = far ? 7 : p.level ? 10 : 16, TOP = between(p, 3.2, 3.5), GAP = 0.34;
   p.step(STEP.base); p.drum('dark', 0, -C.deep, 0, far ? [[R, 0], [R, C.deep + 0.05]] : [[R + 0.05, 0], [R + 0.05, C.deep + 0.05], [0, C.deep + 0.05]], { seg: sides });
   p.step(STEP.frame); if (!far) beam(p, 'wood', [0, 0, 0], [damage > 1 ? 0.8 : 0, damage > 1 ? 2 : TOP + 0.1, 0], 0.07);
   // the band stops at the doorway, on the canvas's own facets so the two never fight
@@ -105,8 +105,8 @@ function bell(p, { damage }) {
     const at = (q, v) => { const y = v < 0.5 ? 0.06 + v * 1.6 : 0.86 + (v - 0.5) * 2.1; return polar(out(y), FRONT - q * GAP * (1 - v * 0.96), y); };
     p.sheet('void', (u, v) => at(u * 2 - 1, v), { nu: far ? 1 : 4, nv: 2, one: true });
     if (!far) for (const s of [-1, 1]) p.sheet('hide', (u, v) => { const [x, y, z] = at(s * (1 + u * 0.85 * (1 - v)), v); return [x * (1 + 0.07 * u), y, z * (1 + 0.07 * u)]; }, { nu: 2, nv: 2, w: 0.6, h: 1.9, vary: 0.14 });
-    if (!far) for (let i = 0; i < 6; i++) { const a = FRONT + (i + 0.5) / 6 * TAU; guy(p, polar(R * 0.62, a, 1.65), Math.cos(a) * 2.65, Math.sin(a) * 2.65); }
-  } else { p.step(STEP.roof); p.drum('hide', 0, 0, 0, [[R, 0], [R * 0.75, 0.7], [0.3, 0.35]], { a0: 1, a1: 5, seg: far ? 4 : 9, k: 0.45 }); rubble(p, 0.8, 0.8, 1.2, 6); }
+    if (!far) for (let i = 0; i < 6; i++) { const a = FRONT + (i + 0.5) / 6 * TAU; guy(p, polar(R * 0.62, a, 1.65), Math.cos(a) * 2.35, Math.sin(a) * 2.35); }
+  } else { p.step(STEP.roof); p.drum('hide', 0, 0, 0, [[R, 0], [R * 0.75, 0.7], [0.3, 0.35]], { a0: 1, a1: 5, seg: far ? 4 : 9, k: 0.45 }); rubble(p, 0.5, 0.6, 1.0, 6); }
   return { door: [0, 0, R + 0.3], smoke: undefined, flag: damage > 1 ? undefined : flagPole(p, 0, TOP - 0.1, 0, 0.75, { size: 0.8 }) };
 }
 
