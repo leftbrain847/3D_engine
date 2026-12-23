@@ -9,7 +9,7 @@
 //   dispose when it closes. Tools under the picture: { label, press(on) } a toggle, { options: [names], pick(i), value }.
 //   clips: an object with update(dt) gets Pause and Slow buttons when it sets `plays: true`.
 // Page and pictures: node tools/gallery/build.mjs --list tools/gallery/lists/<name>.js --title "..." --out <dir>.
-// window.__viewer: ids(), shot(id, { az, el }), close() for build.mjs.
+// window.__viewer: ids(), shot(id, { az, el, zoom | dist: metres, t }), close(), for build.mjs and review pictures.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -86,6 +86,6 @@ export function openGallery({ items, thumb = () => null, phone = matchMedia('(ma
   C.onpointerup = C.onpointercancel = (e) => P.delete(e.pointerId); C.addEventListener('wheel', (e) => { e.preventDefault(); spin = false; zoom = Math.max(VIEWER.zoom[0], Math.min(VIEWER.zoom[1], zoom * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
   C.ondblclick = () => { zoom = zoom > 1.5 ? 1 : 3; }; addEventListener('resize', () => { if (at !== null && live) size(); });
   document.addEventListener('visibilitychange', () => { if (at === null || !V || !live) return; last = performance.now(); V.renderer.setAnimationLoop(document.hidden ? null : frame); });
-  window.__viewer = { ids: () => items.map((i) => i.id), close, async shot(id, o = {}) { await open(id, true); if (!live) return null; V.renderer.setAnimationLoop(null); for (let i = 0; i < (o.t ?? live.shotAt ?? 0) * 60; i++) live.update?.(1 / 60, i / 60); az = o.az ?? az; el = o.el ?? el; zoom = o.zoom ?? 1; place(); V.renderer.render(V.scene, V.camera); return { calls: V.renderer.info.render.calls, triangles: V.renderer.info.render.triangles, geometries: V.renderer.info.memory.geometries, textures: V.renderer.info.memory.textures }; } };
+  window.__viewer = { ids: () => items.map((i) => i.id), close, async shot(id, o = {}) { await open(id, true); if (!live) return null; V.renderer.setAnimationLoop(null); for (let i = 0; i < (o.t ?? live.shotAt ?? 0) * 60; i++) live.update?.(1 / 60, i / 60); az = o.az ?? az; el = o.el ?? el; zoom = o.dist ? base / o.dist : o.zoom ?? 1; place(); V.renderer.render(V.scene, V.camera); return { calls: V.renderer.info.render.calls, triangles: V.renderer.info.render.triangles, geometries: V.renderer.info.memory.geometries, textures: V.renderer.info.memory.textures }; } };
   const first = decodeURIComponent(location.hash.slice(1)); if (byId.has(first)) open(first);
 }
