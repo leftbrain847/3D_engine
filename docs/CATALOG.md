@@ -650,6 +650,17 @@ Numbers: `LAND_EDIT`. See it: `node tools/land_lab/shot.mjs top,far,game --parts
 Limits: walls are no steeper than the grid can draw (one cell), and over about 0.7 rise per metre are drawn as rock; causeways come out about 1.4 cells wider on each side
 than asked; a job must not overlap another change of the same points; wear's rect covers every walker's changes at once.
 
+I need open country dressed: boulders at cliff feet and rims, shore stones, reeds, grass tufts → `src/land_dressing.js`
+```js
+const list = scatterDressing(grid, { waterLevel: -1.2, sand, path, forest, seed: 3, keepOut: [{ x: 0, z: 0, r: 50 }] });
+const dressing = createDressing(list, { seed: 3 });  scene.add(dressing.group);
+dressing.update(camera, t);                                   // each frame, t in seconds
+dressing.setKeepOut([{ x0: -20, z0: -20, x1: 20, z1: 20 }]);  // hide what stands where something is being built
+```
+See it: `node tools/land_lab/shot.mjs game,cliff_game --parts land,trees,dressing --out <folder>`. Used by: castle_wars (built for it). Limits: three draws and
+one material; items are fixed once made (only hidden, not moved: after digging, make a new one); grass thins out past about 150 m; first
+version, looks still being worked on.
+
 ---
 
 ## Moving people (tap-to-go and crowd avoidance)
