@@ -2,6 +2,8 @@
 // machine (arm, hanging weight, sling and stone as four masses on rods), so the sling trails, whips over and lets go
 // the way one does, and the arm rocks to a stop afterwards. Loading winds it down again with the windlass.
 // Data and arithmetic only (no three.js): see src/beast_rig.js for how a kind is drawn. Metres, front (where it throws) +z.
+import { SIEGE_SHADE } from './shade_data.js';
+
 export const TREBUCHET = {
   axle: 4.7, long: 6.3, short: 1.6, hang: 1.45, sling: 4.7, trough: 0.62,     // heights and lengths, m
   mass: { weight: 5200, stone: 80, arm: 420, pouch: 4 },                       // kg
@@ -155,7 +157,7 @@ function draw(pen, level) {
     const rows = near ? [[7, 5, 0], [5, 3, 0.16]] : [[4, 3, 0]]; for (const [nx, nz, up] of rows) for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const r = near ? 0.15 + 0.07 * pen.R() : 0.3, fx = (i + 0.5) / nx - 0.5, fz = (k + 0.5) / nz - 0.5, q = 1 - up * 1.6; pen.cushion('weight:stone', '#fff', fx * (bw - 0.2) * q, top + 0.02 + up + 0.2 * (0.25 - fx * fx) + (near ? 0.05 * pen.R() : 0), wz + fz * (bd - 0.2) * q, r * 2, r * 1.6, r * 1.8, { e: 0.5, ey: 0.55, seg: near ? 7 : 5, rx: pen.R() * 3, ry: pen.R() * 3, k: 0.55 + 0.35 * pen.R() }); }
   } else for (const s of [-1, 1]) board('weight:wood', s * 0.42, wy + 0.93, wz, 0.12, 1.1, 0.2);
   // sling: two cords one metre long up y (stretched to fit), a leather pouch, the stone
-  for (const s of far ? [0] : [-1, 1]) pen.rod('sling:rope', '#fff', [s * 0.03, 0, 0], [s * 0.2, 0.97, 0], far ? 0.07 : 0.045, { seg: near ? 7 : 4 });
+  for (const s of far ? [0] : [-1, 1]) pen.rod('sling:rope', '#fff', [s * 0.03, 0, 0], [s * 0.2, 0.97, 0], far ? 0.09 : 0.07, { seg: near ? 8 : 5 });
   if (!far) for (const d of [0.04]) pen.sheet('pouch:hide', '#fff', (u, v) => { const a = (u - 0.5) * 2.7, b = (v - 0.5) * 1.5 * (1 - 0.55 * Math.abs(u - 0.5) * 2), r = T.stone + d; return [Math.sin(a) * Math.cos(b) * r, -Math.cos(a) * Math.cos(b) * r, Math.sin(b) * r]; }, { nu: near ? 14 : 7, nv: near ? 8 : 4, one: false }); // a leather cup
   ball(pen, 'stone:team', T.stone, near ? 14 : far ? 6 : 9);
   // the windlass: a drum between the sills with bars to heave on; its rope to the arm
@@ -163,7 +165,7 @@ function draw(pen, level) {
     const w = T.windlass; pen.turned('windlass:wood', '#fff', -W, w.y, w.z, [[0, 0], [w.drum, 0], [w.drum, W * 2], [0, W * 2]], { seg: near ? 12 : 7, rz: -Math.PI / 2 });
     for (const s of [-1, 1]) { board('frame:wood_dark', s * W, 0.98, w.z, 0.2, 0.62, 0.3); for (let i = 0; i < (near ? 3 : 2); i++) { const a = i * Math.PI / (near ? 3 : 2), l = 0.62; pen.rod('windlass:wood_pale', '#fff', [s * (W + 0.2), w.y - l * Math.cos(a), w.z - l * Math.sin(a)], [s * (W + 0.2), w.y + l * Math.cos(a), w.z + l * Math.sin(a)], 0.032, { seg: near ? 7 : 4, open: false }); } pen.rod('windlass:iron', '#fff', [s * W, w.y, w.z], [s * (W + 0.32), w.y, w.z], 0.055, { seg: near ? 8 : 5, open: false }); }
     if (near) for (let i = 0; i < 7; i++) pen.turned('windlass:rope', '#fff', -0.2 + i * 0.062, w.y, w.z, [[w.drum, -0.031], [w.drum + 0.03, 0], [w.drum, 0.031]], { seg: 10, rz: -Math.PI / 2 }); else pen.turned('windlass:rope', '#fff', -0.22, w.y, w.z, [[w.drum + 0.02, 0], [w.drum + 0.02, 0.44]], { seg: 6, rz: -Math.PI / 2 });
-    pen.rod('rope:rope', '#fff', [0, 0, 0], [0, 1, 0], 0.045, { seg: near ? 7 : 4 });
+    pen.rod('rope:rope', '#fff', [0, 0, 0], [0, 1, 0], 0.06, { seg: near ? 7 : 4 });
   }
   // wheels: plank discs with an iron tyre and a hub
   for (const [n, z] of [['wheels_front', 2.35], ['wheels_back', -2.35]]) {
@@ -180,6 +182,7 @@ function draw(pen, level) {
 function ball(pen, slot, r, n) { const P = []; const m = Math.max(4, Math.round(n * 0.6)); for (let i = 0; i <= m; i++) { const a = -Math.PI / 2 + Math.PI * i / m; P.push([Math.max(0, r * Math.cos(a)), r * Math.sin(a)]); } pen.turned(slot, '#fff', 0, 0, 0, P, { seg: n }); }
 
 export const trebuchet = {
+  fixed: ['root', 'frame', 'left', 'right', 'windlass'], shade: SIEGE_SHADE.trebuchet,
   name: 'trebuchet', radius: 5.5, seed: 3, joints: JOINTS, prepare: trebuchetTrack, acts: TREBUCHET.acts, draw,
   anchors: { stone: { joint: 'pouch', at: [0, 0, 0] }, crew_left: { joint: 'root', at: [1.9, 0, -2.5] }, crew_right: { joint: 'root', at: [-1.9, 0, -2.5] }, loader: { joint: 'root', at: [1.7, 0, 0.4] } },
   pose(J, c) {

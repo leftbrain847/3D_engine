@@ -25,8 +25,8 @@ const body = [
 const curve = (P, n) => { const o = []; for (let i = 0; i <= n; i++) { const u = i / n * (P.length - 1), k = Math.min(P.length - 2, Math.floor(u)), t = u - k, p = (j) => P[Math.max(0, Math.min(P.length - 1, j))]; o.push([0, 1, 2, 3].map((c) => { const [a, b, d, e] = [p(k - 1)[c], p(k)[c], p(k + 1)[c], p(k + 2)[c]]; return 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t); })); } return o; };
 const tusks = both((s) => { const C = curve([[s * 0.29, 2.08, 1.96, 0.078], [s * 0.37, 1.84, 2.24, 0.074], [s * 0.42, 1.74, 2.56, 0.062], [s * 0.4, 1.8, 2.88, 0.044], [s * 0.34, 1.97, 3.12, 0.014]], 14); return C.slice(0, -1).map((a, i) => S('head', 0.012, limb(a, C[i + 1], a[3], C[i + 1][3]))); });
 // ears: a thick fold at the root, a broad thin fan with a turned edge and shallow ribs
-const ears = both((s, n) => { const fan = field([S('', 0.1, egg([s * 0.72, 2.7, 1.3], [0.38, 0.46, 0.062], 0, s * 27, s * 8)), S('', 0.12, egg([s * 0.98, 2.62, 1.14], [0.28, 0.48, 0.055], 0, s * 32, s * 6)), S('', 0.12, egg([s * 0.8, 2.26, 1.2], [0.25, 0.34, 0.055], 0, s * 28, s * -14))]), rib = (x, y, z) => fan(x, y, z) - 0.007 * Math.sin(Math.atan2(y - 2.72, (x - s * 0.42) * s) * 13);
-  return [S('head', 0.05, limb([s * 0.41, 2.94, 1.42], [s * 0.42, 2.46, 1.44], 0.085, 0.075), { melt: 0.06 }), S(`ear${n}`, 0.09, rib, { melt: 0.09 }), S(`ear${n}_tip`, 0.02, limb([s * 0.98, 2.95, 1.12], [s * 1.02, 2.3, 1.1], 0.03, 0.02), { melt: 0.16 }), S(`ear${n}`, 0.07, limb([s * 0.46, 3.03, 1.43], [s * 0.94, 3.07, 1.2], 0.06, 0.05), { melt: 0.09 })]; });
+const ears = both((s, n) => { const fan = field([S('', 0.1, egg([s * 0.78, 2.7, 1.27], [0.45, 0.52, 0.064], 0, s * 25, s * 8)), S('', 0.12, egg([s * 1.1, 2.6, 1.1], [0.33, 0.55, 0.057], 0, s * 30, s * 6)), S('', 0.12, egg([s * 0.88, 2.2, 1.2], [0.29, 0.4, 0.057], 0, s * 27, s * -14))]), rib = (x, y, z) => fan(x, y, z) - 0.007 * Math.sin(Math.atan2(y - 2.72, (x - s * 0.42) * s) * 13);
+  return [S('head', 0.05, limb([s * 0.41, 2.94, 1.42], [s * 0.42, 2.46, 1.44], 0.085, 0.075), { melt: 0.06 }), S(`ear${n}`, 0.09, rib, { melt: 0.09 }), S(`ear${n}_tip`, 0.02, limb([s * 1.12, 2.98, 1.08], [s * 1.16, 2.3, 1.06], 0.03, 0.02), { melt: 0.16 }), S(`ear${n}`, 0.07, limb([s * 0.46, 3.05, 1.43], [s * 1.04, 3.14, 1.15], 0.06, 0.05), { melt: 0.09 })]; });
 const skin = field(body.filter((s) => s.op !== 'cut' && !/tail|foot|lower|trunk|jaw/.test(s.j ?? ''))), trunkless = field(body.filter((s) => /^(body|chest)$/.test(s.j ?? ''))), torso = field(body.filter((s) => /body|chest|upper/.test(s.j ?? '')));
 const smax = (a, b, k) => -smin(-a, -b, k), round = (v, a, b) => Math.max(a - v, v - b);
 // the cloth lies close on the back and stops well above the belly; its hem is cut in points with a braid along it
@@ -42,7 +42,7 @@ export const elephant = {
   name: 'elephant', joints,
   bodies: [
     { tone: 'team', lo: [-1.45, -0.1, -2.15], hi: [1.45, 3.45, 3.25], cell: 0.024, soft: 0.034, budget: [6400, 1500, 300], shapes: body, keep: (x, y, z) => (z > 1.2 ? 5 : y < 0.4 ? 2 : 1) },
-    { tone: 'team', lo: [-1.45, 1.75, 0.7], hi: [1.45, 3.3, 1.75], cell: 0.02, soft: 0.03, budget: [1100, 260, 56], shapes: ears },
+    { tone: 'team', lo: [-1.6, 1.6, 0.6], hi: [1.6, 3.4, 1.75], cell: 0.02, soft: 0.03, budget: [1200, 280, 56], shapes: ears },
     { tone: 'team', lo: [-0.6, 1.55, 1.7], hi: [0.6, 2.35, 3.3], cell: 0.014, soft: 0.012, budget: [380, 120, 28], shapes: tusks, joint: 'head' },
     { tone: 'iron', lo: [-0.55, 2.6, 1.75], hi: [0.55, 2.85, 1.97], cell: 0.012, soft: 0.01, budget: [160, 72, 0], shapes: eyes, joint: 'head' },
     { tone: 'hide', lo: [-1.2, 1.7, -1.35], hi: [1.2, 3.2, 0.5], cell: 0.024, soft: 0.02, budget: [1300, 380, 80], shapes: [{ f: cloth, j: 'body' }], joint: 'body' },

@@ -2,7 +2,7 @@
 import { egg, limb, both } from './sculpt.mjs';
 import { CROC_JOINTS as joints } from '../../kits/siege/croc_rig.js';
 
-const S = (j, k, f, o = {}) => ({ j, k, f, ...o }), T = [[0.33, -0.55, 0.3, 0.25], [0.32, -1.1, 0.22, 0.225], [0.31, -1.5, 0.165, 0.2], [0.3, -1.9, 0.12, 0.175], [0.29, -2.3, 0.075, 0.155], [0.285, -2.7, 0.045, 0.13], [0.28, -3.08, 0.016, 0.07]];
+const S = (j, k, f, o = {}) => ({ j, k, f, ...o }), T = [[0.33, -0.55, 0.3, 0.25], [0.32, -1.1, 0.22, 0.225], [0.31, -1.5, 0.165, 0.2], [0.3, -1.9, 0.12, 0.175], [0.29, -2.3, 0.075, 0.155], [0.285, -2.7, 0.058, 0.135], [0.28, -3.08, 0.036, 0.08]];
 /** A tail piece: an upright oval, thinner than it is tall. */
 const fin = (a, b) => (x, y, z) => { const t = Math.max(0, Math.min(1, (z - a[1]) / (b[1] - a[1]))), c = a[0] + (b[0] - a[0]) * t, w = a[2] + (b[2] - a[2]) * t, h = a[3] + (b[3] - a[3]) * t, e = Math.max(0, z - a[1], b[1] - z), p = x / w, q = (y - c) / h, k0 = Math.hypot(p, q), k1 = Math.hypot(p / w, q / h); return Math.hypot(Math.max(0, k1 < 1e-6 ? -w : k0 * (k0 - 1) / k1), e) + Math.min(0, k1 < 1e-6 ? -w : k0 * (k0 - 1) / k1); };
 const body = [
@@ -24,7 +24,7 @@ const back = [], crest = [], teeth = [], R = (i) => ((Math.sin(i * 127.1) * 4375
 for (let i = 0; i < 12; i++) { const z = 0.74 - i * 0.132, m = Math.sin((i + 1.5) / 14 * Math.PI) ** 0.5; [[0.062, 0.05, 0.036], [0.178, 0.054, 0.032], [0.285, 0.045, 0.022]].forEach(([x, w, h], c) => { for (const s of [-1, 1]) ridge(s * x * (0.72 + 0.28 * m), z + (c % 2 ? 0.066 : 0) + (R(i * 7 + c + s) - 0.5) * 0.016, w * m, h * (0.8 + 0.4 * R(i * 3 + c)), 0.062); }); } // low keeled plates in offset rows
 for (const [x, z, k] of [[0.065, 1.06, 1.2], [0.165, 1.03, 1], [0.06, 0.93, 1], [0.15, 0.9, 0.8]]) for (const s of [-1, 1]) ridge(s * x, z, 0.05 * k, 0.045 * k, 0.062);
 for (let i = 0; i < 21; i++) { const z = -0.86 - i * 0.102, two = i < 11, h = two ? 0.045 + i * 0.0045 : 0.115 - (i - 11) * 0.005; for (const s of two ? [-1, 1] : [0]) crest.push({ at: [two ? s * (0.195 - i * 0.004) : 0, 0.9, z], up: two ? [s * 0.28, 0.96, 0] : [0, 1, 0], size: [0.022, h, 0.066], drop: true, lean: -0.9 }); } // two crests that become one
-for (let i = 0; i < 11; i++) for (const s of [-1, 1]) { const z = 1.54 + i * 0.062 + (R(i) - 0.5) * 0.016, wide = 0.126 - (z - 1.45) * 0.063 + (Math.abs(z - 1.62) < 0.12 || z > 2.08 ? 0.014 : 0), big = [1, 4, 5, 9].includes(i) ? 1.5 : 0.85 + 0.3 * R(i + 9); teeth.push({ at: [s * wide, 0.35, z], up: [s * 0.16, -1, 0], size: [0.022, 0.056 * big, 0.022], joint: 'head', lean: -0.3, sink: 0.012 }, { at: [s * (wide - 0.026), 0.306, z + 0.03], up: [s * 0.14, 1, 0], size: [0.02, 0.05 * (i % 4 ? 1 : 1.35), 0.02], joint: 'jaw', lean: -0.3, sink: 0.012 }); }
+for (let i = 0; i < 11; i++) for (const s of [-1, 1]) { const z = 1.54 + i * 0.062 + (R(i) - 0.5) * 0.016, wide = 0.126 - (z - 1.45) * 0.063 + (Math.abs(z - 1.62) < 0.12 || z > 2.08 ? 0.014 : 0), big = [1, 4, 5, 9].includes(i) ? 1.5 : 0.85 + 0.3 * R(i + 9); teeth.push({ at: [s * wide, 0.35, z], up: [s * -0.06, -1, 0], size: [0.028, 0.044 * big, 0.028], joint: 'head', lean: -0.3, sink: 0.012 }, { at: [s * (wide - 0.026), 0.306, z + 0.03], up: [s * -0.04, 1, 0], size: [0.026, 0.04 * (i % 4 ? 1 : 1.35), 0.02], joint: 'jaw', lean: -0.3, sink: 0.012 }); }
 
 export const croc = {
   name: 'croc', joints,
