@@ -1007,6 +1007,14 @@ const wall = castleWall(THREE, { shapePen }, { kind: 'stone', length: 20, rise: 
 const { frame, leaves } = castleGate(THREE, { shapePen }, { kind: 'palisade', level: 1 });   // each leaf turns about y to leaf.open
 ```
 A 20 m stone wall is under 3,500 / 900 / 140 triangles near, at game distance, far. `castleCorner` with `plain: true` is a join without a turret, for beside a tower.
+Towers, a gatehouse and a keep (`kits/castle/towers.js`, `kits/castle/gatehouse.js`, `kits/castle/keep.js`), all with `level`, `damage` and `seed`:
+```js
+const tower = castleTower(THREE, { shapePen }, { kind: 'round', level: 1 });   // 'watch' | 'round' | 'square'; userData.posts for archers, userData.marks.flag
+const g = castleGatehouse(THREE, { shapePen }, { level: 1 });   // { frame, bridge: { geometry, y, z, down, up }, portcullis: { geometry, x, y, z, lift }, chains }
+const keep = castleKeep(THREE, { shapePen }, { size: 1, level: 1 });   // size 2 is the great castle: about 24 x 20 m and over 40 m tall
+const { pole, cloth } = castleBanner(THREE, { shapePen }, { kind: 'pole', h: 3 });
+```
+At most, near / game distance / far: round tower 5,000 / 1,450 / 220 triangles; gatehouse 11,700 / 3,700 / 570; keep 7,600 / 2,600 / 420; great castle 24,000 / 8,000 / 1,200.
 Colours: `castleTones(team)`. Numbers: `CASTLE` (kits/castle/config.js). Look at pieces: `node tools/castle_lab/shot.mjs pieces all --level 0,1,2`.
 
 ## Kits
