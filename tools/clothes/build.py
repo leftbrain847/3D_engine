@@ -25,7 +25,7 @@ class Shop:
     def body(self, p, lev='body'): B = self.r.meshes[lev]; return self.r.skin(B['P'], B['W'], self.r.mats(rotations(self.r.J, p)) if isinstance(p, dict) else self.M[p]).astype(np.float32)
     def drape(self, name, redo=False):
         S = WARDROBE[name]; r, T = self.r, self.B['T']; pc, sm = getattr(GM, S['pattern'])(r, S.get('cut', {})); out = outward(r.JS); G = Sewn(pc, sm, self.h, out); ph = {k: S.get('sim', {}).get(k) for k in S.get('sim', {})}
-        key = hashlib.sha1(repr((S.get('drape_as', name), self.h, [(p.name, p.poly.round(6).tobytes(), p.layer) for p in pc], sm, sorted(ph.items(), key=str), {k: getattr(S.get(k), '__name__', S.get(k)) for k in ('belt', 'waist', 'thick', 'rest', 'keys', 'over', 'bend', 'mass', 'stiff_parts', 'tie')}, [os.path.getsize(f'{HERE}/.drape_cache/worn_{q}.npz') for q in S.get('over', [])], POSES, GM.VERSION, SIM) + (('armless',) if S.get('armless') else ())).encode()).hexdigest()[:12]
+        key = hashlib.sha1(repr((S.get('drape_as', name), self.h, [(p.name, p.poly.round(6).tobytes(), p.layer) for p in pc], sm, sorted(ph.items(), key=str), {k: getattr(S.get(k), '__name__', S.get(k)) for k in ('belt', 'waist', 'thick', 'rest', 'keys', 'over', 'bend', 'mass', 'stiff_parts', 'tie')}, [os.path.getsize(f'{HERE}/.drape_cache/worn_{q}.npz') for q in S.get('over', [])], POSES, GM.VERSION, SIM) + (('armless',) if S.get('armless') else ()) + ((S['robe'],) if 'robe' in S else ())).encode()).hexdigest()[:12]
         os.makedirs(HERE + '/.drape_cache', exist_ok=True); f = f"{HERE}/.drape_cache/{S.get('drape_as', name)}_{key}.npz"
         if os.path.exists(f) and not redo: z = np.load(f); return pc, G, out, {k: z[k] for k in z.files}
         t0 = time.time(); CB, CT, T = self.collide(S.get('over', []), S.get('armless')); b0 = CB(POSES['sew']); fold = {i: p.kw['fold'] for i, p in enumerate(pc) if p.kw.get('fold')}; sk = S.get('stiff_parts', {})
@@ -137,7 +137,7 @@ class Shop:
                 if S.get('sleeve'): # the arm in its sleeve, down to a little short of the end
                     for sd in ('Left', 'Right'):
                         a, e, h = (self.r.J[sd + q] for q in ('Arm', 'ForeArm', 'Hand')); l1, l2 = np.linalg.norm(e - a), np.linalg.norm(h - e); fw = bd['W'][:, [self.r.index[sd + 'ForeArm'], self.r.index[sd + 'Hand']]].sum(1); t = np.where(fw > .5, l1 + (bd['P'] - e) @ (h - e) / l2, (bd['P'] - a) @ (e - a) / l1); ok |= (groups(self.r, bd['W']) == (1 if sd == 'Left' else 2)) & (t < min(S['sleeve'], l1 + l2 - .085))
-                for kind, lo, hi in S.get('hide', ()): gr = groups(self.r, bd['W']); y = bd['P'][:, 1]; ok |= np.isin(gr, {'torso': (0,), 'arm': (1, 2), 'leg': (3, 4)}[kind]) & (y > lo) & (y < hi)
+                for kind, lo, hi in S.get('hide', ()): gr = groups(self.r, bd['W']); y = bd['P'][:, 1]; ok |= np.isin(gr, {'torso': (0,), 'yoke': (0, 1, 2), 'arm': (1, 2), 'leg': (3, 4)}[kind]) & (y > lo) & (y < hi) & ((kind != 'yoke') | (np.abs(bd['P'][:, 0]) > .095)) # the yoke: the shoulders, clear of the neck
                 if S.get('cap'): hd = bd['W'][:, self.r.index['Head']] > .5; ok |= hd & (bd['P'][:, 1] > bd['P'][hd][:, 1].max() - .068)
                 hid = ok.astype(np.uint8)
             put(np.packbits(hid, bitorder='little'), L, 'hide'); L['nb'] = len(hid); L['hidden'] = int(hid.sum()); head['lods'].append(L)

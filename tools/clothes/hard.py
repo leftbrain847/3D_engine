@@ -249,6 +249,19 @@ def necktie(rig, under, kind='tie', y=1.495, **k):
         for sg in (1, -1): P, T = pillow(f + [.004 * sg, -.006, 0], np.array([.030 * sg, -.062, -.004]), np.array([.9, .35 * sg, 0]), n, 0, 0, .008, .021, .004, m=5); cloth(P, T[:, ::-1], 1)
     H.layout(); H.parts = ['cloth']; return H
 
+def clasp(rig, under, y=1.475, **k):
+    """A cape's fastening: a gold boss on each front edge at the collarbone and two cords slung between them."""
+    H = Hard(rig); U = Under(under, rig=rig, arms=True); P = U.P; M0 = U.M['stand']; ends = []
+    for sg in (1, -1): q = P[(np.abs(P[:, 1] - y) < .02) & (P[:, 2] > 0) & (P[:, 0] * sg > 0)]; e = q[np.argmin(np.abs(q[:, 0]))]; ends.append(e + [.016 * sg, 0, .006])
+    def put(P_, T, part, only): W, D, _ = U.at(P_); i = [rig.index[b] for b in ('Spine1',)]; W = np.zeros_like(W); W[:, i] = 1; H.solid(rig.unskin(P_, W, M0), T, W, part, only=only, D=D * 0)
+    for e in ends: put(*dome(e, [0, .1, 1.], .015, .008, 12), 1, 9); put(*dome(e + [0, 0, .007], [0, .1, 1.], .007, .004, 8), 1, 0)
+    for sag in (.018, .040):
+        t = np.linspace(0, 1, 11); X = ends[0] + (ends[1] - ends[0]) * t[:, None] + np.c_[0 * t, -sag * 4 * t * (1 - t), .030 * 4 * t * (1 - t) ** 1 * .9]; d = norm(np.gradient(X, axis=0)); u = norm(np.cross(d, [0, 0, 1.])); v = np.cross(d, u); ph = np.arange(5) / 5 * 2 * np.pi; R = (X[:, None] + (np.cos(ph)[None, :, None] * u[:, None] + np.sin(ph)[None, :, None] * v[:, None]) * .0034).reshape(-1, 3); T = []
+        for a in range(10):
+            for q in range(5): m, n = a * 5 + q, a * 5 + (q + 1) % 5; T += [[m, n + 5, n], [m, m + 5, n + 5]]
+        T = np.array(T); N = np.cross(R[T[:, 1]] - R[T[:, 0]], R[T[:, 2]] - R[T[:, 0]]); T = T if (N * (R[T[:, 0]] - X[T[:, 0] // 5])).sum() > 0 else T[:, ::-1]; put(R, T, 0, 1 if sag < .03 else 0)
+    H.layout(); H.parts = ['cord', 'metal']; return H
+
 def armband(rig, under, side='Left', at=.42, width=.10, **k):
     """A band round the upper arm over the sleeve: a military policeman's, a medic's."""
     H = Hard(rig); U = Under(under, rig=rig, arms=True); P0 = {b: U.M['stand'][i][:3] @ np.r_[rig.J[b], 1] if U.M['stand'].ndim == 3 and U.M['stand'].shape[1] >= 3 else rig.JS[b] for i, b in enumerate(rig.bones) if b in (side + 'Arm', side + 'ForeArm')}; a, e = P0[side + 'Arm'], P0[side + 'ForeArm']; ax = norm(e - a); L = np.linalg.norm(e - a); f = norm(np.array([0, 0, 1.]) - ax * ax[2]); s_ = np.cross(ax, f); th = np.arange(25) / 24 * 2 * np.pi; d = np.cos(th)[:, None] * f + np.sin(th)[:, None] * s_; rows = []
