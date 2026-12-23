@@ -119,3 +119,4 @@ export * from './army_data.js';
 export * from './land.js';
 export * from './land_edit.js';
 export * from './toy_trees.js';
+export * from './land_dressing.js';
