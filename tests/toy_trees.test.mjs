@@ -125,3 +125,34 @@ test('groundUnder: how the ground tilts and bulges under a tree, so its contact 
 test('plantForest refuses a forest that is not one value per grid point (it used to plant trees everywhere)', () => {
   const G = flat(); for (const bad of [undefined, { density: G.forest }, new Float32Array(9)]) assert.throws(() => plantForest(G, bad), /one 0\.\.1 value per grid point/);
 });
+
+test('a tree close to the camera fades almost wholly, one a little further off does not', () => {
+  const T = createToyTrees([{ x: 0, y: 0, z: 0, kind: 'round' }, { x: 0, y: 0, z: -30, kind: 'round' }]);
+  for (let i = 0; i < 300; i++) T.update(camAt(0, 6, 10), null, null, 0.016);
+  assert.ok(Math.abs(T.info(0).fade - TOY_TREES.eye.fade) < 0.005, `${T.info(0).fade}`); assert.ok(1 - T.info(0).fade < 0.07);
+  assert.equal(T.info(1).fade, 0);
+  for (let i = 0; i < 300; i++) T.update(camAt(0, 20, 40), null, null, 0.016);
+  assert.equal(T.info(0).fade, 0);
+  T.dispose();
+});
+
+test('middle and far crowns are broader than tall, and every trunk and limb corner knows where its crown starts', () => {
+  const T = createToyTrees([]), { data, width } = T.texture.image, shapes = TREE_KINDS.length * T.config.variants;
+  for (const l of [1, 2]) for (let i = 0; i < T.config.variants; i++) { // the round trees are the first shapes
+    const row = (l * shapes + i) * 4, lo = [9, 9], hi = [-9, -9];
+    let wood = 0;
+    for (let k = 0; k < width; k++) {
+      const at = (r) => (r * width + k) * 4, part = data[at(row + 2) + 3];
+      if (part === 1) { lo[0] = Math.min(lo[0], data[at(row)]); hi[0] = Math.max(hi[0], data[at(row)]); lo[1] = Math.min(lo[1], data[at(row) + 1]); hi[1] = Math.max(hi[1], data[at(row) + 1]); }
+      else if (part === 0 && data[at(row + 1) + 3] > 0.5) wood++;
+    }
+    assert.ok(hi[0] - lo[0] > 1.2 * (hi[1] - lo[1]), `level ${l}: ${hi[0] - lo[0]} wide, ${hi[1] - lo[1]} tall`);
+    assert.ok(wood >= 6, `${wood}`);
+  }
+  T.dispose();
+});
+
+test('contact patches shrink to nothing where the ground is too rough or steep for a flat one', () => {
+  const T = createToyTrees([]), l = THREE.ShaderLib.standard, s = patchToyTreeShader({ uniforms: {}, vertexShader: l.vertexShader, fragmentShader: l.fragmentShader }, T.uniforms);
+  assert.match(s.vertexShader, /transformed \*= 1\.0 - ttRough/); const e = s.uniforms.uPatchEnd.value; assert.ok(e.x < e.y && e.z < e.w); assert.ok(s.uniforms.uPatchFade.value > 0); T.dispose();
+});
