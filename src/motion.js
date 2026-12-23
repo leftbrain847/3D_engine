@@ -211,7 +211,7 @@ export function createMotion(figure, lib, o = {}) {
       const g = leaning ? Math.max(0, Math.min(1, 1 - foot.h / MOTION.plant.leanFeet)) : 0;
       const base = [T.x + (foot.clipPos.x - T.x) * g, T.y + (foot.clipPos.y - T.y) * g, T.z + (foot.clipPos.z - T.z) * g];
       // down by the clips' own contact windows where they have them (the bake measured them), else by the height test
-      const contact = windowContact(samples, lib.table.clips, side, MOTION.plant);
+      const contact = lib.table.actions[currentAction(st)]?.plant === false ? false : windowContact(samples, lib.table.clips, side, MOTION.plant); // an act puts its own feet down
       const lock = stepFoot(foot, { toe: base, height: foot.h, vy, contact, jump, floor }, dt, MOTION.plant);
       const goal = footTarget(base, lock, floor);
       if (lock.weight <= 0 && g === 0 && T.y >= floor) continue;

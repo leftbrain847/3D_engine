@@ -48,7 +48,7 @@ const treads = (dir) => ({ run: STAIR.run, rise: STAIR.rise, at: dir > 0 ? 0.16 
 
 const LEDGE = 0.17; // a ledge to shuffle along, his back to the wall
 const slide = (x, l, r, more = {}) => ({ hips: [x, 0.985, 0.0], footL: foot(0.17 + l, 0.05), footR: foot(-0.17 + r, 0.05), soleL: [0, 62, 1], soleR: [0, -62, 1],
-  ...touch('left', { at: [0.44 + x * 0.6, 1.06, -0.12], fingers: [0.85, -0.5, 0], palm: [0, 0, -1] }), ...touch('right', { at: [-0.44 + x * 0.6, 1.06, -0.12], fingers: [-0.85, -0.5, 0], palm: [0, 0, -1] }), ...more });
+  ...touch('left', { at: [0.36 + x * 0.6, 0.93, -0.12], fingers: [0.4, -0.9, 0], palm: [0, 0, -1] }), ...touch('right', { at: [-0.36 + x * 0.6, 0.93, -0.12], fingers: [-0.4, -0.9, 0], palm: [0, 0, -1] }), ...more });
 const SILL = { y: 0.8, z: 0.4, top: 1.95 };
 const sill = (side, x, z = SILL.z) => touch(side, { at: [x, SILL.y + 0.01, z], fingers: [side === 'left' ? -0.2 : 0.2, -0.1, 1], palm: [0, -1, 0] });
 
@@ -75,7 +75,7 @@ export const CLIMB_ACTS = [
       [2.75, { hips: [-0.03, 0.97, 0.83], pelvis: [12, 4, 0], back: [8, 0, 0], footL: [0.17, 0.3, 0.86], soleL: [-14, 14, 1], armL: [6, 12, 8], armR: [4, 12, 8] }], [3.0, { hips: [0.01, 0.97, 0.85], footL: foot(0.13, 0.87), soleL: [0, 11, 1] }], [3.4, landed(0.85, 0)]] },
   { name: 'ledge_shuffle', group: G, seconds: 1.5, in: 0.7, out: 0.6, pace: [0, 0], side: 0.2 / 1.5, grips: { left: 'flat', right: 'flat' }, blocks: [[3, 2.6, 0.1, 0, 1.3, -0.19, 'white'], [3, 0.1, 0.36, 0, -0.05, 0.04, 'white']],
     // his back flat to the wall, going to his left 0.2 m a cycle; he watches where he goes, then the drop
-    pose: { pelvis: [-2, 0, 0], back: [-2, 0, 0], chest: [-3, 0, 0], neck: [2, 30, 0], head: [6, 24, 0], poleL: [0.8, 0, 0.6], poleR: [-0.8, 0, 0.6] },
+    pose: { pelvis: [-2, 0, 0], back: [-2, 0, 0], chest: [-3, 0, 0], neck: [2, 30, 0], head: [6, 24, 0], poleL: [0.9, -0.2, 0.1], poleR: [-0.9, -0.2, 0.1] },
     loop: [[0, slide(0.02, 0, 0)], [0.35, slide(-0.02, 0.06, -0.05, { footL: foot(0.25, 0.06, 0.025) })], [0.65, slide(0.03, 0.115, -0.087, { head: [10, 16, 0] })], [1.0, slide(0.06, 0.07, -0.03, { footR: foot(-0.17 - 0.02, 0.06, 0.025), head: [22, 2, 0], neck: [10, 8, 0] })], [1.3, slide(0.03, 0.027, 0.027)]] },
   { name: 'duck_under', group: G, seconds: 2, goes: [0.9, 0], blocks: [[1.8, 0.09, 0.09, 0, 1.12, 0.45, 'red'], [0.09, 1.2, 0.09, 0.85, 0.6, 0.45, 'wood'], [0.09, 1.2, 0.09, -0.85, 0.6, 0.45, 'wood']], grips: { left: 'relaxed', right: 'relaxed' },
     once: [[0, {}], [0.4, { hips: [0.02, 0.86, 0.04], pelvis: [32, 0, 0], back: [26, 0, 0], spine: [10, 0, 0], neck: [8, 0, 0], footR: foot(-0.13, 0.32, 0.03), soleR: [4, -8, 1], armL: [30, 8, 8], elbowL: [40, 6], armR: [38, 8, 8], elbowR: [40, 6] }], [0.75, { hips: [-0.01, 0.62, 0.24], pelvis: [48, 0, 0], back: [34, 0, 0], spine: [16, 0, 0], neck: [-8, 0, 0], head: [-6, 0, 0], footR: foot(-0.13, 0.42), soleR: [0, -8, 1], footL: [0.13, 0.13, 0.05], soleL: [-34, 8, 1], armR: [50, 8, 8] }],

@@ -49,6 +49,12 @@ test('hands arrive where each key puts them', () => {
   assert.deepEqual(bad, []);
 });
 
+test('feet go where an act puts them, from wherever they stood', () => {
+  const f = person(), v = new THREE.Vector3(), bad = [];
+  for (const a of ACTS_ALL.filter((x) => x.loop)) { const m = createMotion(f, lib, { facing: false }), T = lib.table.clips[`${a.name}_in`].duration + a.seconds; for (let i = 0; i < 40; i++) { m.setAction('stand', { speed: 0 }); m.update(1 / 60); } for (let t = 0; t < T - 1e-6; t += 1 / 60) { m.setAction(a.name, {}); m.update(1 / 60); } f.root.updateMatrixWorld(true); const k0 = { ...a.pose, ...a.loop[0][1] }; for (const [c, b] of [['footL', 'LeftFoot'], ['footR', 'RightFoot']]) if (k0[c] && !a.pace) { const mm = f.bone(b).getWorldPosition(v).distanceTo(new THREE.Vector3(...k0[c])) * 1000; if (mm > LIMITS.reach) bad.push(`${a.name} ${c}: ${mm.toFixed(0)} mm`); } m.dispose?.(); }
+  assert.deepEqual(bad, []);
+});
+
 test('tool() puts the held thing\'s point on the target, pointing the way asked, for either hand', () => {
   const f = person(), hands = addHands(f);
   for (const side of ['left', 'right']) {

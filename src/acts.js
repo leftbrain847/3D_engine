@@ -68,7 +68,7 @@ export const LET_GO = { ...REST, handL: null, handR: null, palmL: ACT_STAND.palm
 
 /** The clips and actions of one act. */
 export function actClips(a, C = ACTS) {
-  const S = { ...ACT_STAND, ...a.from }, P = { ...S, ...a.pose }, tin = a.in ?? C.in, tout = a.out ?? C.out, defs = [], actions = {}, common = { fade: C.fade, turn: false, group: a.group, ...(a.grips ? { grips: a.grips } : {}), ...(a.follow ? { follow: a.follow } : {}) };
+  const S = { ...ACT_STAND, ...a.from }, P = { ...S, ...a.pose }, tin = a.in ?? C.in, tout = a.out ?? C.out, defs = [], actions = {}, common = { fade: C.fade, turn: false, plant: false, group: a.group, ...(a.grips ? { grips: a.grips } : {}), ...(a.follow ? { follow: a.follow } : {}) };
   const keys = (base, list) => list.map(([t, o]) => ({ t, ...base, ...o })), clip = (name, duration, list, loop) => { const d = turnPalms(keyedClip({ name, duration, loop, keys: steadyPalms(list), flow: a.flow }), steadyPalms(list)); defs.push(loop && duration >= C.breath.from && !a.still ? breathing(d, C.breath) : d); };
   if (a.once) {
     const D = a.seconds ?? a.once[a.once.length - 1][0]; clip(a.name, D, a.once.map(([t, o], k) => ({ t, ...(k ? {} : P), ...o })), false);
@@ -79,7 +79,7 @@ export function actClips(a, C = ACTS) {
   clip(`${a.name}_in`, tin, [{ t: 0, ...S }, ...(via ? [{ t: tin * 0.55, ...via }] : []), { t: tin, ...first }], false);
   clip(`${a.name}_out`, tout, [{ t: 0, ...first }, ...(via ? [{ t: tout * 0.45, ...via }] : []), { t: tout, ...S, ...a.to }], false);
   // carried while walking: the same arms over walking legs
-  if (a.carry) actions[`${a.name}_move`] = { blend: C.legs, upper: `${a.name}_loop`, ...common, turn: undefined, fade: 0.3 };
+  if (a.carry) actions[`${a.name}_move`] = { blend: C.legs, upper: `${a.name}_loop`, ...common, turn: undefined, plant: undefined, fade: 0.3 };
   actions[a.name] = { clip: `${a.name}_in`, once: true, next: `${a.name}_loop`, ...common }; actions[`${a.name}_loop`] = { clip: `${a.name}_loop`, ...common, fade: 0.08 }; actions[`${a.name}_out`] = { clip: `${a.name}_out`, once: true, next: a.next ?? 'stand', ...common, grips: undefined };
   return { defs, actions };
 }
