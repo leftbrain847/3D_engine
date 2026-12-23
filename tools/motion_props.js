@@ -19,7 +19,7 @@ export const HELD = {
   bottle: () => group(cyl(0.037, 0.037, 0.19, 'glass', [0, -0.01, 0]), cyl(0.013, 0.035, 0.05, 'glass', [0, 0.11, 0]), cyl(0.013, 0.013, 0.07, 'glass', [0, 0.17, 0])),
   tray: () => group(cyl(0.2, 0.19, 0.012, 'steel')),
   cup: () => group(cyl(0.036, 0.03, 0.09, 'white')), glass: () => group(cyl(0.034, 0.028, 0.06, 'white', [0, 0.06, 0]), cyl(0.004, 0.004, 0.07, 'white'), cyl(0.03, 0.03, 0.004, 'white', [0, -0.036, 0])),
-  cigar: () => group(cyl(0.008, 0.008, 0.12, 'wood', [0, 0.02, 0])), match: () => group(cyl(0.0015, 0.0015, 0.05, 'wood', [0, 0.02, 0])), pen: () => group(cyl(0.005, 0.003, 0.16, 'wood', [0, 0.02, 0])),
+  cigar: () => group(cyl(0.0095, 0.0095, 0.13, 'wood', [0, 0.02, 0])), match: () => group(cyl(0.002, 0.002, 0.06, 'dough', [0, 0.03, 0]), mesh(new THREE.SphereGeometry(0.006, 10, 8).scale(1, 2.2, 1), 'red', [0, 0.068, 0])), pen: () => group(cyl(0.005, 0.003, 0.16, 'wood', [0, 0.02, 0])),
   envelope: () => group(box(0.11, 0.22, 0.004, 'paper', [0, 0.09, 0])),
   cards: () => group(...[-24, -12, 0, 12, 24].map((d) => { const c = box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0]); const h = new THREE.Group(); h.add(c); h.rotation.z = (d * Math.PI) / 180; return h; })), card: () => group(box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0])),
   watch: () => group(cyl(0.024, 0.024, 0.008, 'brass', [0, 0, 0.012], [Math.PI / 2, 0, 0])), phone: () => group(cyl(0.012, 0.012, 0.2, 'iron'), cyl(0.032, 0.024, 0.04, 'iron', [0, 0.11, 0])), gavel: () => group(cyl(0.01, 0.01, 0.24, 'wood', [0, 0.07, 0]), cyl(0.032, 0.032, 0.09, 'wood', [0, 0.19, 0], [0, 0, Math.PI / 2])),
