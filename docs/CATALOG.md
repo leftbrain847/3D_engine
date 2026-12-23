@@ -454,7 +454,9 @@ S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', r
 ```
 The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets`), each set loaded only when asked for; see them all with
 `tools/gallery/lists/base_pieces.js`. `barracks_small`: army_boots, kit_bag, tin_plates, boot_brush_box, lantern, bugle, folded_blankets,
-field_drum, water_pail (spots: open, polish, light, play, draw). Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+field_drum, water_pail (spots: open, polish, light, play, draw).
+Set `tribunal`: judge_bench judge_chair witness_stand courtroom_bench gavel_block flag_on_stand
+law_books brass_scales office_typewriter filing_cabinet clerk_desk. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built
