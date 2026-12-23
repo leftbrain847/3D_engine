@@ -47,3 +47,11 @@ test('a soldier with no walk of his own marches when told to walk; a kind with o
   d.put(0, d.kind('spear'), 0, 0, 0, 0, 0, d.act('walk'), 1.6, 0); d.put(1, d.kind('sword'), 0, 0, 0, 0, 0, d.act('walk'), 1.6, 0);
   assert.deepEqual(calls, [A('march'), A('walk')]);
 });
+
+test('a man standing about takes another clip each time round; one with a single way to stand just loops', () => {
+  const { json, buffer } = synthArmy(), hold = ARMY_ACTIONS.indexOf('hold');
+  json.kinds.spear.actions.hold = ['hold', 'march'];
+  const data = readArmyData(json, buffer), c = createArmyClips(data, 4), seen = [new Set(), new Set()], fades = [0, 0];
+  for (let f = 0; f < 600; f++) { c.begin(1 / 30); for (let s = 0; s < 2; s++) { c.put(s, s, hold, 0, -1); seen[s].add(c.clip[s]); if (f && c.blend[s] < 1) fades[s]++; } }
+  assert.equal(seen[0].size, 2); assert.equal(seen[1].size, 1); assert.ok(fades[0] > 0, 'it blends over'); assert.equal(fades[1], 0, 'and never restarts');
+});
