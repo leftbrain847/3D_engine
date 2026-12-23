@@ -130,20 +130,35 @@ class Baker:
     def tangents(self, P, N, uv, T, sgn):
         a = P[T]; u = uv[T]; e1, e2 = a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]; d1, d2 = u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]; det = d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]; det = np.where(np.abs(det) < 1e-14, 1e-14, det); t = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) * np.sign(det)[:, None]
         t_ = np.zeros_like(P); [np.add.at(t_, T[:, k], t) for k in range(3)]; t_ = norm(t_ - N * (t_ * N).sum(1, keepdims=True)); return np.c_[t_, sgn]
+    def on_arm(self, c):
+        """The point of the forearm's own line nearest c, and the way up it."""
+        e, h = min(((self.rig.J[s + 'ForeArm'], self.rig.J[s + 'Hand']) for s in ('Left', 'Right')), key=lambda q: np.linalg.norm(q[1] - c)); ax = (h - e) / np.linalg.norm(h - e); return e + ax * ((c - e) @ ax), -ax
+    def snug(self, P, D, Gl, R, up):
+        """A buttoned cuff: the end of a long sleeve (up: how much, m) gathered in to a ring of radius R round the forearm."""
+        P, D = P.copy(), D.copy(); names = [p.name for p in Gl.pieces]
+        for nm, sd in (('sleeveL', 'Left'), ('sleeveR', 'Right')):
+            if nm not in names: continue
+            q = np.where(Gl.pid == names.index(nm))[0]; e, h = self.rig.J[sd + 'ForeArm'], self.rig.J[sd + 'Hand']; ax = (h - e) / np.linalg.norm(h - e); s = (P[q] - e) @ ax; end = np.median((P[Gl.edge[(nm, 'hem')]] - e) @ ax)
+            f = np.clip((s - (end - up - .07)) / .05, 0, 1); f = f * f * (3 - 2 * f); o = P[q] - e - s[:, None] * ax; r = np.linalg.norm(o, axis=1); r2 = r + (np.minimum(r, R + .10 * (r - R)) - r) * f
+            P[q] = e + s[:, None] * ax + o * (r2 / np.maximum(r, 1e-6))[:, None]; D[q] *= (1 - .85 * f).reshape((-1,) + (1,) * (D.ndim - 1))
+        return P, D
     def cloth(self, h, m):
         """The cloth itself at spacing h into mesh m. -> the low Sewn (for bands)"""
-        G = self.G; Gl = Sewn(G.pieces, G.seams, h, self.out, coarse=True); s = self.sampler(Gl); W = Gl.weld; av = lambda V: (np.stack([np.bincount(W, V.reshape(Gl.n, -1)[:, k], Gl.n) for k in range(V.reshape(Gl.n, -1).shape[1])], 1) / np.maximum(np.bincount(W, minlength=Gl.n), 1)[:, None])[W].reshape(V.shape)
+        G = self.G; fs = self.spec.get('far_sleeve') if self.lod == 2 else None; keep_ = [p.kw.get('fine') for p in G.pieces]
+        if fs: [p.kw.update(fine=fs) for p in G.pieces if p.name.startswith('sleeve')] # a robe's coarse cloth leaves a sleeve two points round: it gets its own
+        Gl = Sewn(G.pieces, G.seams, h, self.out, coarse=True); [p.kw.update(fine=f) if f else p.kw.pop('fine', None) for p, f in zip(G.pieces, keep_)]; s = self.sampler(Gl); W = Gl.weld; av = lambda V: (np.stack([np.bincount(W, V.reshape(Gl.n, -1)[:, k], Gl.n) for k in range(V.reshape(Gl.n, -1).shape[1])], 1) / np.maximum(np.bincount(W, minlength=Gl.n), 1)[:, None])[W].reshape(V.shape)
         k = max(0, int((h * .22 / G.h) ** 2)); P = av(s(smooth(self.rest, self.L, k, G.weld))); N = norm(av(s(self.base))); w = self.top4(av(s(self.w))); D = av(s(smooth(self.D.reshape(G.n, -1), self.L, k, G.weld).reshape(self.D.shape))); M = av(s(self.mask)); imp = av(s(self.imp))
         for i, p in enumerate(G.pieces): # a turned collar's leaf lies clear of the cloth under it (coarse triangles would cut through)
             if p.kw.get('fold'): q = Gl.pid == i; st = p.kw['fold']; P[q] -= N[q] * (.0028 * np.clip((Gl.uv[q, 1] - st) / .012, 0, 1))[:, None]
         lift = self.spec.get('lift', (0, 0, 0))[self.lod] # worn over other clothes: a coarse mesh stands a little further off, or theirs cut through
         if lift: P = P + N * lift
+        if self.spec.get('snug'): P, D = self.snug(P, D, Gl, *self.spec['snug'])
         fl = np.array([Gl.flip[p.name] for p in G.pieces]); T = Gl.tri.copy(); f = fl[Gl.pid[T[:, 0]]]; T[f] = T[f][:, ::-1]; uv = np.vstack([self.atlas(i, Gl.uv[Gl.start[p.name][0]:Gl.start[p.name][1]]) for i, p in enumerate(G.pieces)])
         Tn = self.tangents(P, N, Gl.uv, Gl.tri, np.where(fl[Gl.pid], -1., 1.)); part = np.array([self.spec['part'].get(p.name, self.spec['part'].get(p.part, 0)) for p in G.pieces])[Gl.pid]
         hang = av(s(self.hang)) if getattr(self, 'hang', None) is not None else np.zeros(Gl.n)
         cy = self.spec.get('cut_low'); cut = None if cy is None else (lambda X: (X[:, 1] < cy))
         if cut is not None: X = self.rig.skin(P, w, self.M["stand"]); arm = w[:, [i for i, b in enumerate(self.rig.bones) if "Arm" in b or "Hand" in b]].sum(1); keep = ~(cut(X[T].mean(1)) & (arm[T].mean(1) < .5)); T = T[keep]
-        if cut is not None and self.lod: X = self.rig.skin(P, w, self.M['stand']); lo_ = (X[:, 1] < cy + .010) & (arm < .5); X[lo_, 1] = cy + .010; P = P.copy(); P[lo_] = self.rig.unskin(X[lo_], w[lo_], self.M['stand']) # a coarse level's tail ends at the belt too, not in spikes below it
+        if cut is not None and self.lod: X = self.rig.skin(P, w, self.M['stand']); lo_ = (X[:, 1] < cy + .010) & (arm < .5) & ~np.isin(Gl.pid, [i for i, p in enumerate(G.pieces) if p.name.startswith('sleeve')]); X[lo_, 1] = cy + .010; P = P.copy(); P[lo_] = self.rig.unskin(X[lo_], w[lo_], self.M['stand']) # a coarse level's tail ends at the belt too, not in spikes below it
         if self.spec.get('cut_band'): X = self.rig.skin(P, w, self.M['stand']); lo, hi = self.spec['cut_band']; arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); T = T[~((X[T][:, :, 1].min(1) > lo) & (X[T][:, :, 1].max(1) < np.where(np.abs(X[T][:, :, 0]).min(1) > .095, hi + .09, hi)) & (arm[T].max(1) < .5) & (np.abs(X[T][:, :, 0]).max(1) < .24))] # what a waistcoat covers completely isn't there
         if self.spec.get('cut_arms'): arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); X = self.rig.skin(P, w, self.M['stand']); T = T[(arm[T].min(1) < .35) & (np.abs(X[T][:, :, 0]).max(1) < .15)] # only what shows in a jacket's opening
         if self.spec.get('cut_leg'): X = self.rig.skin(P, w, self.M['stand']); T = T[X[T][:, :, 1].max(1) > self.spec['cut_leg']]
@@ -170,9 +185,11 @@ class Baker:
                     for V in (N, U): V[0] = V[-1] = (V[1] + 2 * V[0] + V[-2]) / 4
                 N, U = norm(N), norm(U)
             if b.get('level') and closed: # a cuff runs square round the sleeve and clears all of it that it covers, whatever its edge does at the seam
-                ax = norm(U[:-1].mean(0)[None])[0]; c0 = P[:-1].mean(0); up_ = max(p_[0] for p_ in b['profile']); f1 = norm(np.cross(ax, [.3, .2, .9])[None])[0]; f2 = np.cross(ax, f1); ang = lambda V: np.arctan2(V @ f2, V @ f1)
-                own = np.concatenate([np.arange(*G.start[p][:2]) for p, *_ in b['edges']]); V = Lw['P'][own] - c0; s_ = V @ ax; V = V[(s_ > -.02) & (s_ < up_ + .01)]; av_, rv = ang(V), np.hypot(V @ f1, V @ f2); lo_ = np.quantile((P - c0) @ ax, .3); t_ = ang(P - c0); t_[-1] = t_[0]
-                R_ = np.array([rv[np.abs((av_ - a + np.pi) % (2 * np.pi) - np.pi) < .18].max(initial=.02) for a in t_[:-1]])
+                ax = norm(U[:-1].mean(0)[None])[0]; c0 = P[:-1].mean(0)
+                if self.spec.get('snug'): c0, ax = self.on_arm(c0) # up the arm, whatever a coarse edge says
+                up_ = max(p_[0] for p_ in b['profile']); f1 = norm(np.cross(ax, [.3, .2, .9])[None])[0]; f2 = np.cross(ax, f1); ang = lambda V: np.arctan2(V @ f2, V @ f1)
+                own = np.concatenate([np.arange(*G.start[p][:2]) for p, *_ in b['edges']]); V = Lw['P'][own] - c0; s_ = V @ ax; V = V[(s_ > -.02) & (s_ < up_ + .01)]; av_, rv = ang(V), np.hypot(V @ f1, V @ f2); lo_ = np.quantile((P - c0) @ ax, .3); t_ = ang(P - c0); g_ = np.unwrap(ang(P - P[:-1].mean(0))); l_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t_ = t_[0] + (1 if g_[-1] >= g_[0] else -1) * 2 * np.pi * l_ / l_[-1] # evenly round, or a crumpled edge doubles back on itself
+                R_ = np.array([rv[np.abs((av_ - a + np.pi) % (2 * np.pi) - np.pi) < .25].max(initial=.02) for a in t_[:-1]])
                 for _ in range(3): R_ = np.maximum(R_, (np.roll(R_, 1) + np.roll(R_, -1)) / 2)
                 for _ in range(2): R_ = (np.roll(R_, 1) + 2 * R_ + np.roll(R_, -1)) / 4
                 N = np.cos(t_)[:, None] * f1 + np.sin(t_)[:, None] * f2; P = c0 + ax * lo_ + N * np.r_[R_, R_[0]][:, None]; U = np.tile(ax, (n, 1)); d_ = np.cross(U, N); d = d_ * np.sign((d_ * d).sum())

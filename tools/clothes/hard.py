@@ -30,7 +30,8 @@ class Hard:
             I = np.arange((gu + 1) * (gv + 1)).reshape(gu + 1, gv + 1); T = np.concatenate([np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:]], -1).reshape(-1, 3), np.stack([I[:-1, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 3)])
             fn = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); T = T[np.linalg.norm(fn, axis=1) > 1e-10]
             # face out: away from the bone (the inside of a boot's top: toward it)
-            if ((N * self.out(P)).sum(1).mean() < 0) != bool(c['inner']): N = -N; T = T[:, ::-1]
+            if lod == 0 or 'turn' not in c: c['turn'] = ((N * self.out(P)).sum(1).mean() < 0) != bool(c['inner']) # judged on the near level: a few far points can't tell
+            if c['turn']: N = -N; T = T[:, ::-1]
             t = norm(du - N * (du * N).sum(1, keepdims=True)); s = np.sign((np.cross(N, t) * dv).sum(1)); s[s == 0] = 1; uv = (np.c_[u * c['W'], v * c['H']] + self.at[i]) / self.side; W = c['w'](P, u, v); W = W / W.sum(1, keepdims=True); put(P, N, np.c_[t, s], uv, c['part'], W, T, c['shape'] and c['shape'](u, v), c['hang'] and c['hang'](u, v))
             if c['mirror']: put(self.flipx(P), self.flipx(N), np.c_[self.flipx(t), -s], uv, c['part'], self.swap(W), T[:, ::-1])
         for P, T, W, part, mir, only, D in self.solids:
@@ -102,7 +103,7 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
             for yy in np.arange(.066, min(height - .008, .156), .0145): h += .0013 * bump(np.hypot(x_ := g - .0148, (y - yy) * 1.15), .0026, .0011) - .0010 * bump(np.hypot(g - .0148, (y - yy) * 1.15), 0, .0014)
         return h
     wearf = lambda u, v: (lambda q: np.clip(.75 * sm(.17, .225, q[:, 2]) * (.4 + noise2(np.c_[u * 40, v * 40], 4)) + .5 * bump(q[:, 2], .12, .025) * sm(.3, .15, abs(u - .5)) + .35 * sm(.045, .02, q[:, 1]) * noise2(np.c_[u * 60, v * 30], 5) + .3 * bump(q[:, 2], -.075, .012), 0, 1))(local(u, v))
-    rows = lambda n: np.unique(np.r_[0, .035, .075, np.linspace(.12, 1, n - 2)]); H.chart(per, L, lambda u, v: W2(local(u, v)), ((34, max(9, round(L * (29 if tall else 46)))), rows), wts, feat, wearf, lambda u, v: 1 - .35 * sm(.02, 0, v), close=True)
+    rows = lambda n: np.unique(np.r_[0, .035, .075, np.linspace(.12, 1, n - 2)]) if n > 5 else np.linspace(0, 1, 5); H.chart(per, L, lambda u, v: W2(local(u, v)), ((34, max(9, round(L * (29 if tall else 46)))), rows), wts, feat, wearf, lambda u, v: 1 - .35 * sm(.02, 0, v), close=True)
     # inside of the shaft's top: a short dark return
     H.chart(per, .03, lambda u, v: W2(local(u, np.full_like(u, 1.)) * (1 - np.array([.10, 0, 0]) * v[:, None]) - np.array([0, .03, 0]) * v[:, None] + np.c_[0 * v, 0 * v, -(local(u, np.full_like(u, 1.))[:, 2] - .0) * .06 * v]), (34, 1), wts, None, None, lambda u, v: .35 - .25 * v, close=True, only=0, inner=True)
     # welt, sole and heel: the outline at the sole, stepped out, down and under
@@ -111,7 +112,7 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
     def soleat(u, v):
         q = base(u); o = np.interp(v, pl, [p[0] for p in prof]) * (.75 if dress else 1); f = np.interp(v, pl, [p[1] for p in prof]); c = np.array([0, 0, .07]); n = norm((base(np.mod(u + .004, 1)) - base(np.mod(u - .004, 1)))[:, [0, 2]]); out_ = np.c_[-n[:, 1], n[:, 0]] * -1.; g = (out_ * (q[:, [0, 2]] - [0, .07])).sum(1); out_ *= np.sign(g)[:, None]; y = yb_(q[:, 2]); return W2(np.c_[q[:, 0] + out_[:, 0] * o, y + (y0 + .001 - y) * f, q[:, 2] + out_[:, 1] * o])
     H.chart(per, .03, soleat, ((34, 6), lambda n: pl if n >= 5 else np.array([0, .15, .9, 1.])), wts, lambda u, v: stitch(v * .03, u * per, .0024, .004) - .0006 * bump(v * .03, .0172, .0008), lambda u, v: .3 + .5 * noise2(np.c_[u * 50, v * 4], 2), lambda u, v: np.interp(v, [0, .1, .2, 1], [.5, .9, 1, .75]), part=1, close=True)
-    H.chart(.3, .1, lambda u, v: (lambda P0, m: P0 + (m - P0) * v[:, None])(soleat(u, np.ones_like(u)), W2(np.c_[0 * u, yb_(base(u)[:, 2] * (1 - .0 * v)) + .0002, base(u)[:, 2]])), (34, 1), wts, None, None, lambda u, v: .6 + 0 * u, part=1, close=True, only=1)
+    H.chart(.3, .1, lambda u, v: (lambda P0, m: P0 + (m - P0) * v[:, None])(soleat(u, np.ones_like(u)), W2(np.c_[0 * u, yb_(base(u)[:, 2] * (1 - .0 * v)) + .0002, base(u)[:, 2]])), (34, 1), wts, None, None, lambda u, v: .6 + 0 * u, part=1, close=True)
     if lace: # laces crossing over the tongue, and a bow
         n = 6 if height > .12 else 3; ys = np.linspace(.0665, min(height - .012, .150), n); ft = lambda y: np.interp(y, F[4:, 1], F[4:, 0]); 
         for i in range(n):
@@ -161,7 +162,7 @@ def sock(rig, lo=.072, hi=.27, **k):
     """A knitted sock over the ankle, for low shoes."""
     H = Hard(rig); at = limb(rig, 'LeftLeg', 'LeftFoot', lo, hi, .0028); L = hi - lo; per = at.per
     H.chart(per, L, lambda u, v: at(u, v, .0006 * np.sin(v * 21) * sm(.4, .8, v)), ((16, 8), 5), lambda P, u, v: weights(rig, len(P), LeftLeg=sm(1, .8, v) * .6 + .4, LeftFoot=.6 - sm(1, .8, v) * .6), lambda u, v: .0005 * np.sin(u * per / .0032 * 2 * np.pi), lambda u, v: .2 + 0 * u, None, close=True, only=1) # from afar the trousers stand for it
-    H.chart(per, L * .18, lambda u, v: at(u, .82 + .18 * v, -.0012), ((10, 2), 2), lambda P, u, v: weights(rig, len(P), LeftLeg=.4 + 0 * u, LeftFoot=.6 + 0 * u), None, None, None, close=True) # all that shows from afar
+    H.chart(per, L * .40, lambda u, v: at(u, .60 + .40 * v, -.0012), ((10, 2), 2), lambda P, u, v: weights(rig, len(P), LeftLeg=.4 + 0 * u, LeftFoot=.6 + 0 * u), None, None, None, close=True) # all that shows from afar
     H.layout(); H.parts = ['cloth']; return H
 
 def puttee(rig, lo=.115, hi=.455, pitch=.043, **k):
@@ -243,11 +244,9 @@ def necktie(rig, under, kind='tie', y=1.495, **k):
             for j in (0, 4): a = i * 5 + j; o = 14 * 5; q = [[a, o + a, o + a + 5], [a, o + a + 5, a + 5]]; T += q if j == 0 else [t[::-1] for t in q]
         cloth(P, np.array(T))
     else:
-        th = np.linspace(-np.pi, np.pi, 21)[:-1]; J = rig.J['Neck']; O = np.c_[np.sin(th) * .4, y + .012 + .030 * (1 - np.cos(th)) / 2 + 0 * th, np.cos(th) * .4 + .005]; X, ok = U.cast(O, np.c_[-np.sin(th), 0 * th, -np.cos(th)], .5); rr = np.linalg.norm(X[:, [0, 2]] - [0, .005], axis=1); rr = np.convolve(np.r_[rr[-3:], rr, rr[:3]], np.ones(7) / 7, 'valid') + .003; rr = np.minimum(rr, .083 + .010 * np.abs(np.sin(th))); d = np.c_[np.sin(th), 0 * th, np.cos(th)]; X = np.c_[d[:, 0] * rr, O[:, 1], d[:, 2] * rr + .005]; r = 6; ph = np.arange(r) / r * 2 * np.pi; P = (X[:, None] + d[:, None] * np.cos(ph)[None, :, None] * .008 + up * (np.sin(ph)[None, :, None] * .014) + d[:, None] * (.0015 * np.sin(3 * ph + np.sin(th * 5)[:, None]))[..., None]).reshape(-1, 3); T = []
-        for i in range(20):
-            for q in range(r): u, v, u2, v2 = i * r + q, i * r + (q + 1) % r, (i + 1) % 20 * r + q, (i + 1) % 20 * r + (q + 1) % r; T += [[u, v, v2], [u, v2, u2]]
-        cloth(P, np.array(T)); f = front(y + .004, out=.010); P, T = pillow(f + [-.011, 0, 0], np.array([.022, -.004, 0]), bi, n, 0, 0, .013, .012, .010, m=5); cloth(P, T, 1)
-        for sg in (1, -1): P, T = pillow(f + [.004 * sg, -.006, 0], np.array([.030 * sg, -.062, -.004]), np.array([.9, .35 * sg, 0]), n, 0, 0, .008, .021, .004, m=5); cloth(P, T[:, ::-1], 1)
+        # its band is inside the collar, out of sight: the knot and the two ends are what shows
+        f = front(y + .004, out=.010); P, T = pillow(f + [-.013, 0, 0], np.array([.026, -.004, 0]), bi, n, 0, 0, .015, .014, .011, m=5); cloth(P, T)
+        for sg in (1, -1): P, T = pillow(f + [.004 * sg, -.006, 0], np.array([.034 * sg, -.078, .012]), np.array([.9, .35 * sg, 0]), n, 0, 0, .009, .030, .005, m=6); cloth(P, T[:, ::-1])
     H.layout(); H.parts = ['cloth']; return H
 
 def clasp(rig, under, y=1.475, **k):
