@@ -1,4 +1,4 @@
-"""The street: a cast iron lamp standard, the plaza fountain, a pillar letter box, a two-faced post clock and a cable
+"""The street: a cast iron lamp standard, the plaza fountain, a green pillar letter box, a two-faced post clock and a cable
 drum. (Benches, awning, cafe table, planter and water cart are street_shop.)"""
 import math, random
 from parts import *
@@ -80,9 +80,19 @@ def fountain():
     return o
 
 
+GLYPHS = {
+    'C': [[(1, .82), (.7, 1), (.3, 1), (0, .75), (0, .25), (.3, 0), (.7, 0), (1, .18)]],
+    'O': [[(.3, 0), (.7, 0), (1, .25), (1, .75), (.7, 1), (.3, 1), (0, .75), (0, .25), (.3, 0)]],
+    'R': [[(0, 0), (0, 1), (.75, 1), (1, .85), (1, .63), (.75, .48), (0, .48)], [(.55, .48), (1, 0)]],
+    'E': [[(1, 1), (0, 1), (0, 0), (1, 0)], [(0, .5), (.75, .5)]],
+    'S': [[(1, .85), (.7, 1), (.3, 1), (0, .8), (.2, .58), (.8, .42), (1, .2), (.7, 0), (.3, 0), (0, .15)]],
+}
+
+
 def letter_box():
-    """A red pillar box: moulded foot, the door with its frame and lock, the posting slot under a hood, a domed cap."""
-    red = cast('#8a1a14', key='pillar_red'); blk = cast('#17181a', key='pillar_black'); br = metal('brass', wear=.35); o = []; R = .23
+    """A dark green pillar box: moulded foot, the door with its frame, lock and CORREOS plate in raised letters, the
+    posting slot under a hood, a domed cap."""
+    red = cast('#1d4a33', key='pillar_green'); blk = cast('#17181a', key='pillar_black'); br = metal('brass', wear=.35); o = []; R = .23
     o.append(lathe(blk, [(0, 0), (R + .06, 0), (R + .065, .05), (R + .03, .08), (R + .03, .16), (R, .19)], 32))
     o.append(lathe(red, [(R, .18), (R, 1.2), (R + .02, 1.22), (R + .02, 1.25), (R, 1.27), (R, 1.36), (R + .05, 1.39), (R + .055, 1.43), (R + .02, 1.45), (R - .04, 1.52), (R - .12, 1.56), (.045, 1.58), (.04, 1.6), (.06, 1.62), (.03, 1.66), (0, 1.68)], 32))
     for k in range(32): a = k * math.pi / 16; o.append(lathe(red, [(0, -.011), (.011, 0), (0, .011)], 6, (R + .045) * math.cos(a), (R + .045) * math.sin(a), 1.405))
@@ -95,10 +105,18 @@ def letter_box():
     for s in (-1, 1): a = s * .165 / R; o.append(tube(red, [((R + .02) * math.sin(a), -(R + .02) * math.cos(a), .3), ((R + .02) * math.sin(a), -(R + .02) * math.cos(a), .94)], .011, 8))
     wrap(mat('slot', '#0a0808', rough=.8), .2, .028, 1.1, .006, .004)
     wrap(red, .28, .03, 1.135, .032, .03); wrap(br, .24, .012, 1.077, .016)
-    wrap(br, .15, .1, .78, .03, .004); wrap(mat('card', '#e6ddc4', rough=.6, grime=.3), .12, .07, .78, .033, .002)
-    for i in range(4): wrap(mat('ink', '#241c16', grime=0), .09 - .012 * (i % 2), .006, .803 - i * .016, .036, .001)
+    wrap(br, .3, .105, .78, .03, .004); wrap(mat('enamel_cream', '#e9e1c6', rough=.3, grime=.25), .278, .083, .78, .036, .003)
+    black = mat('letter_black', '#12100e', rough=.35, grime=0); w, h, pitch, rr = .025, .052, .0375, R + .0385
+    for n, ch in enumerate('CORREOS'):
+        for line in GLYPHS[ch]:
+            for (u0, v0), (u1, v1) in zip(line, line[1:]):
+                dx, dz = (u1 - u0) * w, (v1 - v0) * h; L_ = math.hypot(dx, dz) + .0062
+                q = box(black, L_, .005, .0064, 0, 0, -.0032)
+                q.data.transform(Matrix.Rotation(-math.atan2(dz, dx), 4, 'Y'))
+                x = (n - 3) * pitch + ((u0 + u1) / 2 - .5) * w; a = x / rr
+                move(q, rr * math.sin(a), -rr * math.cos(a), .78 + ((v0 + v1) / 2 - .5) * h, rz=a); o.append(q)
     o.append(move(lathe(br, [(.026, 0), (.022, .012), (.01, .016), (0, .016)], 16), .08, -R - .022, .55, rx=math.pi / 2))
-    for z in (.4, .84): o.append(rod(blk, .012, .08, -.135, -R - .012, z - .04))
+    for z in (.4, .9): o.append(rod(blk, .012, .08, -.135, -R - .012, z - .04))
     return o
 
 
@@ -158,7 +176,7 @@ def cable_reel():
 ITEMS = {
     'street_lamp_fine': dict(build=street_lamp_fine, label='Cast iron street lamp', tris=4200, density=1.0),
     'fountain': dict(build=fountain, label='Plaza fountain', hero=True, tris=7600, density=.9),
-    'letter_box': dict(build=letter_box, label='Pillar letter box', tris=2800, density=1.1, spots=[dict(verb='use', at=[0, 0, .6], face=180)]),
+    'letter_box': dict(build=letter_box, label='Pillar letter box', tris=4600, density=1.1, spots=[dict(verb='use', at=[0, 0, .6], face=180)]),
     'street_clock': dict(build=street_clock, label='Post clock', tris=3600, density=1.0),
     'cable_reel': dict(build=cable_reel, label='Cable drum', tris=3200, density=1.0, spots=[dict(verb='hide', at=[0, 0, -.8], face=0)]),
 }
