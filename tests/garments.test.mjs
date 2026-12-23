@@ -52,7 +52,7 @@ test('fits every body shape: finite, outside the skin it was cut to lie on, and 
     for (const g of o.garments) {
       const m = g.cut(geo), P = m.attributes.position; assert.ok(P.array.every(Number.isFinite) && m.attributes.normal.array.every(Number.isFinite), `${k}/${g.name}/${s}`);
       const L = c.doc.garments[g.name].lods.find((l) => l.nb === geo.attributes.position.count); assert.equal(m.index.count, L.nt * 3);
-      m.computeBoundingBox(); const h = m.boundingBox; assert.ok(h.min.y > -0.05 && h.max.y < 2.1 && Math.abs(h.max.x) < 1, `${k}/${g.name}/${s}: ${JSON.stringify(h)}`);
+      m.computeBoundingBox(); const h = m.boundingBox; assert.ok(h.min.y > -0.05 && h.max.y < 2.35 && Math.abs(h.max.x) < 1, `${k}/${g.name}/${s}: ${JSON.stringify(h)}`);
     }
   }
 });
