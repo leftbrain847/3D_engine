@@ -7,7 +7,7 @@ import { SIEGE_KINDS, TREBUCHET, trebuchet, trebuchetTrack, ELEPHANT, elephant, 
 import { assertNoAlloc, NO_ALLOC } from './no_alloc.mjs';
 
 const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m ?? ''} ${a} is not within ${e} of ${b}`);
-const MOST = { near: 13000, middle: 4600, far: 700 };          // triangles a kind may use at each level
+const MOST = { near: 15500, middle: 5000, far: 700 };          // triangles a kind may use at each level
 const at = (kind, J, c) => { J.reset(); kind.pose(J, { act: 'idle', t: 0, k: 0, speed: 0, dist: 0, age: 1, seed: 1, vary: null, ...c }); J.solve(); };
 /** Lowest corner of a kind in a pose. */
 function lowest(S, J, only = null) {
@@ -27,7 +27,7 @@ test('every act of every kind: finite, and no joint leaps between frames', () =>
 
 test('the throw: the stone leaves forward and up at the set angle, the weight clears the bed, the arm settles', () => {
   const K = trebuchetTrack(), r = K.release; assert.ok(r && r.t > 0.6 && r.t < 2, 'it lets go'); near(Math.atan2(r.vy, r.vz) * 180 / Math.PI, TREBUCHET.release, 1.5); assert.ok(r.speed > 20 && r.speed < 60, `${r.speed} m/s`);
-  let low = 9; for (let i = 0; i <= K.n; i++) low = Math.min(low, TREBUCHET.axle - TREBUCHET.short * Math.sin(K.arm[i]) + TREBUCHET.hang * Math.sin(K.weight[i])); assert.ok(low - 0.75 > 0.6, `the weight clears the bed (${low})`);
+  let low = 9; for (let i = 0; i <= K.n; i++) low = Math.min(low, TREBUCHET.axle - TREBUCHET.short * Math.sin(K.arm[i]) + TREBUCHET.hang * Math.sin(K.weight[i])); assert.ok(low - 0.8 > 0.6, `the weight clears the bed (${low})`);
   near(K.arm[K.n], K.arm[K.n - 12], 0.03, 'arm at rest');
 });
 

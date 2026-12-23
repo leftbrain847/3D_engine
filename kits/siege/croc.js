@@ -11,8 +11,8 @@ const BACK = [0.62, 0.76], LEGS = [['front_L', 1, 0], ['front_R', -1, 0.5], ['ba
 
 /** A bend running from head to tail: phase p (turns), how strong. */
 function wave(J, p, k) {
-  const w = (i) => sin(TAU * p - i * 0.62); J.turn(ID.body, 0, 0.05 * k * w(1), 0.03 * k * w(0)); J.turn(ID.chest, 0, -0.06 * k * w(0.4)); J.turn(ID.neck, 0, -0.07 * k * w(0)); J.turn(ID.head, 0, -0.05 * k * w(-0.4));
-  for (let i = 0; i < 6; i++) J.turn(ID.tail_1 + i, 0, (0.1 + 0.052 * i) * k * w(1.6 + i));
+  const w = (i) => sin(TAU * p - i * 0.62); J.turn(ID.body, 0, 0.11 * k * w(1), 0.05 * k * w(0)); J.turn(ID.chest, 0, -0.13 * k * w(0.4)); J.turn(ID.neck, 0, -0.12 * k * w(0)); J.turn(ID.head, 0, -0.06 * k * w(-0.4));
+  for (let i = 0; i < 6; i++) J.turn(ID.tail_1 + i, 0, (0.17 + 0.085 * i) * k * w(1.6 + i));
 }
 /** Legs laid back along the body, as a swimmer holds them. k: how far. */
 function tuck(J, k, paddle = 0) { for (const L of LEGS) { J.turn(L.u, 0, L.s * BACK[L.back ? 1 : 0] * k * 1.25, L.s * (-0.12 + paddle * (L.back ? 1 : -1)) * k); J.turn(L.l, 0.35 * k, L.s * 0.3 * k, L.s * 0.75 * k); } }
@@ -32,7 +32,7 @@ const ACT = {
   },
   die(J, c) {
     const t = c.t, over = part(t, 0.25, 1.35), calm = exp(-max(0, t - 1.2) * 1.6), thrash = (1 - part(t, 0.7, 1.6)) * sin(t * 19); wave(J, t * 2.2, 0.9 * (1 - part(t, 0.5, 1.7)) + 0.12); tuck(J, 0.35 + 0.2 * (1 - over), 0.35 * thrash);
-    J.move(ID.root, 0, -CROC.deep + over * 0.62 - 0.05 * part(t, 1.6, 2.8) + 0.05 * calm * sin(t * 6) * over, 0); J.turn(ID.root, -0.04 * over, 0.25 * thrash * (1 - over), PI * over + 0.12 * calm * sin(t * 5) * over); J.turn(ID.neck, 0.1 * over); J.turn(ID.jaw, 0.42 * bump(t, 0.05, 1.1) + 0.22 * over);
+    J.move(ID.root, 0, -CROC.deep + over * 0.9 - 0.05 * part(t, 1.6, 2.8) + 0.05 * calm * sin(t * 6) * over, 0); J.turn(ID.root, -0.04 * over, 0.25 * thrash * (1 - over), PI * over + 0.12 * calm * sin(t * 5) * over); J.turn(ID.neck, 0.1 * over); for (const L of LEGS) { const o = 0.5 * over * over; J.turn(L.u, 0, L.s * (L.back ? 0.75 : -0.35) * o * 1.6, L.s * (0.42 * o + 0.3 * thrash)); J.turn(L.l, 0.2 * o, 0, L.s * (1.5 * o + 0.4 * thrash)); } J.turn(ID.jaw, 0.42 * bump(t, 0.05, 1.1) + 0.22 * over);
   },
 };
 
