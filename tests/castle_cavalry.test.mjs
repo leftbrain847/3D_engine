@@ -166,7 +166,6 @@ test('castle cavalry: the lance keeps 5 cm off the head and helm in every clip',
       if (!(name in worst) || gap < worst[name].gap) worst[name] = { gap, k };
     }
   });
-  if (process.env.GAPS) console.log(JSON.stringify(worst));
   const bad = Object.entries(worst).filter(([, w]) => w.gap < 0.05).map(([n, w]) => `${n} frame ${w.k}: ${w.gap.toFixed(3)} m`);
   assert.deepEqual(bad, []);
 });
