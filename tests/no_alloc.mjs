@@ -58,11 +58,11 @@ export async function measureAlloc(fn, opts = NO_ALLOC) {
   for (let i = 0; i < o.warmup; i++) empty(i);
   // retained: a plain run with no profiler session open (the profiler's own result tree, held while a session is open,
   // read as hundreds of KB "retained" on CI once)
-  // A pass over the limit is confirmed before it counts: V8 compiling fn part-way through a pass keeps a few hundred KB
-  // once (code_space, trusted_space), so confirmPasses more runs follow and their growth, added up, is what's judged.
-  // A steady leak, or one that comes in bursts, keeps growing there; something kept once doesn't.
-  let { retained, bySpace } = await retainedBytes(fn, o.iters, o);
-  if (retained >= o.maxRetainedBytes) ({ retained, bySpace } = await retainedBytes(fn, o.iters * o.confirmPasses, o));
+  // One pass runs first and is not judged; the growth of the next confirmPasses passes, added up, is. What happens once
+  // lands in the first pass or is small against the rest: V8 compiling fn part-way keeps a few hundred KB, and something
+  // from start-up let go part-way frees as much, which hid a real leak from a single pass (CI, 2026-12-23, twice).
+  await retainedBytes(fn, o.iters, o);
+  const { retained, bySpace } = await retainedBytes(fn, o.iters * o.confirmPasses, o);
   const session = new Session(); session.connect();
   try {
     await session.post('HeapProfiler.enable');
