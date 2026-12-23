@@ -10,13 +10,15 @@ import * as THREE from 'three';
 
 export const OVERHEAD = {
   up: 0.42, // m over the head point given
-  mark: { px: 96, size: 0.42, near: 5, grow: 0.055, max: 1.5, steps: 24, ring: '#1d140d', glyphs: { wary: '?', challenge: '?', alarm: '!', search: '…', sleep: 'z', talk: '"', target: '▼' },
+  mark: { px: 96, size: 0.42, hold: 6, /* m: nearer than this it keeps the screen size it has there, so someone at your side never fills the picture */ near: 5, grow: 0.055, max: 1.5, steps: 24, ring: '#1d140d', glyphs: { wary: '?', challenge: '?', alarm: '!', search: '…', sleep: 'z', talk: '"', target: '▼' },
     colors: { wary: '#f2d04a', challenge: '#f08a2c', alarm: '#e23a2a', search: '#e8862e', sleep: '#9fb4d8', talk: '#f4ead2', target: '#e5483a' } },
   bubble: { widest: 0.6, edgeGap: 0.04, /* widest: share of the screen */ max: 3, px: 512, font: 30, line: 38, pad: 20, width: 2.6, near: 6, grow: 0.09, maxScale: 1.7, fade: 0.35, bg: 'rgba(250,244,228,.95)', ink: '#2a1d14', edge: '#8a6a3a', family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' },
 };
 const canvasOf = (w, h) => { if (typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 /** A sprite's size at a distance: true to scale near, then growing so it stays readable. */
 export const overheadScale = (dist, C = OVERHEAD.mark) => Math.min(C.max ?? C.maxScale, 1 + Math.max(0, dist - C.near) * C.grow);
+/** The size a mark is drawn at: overheadScale, but nearer than C.hold it stops growing on screen. Pure. */
+export const markScale = (dist, C = OVERHEAD.mark) => (C.hold && dist < C.hold ? overheadScale(C.hold, C) * Math.max(0, dist) / C.hold : overheadScale(dist, C));
 
 export function createOverheadMarks(C = OVERHEAD) {
   const group = new THREE.Group(); group.name = 'overhead_marks'; const M = C.mark, live = new Map(), texs = new Map();
@@ -38,7 +40,7 @@ export function createOverheadMarks(C = OVERHEAD) {
         if (s.userData.state !== m.state) { s.userData.state = m.state; s.userData.pop = clock; }
         const key = `${m.state}|${m.fill == null ? M.steps : Math.round(Math.min(1, m.fill) * M.steps)}`; if (s.userData.key !== key) { s.userData.key = key; const [st, n] = key.split('|'); s.material.map = texture(st, +n); s.material.needsUpdate = true; }
         s.position.set(m.x, m.y + C.up, m.z); const pop = 1 + 0.5 * Math.max(0, 1 - (clock - s.userData.pop) / 0.25); // a small bounce when it appears or changes
-        s.scale.setScalar(M.size * overheadScale(v.copy(s.position).distanceTo(camera.position), M) * pop);
+        s.scale.setScalar(M.size * markScale(v.copy(s.position).distanceTo(camera.position), M) * pop);
       }
       for (const [id, s] of live) if (!seen.has(id)) { group.remove(s); s.material.dispose(); live.delete(id); }
     },

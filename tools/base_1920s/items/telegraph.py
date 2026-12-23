@@ -304,7 +304,8 @@ def operator_desk():
 
 # --- paper tape reel -----------------------------------------------------------------------------------------------
 def tape_reel():
-    wd = wood('mahogany'); br = metal('brass'); o = []; tp = mat('tape', '#e0d4ae', rough=.8, grime=.3, grime_color='#6a5230', spots=.06, spot_color='#8a6a3a')
+    wd = wood('mahogany'); br = metal('brass'); o = []; tp = mat('tape', '#cdb67e', rough=.92, grime=.45, grime_color='#5a4020', spots=.12, spot_color='#8a6a3a', noise_bump=.35, noise_scale=300)
+    lap = mat('tape_lap', '#8a744a', rough=.95, grime=.3); core = wood('pine', key='tape_core', color='#9a6c3c')
     o.append(box(wd, .12, .2, .024, 0, 0, 0, bevel=.007, seg=2, grain='y'))
     zc, y = .19, .02
     for sx in (-1, 1):
@@ -317,6 +318,9 @@ def tape_reel():
     o.append(rod(br, .006, .09, -.045, y, zc, axis='x', seg=10))
     prof = [(.018, 0), (.07, 0)] + [(.07 + (.0008 if i % 2 else 0), .024 * i / 8) for i in range(1, 8)] + [(.07, .024), (.018, .024)]
     o.append(lathe(tp, prof, 40, -.012, y, zc, axis='x'))
+    for x in (-.0122, .0122):  # the laps of the wound tape show on both faces, round a wooden core
+        for rr in (.032, .043, .053, .063): o.append(tube(lap, [(x, y + rr * math.cos(TAU * k / 24), zc + rr * math.sin(TAU * k / 24)) for k in range(18)], .0008, 3, closed=True))
+        o.append(lathe(core, [(.019, 0), (.021, .0015), (.016, .003), (0, .0035)] if x > 0 else [(0, -.0035), (.016, -.003), (.021, -.0015), (.019, 0)], 16, x, y, zc, axis='x'))
     path = [(0, y - .07, zc), (0, y - .082, zc - .08), (.0, -.075, .034), (.005, -.11, .028), (.02, -.16, .004), (.06, -.175, .004), (.08, -.14, .004), (.055, -.115, .006), (.03, -.135, .012)]
     o.append(tube(tp, path, .0105, 8, smooth_path=8, flat=.08))
     o.append(rod(br, .009, .05, -.025, -.075, .03, axis='x', seg=12))
@@ -362,10 +366,10 @@ ITEMS = {
     'wet_cells_glass': dict(build=wet_cells_glass, tris=600, lod1=200, density=.25, label='Battery jars', partOf='wet_cells', ground=False, solid=False),
     'switchboard': dict(build=switchboard, tris=4300, lod1=900, density=1.1, label='Telephone switchboard', spots=[dict(verb='sit', at=[0, 0, .75], face=180), dict(verb='operate', at=[0, 0, .65], face=180)]),
     'candlestick_phone': dict(build=candlestick_phone, tris=1900, lod1=550, density=1.5, label='Candlestick telephone', solid=False, spots=[dict(verb='call', at=[0, 0, .45], face=180)]),
-    'pigeonhole_cabinet': dict(build=pigeonholes, tris=2400, lod1=650, label='Pigeonhole cabinet', spots=[dict(verb='open', at=[0, 0, .6], face=180)]),
+    'pigeonhole_cabinet': dict(build=pigeonholes, tris=2200, lod1=650, label='Pigeonhole cabinet', spots=[dict(verb='open', at=[0, 0, .6], face=180)]),
     'wall_clock': dict(build=wall_clock, tris=2200, lod1=600, density=1.3, label='Round wall clock', solid=False, parts=dict(glass=dict(item='wall_clock_glass', at=[0, 0, 0]))),
     'wall_clock_glass': dict(build=wall_clock_glass, tris=200, lod1=100, density=.25, label='Clock glass', partOf='wall_clock', ground=False, solid=False),
     'operator_desk': dict(build=operator_desk, tris=1900, lod1=550, density=1.1, label="Operator's desk", spots=[dict(verb='sit', at=[-.2, 0, .6], face=180)]),
-    'tape_reel': dict(build=tape_reel, tris=2000, lod1=550, density=1.4, label='Paper tape reel', solid=False),
-    'desk_lamp': dict(build=desk_lamp, tris=2000, lod1=550, density=1.4, label='Green-shade desk lamp', solid=False, spots=[dict(verb='switch', at=[0, 0, .35], face=180)]),
+    'tape_reel': dict(build=tape_reel, tris=2000, lod1=550, rays=True, density=1.4, label='Paper tape reel', solid=False),
+    'desk_lamp': dict(build=desk_lamp, tris=1800, lod1=550, density=1.4, label='Green-shade desk lamp', solid=False, spots=[dict(verb='switch', at=[0, 0, .35], face=180)]),
 }
