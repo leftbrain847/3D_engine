@@ -637,6 +637,7 @@ water.update(t);                                             // once a frame: on
 water.isWater(x, z); water.depth(x, z); water.level(x, z);   // level is null on dry land
 water.setHeights({ x0, z0, x1, z1 }); water.setBodies(bodies);   // after digging grid.h (metres)
 ```
+A river or moat also fills ground under its level up to 8 m past its width (`spill`).
 Used by: castle_wars (built for it). Limits: one level per lake or moat, no waterfalls, wakes or splashes; the ground mesh cuts the shore, so a coarse
 grid gives an angular one; `setHeights` floods and rebuilds the whole mesh (fine for a dig, not every frame).
 
