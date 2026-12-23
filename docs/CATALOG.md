@@ -785,6 +785,14 @@ const yard = buildStreetDressing({ posters, drapes, strings, cannons, bags }, RE
 Used by: uc. README: this entry. Limits: one sky preset (dusk); leaf cards use alpha test, so keep crowns to a few dozen on
 screen; the dressing is one merged mesh (move a piece by rebuilding).
 
+## A real opening in something solid
+I need a doorway or window you can see through in a finished building → `src/cut_opening.js`
+```js
+cutOpening(buildingGroup, { at: { x: 0.8, y: 6.25, z: 0 }, turn: doorHeading, size: [1.2, 2.5, 0.8] });   // once, at build time
+```
+Used by: uc (the general's balcony door). README: this entry. Limits: plain meshes only (skinned and instanced ones are left alone);
+it opens the wall but adds no reveal, so stand a frame or a room behind it.
+
 ## Rooms you walk into
 I need a finished room in its own building, with the roof coming off → `src/roof_lift.js`, `src/room_dressing.js`, `src/box_uv.js`,
 `kits/1924/regime_rooms.js`
