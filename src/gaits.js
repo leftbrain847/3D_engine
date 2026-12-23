@@ -36,9 +36,9 @@ export const GAIT = {
   run: 2.3, g: 9.81,
   /** Steps a second, and the share of a cycle a foot is down. */
   cadence: [[0.4, 1.15], [0.8, 1.5], [1.4, 1.87], [2.0, 2.2], [2.29, 2.36], [2.3, 2.6], [3.2, 2.72], [4.6, 2.9], [6, 3.3], [8, 4.1], [9.5, 4.5]],
-  duty: [[0.4, 0.7], [0.8, 0.66], [1.4, 0.62], [2.0, 0.58], [2.29, 0.565], [2.3, 0.38], [2.7, 0.355], [3.8, 0.29], [5.2, 0.25], [6, 0.235], [8, 0.212], [9.5, 0.195]],
+  duty: [[0.4, 0.7], [0.8, 0.66], [1.4, 0.62], [2.0, 0.58], [2.29, 0.565], [2.3, 0.35], [2.7, 0.325], [3.8, 0.265], [5.2, 0.225], [6, 0.21], [8, 0.19], [9.5, 0.18]],
   /** Share of the contact spent in front of the hips; each foot's line out from the middle (m); toes turned out. */
-  ahead: [[0.4, 0.43], [1.4, 0.42], [2.29, 0.42], [2.3, 0.38], [3.8, 0.35], [5.2, 0.34], [8, 0.37]],
+  ahead: [[0.4, 0.43], [1.4, 0.42], [2.29, 0.42], [2.3, 0.3], [3.8, 0.27], [5.2, 0.27], [8, 0.3]],
   width: [[0.4, 0.075], [1.4, 0.06], [2.3, 0.05], [4.6, 0.03], [8, 0.02]],
   toeOut: [[0.4, 8], [1.4, 7], [3, 5], [8, 2]],
   /** The sole's pitch when it lands and as it leaves (degrees, toes up +), and the parts of the contact it is flat between. */
@@ -49,10 +49,12 @@ export const GAIT = {
   flat: [[0.4, 0.16], [1.4, 0.16], [2.29, 0.14], [2.3, 0.2], [4.6, 0.24], [8, 0.34]], heelUp: [[0.4, 0.62], [1.4, 0.56], [2.29, 0.5], [2.3, 0.46], [4.6, 0.42], [6, 0.4], [8, 0.41]],
   /** The knee's bend through a walker's contact: landing, taking the weight, standing over it, last, leaving. Runners: at the landing. */
   kneeStance: [[0, 7], [0.2, 1], [0.5, 0.45], [0.7, 0.4]], kneeLoad: [[0.4, 12], [1.4, 19], [2.29, 27]], kneeOff: [[0.4, 34], [1.4, 40], [2.29, 44]],
-  kneeLand: [[2.3, 11], [3.8, 14], [5.2, 20], [8, 28]],
+  kneeLand: [[2.3, 12], [3.8, 13], [5.2, 16], [8, 22]],
   /** The free leg: most knee bend and when (share of the swing), furthest thigh lift and when. */
   kneeSwing: [[0.4, 52], [1.4, 60], [2.29, 66], [2.3, 80], [3.2, 94], [4.6, 110], [6, 119], [8, 126]], kneeAt: [[0.4, 0.3], [2.29, 0.3], [2.3, 0.4], [4.6, 0.42], [8, 0.43]],
-  thighLift: [[0.4, 20], [1.4, 27], [2.29, 33], [2.3, 34], [3.2, 42], [4.6, 55], [6, 64], [8, 72]], thighAt: [[0.4, 0.8], [2.29, 0.78], [2.3, 0.72], [4.6, 0.71], [8, 0.74]],
+  thighLift: [[0.4, 20], [1.4, 27], [2.29, 33], [2.3, 36], [3.2, 44], [4.6, 58], [6, 68], [8, 78]], thighAt: [[0.4, 0.8], [2.29, 0.78], [2.3, 0.72], [4.6, 0.71], [8, 0.74]],
+  /** A runner's shin stays folded as the knee comes through: this share of the bend is left late in the swing. */
+  kneeHold: [[2.3, 0.3], [5, 0.4], [8, 0.32]],
   /** How hard the free leg draws back to meet the ground: the most its thigh and knee turn at the landing (degrees a swing). */
   meetThigh: [[2, 60], [2.8, 140], [4.5, 330], [7, 330]], meetKnee: [[2, 40], [2.8, 150], [4.5, 260], [7, 340]],
   /** Toes clear the ground by this much (m) at the least. */
@@ -151,7 +153,7 @@ export function gait(M, v, style = {}) {
     if (q < d) { const c = q / d; return { foot: stanceFoot(i, c), pitch: pitchAt(c), stance: c, toes: 1 }; }
     const u = (q - d) / (1 - d), W = swing[i];
     const th = hermite([[0, W.off[0]], [P.thighAt, own(i, 'thighLift')], [1, W.on[0]]], W.v0[0], clamp(W.v1[0], -P.meetThigh, 60), u);
-    const kn = hermite([[0, W.off[1]], [P.kneeAt, own(i, 'kneeSwing')], [1, W.on[1]]], Math.max(20, W.v0[1]), clamp(W.v1[1], -50, P.meetKnee), u);
+    const kn = hermite([[0, W.off[1]], [P.kneeAt, own(i, 'kneeSwing')], ...(P.walk ? [] : [[0.76, lerp(W.on[1], own(i, 'kneeSwing'), P.kneeHold)]]), [1, W.on[1]]], Math.max(20, W.v0[1]), clamp(W.v1[1], -50, P.meetKnee), u);
     const [z, y] = legEnd(M, [h[2], h[1]], th, kn);
     // the ankle: pointed as the toes leave, back to square with the shin, set for the landing
     const shin = th - kn, rel0 = W.off[2] - (W.off[0] - W.off[1]), rel1 = W.on[2] - (W.on[0] - W.on[1]), mid = P.walk ? 1 : -6;
@@ -208,9 +210,9 @@ export const GAITS = {
 /** The stand: weight mostly on one leg and moving over, a slow breath, small looks. */
 const ankle = (x, z) => [x, 0.078, z];
 const STAND = { hips: [0, 1.0, 0], pelvis: [0, 0, 0], back: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [2, 0, 0], clavL: [0, 0], clavR: [0, 0], armL: [-2, 3, 8], armR: [-2, 3, 8], elbowL: [12, 6], elbowR: [12, 6], wristL: [6, 0], wristR: [6, 0], gripL: 0.3, gripR: 0.3,
-  legL: [4, 0, 6], legR: [4, 0, 6], kneeL: 6, kneeR: 6, footL: ankle(0.1, 0.02), footR: ankle(-0.11, -0.02), soleL: [0, 9, 1], soleR: [0, -11, 1] };
+  legL: [4, 0, 6], legR: [4, 0, 6], kneeL: 6, kneeR: 6, footL: ankle(0.13, 0.03), footR: ankle(-0.13, -0.02), soleL: [0, 13, 1], soleR: [0, -15, 1] };
 /** Weight on one leg (s: +1 left): the hip rides up and out over it, the other knee gives, the chest comes back level. */
-const onto = (s, o = {}) => ({ ...STAND, hips: [s * 0.05, 0.992, 0], pelvis: [0, -s * 5, s * 6], back: [0, s * 2, -s * 5], spine: [0, s * 1.5, -s * 2.5], chest: [0, s * 1.5, -s * 1], neck: [0, 0, s * 1.5], ...o });
+const onto = (s, o = {}) => ({ ...STAND, hips: [s * 0.075, 0.99, 0], pelvis: [0, -s * 6, s * 7], back: [0, s * 2, -s * 6], spine: [0, s * 1.5, -s * 2.5], chest: [0, s * 1.5, -s * 1], neck: [0, 0, s * 1.5], ...o });
 const breath = { chest: [-2.4, 0, 0], clavL: [2.4, 0], clavR: [2.4, 0] };
 export const GAIT_STAND = { name: 'gait_stand', duration: 12, loop: true, keys: [
   { t: 0, ...onto(1) }, { t: 1.4, ...onto(1, breath) }, { t: 2.8, ...onto(1, { neck: [1, 12, 1], head: [2, 9, 0] }) }, { t: 4.2, ...onto(1, { ...breath, neck: [1, 12, 1], head: [3, 8, 0] }) },
