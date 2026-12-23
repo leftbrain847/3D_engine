@@ -142,7 +142,7 @@ export function clips(M) {
   return Object.fromEntries(list.map((c) => [c.name, c]));
 }
 
-const town = { hold: ['idle_look', 'idle_scratch'], idle: ['idle_look', 'idle_scratch'], march: ['walk'], walk: ['walk'], carry: ['carry'], hammer: ['hammer'], attack: ['hammer'], cheer: ['cheer'], run: ['flee'], hit: ['flinch'], fall: ['drop_back', 'drop_side'] };
+const town = { hold: ['idle_look', 'idle_look', 'idle_look', 'idle_scratch'], idle: ['idle_look', 'idle_look', 'idle_look', 'idle_scratch'], march: ['walk'], walk: ['walk'], carry: ['carry'], hammer: ['hammer'], attack: ['hammer'], cheer: ['cheer'], run: ['flee'], hit: ['flinch'], fall: ['drop_back', 'drop_side'] };
 const officer = { hold: ['guard'], idle: ['guard'], march: ['advance'], walk: ['advance'], run: ['charge'], hit: ['struck'], fall: ['down_back', 'down_front'] };
 /** Which clips each kind plays for each action. */
 export const ACTIONS = {
