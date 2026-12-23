@@ -49,7 +49,7 @@ const nominal = (a) => { const x = lib.table.actions[a]; return x?.blend ? lib.t
 function step(dt, o = {}) {
   const v = travels(S.action) ? (o.speed ?? S.speed) : 0, dir = lib.table.actions[S.action]?.back ? -1 : 1;
   motion.setAction(S.action, { speed: v, heading: 0, ...(o.params || {}) }); z += dir * v * dt; t += dt;
-  fig.root.position.set(0, fig.ground, z); motion.update(dt); fig.stepCloth?.(dt); fig.root.updateMatrixWorld(true); things?.update(motion.state?.action ?? S.action, t); props.children[0]?.userData.follow?.(fig, t);
+  fig.root.position.set(0, fig.ground, z); motion.update(dt); fig.stepCloth?.(dt); fig.root.updateMatrixWorld(true); things?.update(motion.state.entries.at(-1)?.name, t); props.children[0]?.userData.follow?.(fig, t);
 }
 const eye = new THREE.Vector3();
 /** A camera round the body, or round a bone (`at: 'RightHand'`). */
