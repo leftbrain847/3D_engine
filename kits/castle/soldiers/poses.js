@@ -142,8 +142,8 @@ export function clips(M) {
   ]));
   // ---- three ways down, each ending flat with the weapon beside him
   const F = S.fall, fall = (name, ks) => keyed(name, READY, F, [[0, {}], ...ks], {});
-  const back = { ...FREE, pelvis: [-90, -6, 0], back: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [6, 0, 0], head: [2, 22, 0], legL: [14, 12, 16], legR: [2, 14, 22], kneeL: 34, kneeR: 6, ankleL: [-20, 0], ankleR: [-28, 0], armL: [20, 62, 0], armR: [6, 74, 0], elbowL: [34, 0], elbowR: [18, 0], hips: [0, 0.14, -0.66], drop: 1, lie: 1 };
-  const front = { ...FREE, pelvis: [90, 8, 0], back: [0, 0, 0], spine: [-4, 0, 0], chest: [-6, 0, 0], neck: [-20, 26, 0], head: [-14, 46, 0], legL: [0, 10, 10], legR: [-4, 8, 8], kneeL: 8, kneeR: 34, ankleL: [-40, 0], ankleR: [-40, 0], armL: [150, 36, 0], armR: [20, 34, 0], elbowL: [46, 0], elbowR: [30, 0], hips: [0, 0.16, 0.56], drop: 1, lie: 1 };
+  const back = { ...FREE, pelvis: [-90, -6, 0], back: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [6, 0, 0], head: [2, 22, 0], legL: [10, 12, 16], legR: [0, 14, 22], kneeL: 20, kneeR: 6, ankleL: [-20, 0], ankleR: [-28, 0], armL: [-6, 58, 40], armR: [-6, 76, 20], elbowL: [10, 0], elbowR: [6, 0], hips: [0, 0.14, -0.66], drop: 1, lie: 1 };
+  const front = { ...FREE, pelvis: [90, 8, 0], back: [0, 0, 0], spine: [-4, 0, 0], chest: [-6, 0, 0], neck: [-20, 26, 0], head: [-14, 46, 0], legL: [0, 10, 10], legR: [-4, 8, 8], kneeL: 6, kneeR: 16, ankleL: [-40, 0], ankleR: [-40, 0], armL: [172, 36, 0], armR: [-8, 30, 0], elbowL: [14, 0], elbowR: [6, 0], hips: [0, 0.16, 0.56], drop: 1, lie: 1 };
   const side = { ...FREE, pelvis: [-8, -14, 88], back: [8, 0, 4], spine: [6, 0, 2], chest: [6, -8, 0], neck: [8, 0, 8], head: [10, -10, 10], legL: [48, 2, 0], legR: [16, 4, 0], kneeL: 78, kneeR: 30, ankleL: [-16, 0], ankleR: [-24, 0], armL: [60, 16, 0], armR: [106, 14, 0], elbowL: [62, 0], elbowR: [24, 0], hips: [-0.56, 0.2, 0], drop: 1, lie: 1 };
   list.push(
     // shot: flung over backwards
@@ -160,7 +160,7 @@ export function clips(M) {
       [0.46, { ...FREE, pelvis: [16, -6, 0], back: [10, 0, 0], chest: [10, 0, 0], head: [18, 0, 0], hips: [0, 0.54, 0.02], legL: [18, 6, 6], legR: [-2, 8, 8], kneeL: 108, kneeR: 98, ankleL: [-30, 0], ankleR: [-30, 0], armL: [10, 16, 0], armR: [6, 20, 0], elbowL: [30, 0], elbowR: [34, 0], drop: 0.3 }],
       [0.64, { ...front, pelvis: [52, 2, 0], hips: [0, 0.42, 0.24], legL: [30, 8, 8], kneeL: 74, kneeR: 90, armL: [70, 30, 0], armR: [46, 26, 0], head: [-20, 20, 0], drop: 0.75, lie: 0.5 }],
       [0.88, front],
-      [F, { ...front, kneeR: 26 }],
+      [F, { ...front, kneeR: 8 }],
     ]),
     // the knees go and he rolls over on his side
     fall('fall_side', [
@@ -170,6 +170,8 @@ export function clips(M) {
       [F, side],
     ]),
   );
+  // an archer falls the same ways, but rests on his quiver and drops a bow that lies flat
+  for (const c of list.filter((x) => x.name.startsWith('fall_'))) list.push({ ...c, name: `${c.name}_bow`, sample: (t) => ({ ...c.sample(t), bow: 1 }) });
   return Object.fromEntries(list.map((c) => [c.name, c]));
 }
 
@@ -177,5 +179,5 @@ export function clips(M) {
 export const ACTIONS = {
   spear: { hold: ['hold_spear'], march: ['march'], run: ['run'], attack: ['spear_thrust', 'spear_over', 'spear_low'], hit: ['hit'], fall: ['fall_back', 'fall_front', 'fall_side'] },
   sword: { hold: ['hold_sword'], march: ['march'], run: ['run'], attack: ['sword_chop', 'sword_slash', 'sword_stab'], hit: ['hit'], fall: ['fall_back', 'fall_front', 'fall_side'] },
-  archer: { hold: ['hold_bow'], march: ['march_bow'], run: ['run_bow'], attack: ['shoot', 'shoot_high'], shoot: ['shoot', 'shoot_high'], hit: ['hit'], fall: ['fall_back', 'fall_front', 'fall_side'] },
+  archer: { hold: ['hold_bow'], march: ['march_bow'], run: ['run_bow'], attack: ['shoot', 'shoot_high'], shoot: ['shoot', 'shoot_high'], hit: ['hit'], fall: ['fall_back_bow', 'fall_front_bow', 'fall_side_bow'] },
 };

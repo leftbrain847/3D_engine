@@ -61,6 +61,7 @@ export async function bakeArmy() {
   const meshes = Object.fromEntries(Object.keys(KINDS).map((k) => [k, [0, 1, 2].map((l) => soldierMesh(J, k, l))]));
   // the body alone, to find how low a pose reaches
   const bare = createMesh(); body(bare, J, B, 0, 'spear'); { const c = crown(J); hat(bare, 0, 'kettle', B.Head, c.top, c.z); }
+  const bareBow = createMesh(); body(bareBow, J, B, 0, 'archer'); { const c = crown(J); hat(bareBow, 0, 'kettle', B.Head, c.top, c.z); quiver(bareBow, 0, B.Spine1); }
   const fists = { R: v3(fist(J, 'Right')), L: v3(fist(J, 'Left')) };
 
   /** The skinning transforms of the pose the channels ask for. */
@@ -71,32 +72,31 @@ export async function bakeArmy() {
       const b = poser.bones[n], q = b.getWorldQuaternion(new THREE.Quaternion()).multiply(bindQ[n].clone().invert());
       f.push({ q, p: b.getWorldPosition(new THREE.Vector3()).sub(bindP[n].clone().applyQuaternion(q)), s: 1 });
     }
-    // turn a fist about its wrist so the grip (its +z in the bind pose) lies along `axis`
+    const drop = Math.min(1, Math.max(0, ch.drop ?? 0));
+    // turn a fist about its wrist so the grip (its +z in the bind pose) lies along `axis`; an empty hand hangs as posed
     const grip = (side, name, axis) => {
       const t = f[B[name]], wrist = bindP[name].clone().applyQuaternion(t.q).add(t.p), now = new THREE.Vector3(0, 0, 1).applyQuaternion(t.q);
-      t.q.premultiply(new THREE.Quaternion().setFromUnitVectors(now, axis.clone().normalize()));
+      const turn = new THREE.Quaternion().setFromUnitVectors(now, axis.clone().normalize());
+      t.q.premultiply(new THREE.Quaternion().slerp(turn, 1 - drop));
       t.p.copy(wrist).sub(bindP[name].clone().applyQuaternion(t.q));
       return fists[side].clone().applyQuaternion(t.q).add(t.p);
     };
-    const drop = Math.min(1, Math.max(0, ch.drop ?? 0));
+    const wd = v3(ch.wpn).normalize(), up = v3(ch.shdUp).normalize();
+    const R = grip('R', 'RightHand', wd), L = grip('L', 'LeftHand', up);
     // the body rests on the ground when lying, and never sinks into it
     let low = Infinity; const p = new THREE.Vector3();
-    for (const v of bare.verts) low = Math.min(low, place(v, f, p).y);
-    const lie = ch.lie ?? 0;
-    const dy = lie > 0 ? lie * (ARMY.rest - low) + (1 - lie) * Math.max(0, -low - 0.02) : Math.max(0, -low - 0.02);
-    if (dy) for (const t of f) t.p.y += dy;
-    const wd = v3(ch.wpn).normalize();
-    const R = grip('R', 'RightHand', wd);
-    const up = v3(ch.shdUp).normalize();
-    const L = grip('L', 'LeftHand', up);
+    for (const v of (ch.bow ? bareBow : bare).verts) low = Math.min(low, place(v, f, p).y);
+    const lie = ch.lie ?? 0, dy = lie * (ARMY.rest - low) + (1 - lie) * Math.max(0, -low - 0.02);
+    for (const t of f) t.p.y += dy;
+    R.y += dy; L.y += dy;
     const hipsX = poser.bones.Hips.getWorldPosition(new THREE.Vector3());
     const gear = (from, q, to, toQ) => ({ p: from.clone().lerp(to, drop), q: q.clone().slerp(toQ, drop), s: 1 });
     // the weapon's roll: its thickness to the side, so the edge leads a stroke in front of him
     const ref = Math.abs(wd.x) > 0.8 ? [0, -0.6 * Math.sign(wd.x), 1] : [1, 0, 0];
     const propR = gear(R, basis(wd.toArray(), ref), new THREE.Vector3(hipsX.x - 0.62, 0.036, hipsX.z + 0.05), basis([0.12, 0, 1], [0, 1, 0]));
-    const propL = gear(L, basis(up.toArray(), ch.shd), new THREE.Vector3(hipsX.x + 0.64, 0.03, hipsX.z), basis([0.3, 0, 1], [0, 1, 0]));
+    const propL = gear(L, basis(up.toArray(), ch.shd), new THREE.Vector3(hipsX.x + 0.64, 0.03, hipsX.z), basis([0.3, 0, 1], ch.bow ? [1, 0, -0.3] : [0, 1, 0]));
     // a flat shield or bow lies just on the ground (its own offset is along its face)
-    propL.p.y -= drop * SHIELD_OUT * 0.5;
+    if (!ch.bow) propL.p.y -= drop * SHIELD_OUT * 0.5;
     f[B.prop_r] = propR; f[B.prop_l] = propL;
     // the string's middle follows the drawing hand, and the arrow sits on it
     const rest = new THREE.Vector3(0, 0, BOW.nock), pull = R.clone().sub(propL.p).applyQuaternion(propL.q.clone().invert());

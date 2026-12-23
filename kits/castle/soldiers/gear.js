@@ -100,7 +100,8 @@ export function shield(m, level, bone) {
   const bulge = (x) => -0.95 * x * x;
   const v = (x, y, z, tone) => m.verts.push({ p: [x, y, z + bulge(x)], ...skin(s), tone }) - 1;
   const n = pts.length, fan = (ids, c, front) => { for (let i = 0; i < n; i++) m.tris.push(front ? [c, ids[(i + 1) % n], ids[i]] : [c, ids[i], ids[(i + 1) % n]]); };
-  if (level === 2) { const ids = [[-0.27, 0.33], [0.27, 0.33], [0, -0.42]].map(([x, y]) => v(x * k, y * k, 0, T.shield)); m.tris.push([ids[0], ids[2], ids[1]], [ids[0], ids[1], ids[2]]); return; }
+  // far: one triangle each way, each with its own corners so both sides are lit
+  if (level === 2) { const tri = () => [[-0.27, 0.33], [0.27, 0.33], [0, -0.42]].map(([x, y]) => v(x * k, y * k, 0, T.shield)), f = tri(), r = tri(); m.tris.push([f[0], f[2], f[1]], [r[0], r[1], r[2]]); return; }
   if (level === 1) {
     const front = pts.map(([x, y]) => v(x, y, 0.02, T.shield)), back = pts.map(([x, y]) => v(x, y, -0.02, T.rim));
     for (let i = 1; i + 1 < n; i++) m.tris.push([front[0], front[i + 1], front[i]], [back[0], back[i], back[i + 1]]);
