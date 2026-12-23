@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { parseGltf } from './gltf.js';
 import { gltfUrl } from './asset_urls.js';
-import { createMotionState, requestAction, stepMotion, MOTION } from './motion_state.js';
+import { createMotionState, requestAction, stepMotion, currentAction, MOTION } from './motion_state.js';
 import { createFoot, stepFoot, footTarget, trackGround, createLean, stepLean, windowContact } from './motion_layers.js';
 
 export { MOTION };
@@ -185,6 +185,9 @@ export function createMotion(figure, lib, o = {}) {
       if (doPlant) plantFeet(dt, jump, doLean, plan.samples); else for (const f of Object.values(feet)) Object.assign(f, createFoot());
       lastRoot = rootAt.clone();
       if (plan.ik && plan.ik.at && plan.ik.weight > 0) reach(plan.ik);
+      if (plan.follow) follow(plan.follow); else followed.set(0, 0, 0);
+      if (figure.hands) { const a = currentAction(st); if (a !== gripFor) { gripFor = a; const g = lib.table.actions[a]?.grips; if (g || hadGrips) for (const s of ['left', 'right']) figure.hands.grip(s, g?.[s] ?? null); hadGrips = !!g; } }
+      figure.hands?.update(dt); // real fingers, where the figure has them (src/hands.js)
       return { events: plan.events, plan };
     },
     dispose() { mixer.stopAllAction(); mixer.uncacheRoot(root); },
@@ -231,6 +234,17 @@ export function createMotion(figure, lib, o = {}) {
       if (dT > dMax) target.copy(hp).addScaledVector(toT, dMax / dT);
       twoBoneIK(up, knee, ankle, target, pole, 1);
       ankle.quaternion.copy(wquat(knee, _q7).invert().multiply(footQ)); ankle.updateMatrixWorld(true);
+    }
+  }
+  let gripFor = null, hadGrips = false; const followed = new THREE.Vector3(), _go = new THREE.Vector3(), _at = new THREE.Vector3(), _pl = new THREE.Vector3(), _hq = new THREE.Quaternion();
+  /** Move the working hands by how far the thing is from where the clip expects it (body space), the hand's own turn kept. */
+  function follow(f) {
+    _go.set(f.target[0] - f.anchor[0], f.target[1] - f.anchor[1], f.target[2] - f.anchor[2]).clampLength(0, MOTION.follow.max); followed.copy(_go);
+    root.getWorldQuaternion(_q7); _go.applyQuaternion(_q7);
+    for (const s of f.hands) {
+      const [u, l, e] = MOTION_RIG.arms[s].map((n) => bones[n]); if (!u || !l || !e) continue; for (const b of [u, l, e]) touch2(b);
+      wquat(e, _hq); wpos(e, _at).add(_go); wpos(l, _pl).sub(wpos(u, _v1)).multiplyScalar(2).add(_v1); // the elbow keeps its side
+      twoBoneIK(u, l, e, _at, _pl, f.weight); e.quaternion.copy(wquat(l, _q7).invert().multiply(_hq)); e.updateMatrixWorld(true); root.getWorldQuaternion(_q7);
     }
   }
   function touch2(b) { if (b && !touched.some((t) => t[0] === b)) touched.push([b, b.quaternion.clone(), b.position.clone()]); }

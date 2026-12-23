@@ -230,6 +230,16 @@ const back = brokenReel(progress);                            // m he has been t
 ```
 Used by: uc. README: Takedowns. Limits: no weapons in the clips; victims fall forward or backward only; the broken tackle is face to face only.
 
+## Hands with real fingers
+I need fingers that grip, point, hold a cup, a spoon, a cigar or a rifle, seen up close → `src/hands.js` (opt-in; near level only)
+```js
+const hands = addHands(fig);                                    // the body's own skin over 15 joints a hand; no download, no new mesh
+hands.grip('right', 'cup');                                     // GRIP_NAMES; null: the motion's own open-to-fist curl
+const h = hands.hold('right', 'cup'); mug.position.copy(h.position); mug.quaternion.copy(h.quaternion); hands.bone('right').add(mug);
+```
+The motion player moves the fingers after each clip. Limits: about 45 ms a body shape in node on a desktop core, so add them
+while loading or when someone first comes near, not mid-frame; the far levels keep the simple hand.
+
 ## An arm in a sling
 I need a hurt person with his arm in a sling, standing, walking or running → `src/arm_sling.js`
 ```js
