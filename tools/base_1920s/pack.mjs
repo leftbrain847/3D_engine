@@ -11,11 +11,14 @@ import { fileURLToPath } from 'node:url';
 import { PROP_SETS } from '../../src/prop_sets.js';
 
 // -kv: the material has no textures until the game gives it the sheet, so gltfpack must be told to keep the UVs, and as floats (-vtf): packed UVs need the material's texture transform
-const PACK = { quality: { color: 82, normal: 86, orm: 78 }, phone: 0.5, position: 14, step: 2, shrink: 12, smaller: 0.9, most: 14 };
+const PACK = { quality: { color: 82, normal: 86, orm: 78 }, phone: 0.5, position: 14, coarsest: 12, step: 2, shrink: 12, smaller: 0.9, most: 14 };
 const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : null; };
 const set = process.argv[2], work = resolve(arg('work')), node = resolve(arg('node')), kit = resolve(dirname(fileURLToPath(import.meta.url)), '../../kits/street_1924/base');
 const sharp = createRequire(join(node, 'x.js'))('sharp'), out = join(kit, 'assets', set); mkdirSync(out, { recursive: true });
-execFileSync('node', [join(node, 'node_modules/gltfpack/cli.js'), '-i', join(work, `${set}.glb`), '-o', join(out, `${set}.glb`), '-cc', '-kn', '-kv', '-vp', String(PACK.position), '-vtf'], { stdio: 'inherit' });
+for (let bits = PACK.position; ; bits--) { // a mesh a little over the budget keeps its triangles and gets coarser positions (13 bits: under 0.3 mm on a 2 m piece)
+  execFileSync('node', [join(node, 'node_modules/gltfpack/cli.js'), '-i', join(work, `${set}.glb`), '-o', join(out, `${set}.glb`), '-cc', '-kn', '-kv', '-vp', String(bits), '-vtf'], { stdio: 'inherit' });
+  if (statSync(join(out, `${set}.glb`)).size <= PROP_SETS.budget.meshBytes || bits <= PACK.coarsest) break;
+}
 const bytes = { mesh: statSync(join(out, `${set}.glb`)).size, sheet: 0, phone: 0 };
 // a busy sheet (wood grain, cloth) is packed a step lower at a time, then a tenth smaller, until it fits the loader's budget
 for (const [tail, share, slot, budget] of [['', 1, 'sheet', PROP_SETS.budget.sheetBytes], ['.s', PACK.phone, 'phone', PROP_SETS.budget.phoneSheetBytes]]) for (let less = 0; ; less += PACK.step) {

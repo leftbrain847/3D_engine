@@ -121,3 +121,8 @@ test('no skin through the cloth in any clip of the library', async () => {
 test('the cloth pictures tile and carry relief', () => {
   for (const d of WEAVE.draws) { const px = drawCloth(d); assert.equal(px.length, WEAVE.size ** 2 * 4); let lo = 255, hi = 0; for (let i = 0; i < px.length; i += 4) { lo = Math.min(lo, px[i]); hi = Math.max(hi, px[i]); } assert.ok(hi - lo > (d === 'smooth' ? 2 : 20), `${d}: ${lo}..${hi}`); }
 });
+
+test('the coarser a level, the further in front of the skin it is sorted; the shape itself does not move', async () => {
+  const a = await assetsP, c = await clothesP, F = GARMENTS.front, o = wear(c, 'hero'), geos = bodyFor(a, { kind: 'character', values: {} }).geos; assert.ok(F[0] < F[1] && F[1] < F[2]);
+  ['body', 'body_lod1', 'body_lod2'].forEach((lev, k) => { for (const g of o.garments) { const w = g.cut(geos[lev]).attributes.gpart; assert.equal(w.normalized, false); assert.equal(w.array[3], Math.round(F[k] * 1000), `${g.name} ${lev}`); } });
+});
