@@ -18,6 +18,10 @@ where `tools/street/` downloaded it; phone copies made by `tools/phone_assets.py
   clips Walk and Idle kept, trimmed and quantized by world_builder's tools/street/horse.py. No textures, so its phone
   copy `horse.s.gltf` is the same file. The trot is made at load from the walk (`horse.js` `shiftClip`).
 
+## The detailed horse (`assets/animals/fine_horse/`)
+Body, skeleton, clips, hair, harness and saddle made here (`tools/horse`). The head is Poly Haven's CC0 `horse_head` sculpture,
+its clean half mirrored and joined to our body; surfaces inside the tack sheet are Poly Haven CC0 (`tools/base_1920s/fetch.py`).
+
 ## Made here
 - The car, truck and horse cart meshes (`vehicles3d.js`) and the horse's harness and saddle (`horse.js`): procedural
   primitives, moved from world_builder web/street_vehicles.js and web/street_truck.js.
