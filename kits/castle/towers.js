@@ -261,11 +261,11 @@ export function castleBanner(THREE, { shapePen }, o = {}) {
   if (kind === 'pole') {
     pole.rod('wood', [0, -0.1, 0], [0, h, 0], 0.07, { seg: level ? 4 : 8 }); if (level < 2) pole.drum('iron', 0, h - 0.02, 0, [[0.07, 0], [0.13, 0.1], [0.02, 0.26]], { seg: level ? 5 : 8 });
     length = Math.min(3.4, h * 0.62); const drop = length * 0.55;
-    cloth.sheet('flag', (u, v) => { const x = u * length, tail = swallow ? Math.max(0, u - 0.62) / 0.38 : 0, half = drop / 2 * (1 - 0.3 * u), mid = h - 0.06 - drop / 2 - 0.12 * u; return [0.06 + x - tail * (1 - Math.abs(v * 2 - 1)) * length * 0.24, mid + half * (1 - v * 2), Math.sin(u * 5.2) * 0.13 * u]; }, { nu, nv: 4, w: length, h: drop, vary: 0 });
+    cloth.sheet('banner', (u, v) => { const x = u * length, tail = swallow ? Math.max(0, u - 0.62) / 0.38 : 0, half = drop / 2 * (1 - 0.3 * u), mid = h - 0.06 - drop / 2 - 0.12 * u; return [0.06 + x - tail * (1 - Math.abs(v * 2 - 1)) * length * 0.24, mid + half * (1 - v * 2), Math.sin(u * 5.2) * 0.13 * u]; }, { nu, nv: 4, w: length, h: drop, vary: 0 });
   } else {
     const w = h * 0.4; length = h;
     pole.rod('iron', [-w / 2 - 0.15, 0, 0.14], [w / 2 + 0.15, 0, 0.14], 0.06, { seg: level ? 4 : 8 }); if (level < 2) for (const s of [-1, 1]) pole.rod('iron', [s * w / 2, 0, -0.1], [s * w / 2, 0, 0.14], 0.045, { seg: 4 });
-    cloth.sheet('flag', (u, v) => [(v - 0.5) * w, -0.03 - u * (h - (swallow ? (1 - Math.abs(v * 2 - 1)) * w * 0.55 : 0)), 0.16 + Math.sin(v * 9) * 0.03 * u + u * 0.05], { nu, nv: 4, w, h, vary: 0 });
+    cloth.sheet('banner', (u, v) => [(v - 0.5) * w, -0.03 - u * (h - (swallow ? (1 - Math.abs(v * 2 - 1)) * w * 0.55 : 0)), 0.16 + Math.sin(v * 9) * 0.03 * u + u * 0.05], { nu, nv: 4, w, h, vary: 0 });
   }
   const c = cloth.geometry(THREE); c.userData.length = length; c.userData.axis = kind === 'pole' ? 'x' : 'y';
   return { pole: pole.geometry(THREE), cloth: c };

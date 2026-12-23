@@ -10,3 +10,4 @@ export { KEEP, castleKeep } from './keep.js';
 export { BUILDINGS, castleBuilding } from './buildings.js';
 export { PLAN, planCastle, ringSides } from './plan.js';
 export { VIEW, castleLibrary, castleView } from './castle.js';
+export { MAKE, CASTLE_MAKERS, joined } from './makers.js';

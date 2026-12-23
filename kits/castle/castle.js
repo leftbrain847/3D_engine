@@ -10,20 +10,13 @@
 import { CASTLE } from './config.js';
 import { builtTo } from './pen.js';
 import { planCastle } from './plan.js';
-import { castleWall, castleCorner, castleGate } from './walls.js';
+import { CASTLE_MAKERS } from './makers.js';
 
 export const VIEW = { near: 34, far: 130, slack: 6, start: 1, gateSpeed: 0.7, spare: 1.25, keep: 160 }; // metres to the castle's middle for each level; slack stops flicker; share of a gate's swing a second; room to grow; pieces kept for reuse
 
-/** Pieces that move, from what a maker returned: { geometry, x, y, z, axis, from, to } turn (or slide) from shut to open. */
-const MAKERS = {
-  wall: (T, d, o) => ({ geometry: castleWall(T, d, o) }),
-  corner: (T, d, o) => ({ geometry: castleCorner(T, d, o) }),
-  gate: (T, d, o) => { const g = castleGate(T, d, o); return { geometry: g.frame, moving: g.leaves.map((l) => ({ geometry: l.geometry, x: l.x, y: l.y, z: l.z, turn: 'y', from: 0, to: l.open })) }; },
-};
-
-/** Draws each different piece once and keeps it. makers: { kind: (THREE, deps, { level, damage, seed, ... }) => ({ geometry, moving }) } adds or replaces kinds. */
+/** Draws each different piece once and keeps it. makers: more kinds, or other drawings of the kit's (makers.js). */
 export function castleLibrary(THREE, deps, makers = {}) {
-  const M = { ...MAKERS, ...makers }, store = new Map(), missing = new Set();
+  const M = { ...CASTLE_MAKERS, ...makers }, store = new Map(), missing = new Set();
   const key = (p, level) => `${p.make}|${level}|${Object.values(p.o).join('|')}`;
   return {
     knows: (make) => { if (M[make]) return true; if (!missing.has(make)) { missing.add(make); console.warn(`castle kit: nothing draws '${make}'`); } return false; },
@@ -58,9 +51,9 @@ function pack(THREE, mesh, items) {
 
 export function castleView(THREE, lib, { material, height = () => 0, full = {} } = {}) {
   const group = new THREE.Group(), solid = CASTLE.levels.map(() => { const m = new THREE.Mesh(new THREE.BufferGeometry(), material); m.castShadow = m.receiveShadow = true; m.visible = false; group.add(m); return m; });
-  let plan = [], sign = '', level = VIEW.start, want = VIEW.start, version = 0, x0 = 0, y0 = 0, z0 = 0; const packed = CASTLE.levels.map(() => -1), growing = new Map(), moving = new Map(), idle = [];
+  let plan = [], sign = '', level = VIEW.start, want = VIEW.start, version = 0, x0 = 0, y0 = 0, z0 = 0; const packed = CASTLE.levels.map(() => -1), growing = new Map(), moving = new Map(), idle = [], up = new THREE.Vector3(0, 1, 0), to = new THREE.Vector3();
   const name = (p) => `${p.make}|${p.x.toFixed(2)}|${p.z.toFixed(2)}|${p.ry.toFixed(3)}|${Object.values(p.o).join('|')}`;
-  const spare = () => { const m = idle.pop() ?? new THREE.Mesh(new THREE.BufferGeometry(), material); m.castShadow = m.receiveShadow = m.visible = true; group.add(m); return m; }, retire = (m) => { group.remove(m); m.geometry.dispose(); m.rotation.set(0, 0, 0); idle.push(m); };
+  const spare = () => { const m = idle.pop() ?? new THREE.Mesh(new THREE.BufferGeometry(), material); m.castShadow = m.receiveShadow = m.visible = true; group.add(m); return m; }, retire = (m) => { m.removeFromParent(); m.geometry.dispose(); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); idle.push(m); };
   /** the same vertices with a draw range of its own */
   const share = (g) => { const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(g.index); q.userData = g.userData; q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; return q; };
   const view = {
@@ -69,8 +62,8 @@ export function castleView(THREE, lib, { material, height = () => 0, full = {} }
     sync(castle) {
       const next = planCastle(castle, { height, full }).filter((p) => lib.knows(p.make)), done = next.filter((p) => p.done >= 1), s = `${castle.x}|${castle.z}|${done.map(name).join()}`;
       x0 = castle.x; z0 = castle.z; y0 = height(x0, z0); group.position.set(x0, y0, z0); plan = next;
-      const up = new Set(); for (const p of next) if (p.done < 1) { const k = name(p); up.add(k); const e = growing.get(k); if (e) e.p = p; else growing.set(k, { p, mesh: null, level: -1 }); }
-      for (const [k, e] of growing) if (!up.has(k)) { if (e.mesh) e.over = true; else growing.delete(k); } // it stays in sight until the packed mesh has it
+      const now = new Set(); for (const p of next) if (p.done < 1) { const k = name(p); now.add(k); const e = growing.get(k); if (e) e.p = p; else growing.set(k, { p, mesh: null, level: -1 }); }
+      for (const [k, e] of growing) if (!now.has(k)) { if (e.mesh) e.over = true; else growing.delete(k); } // it stays in sight until the packed mesh has it
       if (s === sign) return false; sign = s; version++; return true;
     },
     /** Draw missing pieces for about `ms` milliseconds. -> true when everything is up to date */
@@ -88,23 +81,27 @@ export function castleView(THREE, lib, { material, height = () => 0, full = {} }
     /** Pick the level of detail from the camera's distance to the castle's middle. */
     look(distance) { const S = VIEW.slack, a = VIEW.near + (want === 0 ? S : -S), b = VIEW.far + (want === 2 ? -S : S); want = distance < a ? 0 : distance > b ? 2 : 1; return want; },
     /** Gates and bridges move towards `gate`. Allocates nothing. */
-    update(dt) { for (const e of moving.values()) { const d = view.gate - e.at; if (!d) continue; e.at += Math.sign(d) * Math.min(Math.abs(d), VIEW.gateSpeed * dt); place(e); } },
-    get triangles() { let t = solid[level].geometry.drawRange.count / 3; for (const e of growing.values()) if (e.mesh) t += Math.min(e.mesh.geometry.drawRange.count, e.mesh.geometry.index.count) / 3; for (const e of moving.values()) t += e.mesh.geometry.index.count / 3; return Math.round(t); },
+    update(dt) { for (const e of moving.values()) { const d = view.gate - e.at; if (!d) continue; e.at += Math.sign(d) * Math.min(Math.abs(d), VIEW.gateSpeed * dt); for (const q of e.parts) { q.at = e.at; place(q); } } },
+    get triangles() { let t = solid[level].geometry.drawRange.count / 3; for (const e of growing.values()) if (e.mesh) t += Math.min(e.mesh.geometry.drawRange.count, e.mesh.geometry.index.count) / 3; for (const e of moving.values()) for (const q of e.parts) t += q.mesh.geometry.index.count / 3; return Math.round(t); },
     get level() { return level; },
-    dispose() { for (const m of [...solid, ...idle]) m.geometry.dispose(); for (const e of [...growing.values(), ...moving.values()]) e.mesh?.geometry.dispose(); growing.clear(); moving.clear(); group.removeFromParent(); },
+    dispose() { for (const m of [...solid, ...idle]) m.geometry.dispose(); for (const e of [...growing.values(), ...[...moving.values()].flatMap((q) => q.parts)]) e.mesh?.geometry.dispose(); growing.clear(); moving.clear(); group.removeFromParent(); },
   };
-  function place(e) { const v = e.from + (e.to - e.from) * e.at * e.at * (3 - 2 * e.at), m = e.mesh; if (e.turn === 'x') m.rotation.x = v; else if (e.turn === 'y') m.rotation.y = e.ry + v; else m.position.y = e.y + v; }
+  function place(e) {
+    const m = e.mesh, q = e.q, v = q.from + (q.to - q.from) * e.at * e.at * (3 - 2 * e.at);
+    if (q.turn === 'x') m.rotation.x = v; else if (q.turn === 'y') m.rotation.y = v; else if (q.turn === 'slide') m.position.y = q.y + v;
+    else { const [, by, bz] = q.end, c = Math.cos(v), s = Math.sin(v); to.set(q.end[0] - q.x, q.hinge[1] + by * c - bz * s - q.y, q.hinge[2] + by * s + bz * c - q.z); m.scale.y = to.length(); m.quaternion.setFromUnitVectors(up, to.divideScalar(m.scale.y || 1)); } // a chain follows its bridge
+  }
   function settle(items) { // after packing: drop finished scaffolds, renew moving parts, note where soldiers stand
     for (const [k, e] of growing) if (e.over) { retire(e.mesh); growing.delete(k); }
     const seen = new Set(); view.posts = [];
     for (const { p, v } of items) {
       const c = Math.cos(p.ry), s = Math.sin(p.ry); for (const q of v.geometry.userData.posts ?? []) view.posts.push({ x: p.x + q.x * c + q.z * s, y: p.y + q.y, z: p.z + q.z * c - q.x * s, ry: p.ry + (q.ry ?? 0) });
-      (v.moving ?? []).forEach((q, i) => {
-        const k = `${name(p)}|${i}`; seen.add(k); let e = moving.get(k); if (!e) moving.set(k, e = { mesh: spare(), at: view.gate }); else e.mesh.geometry.dispose();
-        Object.assign(e, { turn: q.turn, from: q.from, to: q.to, ry: p.ry, y: p.y - y0 + q.y }); e.mesh.geometry = share(q.geometry); e.mesh.rotation.set(0, p.ry, 0, 'YXZ'); e.mesh.position.set(p.x - x0 + q.x * c + q.z * s, e.y, p.z - z0 + q.z * c - q.x * s); place(e);
-      });
+      if (!v.moving?.length) continue; const k = name(p); seen.add(k); let e = moving.get(k); if (!e) { moving.set(k, e = { frame: new THREE.Group(), at: view.gate, parts: [] }); group.add(e.frame); }
+      e.frame.position.set(p.x - x0, p.y - y0, p.z - z0); e.frame.rotation.y = p.ry;
+      while (e.parts.length > v.moving.length) retire(e.parts.pop().mesh);
+      v.moving.forEach((q, i) => { let m = e.parts[i]?.mesh; if (m) m.geometry.dispose(); else m = spare(); e.frame.add(m); m.geometry = share(q.geometry); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); m.position.set(q.x, q.y, q.z); e.parts[i] = { mesh: m, q, at: e.at }; place(e.parts[i]); });
     }
-    for (const [k, e] of moving) if (!seen.has(k)) { retire(e.mesh); moving.delete(k); }
+    for (const [k, e] of moving) if (!seen.has(k)) { for (const q of e.parts) retire(q.mesh); group.remove(e.frame); moving.delete(k); }
   }
   return view;
 }

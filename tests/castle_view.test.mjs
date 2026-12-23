@@ -14,7 +14,7 @@ test('plan: a ring is walls, corners and a gate that close all the way round, at
   for (const g of [0, 1.234, -2.5]) for (const r of [12, 20, 28, 45]) {
     const P = planCastle(castle({ rings: [ring('stone', r, { gates: [g] })] })), gate = P.find((p) => p.make === 'gate'); assert.equal(P.filter((p) => p.make === 'corner').length, ringSides(r));
     const a = Math.atan2(gate.x - 5, gate.z + 3); assert.ok(Math.abs(Math.sin((a - g) / 2)) < 1e-6, `gate at ${a}, asked ${g}`);
-    for (const p of P) { const d = Math.hypot(p.x - 5, p.z + 3); assert.ok(Math.abs(d - r) < r * 0.05 + 0.1, `${p.make} at ${d}, ring ${r}`); }
+    for (const p of P) { const d = Math.hypot(p.x - 5, p.z + 3); assert.ok(Math.abs(d - r) < r * 0.08, /* a hexagon's corners stand 7% out */ `${p.make} at ${d}, ring ${r}`); }
   }
 });
 test('plan: a hole in the ring is a breached piece in that very place, and the walls beside it still meet it', () => {
@@ -33,15 +33,20 @@ test('plan: battered walls, a new wall rising where the old one stood, towers in
 });
 test('view: everything finished is one mesh; a building under way is its own, then joins it', () => {
   const v = view(), house = { kind: 'house', x: 9, z: 0, ry: 0.5, done: 0.5, hp: 90 }, c = castle({ buildings: [house] }); v.sync(c); while (!v.work(1)); assert.equal(v.level, VIEW.start);
-  const meshes = () => v.group.children.filter((m) => m.visible); assert.equal(meshes().length, 1 + 1 + 2, 'packed, house, two gate leaves'); assert.ok(v.posts.length > 8); const before = v.triangles;
-  house.done = 0.9; assert.equal(v.sync(c), false, 'progress alone does not repack'); house.done = 1; house.hp = 180; assert.equal(v.sync(c), true); while (!v.work(1)); assert.equal(meshes().length, 3); assert.ok(v.triangles >= before);
+  const meshes = () => v.group.children.filter((m) => m.visible); assert.equal(meshes().length, 1 + 1 + 1, 'packed, house, the gate'); assert.ok(v.posts.length > 8); const before = v.triangles;
+  house.done = 0.9; assert.equal(v.sync(c), false, 'progress alone does not repack'); house.done = 1; house.hp = 180; assert.equal(v.sync(c), true); while (!v.work(1)); assert.equal(meshes().length, 2); assert.ok(v.triangles >= before);
   const P = v.group.children.find((m) => m.visible).geometry.attributes.position.array; assert.ok(P.every(Number.isFinite)); assert.equal(v.sync(c), false);
 });
 test('view: work stops at its time and carries on; levels change with distance without flicker; gates swing', () => {
   const v = view(); v.sync(castle()); let t = 0, n = 0; while (!v.work(1, () => (t += 0.6))) assert.ok(++n < 400); assert.ok(n > 3, 'spread over several frames');
   assert.equal(v.look(VIEW.near), 1); assert.equal(v.look(10), 0); assert.equal(v.look(VIEW.near), 0); assert.equal(v.look(400), 2); while (!v.work(5)); assert.equal(v.level, 2);
-  const leaf = v.group.children.at(-1), shut = leaf.rotation.y; v.gate = 1; for (let i = 0; i < 100; i++) v.update(0.05); assert.ok(Math.abs(leaf.rotation.y - shut) > 1); v.dispose();
+  const leaf = v.group.children.at(-1).children[0], shut = leaf.rotation.y; v.gate = 1; for (let i = 0; i < 100; i++) v.update(0.05); assert.ok(Math.abs(leaf.rotation.y - shut) > 1); v.dispose();
 });
 test('view: a breach swaps the wall, and the packed mesh is reused, not rebuilt from nothing', () => {
   const v = view(), c = castle(); v.sync(c); while (!v.work(9)); const G = v.group.children.find((m) => m.visible).geometry, n = v.triangles; c.rings[0].segs[8] = 0; assert.equal(v.sync(c), true); while (!v.work(9)); assert.equal(v.group.children.find((m) => m.visible).geometry, G); assert.notEqual(v.triangles, n); assert.ok(PLAN.hole.min > 0);
+});
+test('view: a gatehouse lets its bridge down, lifts its portcullis, and the chains reach the bridge', () => {
+  const v = castleView(THREE, castleLibrary(THREE, { shapePen }), { material: new THREE.MeshBasicMaterial() }), b = { kind: 'gatehouse', x: 5, z: 25, ry: 0, done: 1, hp: 1400 }; v.sync(castle({ buildings: [b] })); while (!v.work(9));
+  const frame = v.group.children.find((m) => m.children.length === 4), [bridge, grille, chain] = frame.children, up = bridge.rotation.x, low = grille.position.y; v.gate = 1; for (let i = 0; i < 60; i++) v.update(0.05); assert.ok(Math.abs(bridge.rotation.x - up) > 1); assert.ok(grille.position.y > low + 2);
+  frame.updateMatrixWorld(true); const end = chain.localToWorld(new THREE.Vector3(0, 1, 0)), back = bridge.worldToLocal(end.clone()); assert.ok(Math.abs(back.y - 0.14) < 0.02 && back.z > 3, `chain ends at ${back.toArray()}`);
 });
