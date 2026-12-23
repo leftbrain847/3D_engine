@@ -14,6 +14,10 @@ The pattern:
 - **The wall climbs are broken** from the hang on: knees fold the wrong way (-165°) and the ankles spin.
 - Planted feet slide in most one-shots; quick arm moves have single-frame jumps.
 
+**Since then:** the skin fault is fixed at its cause by `src/joint_skin.js` (every body and garment): a raised shoulder
+that lost 46 to 59% of its width now loses 14 to 20%, most of it the real fold. The checker allows for that fold
+(`MOTION_CHECK.fold`), so its counts today are lower than this table's.
+
 Football's own clips are listed for completeness: they belong to football_game and are not changed here.
 
 | clip | skin thinner by (worst side) | other faults |

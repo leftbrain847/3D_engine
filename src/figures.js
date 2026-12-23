@@ -24,6 +24,7 @@ import { createClothSim } from './cloth.js';
 import { HAIR_STRANDS } from './hair_strands.js';
 import { applyBodyFat, withFatMorphs } from './body_fat.js';
 import { armAbduction, abductArms } from './arm_pose.js';
+import { JOINT_SKIN, installJointSkin, centreJoints, jointTransform } from './joint_skin.js';
 import { addExpressions, followMorphs, mouthBag, teethMesh, shadeTeeth, expressionWeights, EXPRESSIONS } from './expressions.js';
 import {
   GEAR, dequantizeSkinned, readMorphSet, mergeMorphSets, attachMorphs, morphJoints, restJoints, gearContext, garmentShell, mergeShells, coverBody,
@@ -496,9 +497,12 @@ export function makeFigure(assets, o = {}) {
   const bakeT = LOAD_MARKS.on ? {} : undefined, bake0 = performance.now();
   const faced = o.face ? bakeFace(assets, spec, o.face, { detail: !!o.faceDetail, arms: body.arms, armJoints: body.joints, timings: bakeT }) : null; // the close-up bake only where asked (it costs ~0.5 s a face)
   if (faced && bakeT) { addSpan('figure.bake', bake0); for (const [k, v] of Object.entries(bakeT)) addSpan(`figure.bake.${k}`, 0, v); } // load_marks.js: the bake and its steps
+  // limbs keep their width as they bend (src/joint_skin.js): the body here, each level's gear as it is built
+  const jointed = (m) => { if (JOINT_SKIN.on && installJointSkin()) { centreJoints(m.geometry, skeleton.bones, body.joints); m.applyBoneTransform = jointTransform; } return m; };
   const expr = faced && o.expressions !== false ? timed('figure.expressions', () => addExpressions(faced.body)) : null; // FACS action units (src/face_muscles.js), near level
   if (faced) for (const n of ['body', 'eyes']) if (meshes[n] && faced[n]) meshes[n].geometry = faced[n];
   if (expr && meshes.body) meshes.body.updateMorphTargets();
+  for (const m of Object.values(meshes)) jointed(m);
   const face = faced ? timed('figure.faceParts', () => faceParts(assets, o.face, { skinMaterial, device, lobes: o.skinLobes, geometry: faced.body, helmet: ['helmet', 'hat'].includes(outfit?.headwear ?? (outfit ? 'helmet' : 'none')), strands: (o.hairStrands ?? (o.faceDetail && HAIR_STRANDS.on)) ? device : null })) : null;
   // skin and eyes
   // skinTint ('#rrggbb', src/crowd_skin.js): the tone texture times this colour, one material per tone and tint (same program)
@@ -535,7 +539,8 @@ export function makeFigure(assets, o = {}) {
     const n = levels[k], src = meshes[n], lv = outfit ? gearOf(k) : null; if (!src || !lv) return null;
     // loose cloth moves per figure at the near level: its own copy of the geometry (the sim writes attributes to it)
     const own = outfit.cloth && k === 0 && lv.pins;
-    const gm = new THREE.SkinnedMesh(own ? lv.gear.clone() : lv.gear, mat); gm.name = `${n}_gear`; gm.frustumCulled = false; if (own) gm.userData.owned = gm.geometry;
+    if (JOINT_SKIN.on) centreJoints(lv.gear, skeleton.bones, body.joints);
+    const gm = jointed(new THREE.SkinnedMesh(own ? lv.gear.clone() : lv.gear, mat)); gm.name = `${n}_gear`; gm.frustumCulled = false; if (own) gm.userData.owned = gm.geometry;
     gm.bind(skeleton, src.bindMatrix); src.parent.add(gm);
     // the body without the skin under the gear: its own geometry view over the shared attributes
     const bg = new THREE.BufferGeometry(); for (const [at, attr] of Object.entries(src.geometry.attributes)) bg.setAttribute(at, attr); bg.setIndex(src.geometry.userData.subdiv ? remapIndex(src.geometry, lv.bodyIndex) : lv.bodyIndex); // a finer face (face_subdiv.js)

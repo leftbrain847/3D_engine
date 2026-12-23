@@ -72,6 +72,14 @@ Used by: uc. README: Uniforms, Restaurant staff. Limits: a jacket skirt ends abo
 swing. The fatigues' tee fits like the casual t-shirt (same ease; `TAILORED.teeFit`) and tapers into the belt
 (`cinchFor('tee')`). Running still balloons any short sleeve at the shoulder (the casual shirt too). 5 draws per dressed figure.
 
+## Limbs that keep their width
+I need bent knees, raised arms and twisted wrists that don't cave in → `src/joint_skin.js` (on for every `makeFigure` body and its gear; nothing to call)
+```js
+installJointSkin(); centreJoints(geometry, bones, joints);     // your own skinned mesh: before its material compiles
+```
+`JOINT_SKIN.on = false` before the first figure goes back to three's skinning. Limits: skin further from its joint than
+a limb is thick keeps three's blend; CPU cloth follows it (`mesh.applyBoneTransform`), a mesh you skin yourself needs `jointPoint`.
+
 ## Casual clothes and underwear
 I need street clothes (t-shirt, jeans, sneakers) or a stripped body → `src/casual_outfit.js`, `src/underwear.js`
 ```js
