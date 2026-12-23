@@ -31,10 +31,11 @@ test('height() lies on the finest mesh: every triangle that was not pushed in or
     const p = ch.mesh.geometry.attributes.position.array, tris = drawn(ch);
     for (let t = 0; t < tris.length; t += 3) {
       const v = [tris[t], tris[t + 1], tris[t + 2]].map((k) => [p[k * 3], p[k * 3 + 1], p[k * 3 + 2]]);
-      const moved = v.some(([x, , z]) => Math.abs((x + half) / G.cell - Math.round((x + half) / G.cell)) > 1e-4 || Math.abs((z + half) / G.cell - Math.round((z + half) / G.cell)) > 1e-4);
+      // where each corner sits on the grid, whether or not it was pushed off it
+      const at0 = [tris[t], tris[t + 1], tris[t + 2]].map((k) => [Math.min(ch.i0 + (k % V), G.n - 1) * G.cell - half, Math.min(ch.j0 + Math.floor(k / V), G.n - 1) * G.cell - half]);
+      const moved = v.some(([x, , z], k) => Math.abs(x - at0[k][0]) > 1e-4 || Math.abs(z - at0[k][1]) > 1e-4);
       if (moved) {
-        const mid = (axis) => v.reduce((sum, a) => sum + Math.round((a[axis] + half) / G.cell) * G.cell - half, 0) / 3;
-        assert.ok(land.slope(mid(0), mid(2)) > Math.atan(LAND.pushRise), 'only cliff triangles move'); pushed++; continue;
+        assert.ok(land.slope((at0[0][0] + at0[1][0] + at0[2][0]) / 3, (at0[0][1] + at0[1][1] + at0[2][1]) / 3) > Math.atan(LAND.pushRise), 'only cliff triangles move'); pushed++; continue;
       }
       for (const [a, b, c] of [[1 / 3, 1 / 3, 1 / 3], [0.7, 0.2, 0.1], [0.1, 0.3, 0.6]]) {
         const at = (k) => v[0][k] * a + v[1][k] * b + v[2][k] * c;
