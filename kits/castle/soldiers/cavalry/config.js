@@ -14,7 +14,7 @@ export const CASTLE_CAVALRY = {
     'femur_L', 'tibia_L', 'hcannon_L', 'hpastern_L', 'hhoof_L', 'femur_R', 'tibia_R', 'hcannon_R', 'hpastern_R', 'hhoof_R'],
   fold: { root: 'pelvis', loin: 'back', neck2: 'neck1', neck4: 'neck3', jaw: 'head', tail2: 'tail1', tail4: 'tail3', tail5: 'tail3', scapula_L: 'chest', scapula_R: 'chest' },
   riderBones: ['Hips', 'Spine', 'Spine1', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'],
-  gear: ['rein', 'prop_r', 'prop_l'],
+  gear: ['rein', 'iron_l', 'iron_r', 'prop_r', 'prop_l'],
   /** Most triangles at each level, horse, rider and gear together (near, middle, far). */
   triCaps: [3000, 800, 160],
   /** The toy's build over the horse's own shape. Thickness of each leg part and joint (1 = the horse's), how much
@@ -45,7 +45,7 @@ export const CASTLE_CAVALRY = {
   /** The made gallop. speed m/s; duty: share of the stride a hoof is down; start: when each lands (0..1); under: where a
    *  stance is centred (z) for fore and hind; lift: how high a swinging hoof comes; drive, float: phases of the push and
    *  of the gathered float; pitch, fold, neck, tail in degrees; bob, crouch in metres. */
-  gallop: { speed: 6.8, seconds: 0.5, duty: 0.23, start: { hhoof_R: 0, hhoof_L: 0.11, fhoof_R: 0.32, fhoof_L: 0.45 }, under: [0.56, -0.56], lift: [0.5, 0.4], drive: 0.13, float: 0.84, pitch: 8, fold: 13, neck: [-14, 32], tail: 62, bob: 0.09, crouch: 0.06 },
+  gallop: { speed: 6.8, seconds: 0.5, duty: 0.23, start: { hhoof_R: 0, hhoof_L: 0.11, fhoof_R: 0.32, fhoof_L: 0.45 }, under: [0.56, -0.56], lift: [0.5, 0.4], drive: 0.13, float: 0.84, pitch: 8, fold: 13, neck: [-14, 32], tail: 54, bob: 0.09, crouch: 0.06 },
   /** Lying dead: how far above the ground the lowest point rests (m). */
   rest: 0.004,
 };

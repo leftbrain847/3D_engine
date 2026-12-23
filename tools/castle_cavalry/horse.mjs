@@ -247,7 +247,7 @@ export function addTack(m, body, B, level) {
   // ---- saddle cloth, with a darker border
   const zs = near ? [-0.42, -0.37, -0.22, -0.06, 0.1, 0.22, 0.27] : [-0.42, -0.08, 0.27];
   const as = near ? [-2.02, -1.82, -1.25, -0.7, -0.25, 0, 0.25, 0.7, 1.25, 1.82, 2.02] : [-1.9, -1.1, 0, 1.1, 1.9];
-  drape(zs, as, 0.02, (i, j) => (near && (i === 0 || i === zs.length - 2 || j === 0 || j === as.length - 2) ? T.border : T.cloth), 1.18);
+  drape(zs, as, 0.042, (i, j) => (near && (i === 0 || i === zs.length - 2 || j === 0 || j === as.length - 2) ? T.border : T.cloth), 1.18);
   // ---- the caparison: a skirt hanging from the barrel to the knees, flaring, with a scalloped hem
   {
     const zz = near ? [-0.66, -0.52, -0.34, -0.14, 0.06, 0.26, 0.44, 0.58] : [-0.62, -0.1, 0.52];
@@ -255,12 +255,12 @@ export function addTack(m, body, B, level) {
       const trunk = (z) => [[z > 0.2 ? B.chest : z < -0.3 ? B.pelvis : B.back, 1]];
       const rows = zz.map((z, i) => {
         // round in at its ends, so it wraps the barrel and does not stand off like a board
-        const end = i === 0 || i === zz.length - 1 ? 0.8 : i === 1 || i === zz.length - 2 ? 0.95 : 1;
-        const a = on(z, s * 1.05, 0.022, 1.18), b = on(z, s * 1.55, 0.028, 1.18), wide = Math.abs(b[0]) * end;
-        const hem = [s * (wide + 0.02), 0.8 + (near && i % 2 ? 0.075 : 0) + (end < 0.9 ? 0.06 : 0), z];
-        const mid = [s * (wide + 0.022), 0.99, z];
-        const skirt = trunk(z);
-        return (near ? [a, b, mid, hem] : [a, b, hem]).map((p, k) => ({ p, w: k ? skirt : weights(a) }));
+        const end = i === 0 || i === zz.length - 1 ? 0.86 : i === 1 || i === zz.length - 2 ? 0.96 : 1;
+        // over the barrel first, standing clear of it, then hanging from its widest
+        const over = (near ? [1.0, 1.35, 1.72] : [1.05, 1.65]).map((ang) => on(z, s * ang, 0.072, 1.18));
+        const wide = Math.max(...over.map((p) => Math.abs(p[0]))) * end;
+        const hem = [s * (wide + 0.015), 0.8 + (near && i % 2 ? 0.075 : 0) + (end < 0.9 ? 0.06 : 0), z];
+        return [...over, hem].map((p, k) => ({ p, w: k ? trunk(z) : weights(p) }));
       });
       const ids = rows.map((r) => r.map((q, k) => m.verts.push({ p: q.p, ...skin(q.w), tone: k === r.length - 1 ? T.border : T.cloth }) - 1));
       for (let i = 0; i + 1 < ids.length; i++) for (let k = 0; k + 1 < ids[i].length; k++) {
@@ -284,7 +284,6 @@ export function addTack(m, body, B, level) {
     for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = ids[i], [c, d] = ids[i + 1]; m.tris.push([a, c, d], [a, d, b]); }
   };
   band(span(-1.75, 1.75, near ? 10 : 4).map((a) => chest(a, 1.15 - 0.03 * Math.cos(a), 0.022)), 0.085, T.border);
-  if (near) band(span(-0.3, -0.74, 5).map((z) => on(z, 0, 0.012)), 0.05, T.strap, [1, 0, 0]);
   // ---- bridle: noseband, headpiece, cheek pieces
   if (near) {
     const head = [[B.head, 1]], axis = norm([0, -0.82, 0.57]), side = [1, 0, 0], front = norm(cross(side, axis)), poll = [0, 1.76, 1.02];
@@ -308,7 +307,7 @@ export function addTack(m, body, B, level) {
   // ---- tail: a full sweep from the dock to the hocks
   const tl = (y, z, rx, rz, b) => ({ c: [0, y, z], u: [rx, 0, 0], v: [0, rz * 0.45, rz], e: 2, tone: T.mane, skin: b });
   const t1 = [[B.tail1, 1]], t13 = [[B.tail1, 0.5], [B.tail3, 0.5]], t3 = [[B.tail3, 1]];
-  const tail = [tl(1.385, -0.76, 0.07, 0.07, [[B.pelvis, 0.5], [B.tail1, 0.5]]), tl(1.34, -0.9, 0.095, 0.1, t1), tl(1.16, -1.0, 0.13, 0.13, t13), tl(0.9, -1.01, 0.14, 0.14, t3), tl(0.66, -0.99, 0.1, 0.1, t3), tl(0.48, -0.93, 0.012, 0.012, t3)];
+  const tail = [tl(1.385, -0.74, 0.1, 0.11, [[B.pelvis, 0.5], [B.tail1, 0.5]]), tl(1.34, -0.89, 0.12, 0.13, t1), tl(1.16, -1.0, 0.13, 0.13, t13), tl(0.9, -1.01, 0.14, 0.14, t3), tl(0.66, -0.99, 0.1, 0.1, t3), tl(0.48, -0.93, 0.012, 0.012, t3)];
   loft(m, near ? tail : [tail[0], tail[2], tail[3], tail[5]], near ? 8 : 4);
 }
 

@@ -121,3 +121,20 @@ test('castle cavalry: the dead lie flat, still and on the ground', () => {
     for (const b of json.bones.keys()) { const p = carry([0, 1.3, 0], last, b), q = carry([0, 1.3, 0], last - 1, b); assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < LIMITS.still, `${name}: ${json.bones[b]} still moving`); }
   }
 });
+
+test('castle cavalry: the lance never goes through the helm, the chest or the shield', () => {
+  const lance = near.filter((v) => v.b[0] === bone('prop_r')), shield = near.filter((v) => v.b[0] === bone('prop_l'));
+  const mean = (list) => [0, 1, 2].map((k) => list.reduce((a, v) => a + v.p[k], 0) / list.length);
+  // the lance's axis from its own ends, and the middles of what it must miss, at rest
+  const ends = [Math.min, Math.max].map((pick) => [0, pick(...lance.map((v) => v.p[1])), 0]);
+  const head = near.filter((v) => v.b[0] === bone('Head')), chest = near.filter((v) => v.b[0] === bone('Spine1'));
+  const miss = [['helm', mean(head), bone('Head'), 0.17], ['chest', mean(chest), bone('Spine1'), 0.17], ['shield', mean(shield), bone('prop_l'), 0.17]];
+  for (const name of Object.keys(json.clips).filter((n) => !kind.actions.fall.includes(n))) for (const f of frames(name)) {
+    const [a, b] = ends.map((p) => carry(p, f, bone('prop_r'))), d = [0, 1, 2].map((k) => b[k] - a[k]);
+    for (const [what, p, on, clear] of miss) {
+      const q = carry(p, f, on), u = Math.max(0, Math.min(1, [0, 1, 2].reduce((s, k) => s + (q[k] - a[k]) * d[k], 0) / [0, 1, 2].reduce((s, k) => s + d[k] * d[k], 0)));
+      const gap = Math.hypot(...[0, 1, 2].map((k) => a[k] + d[k] * u - q[k]));
+      assert.ok(gap > clear, `${name} frame ${f}: lance ${gap.toFixed(2)} m from the ${what}`);
+    }
+  }
+});

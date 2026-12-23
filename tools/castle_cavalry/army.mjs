@@ -38,10 +38,10 @@ function tackle(m, J, level) {
   const hand = fist(J, 'Left');
   for (const s of [-1, 1]) {
     strap(m, [[[0.095 * s, 1.415, 1.285], B.head], [[0.2 * s, 1.56, 0.74], B.neck3], [hand, B.rein]], 0.045, [0, 1, 0]);
-    const side = s > 0 ? 'Left' : 'Right', foot = J[`${side}Foot`], F = B[`${side}Foot`];
-    const low = [foot[0], foot[1] - 0.085, foot[2] + 0.06];
-    strap(m, [[[0.3 * s, 1.45, 0.02], B.back], [[low[0] + 0.085 * s, low[1] + 0.14, low[2]], F], [[low[0] + 0.085 * s, low[1], low[2]], F]], 0.05, [0, 0, 1]);
-    strap(m, [[[low[0] + 0.09 * s, low[1], low[2]], F], [[low[0] - 0.09 * s, low[1], low[2]], F]], 0.09, [0, 0, 1]);
+    const foot = J[`${s > 0 ? 'Left' : 'Right'}Foot`];
+    const low = [foot[0], foot[1] - 0.085, foot[2] + 0.06], iron = B[`iron_${s > 0 ? 'l' : 'r'}`];
+    strap(m, [[[low[0] + 0.02 * s, low[1] + 0.55, low[2] - 0.08], iron], [[low[0] + 0.085 * s, low[1] + 0.14, low[2]], iron], [[low[0] + 0.085 * s, low[1], low[2]], iron]], 0.05, [0, 0, 1]);
+    strap(m, [[[low[0] + 0.09 * s, low[1], low[2]], iron], [[low[0] - 0.09 * s, low[1], low[2]], iron]], 0.09, [0, 0, 1]);
   }
 }
 
@@ -194,6 +194,7 @@ export async function bakeCavalry() {
     hf.forEach((x, i) => { f[i] = x; });
     gearOf(f, r.wpn, r.shdUp, r.shd, 0, { lance: new THREE.Vector3(), shield: new THREE.Vector3() });
     f[B.rein] = f[B.LeftHand];
+    f[B.iron_l] = f[B.LeftFoot]; f[B.iron_r] = f[B.RightFoot];
     return f;
   }
 
@@ -218,6 +219,9 @@ export async function bakeCavalry() {
     // he lets go: the reins' free end drops back along the horse's jaw
     const held = f[B.LeftHand], loose = Math.min(1, t / 0.45), hand = fists.L, slack = bit.clone().applyQuaternion(f[B.head].q).add(f[B.head].p).sub(hand);
     f[B.rein] = { q: held.q.clone().slerp(new THREE.Quaternion(), loose), p: held.p.clone().lerp(slack, loose), s: 1 };
+    // the stirrups are lost under the fallen horse
+    for (const bone of ['iron_l', 'iron_r']) f[B[bone]] = { q: new THREE.Quaternion(), p: v3([0, 0.05, 0]), s: t < 0.2 ? 1 : 0 };
+    if (t < 0.2) { f[B.iron_l] = f[B.LeftFoot]; f[B.iron_r] = f[B.RightFoot]; }
     // the man lies on the ground, never in it
     const rl = lowest(riderVerts, f), lie = Math.min(1, Math.max(0, (t - 0.6) / 0.4));
     const ry = lie * (C.rest - rl) + (1 - lie) * Math.max(0, -rl - 0.02);
