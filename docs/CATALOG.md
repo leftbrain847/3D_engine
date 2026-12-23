@@ -240,6 +240,21 @@ const h = hands.hold('right', 'cup'); mug.position.copy(h.position); mug.quatern
 The motion player moves the fingers after each clip. Limits: about 45 ms a body shape in node on a desktop core, so add them
 while loading or when someone first comes near, not mid-frame; the far levels keep the simple hand.
 
+## Things people do (acts)
+I need someone to cook, eat, drink, play cards, salute, write, telephone, open a door, climb, kneel, talk or shrug, with hands that hold and touch things → `src/acts.js`, with the sets in `src/acts_kitchen.js`, `src/acts_table.js`, `src/acts_duty.js`, `src/acts_climb.js`, `src/acts_everyday.js`
+```js
+import { actLoader, withActs, KITCHEN_ACTS, TABLE_ACTS, DUTY_ACTS, CLIMB_ACTS, EVERYDAY_ACTS } from '3d-engine';
+const lib2 = withActs(lib, figure.skeleton, KITCHEN_ACTS);      // all at once, while loading (about 5 ms an act in node)
+const L = actLoader(lib, figure.skeleton, TABLE_ACTS);          // or a few ms a frame: L.step(4); players use L.lib
+setAction(m, 'stir', { target: [0.1, 1.02, 0.5] });             // in, then on and on; the hands work over the target (35 cm at most)
+setAction(m, 'stir_out');                                       // and out, back to the stand; `carry_pot_move` walks with it
+```
+Each act names its `grips`, what is `held`, its `events`, and for a climb where it ends (`goes`) or how fast it travels (`pace`):
+your game moves the root. Write your own: a few key poses, with `tool()` to put a spoon's tip or a knife's edge on a point and
+`touch()` to lay a palm on one. Fingers need `addHands` (Hands with real fingers). Stand-in props: `tools/motion_props.js`.
+Limits: made for the average body (the hands follow a target on others); no two-person acts; a door or an oven follows
+the hand only if your game turns it.
+
 ## An arm in a sling
 I need a hurt person with his arm in a sling, standing, walking or running → `src/arm_sling.js`
 ```js

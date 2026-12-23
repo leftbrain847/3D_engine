@@ -110,3 +110,15 @@ export function touch(side, { at, fingers, palm: face, w = 1 }) {
   const n = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); }, p = n(face), d = fingers.reduce((s, x, i) => s + x * p[i], 0), f = n(fingers.map((x, i) => x - p[i] * d)), k = side === 'left' ? 'L' : 'R';
   return { [`hand${k}`]: at.map((x, i) => x - f[i] * 0.075 - p[i] * 0.032), [`palm${k}`]: [...f, ...p, w] };
 }
+
+/**
+ * The same, a few milliseconds at a time: `lib` is a library to make players from now, which gains each act as it is
+ * built. step(ms) in the frames of a loading screen or an idle moment -> how many acts are left; need(name) builds one
+ * now. An act not built yet isn't in `lib.table.actions`, so ask `has(name)` before setAction.
+ */
+export function actLoader(lib, skeleton, acts, C = ACTS) {
+  const out = { ...lib, clips: { ...lib.clips }, table: { ...lib.table, clips: { ...lib.table.clips }, actions: { ...lib.table.actions } } }, left = new Map(acts.map((a) => [a.name, a]));
+  const build = (a) => { left.delete(a.name); const x = actClips(a, C), b = bakeInto({ clips: {}, table: { clips: {}, actions: {} } }, skeleton, x.defs, x.actions); Object.assign(out.clips, b.clips); Object.assign(out.table.clips, b.table.clips); Object.assign(out.table.actions, b.table.actions); };
+  const now = () => globalThis.performance?.now?.() ?? Date.now();
+  return { lib: out, has: (n) => !!out.table.actions[n], need(n) { const a = left.get(n); if (a) build(a); return !!out.table.actions[n]; }, step(ms = 4) { const t = now(); do { const a = left.values().next().value; if (!a) break; build(a); } while (now() - t < ms); return left.size; } };
+}
