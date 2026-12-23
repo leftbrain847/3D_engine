@@ -15,8 +15,8 @@ const dip = (at, along = [0.62, -0.6, 0.34], palm = [0.2, -0.65, -0.7]) => tool(
 const salt = (x, z = 0) => tool('right', 'pinch', { at: [x, 1.2 + z * 0.3, 0.47 + z], along: [0.85, -0.35, -0.2], palm: [0.15, -0.8, -0.6] });
 const bottle = (at, along, palm) => tool('right', 'glass', { at, reach: 0.2, along, palm });
 // a plate held at its lower left edge, its face toward him; the cloth goes round on that face
-const PLATE = { at: [0.02, 1.02, 0.42], n: [-0.45, 0.45, -0.77] };
-const scrub = (a, r = 0.055) => { const c = Math.cos(a) * r, k = Math.sin(a) * r; return touch('right', { at: [PLATE.at[0] + c * 0.85 + PLATE.n[0] * 0.045, PLATE.at[1] + k * 0.86 + PLATE.n[1] * 0.045, PLATE.at[2] - c * 0.5 + k * 0.5 + PLATE.n[2] * 0.045], fingers: [0.68, 0.68, 0.08], palm: PLATE.n.map((x) => -x) }); };
+const PLATE = { at: [0.02, 1.02, 0.42], n: [-0.35, 0.68, -0.64] };
+const scrub = (a, r = 0.075) => { const c = Math.cos(a) * r, k = Math.sin(a) * r; return touch('right', { at: [PLATE.at[0] + c * 0.85 + PLATE.n[0] * 0.045, PLATE.at[1] + k * 0.86 + PLATE.n[1] * 0.045, PLATE.at[2] - c * 0.5 + k * 0.5 + PLATE.n[2] * 0.045], fingers: [0.68, 0.68, 0.08], palm: PLATE.n.map((x) => -x) }); };
 const lid = (at, face = [0, -1, 0]) => tool('right', 'pinch', { at, along: [0.97, 0, -0.24], palm: face });
 export const KITCHEN_ACTS = [
   { name: 'stir', group: G, seconds: 1.7, grips: { left: 'handle', right: 'handle' }, held: { right: 'ladle' }, table: 0.88, prop: 'pot', follow: { hands: ['left', 'right'], anchor: [0, 1.02, 0.5] },
@@ -43,9 +43,9 @@ export const KITCHEN_ACTS = [
   { name: 'carry_pot', group: G, seconds: 3, carry: true, grips: { left: 'handle', right: 'handle' }, held: { both: 'pot' },
     pose: { hips: [0, 0.985, 0.035], pelvis: [-3, 0, 0], back: [-7, 0, 0], chest: [-5, 0, 0], neck: [8, 0, 0], handL: [0.2, 1.08, 0.31], handR: [-0.2, 1.08, 0.31], palmL: palm([-0.1, 0.1, 1], [-1, 0.15, 0]), palmR: palm([0.1, 0.1, 1], [1, 0.15, 0]), poleL: [0.45, -0.9, -0.5], poleR: [-0.45, -0.9, -0.5] },
     loop: [[0, {}], [1.5, { chest: [-6.5, 0, 0], handL: [0.2, 1.088, 0.31], handR: [-0.2, 1.088, 0.31] }]] },
-  { name: 'wash_dishes', group: G, seconds: 1.2, via: { handR: [-0.2, 1.05, 0.32], palmR: palm([0.35, 0.5, 0.8], [0.7, -0.35, 0.5]), handL: [0.18, 0.98, 0.34] }, grips: { left: 'page', right: 'flat' }, held: { left: 'plate', right: 'cloth' }, table: 0.85, prop: 'sink', view: -1.6, follow: { hands: ['left', 'right'], anchor: [0, 1.02, 0.42] },
+  { name: 'wash_dishes', group: G, seconds: 1.2, via: { handR: [-0.2, 1.05, 0.32], palmR: palm([0.35, 0.5, 0.8], [0.7, -0.35, 0.5]), handL: [0.18, 0.98, 0.34] }, grips: { left: 'page', right: 'cup' }, held: { left: 'plate', right: 'cloth' }, table: 0.85, prop: 'sink', view: -1.05, follow: { hands: ['left', 'right'], anchor: [0, 1.02, 0.42] },
     pose: { ...lean(9, 27), ...tool('left', 'page', { at: PLATE.at, reach: 0.115, along: [-0.55, 0.8, 0.22], palm: PLATE.n }) },
-    loop: [0, 1, 2, 3, 4, 5].map((k) => [k * 0.2, { ...scrub((k * Math.PI) / 3), chest: [1 + Math.sin((k * Math.PI) / 3) * 1.5, Math.cos((k * Math.PI) / 3) * 3, 0] }]) },
+    loop: [0, 1, 2, 3, 4, 5].map((k) => [k * 0.2, { ...scrub((k * Math.PI) / 3), chest: [2 + Math.sin((k * Math.PI) / 3) * 3, Math.cos((k * Math.PI) / 3) * 6, 0], clavR: [2 * Math.sin((k * Math.PI) / 3), 4 * Math.cos((k * Math.PI) / 3)] }]) },
   { name: 'open_oven', group: G, seconds: 3.4, grips: { left: 'relaxed', right: 'handle' }, prop: 'oven', view: 2.5, opens: [0.75, 1.7],
     // a side-hung door: hinge on his left at [0.3, 0.62], 0.44 wide
     once: [[0, LET_GO], ...[[0.75, 0], [1.1, 14], [1.4, 36], [1.7, 52]].map(([t, d]) => { const a = (d * Math.PI) / 180; return [t, { hips: [0, 0.93 - d * 0.0005, 0.03 - d * 0.0042], pelvis: [16 + d * 0.06, 0, 0], back: [9, 0, 0], neck: [2, 0, 0], head: [6, 6, 0], footR: [-0.15, 0.078, d > 20 ? -0.22 : -0.04], ...tool('right', 'handle', { at: [0.3 - 0.44 * Math.cos(a), 0.84, 0.59 - 0.44 * Math.sin(a) - 0.04 * Math.cos(a)], along: [0, 1, 0], palm: [0.75, 0, 0.6 - d * 0.004] }) }]; }),
