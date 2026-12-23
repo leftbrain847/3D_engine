@@ -870,16 +870,20 @@ herd.anchor(t, 'hook', out);                                   // a named point 
 A kind: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
 Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
 
-Battle effects for them (`src/beast_fx.js`): lit dust and smoke puffs, stone chips and splinters that land and rest, water splashes, arrows and stones in flight and arrows left standing, in at most 5 draws.
+Battle effects for them (`src/beast_fx.js`): lit dust, leaning smoke, fire with embers, chunky stone and earth blocks and broken planks that bounce, roll and rest, scars on the ground, tall water splashes, arrows, boulders with one unbroken wisp and arrows left standing, in 6 draws.
 Particles are written once at birth and moved by the shader; `update` writes one number.
 ```js
-const fx = createBeastFx({ sides: ['#2f6fde', '#d8432f'] }); scene.add(fx.group);   // fx.update(dt) each frame
-fx.dust(x, y, z, { size: 1, dx: -0.5 }); fx.impact(x, y, z, { kind: 'wood', power: 1, nx, ny, nz, groundY });   // also smoke, splash, trail
+const fx = createBeastFx({ sides: ['#2f6fde', '#d8432f'], wind: [1.1, 0, 0.3] }); scene.add(fx.group);   // fx.update(dt) each frame
+fx.dust(x, y, z, { size: 1, dx: -0.5 }); fx.dust(x, y, z, { burst: true });   // feet and wheels; a heavy landing
+fx.smoke(x, y, z); fx.fire(x, y, z, { size: 1 });                             // call again and again while it burns
+fx.impact(x, y, z, { kind: 'wood', power: 1, nx, ny, nz, groundY }); fx.scar(x, y, z, { size: 1, nx, ny, nz }); fx.splash(x, y, z);
 const s = lob(from, to, { speed: 30 }); if (s) lobAt(s, t, out);             // a path that really lands on `to`
+fx.trail(out[0], out[1], out[2]);                                             // along a stone's flight
 fx.shots.begin(); fx.shots.arrow(x, y, z, dx, dy, dz, side); fx.shots.stone(x, y, z, side, size, spin); fx.shots.end();
-fx.shots.stuck(x, y, z, dx, dy, dz, side);                                   // it stays in the ground
+fx.shots.stuck(x, y, z, dx, dy, dz, side);                                   // it stays in the ground, leaning its own way
 ```
-Numbers in `BEAST_FX`; puffs carry their own light (`BEAST_FX.light`), so set it to your sun. Look: `node tools/beast_shot.mjs views.json out/ tools/beast_fx_lab.html`.
+Numbers in `BEAST_FX`; puffs carry their own light (`BEAST_FX.light`), so set it to your sun. Chips and stones cast shadows (`shadows: false` to stop them).
+Look: `node tools/beast_shot.mjs views.json out/ tools/beast_fx_lab.html`.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
