@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { assertNoAlloc } from './no_alloc.mjs';
-import { TOY_TREES, TREE_KINDS, createToyTrees, plantForest, patchToyTreeShader } from '../src/toy_trees.js';
+import { TOY_TREES, TREE_KINDS, createToyTrees, plantForest, patchToyTreeShader, groundUnder } from '../src/toy_trees.js';
 
 const flat = (size = 200, cell = 2) => { const n = size / cell + 1; return { n, cell, size, h: new Float32Array(n * n).fill(1), forest: new Float32Array(n * n).fill(1) }; };
 const camAt = (x, y, z, to = [0, 0, 0]) => { const c = new THREE.PerspectiveCamera(40, 1.5, 0.5, 900); c.position.set(x, y, z); c.lookAt(...to); c.updateProjectionMatrix(); return c; };
@@ -114,4 +114,10 @@ test('dispose frees the geometries, materials and textures and leaves the scene'
   const T = createToyTrees(rows(4)), scene = new THREE.Scene(); scene.add(T.group);
   let freed = 0; for (const x of [...T.group.children.map((m) => m.geometry), ...T.materials, T.texture, T.uniforms.uLeaf.value]) x.addEventListener('dispose', () => freed++);
   T.dispose(); assert.equal(freed, 7); assert.equal(scene.children.length, 0);
+});
+
+test('groundUnder: how the ground tilts and bulges under a tree, so its contact shadow lies on it', () => {
+  const n = 21, cell = 2, grid = { n, cell, size: 40, h: new Float32Array(n * n) }, fill = (f) => { for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) grid.h[j * n + i] = f(i * cell - 20, j * cell - 20); };
+  fill((x, z) => 0.3 * x - 0.1 * z); let g = groundUnder(grid, 1, 3); assert.ok(Math.abs(g.sx - 0.3) < 1e-3 && Math.abs(g.sz + 0.1) < 1e-3 && Math.abs(g.bump) < 1e-3, JSON.stringify(g));
+  fill((x, z) => 0.05 * (x * x + z * z)); g = groundUnder(grid, 0, 0); assert.ok(Math.abs(g.sx) < 1e-3 && Math.abs(g.sz) < 1e-3); assert.ok(Math.abs(g.bump) > 0.05, 'ground rising round the trunk is noticed');
 });
