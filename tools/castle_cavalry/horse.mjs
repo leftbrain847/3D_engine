@@ -3,8 +3,8 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { loft, skin, V3 } from '../../gear.js';
-import { CASTLE_CAVALRY as C } from '../config.js';
+import { loft, skin, V3 } from '../castle_soldiers/gear.js';
+import { CASTLE_CAVALRY as C } from '../../kits/castle/soldiers/cavalry/config.js';
 
 const { add, sub, mul, dot, cross, norm } = V3;
 const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };

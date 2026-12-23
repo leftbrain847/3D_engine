@@ -2,17 +2,17 @@
 // the skinning transforms, ambient occlusion and the two files' contents. bake.mjs writes them.
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { readFigureAssets } from '../../../../../src/figures.js';
-import { createPoser } from '../../../../../src/motion_author.js';
-import { createMesh, spear, shield, hat, V3 } from '../../gear.js';
-import { body, fist, crown } from '../../bake/body.mjs';
-import { occlusion } from '../../bake/ao.mjs';
-import { normals } from '../../bake/army.mjs';
-import { CASTLE_CAVALRY as C } from '../config.js';
-import { ACTIONS, clips as makeClips, fallHorse, fallRider } from '../poses.js';
+import { readFigureAssets } from '../../src/figures.js';
+import { createPoser } from '../../src/motion_author.js';
+import { createMesh, spear, shield, hat, V3 } from '../castle_soldiers/gear.js';
+import { body, fist, crown } from '../castle_soldiers/body.mjs';
+import { occlusion } from '../castle_soldiers/ao.mjs';
+import { normals } from '../castle_soldiers/army.mjs';
+import { CASTLE_CAVALRY as C } from '../../kits/castle/soldiers/cavalry/config.js';
+import { ACTIONS, clips as makeClips, fallHorse, fallRider } from './poses.js';
 import { readHorse, weld, decimate, addHide, addTack, farHorse, stouten } from './horse.mjs';
 
-const ROOT = new URL('../../../../../', import.meta.url);
+const ROOT = new URL('../../', import.meta.url);
 const read = async (p) => { const b = readFileSync(new URL(p, ROOT)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const v3 = (a) => new THREE.Vector3(...a);
 const D2R = Math.PI / 180;

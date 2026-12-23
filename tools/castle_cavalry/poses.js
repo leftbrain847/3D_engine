@@ -1,7 +1,7 @@
 // The lancer's motions. The horse plays the engine's own walk and canter; standing, striking, being hit and falling are
 // made here as turns laid on its joints (horse axes: +x its left, +z ahead; degrees, [pitch nose down, yaw, roll]).
 // The rider is written in the engine poser's channels (src/motion_author.js), in the saddle from the seat up.
-import { CASTLE_CAVALRY as C } from './config.js';
+import { CASTLE_CAVALRY as C } from '../../kits/castle/soldiers/cavalry/config.js';
 
 export const ACTIONS = { hold: ['hold'], march: ['march'], run: ['run'], attack: ['lance_thrust', 'lance_over'], hit: ['hit'], fall: ['fall_thrown', 'fall_with'] };
 

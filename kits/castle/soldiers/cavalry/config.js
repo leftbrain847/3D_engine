@@ -1,4 +1,4 @@
-// The toy lancer's numbers: how he is baked (bake/bake.mjs) and what a game needs to read the result. Metres, seconds,
+// The toy lancer's numbers: how he is baked (tools/castle_cavalry/bake.mjs) and what a game needs to read the result. Metres, seconds,
 // +y up, horse and rider face +z, their left is +x.
 export const CASTLE_CAVALRY = {
   version: 1,
