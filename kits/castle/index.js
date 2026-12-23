@@ -1,0 +1,5 @@
+// The castle kit: walls, houses, towers, a keep and a moving town, in the muted tones of one team colour, all on one material. Imports nothing from src/: pass shapePen in.
+export { CASTLE } from './config.js';
+export { castleTones, linearColor } from './tones.js';
+export { castlePixels, castleTexture, castleMaterial } from './surfaces.js';
+export { castlePen, builtTo } from './pen.js';
