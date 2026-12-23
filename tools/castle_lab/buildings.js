@@ -15,11 +15,11 @@ for (const kind of KINDS) {
 }
 scenes.near_house_big = (ctx) => { ctx.add(make(ctx, 'house', { seed: 2 }), 0, 0, 0); ctx.person(2.2, 0, 3.6); return view(15, 3, 40, 0, 0.5, 0.42); };
 /** All of them together, as the reference picture sees a camp. */
-const PLAN = [['barracks', -12, -13], ['house', -1, -14, 2], ['granary', 9, -13], ['house', 18, -6, 1, -0.5], ['workshop', -20, 0, 1, 0.35], ['yurt', -8, -1], ['well', 0, 1], ['pavilion', 8, -2], ['market', 0, 10, 2], ['house', 11, 8, 4, -0.3], ['tent', 18, 6, 2, -0.3], ['tent', 21, 1, 1, -0.6], ['stables', -14, 12, 1, 0.3], ['range', 17, 18, 1, -0.2], ['elephant_yard', -2, 20, 1]];
+const PLAN = [['barracks', -12, -13], ['house', -1, -14, 2], ['granary', 9, -13], ['house', 18, -6, 1, -0.5], ['workshop', -20, 0, 1, 0.35], ['yurt', -8, -1], ['well', 0, 1], ['pavilion', 8, -2], ['market', 0, 10, 2], ['house', 11, 8, 4, -0.3], ['tent', 18, 6, 2, -0.3], ['tent', 21, 1, 1, -0.6], ['stables', -14, 12, 1, 0.3], ['range', 17, 18, 1, -0.2], ['elephant_yard', -2, 25, 1]];
 const village = (side, damage = 0) => (ctx) => {
   for (const [kind, x, z, seed = 1, ry = 0] of PLAN) ctx.add(make(ctx, kind, { seed, damage }), x, 0, z, ry, side);
   for (let i = 0; i < 9; i++) ctx.person(-9 + i * 2.6, 0, 4.5 + (i % 3));
-  return view(60, 1, 44, 2, 0.12, 0.62);
+  return view(70, 1, 44, 5, 0.12, 0.66);
 };
 scenes.village = village('blue'); scenes.village_red = village('red'); scenes.village_sacked = village('red', 2);
 scenes.distance = (ctx) => { KINDS.forEach((kind, i) => ctx.add(make(ctx, kind, { seed: 1 + i }), ((i % 4) - 1.5) * 15, 0, (Math.floor(i / 4) - 1) * 14)); return view(66, 1, 42, 0, 0.3, 0.55); };
