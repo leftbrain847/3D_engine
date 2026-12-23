@@ -26,7 +26,30 @@ export const ACTS = {
   fade: 0.18, in: 0.7, out: 0.6,
   /** The legs under something carried (src/gaits.js). */
   legs: ['gait_slow', 'gait_walk', 'gait_brisk'],
+  /** Loops this long (s) or longer breathe, about once every `every` s: chest (degrees), shoulders, and the head riding on it. */
+  breath: { from: 2.4, every: 3.4, chest: 1.3, clav: 1.4, head: 0.9, sway: 0.004 },
 };
+/**
+ * A hand that turns a long way between two keys turns about one axis: sliding its two directions along straight lines
+ * would swing it through a point where they mean nothing, and snap the wrist.
+ */
+function turnPalms(d, keys, big = 60) {
+  const frame = (v) => { const n = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); }, X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], f = n(v.slice(0, 3)), dt = f[0] * v[3] + f[1] * v[4] + f[2] * v[5], p = n([v[3] - f[0] * dt, v[4] - f[1] * dt, v[5] - f[2] * dt]); return [f, p, X(f, p)]; };
+  const spans = {}; let any = false;
+  for (const n of ['palmL', 'palmR']) for (let k = 0; k + 1 < keys.length; k++) {
+    const a = keys[k][n], b = keys[k + 1][n]; if (!a || !b) continue; const A = frame(a), B = frame(b);
+    // the turn from a to b: R = sum of B_i A_i^T, as an axis and an angle
+    const R = (i, j) => A.reduce((t, _, m) => t + B[m][i] * A[m][j], 0), c = Math.min(1, Math.max(-1, (R(0, 0) + R(1, 1) + R(2, 2) - 1) / 2)), ang = Math.acos(c); if (ang * 57.3 < big || ang > 3.1) continue;
+    const s = 2 * Math.sin(ang), ax = [(R(2, 1) - R(1, 2)) / s, (R(0, 2) - R(2, 0)) / s, (R(1, 0) - R(0, 1)) / s]; (spans[n] ||= []).push({ t0: keys[k].t, t1: keys[k + 1].t, A, ax, ang }); any = true;
+  }
+  if (!any) return d; const at = d.sample, turn = (v, u, w) => { const c = Math.cos(w), s = Math.sin(w), q = (1 - c) * (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]); return [v[0] * c + (u[1] * v[2] - u[2] * v[1]) * s + u[0] * q, v[1] * c + (u[2] * v[0] - u[0] * v[2]) * s + u[1] * q, v[2] * c + (u[0] * v[1] - u[1] * v[0]) * s + u[2] * q]; };
+  return { ...d, sample: (t) => { const ch = { ...at(t) }; for (const [n, list] of Object.entries(spans)) for (const S of list) if (t > S.t0 && t < S.t1) { const u = (t - S.t0) / (S.t1 - S.t0), w = S.ang * u * u * (3 - 2 * u); ch[n] = [...turn(S.A[0], S.ax, w), ...turn(S.A[1], S.ax, w), ch[n][6] ?? 1]; } return ch; } };
+}
+/** The same loop with breath and a little sway in it. */
+function breathing(d, B) {
+  const n = Math.max(1, Math.round(d.duration / B.every)), at = d.sample, add = (v, i, x) => { const o = [...(v || [0, 0, 0])]; o[i] += x; return o; };
+  return { ...d, sample: (t) => { const ch = at(t), a = (2 * Math.PI * n * t) / d.duration, up = 0.5 - 0.5 * Math.cos(a + 0.35 * Math.sin(a)), s = Math.sin((2 * Math.PI * t) / d.duration); return { ...ch, chest: add(ch.chest, 0, -B.chest * up), neck: add(ch.neck, 0, B.head * up), clavL: add(ch.clavL, 0, B.clav * up), clavR: add(ch.clavR, 0, B.clav * up), hips: ch.hips ? add(ch.hips, 0, B.sway * s) : ch.hips }; } };
+}
 export const foot = ankle;
 
 /** A palm fading in or out (weight 0) keeps the way it is about to face, or last faced: turning while it fades would flip the wrist. */
@@ -46,7 +69,7 @@ export const LET_GO = { ...REST, handL: null, handR: null, palmL: ACT_STAND.palm
 /** The clips and actions of one act. */
 export function actClips(a, C = ACTS) {
   const S = { ...ACT_STAND, ...a.from }, P = { ...S, ...a.pose }, tin = a.in ?? C.in, tout = a.out ?? C.out, defs = [], actions = {}, common = { fade: C.fade, turn: false, group: a.group, ...(a.grips ? { grips: a.grips } : {}), ...(a.follow ? { follow: a.follow } : {}) };
-  const keys = (base, list) => list.map(([t, o]) => ({ t, ...base, ...o })), clip = (name, duration, list, loop) => defs.push(keyedClip({ name, duration, loop, keys: steadyPalms(list), flow: a.flow }));
+  const keys = (base, list) => list.map(([t, o]) => ({ t, ...base, ...o })), clip = (name, duration, list, loop) => { const d = turnPalms(keyedClip({ name, duration, loop, keys: steadyPalms(list), flow: a.flow }), steadyPalms(list)); defs.push(loop && duration >= C.breath.from && !a.still ? breathing(d, C.breath) : d); };
   if (a.once) {
     const D = a.seconds ?? a.once[a.once.length - 1][0]; clip(a.name, D, a.once.map(([t, o], k) => ({ t, ...(k ? {} : P), ...o })), false);
     actions[a.name] = { clip: a.name, once: true, next: a.next ?? 'stand', ...(a.events ? { events: a.events } : {}), ...common }; return { defs, actions };

@@ -45,10 +45,10 @@ const four = (m, p, d, more = {}) => ({ index: [m, p, d, 2], middle: [m, p, d, 0
 export const GRIPS = {
   relaxed: four(20, 28, 14, { index: [14, 22, 10, 6], ring: [24, 32, 16, 4], pinky: [27, 34, 17, 9], thumb: [66, 38, 8, 14] }),
   open: four(4, 6, 4, { index: [2, 5, 3, 12], ring: [5, 7, 4, 10], pinky: [5, 8, 5, 22], thumb: [48, 46, 2, 4] }),
-  flat: four(0, 1, 0, { thumb: [66, 18, 2, 2], pinky: [0, 1, 0, 2] }),
+  flat: four(1, 1, 0, { index: [1, 1, 0, -2], ring: [1, 1, 0, -3], pinky: [1, 2, 0, -7], thumb: [70, 14, 2, 2] }),
   push: four(-14, 8, 6, { index: [-14, 7, 5, 11], pinky: [-12, 10, 6, 18], thumb: [52, 46, 2, 2] }),
-  fist: four(84, 98, 62, { index: [80, 100, 62, 0], ring: [88, 98, 62, 0], pinky: [90, 94, 60, 0], thumb: [98, 44, 40, 58] }),
-  point: four(80, 98, 62, { index: [0, 1, 0, 0], ring: [84, 98, 62, 0], pinky: [86, 94, 60, 0], thumb: [98, 44, 40, 58] }),
+  fist: four(90, 105, 72, { index: [86, 106, 72, 0], ring: [92, 104, 72, 0], pinky: [94, 100, 70, 0], thumb: [104, 46, 44, 66] }),
+  point: four(88, 105, 72, { index: [0, 1, 0, 0], ring: [90, 104, 72, 0], pinky: [92, 100, 70, 0], thumb: [104, 46, 44, 66] }),
   cup: { index: [52, 30, 12, 0], middle: [60, 40, 18, 0], ring: [59, 40, 19, 0], pinky: [54, 39, 20, 8], thumb: [42, 58, -1, 15], hold: { at: [-0.014, 0.085, 0.038], along: [0.75, 0.63, 0.21], radius: 0.033 } },
   glass: { index: [52, 30, 12, 0], middle: [60, 40, 18, 0], ring: [59, 40, 19, 0], pinky: [54, 39, 20, 8], thumb: [42, 58, -1, 15], hold: { at: [-0.014, 0.085, 0.038], along: [0.75, 0.63, 0.21], radius: 0.033 } },
   spoon: { index: [60, 65, 32, 8], middle: [86, 72, 35, 0], ring: [66, 74, 38, 0], pinky: [70, 74, 38, 2], thumb: [41, 37, 13, 33], hold: { at: [0.004, 0.093, 0.035], along: [0.73, 0.67, 0.13], radius: 0.005 } },
@@ -63,11 +63,11 @@ export const GRIPS = {
   rifle: { index: [4, 45, 22, 0], middle: [57, 72, 33, 0], ring: [63, 59, 26, 8], pinky: [87, 82, 33, 0], thumb: [39, 28, 60, 59], hold: { at: [-0.014, 0.094, 0.041], along: [0.4, 0.83, -0.39], radius: 0.018 } },
   fore: { index: [53, 36, 15, 0], middle: [61, 47, 21, 0], ring: [58, 46, 21, 0], pinky: [49, 41, 22, 8], thumb: [45, 54, 3, 13], hold: { at: [-0.02, 0.087, 0.041], along: [0.79, 0.6, 0.08], radius: 0.026 } },
   /** A tray over the shoulder on spread fingertips; cards fanned; a page or a plate held at its edge. */
-  tray: four(-6, 14, 8, { index: [-6, 14, 8, 16], ring: [-4, 14, 8, 13], pinky: [-2, 16, 8, 28], thumb: [48, 52, 4, 8], hold: { at: [0, 0.1, 0.046], along: [0, 0.12, 0.99], radius: 0.006 } }),
+  tray: four(-6, 14, 8, { index: [-6, 14, 8, 16], ring: [-4, 14, 8, 13], pinky: [-2, 16, 8, 28], thumb: [48, 52, 4, 8], hold: { at: [0, 0.1, 0.054], along: [0, 0.12, 0.99], radius: 0.006 } }),
   cards: { index: [71, 78, 39, 3], middle: [70, 72, 36, 0], ring: [62, 73, 36, 2], pinky: [50, 58, 24, 5], thumb: [49, 55, 3, 7], hold: { at: [0.015, 0.1, 0.045], along: [0.98, 0.2, 0.1], radius: 0.002 } },
   page: { index: [85, 52, 25, 8], middle: [61, 62, 30, 0], ring: [44, 34, 12, 2], pinky: [50, 38, 14, 4], thumb: [113, 53, 5, 12], hold: { at: [0.03, 0.111, 0.057], along: [1, 0, 0], radius: 0.001 } },
-  salute: four(-2, 3, 2, { thumb: [64, 8, 8, 8], pinky: [-2, 4, 2, 0], index: [-2, 3, 2, 0], ring: [-2, 3, 2, 0] }),
-  pray: four(-4, 4, 2, { thumb: [64, 8, 2, 2], pinky: [-4, 5, 2, 0] }),
+  salute: four(0, 2, 1, { index: [0, 2, 1, -3], ring: [0, 2, 1, -4], pinky: [0, 3, 1, -9], thumb: [70, 6, 8, 10] }),
+  pray: four(-2, 2, 1, { index: [-2, 2, 1, -2], ring: [-2, 2, 1, -3], pinky: [-2, 3, 1, -7], thumb: [68, 8, 2, 2] }),
 };
 export const GRIP_NAMES = Object.keys(GRIPS);
 const JOINTS = ['knuckle', 'middle', 'last'];

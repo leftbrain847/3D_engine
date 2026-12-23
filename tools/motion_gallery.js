@@ -49,12 +49,13 @@ const nominal = (a) => { const x = lib.table.actions[a]; return x?.blend ? lib.t
 function step(dt, o = {}) {
   const v = travels(S.action) ? (o.speed ?? S.speed) : 0, dir = lib.table.actions[S.action]?.back ? -1 : 1;
   motion.setAction(S.action, { speed: v, heading: 0, ...(o.params || {}) }); z += dir * v * dt; t += dt;
-  fig.root.position.set(0, fig.ground, z); motion.update(dt); fig.stepCloth?.(dt); fig.root.updateMatrixWorld(true); things?.update(motion.state.entries.at(-1)?.name, t); props.children[0]?.userData.follow?.(fig, t);
+  fig.root.position.set(0, fig.ground, z); motion.update(dt); fig.stepCloth?.(dt); fig.root.updateMatrixWorld(true); things?.update(motion.state.entries.at(-1)?.name, t); props.children[0]?.userData.follow?.(fig, t, motion.state.entries.at(-1)?.name);
 }
 const eye = new THREE.Vector3();
 /** A camera round the body, or round a bone (`at: 'RightHand'`). */
 function place(c = look) {
-  const b = c.at && fig.skeleton.bones.find((x) => x.name === c.at); if (b) b.getWorldPosition(eye); else eye.set(c.tx ?? 0, c.ty ?? 0.95, z);
+  const b = c.at && fig.skeleton.bones.find((x) => x.name === c.at); if (b) b.getWorldPosition(eye); else { eye.set(c.tx ?? 0, c.ty ?? 0.95, z); if (actOf(S.action)?.goes) { const h = fig.skeleton.bones.find((x) => x.name === 'Hips').getWorldPosition(new THREE.Vector3()); eye.y += (h.y - 0.95) * 0.7; eye.z = h.z * 0.7; } }
+  { const a = actOf(S.action); floor.position.y = a?.stage ? -a.stage : a?.treads || a?.rungs ? -1.2 : 0; }
   camera.position.set(eye.x + Math.sin(c.yaw) * Math.cos(c.pitch) * c.dist, eye.y + Math.sin(c.pitch) * c.dist, eye.z + Math.cos(c.yaw) * Math.cos(c.pitch) * c.dist);
   camera.lookAt(eye); sun.position.set(...L.sun.pos).add(new THREE.Vector3(0, 0, z)); sun.target.position.set(0, 0.9, z);
 }
@@ -75,7 +76,7 @@ window.__strip = async (o) => {
   let clock = 0; if (a.once) step(1e-4, o);
   for (let i = 0; i < n; i++) {
     const until = (i * span) / (a.once ? n - 1 : n); while (clock < until - 1e-6) { const d = Math.min(dt, until - clock); step(d, o); clock += d; }
-    cams.forEach((c, r) => { place(GALLERY.cams[c] ?? c); renderer.setViewport(w * i, h * (cams.length - 1 - r), w, h); renderer.setScissor(w * i, h * (cams.length - 1 - r), w, h); renderer.render(scene, camera); });
+    cams.forEach((c, r) => { { const k = GALLERY.cams[c] ?? c, v = actOf(S.action)?.view; place(v && c === 'three' ? { ...k, yaw: v } : k); } renderer.setViewport(w * i, h * (cams.length - 1 - r), w, h); renderer.setScissor(w * i, h * (cams.length - 1 - r), w, h); renderer.render(scene, camera); });
   }
   return { w: w * n, h: h * cams.length, span };
 };
@@ -86,7 +87,7 @@ if (Q.has('strip')) { document.body.classList.add('strip'); canvas.style.cssText
 function page() {
   const names = []; for (const [g, list] of Object.entries(actionGroups(lib))) { const og = document.createElement('optgroup'); og.label = g; for (const n of list) { names.push(n); og.append(new Option(n.replace(/_/g, ' '), n)); } $('action').append(og); }
   for (const k of Object.keys(GALLERY.bodies)) $('body').append(new Option(k, k)); for (const k of GALLERY.outfits) $('outfit').append(new Option(k.replace(/_/g, ' '), k)); for (const k of Object.keys(GALLERY.cams)) $('cam').append(new Option(k, k));
-  const pick = (a) => { S.action = a; $('action').value = a; if (travels(a)) S.speed = nominal(a) || S.speed; $('speed').value = S.speed; $('title').textContent = a.replace(/_/g, ' '); motion.dispose(); motion = createMotion(fig, lib, { facing: false }); z = 0; t = 0; showProps(); };
+  const pick = (a) => { S.action = a; look.yaw = actOf(a)?.view ?? GALLERY.cams[S.cam].yaw; $('action').value = a; if (travels(a)) S.speed = nominal(a) || S.speed; $('speed').value = S.speed; $('title').textContent = a.replace(/_/g, ' '); motion.dispose(); motion = createMotion(fig, lib, { facing: false }); z = 0; t = 0; showProps(); };
   $('action').onchange = (e) => pick(e.target.value); const go = (d) => pick(names[(names.indexOf(S.action) + d + names.length) % names.length]); $('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
   $('body').onchange = (e) => { S.body = e.target.value; dress(); }; $('outfit').onchange = (e) => { S.outfit = e.target.value; dress(); }; $('cam').onchange = (e) => setCam(e.target.value); $('speed').oninput = (e) => { S.speed = +e.target.value; };
   $('play').onclick = () => { S.playing = !S.playing; $('play').textContent = S.playing ? 'Pause' : 'Play'; };
