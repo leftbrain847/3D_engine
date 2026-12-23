@@ -9,16 +9,16 @@ export const BUILDINGS = {
   budget: { small: [1500, 450, 80], house: [2600, 800, 120], big: [4500, 1300, 200] },
   kinds: {
     yurt: { w: 8.6, d: 8.6, h: 7, tier: 'house' },
-    tent: { w: 5.4, d: 6, h: 4.2, tier: 'small' },
+    tent: { w: 5.6, d: 6, h: 4.2, tier: 'small' },
     pavilion: { w: 6.6, d: 6.6, h: 6.4, tier: 'house' },
     house_small: { w: 8, d: 7.4, h: 6.6, tier: 'house' },
-    house_big: { w: 10.6, d: 8.6, h: 9.4, tier: 'big' },
-    well: { w: 3.4, d: 3.4, h: 3.8, tier: 'small' },
+    house_big: { w: 10.6, d: 9, h: 10, tier: 'big' },
+    well: { w: 3.6, d: 3.6, h: 3.8, tier: 'small' },
     market: { w: 12, d: 7, h: 4, tier: 'big' },
     granary: { w: 7.4, d: 8, h: 7.6, tier: 'big' },
     barracks: { w: 15, d: 9.6, h: 7.4, tier: 'big' },
     archery_range: { w: 13, d: 11, h: 4.4, tier: 'big' },
-    stables: { w: 13, d: 9, h: 4.8, tier: 'big' },
+    stables: { w: 13, d: 9.4, h: 4.8, tier: 'big' },
     workshop: { w: 14, d: 11, h: 9, tier: 'big' },
   },
 };
@@ -26,6 +26,8 @@ const C = BUILDINGS, FLAT = { b: 0 }; // small things get no bevel: it would cos
 export const small = (o = {}) => ({ ...FLAT, ...o });
 export const between = (p, a, b) => a + p.R() * (b - a);
 
+/** The same pen, with everything drawn through it put at build step n: for what stands on top of something else. */
+export const later = (p, n) => ({ ...p, step: () => p.step(n) });
 /** A beam from a to b with a square section: cheaper than a bevelled block and truer than a round rod. */
 export function beam(p, slot, a, b, r, o = {}) { return p.rod(slot, a, b, r * 1.2, { seg: 4, ...o }); }
 
@@ -36,9 +38,9 @@ export function walls(p, { slot, x = 0, z = 0, w, d, y, h, damage = 0, t = 0.3, 
     if (p.level > 1) { p.block(slot, x, y, z, w, h, d, { k }); return; }
     p.block(slot, x, y, z, w, h / 2, d, { b: 0.05, k: [k[0], 0.95] }).block(slot, x, y + h / 2, z, w, h / 2, d, { b: 0.05, k: [0.95, 1] });
   } else {
-    p.block('dark', x, y - 0.1, z, w - 0.1, 0.16, d - 0.1, small({ k: 0.45 }));
+    p.block('rubble', x, y - 0.1, z, w - 0.1, 0.16, d - 0.1, small({ k: 0.5 }));
     const side = (cx, cz, len, heading) => p.at(cx, y, cz, heading, () => {
-      const n = p.level > 1 ? 2 : Math.max(2, Math.round(len / 1.3)), s = len / n;
+      const n = p.level > 1 ? 1 : Math.max(2, Math.round(len / 1.3)), s = len / n;
       for (let i = 0; i < n; i++) { const u = i === 0 || i === n - 1 ? between(p, 0.6, 0.95) : between(p, 0.15, 0.7); p.block(slot, -len / 2 + s * (i + 0.5), 0, 0, s + 0.002, h * u, t, small({ k: [0.6, i % 2 ? 0.55 : 0.85] })); }
     });
     side(x, z + d / 2 - t / 2, w, 0); side(x, z - d / 2 + t / 2, w, Math.PI); side(x + w / 2 - t / 2, z, d - 2 * t, Math.PI / 2); side(x - w / 2 + t / 2, z, d - 2 * t, -Math.PI / 2);
@@ -58,7 +60,7 @@ export function gableRoof(p, { slot = 'roof', x = 0, z = 0, w, d, y, rise, over 
   const slab = (slot_, cx, s0, len, wide, n, th, o) => { const [py, pz] = at(s0 + len / 2, n); p.block(slot_, cx, py - th / 2, pz, wide, th, len, { rx: -a, ...o }); };
   p.at(x, 0, z, 0, () => {
     const pairs = p.level ? 3 : Math.max(3, Math.round(w / 1.7) + 1);
-    if (rafters && (p.level < 2 || damage)) {
+    if (rafters && p.level < 2) {
       p.step(STEP.rafters);
       for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => { for (let i = 0; i < pairs; i++) {
         const rx = -w / 2 + 0.1 + (w - 0.2) * i / (pairs - 1), gone = damage > 1 && p.R() < 0.3, cut = damage > 1 ? between(p, 0.45, 1) : 1;
@@ -69,7 +71,7 @@ export function gableRoof(p, { slot = 'roof', x = 0, z = 0, w, d, y, rise, over 
     }
     if (gables && damage < 2) { p.step(STEP.walls); for (const s of [-1, 1]) p.at(s * (w / 2 - 0.01), y, 0, s * Math.PI / 2, () => gable(p, gables, d, rise)); }
     p.step(STEP.roof);
-    const rows = p.level ? (damage === 1 ? 2 : 1) : 3, cols = damage === 1 ? (p.level > 1 ? 3 : 4) : 1, n = t / 2 + 0.05;
+    const rows = p.level ? 1 : 3, cols = damage === 1 ? (p.level > 1 ? 3 : 4) : 1, n = t / 2 + 0.05;
     for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => {
       if (damage > 1) { if (h === 0 || p.level < 2) slab(slot, (h ? 1 : -1) * W * 0.3, 0, L * between(p, 0.3, 0.55), W * 0.3, n, t, small({ k: C.scorch })); return; }
       const hole = [Math.floor(p.R() * cols), Math.floor(p.R() * rows)];
@@ -90,10 +92,10 @@ export function gableRoof(p, { slot = 'roof', x = 0, z = 0, w, d, y, rise, over 
 
 /** A planked door with frame and step, on the wall whose outside is at z. */
 export function door(p, x, y, z, { damage = 0, w = C.door.w, h = C.door.h } = {}) {
-  if (damage > 1) { p.step(STEP.trim); p.block('planks', x + 0.5, y + 0.12, z + 0.45, w, 0.1, h * 0.7, small({ ry: 0.5, rx: 0.06, k: 0.45 })); return; }
+  if (damage > 1) { if (p.level > 1) return; p.step(STEP.trim); p.block('planks', x + 0.5, y + 0.12, z + 0.45, w, 0.1, h * 0.7, small({ ry: 0.5, rx: 0.06, k: 0.45 })); return; }
+  if (p.level > 1) { p.step(STEP.trim); p.block('planks', x, y, z + 0.06, w, h, 0.08, small({ k: 0.5 })); return; }
   p.step(STEP.walls); p.block('void', x, y, z + 0.02, w, h, 0.06, small());
   p.step(STEP.trim); p.block('planks', x - (damage ? 0.08 : 0), y, z + 0.07, w - 0.1, h - 0.05, 0.08, small({ rz: damage ? 0.07 : 0, k: [0.6, 0.85] }));
-  if (p.level > 1) return;
   for (const s of [-1, 1]) p.block('wood', x + s * (w / 2 + 0.08), y, z + 0.08, 0.16, h + 0.1, 0.18, small({ k: [0.6, 0.9] }));
   p.block('wood', x, y + h, z + 0.1, w + 0.45, 0.2, 0.24, small()).block('stone', x, y - 0.35, z + 0.35, w + 0.5, 0.35, 0.6, { b: 0.06 });
   if (p.near) for (const q of [0.45, 1.7]) p.block('iron', x - 0.15, y + q, z + 0.125, w - 0.45, 0.09, 0.03, small());
@@ -103,7 +105,7 @@ export function door(p, x, y, z, { damage = 0, w = C.door.w, h = C.door.h } = {}
 export function window_(p, x, y, z, { damage = 0, w = 0.8, h = 0.95, shutters = true } = {}) {
   if (damage > 1 || p.level > 1) return;
   p.step(STEP.trim); p.block('void', x, y, z + 0.015, w, h, 0.04, small());
-  p.block('wood', x, y - 0.12, z + 0.09, w + 0.22, 0.12, 0.18, small()).block('wood', x, y + h, z + 0.07, w + 0.18, 0.11, 0.14, small());
+  if (p.near) p.block('wood', x, y - 0.12, z + 0.09, w + 0.22, 0.12, 0.18, small()).block('wood', x, y + h, z + 0.07, w + 0.18, 0.11, 0.14, small());
   if (p.near) p.block('wood', x, y, z + 0.045, 0.07, h, 0.03, small());
   if (shutters) for (const s of [-1, 1]) {
     if (damage && s > 0) { if (p.R() < 0.5) p.block('planks', x + s * (w * 0.75 + 0.1), y - 0.3, z + 0.07, w / 2, h, 0.07, small({ rz: -0.45, k: 0.5 })); continue; }
@@ -114,13 +116,13 @@ export function window_(p, x, y, z, { damage = 0, w = 0.8, h = 0.95, shutters = 
 /** Soot on a wall facing +z: ragged dark patches. */
 export function scorch(p, x, y, z, w, h) {
   if (p.level > 1) return; p.step(STEP.trim);
-  for (let i = 0; i < 3; i++) p.block('dark', x + between(p, -0.4, 0.4) * w, y + between(p, 0, 0.5) * h, z + 0.02 + i * 0.012, w * between(p, 0.3, 0.6), h * between(p, 0.3, 0.55), 0.01, small({ rz: between(p, -0.5, 0.5), k: C.scorch }));
+  for (let i = 0; i < (p.level ? 1 : 3); i++) p.block('dark', x + between(p, -0.4, 0.4) * w, y + between(p, 0, 0.5) * h, z + 0.02 + i * 0.012, w * between(p, 0.3, 0.6), h * between(p, 0.3, 0.55), 0.01, small({ rz: between(p, -0.5, 0.5), k: C.scorch }));
 }
 
 /** A heap of fallen stone and burnt timber round (x, z), no wider than r. */
 export function rubble(p, x, z, r, n = 9) {
   p.step(STEP.trim);
-  for (let i = 0; i < (p.level > 1 ? 2 : p.level ? Math.ceil(n * 0.6) : n); i++) {
+  for (let i = 0; i < (p.level > 1 ? 1 : p.level ? Math.ceil(n * 0.5) : n); i++) {
     const a = p.R() * 6.283, q = p.R() * r * 0.7, s = between(p, 0.25, 0.55) * (p.level > 1 ? 2 : 1);
     p.block(i % 4 === 3 ? 'wood' : 'rubble', x + Math.cos(a) * q, -0.1, z + Math.sin(a) * q * 0.7, i % 4 === 3 ? s * 3 : s * 1.4, s * (i % 4 === 3 ? 0.4 : 0.9), i % 4 === 3 ? 0.18 : s, small({ ry: a, rz: between(p, -0.4, 0.4), k: i % 4 === 3 ? C.charred : 0.85 }));
   }
