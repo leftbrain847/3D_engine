@@ -1,5 +1,5 @@
 // Rooms of the 1920s: floors, walls and ceilings (textures drawn by tools/surfaces/make_surfaces.py, so there is nothing to credit) and the finishes that
-// go together, for src/room_shell.js and src/room_light.js. Opt-in (about 1.4 MB): node scripts/vendor.mjs ../game --kits=1924,street_1924
+// go together, for src/room_shell.js and src/room_light.js. Opt-in (about 1.1 MB): node scripts/vendor.mjs ../game --kits=1924,street_1924
 export const ROOM_SURFACES = {
   url: new URL('./assets/', import.meta.url).href, maps: ['c', 'n', 'r'], file: (name, map) => `${name}_${map}.webp`,
   metres: { parquet: 1.12, boards_oak: 1.5, boards_dark: 1.5, boards_worn: 1.7, tile_star: 0.8, tile_petal: 0.8, tile_checker: 1.8, terracotta: 1.3, flagstone: 2.4, plaster: 3.2, wallpaper: 1.2, mahogany: 1.1, painted_wood: 1.4, tin_ceiling: 1.2, marble: 2.6, tiles_white: 1.2 }, // one tile of the picture

@@ -7,7 +7,7 @@ Deterministic (seeded). numpy, OpenCV and Pillow only."""
 import sys, os, numpy as np, cv2
 from PIL import Image
 N = 1024
-SIZES = dict(c=1024, n=1024, r=512); QUALITY = dict(c=80, n=82, r=74)
+SIZES = dict(c=1024, n=512, r=512)  # the colour is what the eye reads; 8 MB of video memory a surface instead of 12; QUALITY = dict(c=80, n=82, r=74)
 
 def rng(s): return np.random.default_rng(s)
 def noise(seed, lo, hi, ax=(1, 1), n=N):

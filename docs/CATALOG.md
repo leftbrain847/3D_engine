@@ -310,7 +310,7 @@ const finish = finishesFor('dining');                          // slot -> surfac
 const material = roomMaterial(THREE, finish.wall, maps);       // maps: { c, n, r } from surfaceTexture(THREE, image, 'wallpaper', 'c')
 ```
 Same frame and wall names as `buildInterior`, so a shell can stand round its furniture and walk grid. About 8 draws and 1,000 to 11,000 triangles.
-Surfaces (16, about 1.4 MB, drawn by `tools/surfaces/make_surfaces.py`): parquet, boards, cement tiles, terracotta, flagstones, plaster, wallpaper, mahogany, painted wood, tin ceiling, marble, white tiles.
+Surfaces (16, about 1.1 MB, drawn by `tools/surfaces/make_surfaces.py`): parquet, boards, cement tiles, terracotta, flagstones, plaster, wallpaper, mahogany, painted wood, tin ceiling, marble, white tiles.
 Limits: square rooms; curtains and doors don't move.
 
 I need a room lit softly (daylight at the windows, shadows under the furniture, warm lamps) for one texture read a pixel → `src/room_light.js` + `tools/bake/`
