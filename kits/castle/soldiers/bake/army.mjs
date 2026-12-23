@@ -30,7 +30,7 @@ export function soldierMesh(J, kind, level) {
   if (kind === 'spear') spear(m, level, B.prop_r);
   if (kind === 'sword') sword(m, level, B.prop_r);
   if (kind === 'archer') { quiver(m, level, B.Spine1); bow(m, level, B.prop_l, B.string); arrow(m, level, B.arrow); }
-  else { const from = m.verts.length; shield(m, level, B.prop_l); for (let i = from; i < m.verts.length; i++) m.verts[i].p[2] += SHIELD_OUT; }
+  else { const from = m.verts.length; shield(m, level, B.prop_l, kind === 'sword' ? 'cross' : 'chevron'); for (let i = from; i < m.verts.length; i++) m.verts[i].p[2] += SHIELD_OUT; }
   return m;
 }
 
@@ -103,6 +103,8 @@ export async function bakeArmy() {
     const nock = rest.clone().lerp(pull, Math.min(1, Math.max(0, ch.draw ?? 0)));
     f[B.string] = { q: propL.q.clone(), p: propL.p.clone().add(nock.clone().sub(rest).applyQuaternion(propL.q)), s: 1 };
     const at = nock.clone().applyQuaternion(propL.q).add(propL.p), to = new THREE.Vector3(0, 0.02, 0.02).applyQuaternion(propL.q).add(propL.p).sub(at).normalize();
+    // or an arrow is carried in the drawing hand, held a third of the way along
+    if ((ch.inhand ?? 0) > 0.5) { f[B.arrow] = { q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), wd), p: R.clone().addScaledVector(wd, -0.36), s: 1 }; return f; }
     f[B.arrow] = { q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), to), p: at, s: (ch.nocked ?? 0) > 0.5 ? 1 : 0 };
     return f;
   }
@@ -128,11 +130,12 @@ export async function bakeArmy() {
   const shade = {};
   for (const [kind, lods] of Object.entries(meshes)) {
     const guard = frames[table[ACTIONS[kind].hold[0]].start];
-    shade[kind] = lods.map((m) => {
+    shade[kind] = lods.map((m, level) => {
       const nrm = normals(m);
       const pos = m.verts.map((v) => place(v, guard).toArray());
       const posed = m.verts.map((v, i) => { const t = { p: V3.add(v.p, V3.mul(nrm[i], 0.01)), b: v.b, w: v.w }; return V3.norm(V3.sub(place(t, guard).toArray(), pos[i])); });
-      return { nrm, ao: occlusion(pos, posed, m.tris, CASTLE_SOLDIERS.ao) };
+      const ao = occlusion(pos, posed, m.tris, CASTLE_SOLDIERS.ao), far = level === 2 ? CASTLE_SOLDIERS.ao.far : 0;
+      return { nrm, ao: ao.map((x, i) => Math.max(x, far, m.verts[i].b[0] === B.prop_l && kind !== 'archer' ? CASTLE_SOLDIERS.ao.shield : 0)) };
     });
   }
   return { meshes, shade, frames, table, J, ...pack(meshes, shade, frames, table) };
