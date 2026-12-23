@@ -84,3 +84,4 @@ export * from './box_uv.js';
 export * from './dressed_person.js';
 export * from './stand_moves.js';
 export * from './lathe_lod.js';
+export * from './prop_sets.js';
