@@ -765,7 +765,7 @@ const rings = createNoiseRings(); const who = heardBy({ x, z, radius: 14 }, peop
 let alert = raiseAlert(calmState(), 'hunting', { x, z }); alert = stepAlert(alert, dt); const jobs = searchPlan({ searchers, last: alert.last, spots });
 const strip = mountTimelineStrip(hud, { width: 180 }); strip.update(clockMin, { length: 20, events });
 ```
-Used by: uc. README: this entry. Limits: cones are flat fans on the ground (six nearest); marks and bubbles are sprites with
+Used by: uc. README: this entry. Limits: cones are flat fans on the ground (six nearest); a mark nearer than `mark.hold` metres keeps its screen size; marks and bubbles are sprites with
 system fonts; the rules of who suspects whom are the game's.
 
 ## Evening light and the edge of town
