@@ -20,7 +20,7 @@ export const GARMENTS = {
   /** Joint angles (degrees from hanging) at which each joint shape is full: the poses the cloth was draped in (tools/clothes/rig.py). */
   full: { elbow: [22, 105], arm_fwd: [0, 70], arm_back: [0, 50], arm_out: [8, 80], arms: 1.05, knee: [8, 95], hip: [2, 80] },
   over: 1.15,                 // a joint bent past its draped pose carries its shape on by up to this much
-  range: 0.3,                 // m: a joint shape's int16 range (build.py)
+  range: 0.6,                 // m: how far a joint shape may carry the cloth (int16, on the GPU); a garment's own file is packed to its `range`, 0.3 unless it says
   /** m nearer the eye the cloth is sorted than it is drawn: the coarser levels cut straight across a shoulder or a calf, a few millimetres under the skin. */
   front: 0.014,
   /** Fitting to a body: passes that soften the body's change over the cloth; how near the skin cloth may come (m). */
@@ -121,13 +121,13 @@ class Clothes {
     const tri = new Uint16Array(bin, L.tri, L.nt * 3), base = this.baseOf(nb), body = geo.attributes.position.array;
     if (base !== body) fitTo(P, N, tri, A(Uint16Array, 'bind', 3), A(Uint8Array, 'bary', 3), base, body, geo.attributes.normal, (i) => A(Uint16Array, 'uv', 2)[i * 2] < 1640);
     const uq = A(Uint16Array, 'uv', 2), uv = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) uv[i] = (uq[i] - 8192) / 16384;
-    const sq = A(Int16Array, 'shape', 9), sl = A(Uint8Array, 'slot', 6), pq = A(Uint8Array, 'part', 2), part = new Uint8Array(n * 4), out = new THREE.BufferGeometry();
+    const sq = A(Int16Array, 'shape', 9), sl = A(Uint8Array, 'slot', 6), reach = (g.head.range ?? 0.3) / GARMENTS.range, pq = A(Uint8Array, 'part', 2), part = new Uint8Array(n * 4), out = new THREE.BufferGeometry();
     for (let i = 0; i < n; i++) { part[i * 4] = from[pq[i * 2]]; part[i * 4 + 1] = tex; part[i * 4 + 2] = pq[i * 2 + 1]; }
     out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     out.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(A(Uint8Array, 'si', 4)), 4)); out.setAttribute('skinWeight', new THREE.BufferAttribute(A(Uint8Array, 'sw', 4).slice(), 4, true));
     out.setAttribute('gtan', new THREE.BufferAttribute(A(Int8Array, 'tan', 4).slice(), 4, true)); out.setAttribute('gpart', new THREE.BufferAttribute(part, 4));
     for (let s = 0; s < 3; s++) { // a joint shape: its offset, and which joint (whole part) and how much of its folds (fraction) in w
-      const a = new Int16Array(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) a[i * 4 + c] = sq[i * 9 + s * 3 + c]; a[i * 4 + 3] = Math.round(((sl[i * 6 + s * 2] + (sl[i * 6 + s * 2 + 1] / 255) * 0.96 + 0.02) / 16) * 32767); }
+      const a = new Int16Array(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) a[i * 4 + c] = Math.round(sq[i * 9 + s * 3 + c] * reach); a[i * 4 + 3] = Math.round(((sl[i * 6 + s * 2] + (sl[i * 6 + s * 2 + 1] / 255) * 0.96 + 0.02) / 16) * 32767); }
       out.setAttribute(`gshape${s}`, new THREE.BufferAttribute(a, 4, true));
     }
     out.setIndex(new THREE.BufferAttribute(tri.slice(), 1)); out.userData.garment = g.name; return out;
