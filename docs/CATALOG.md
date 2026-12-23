@@ -13,7 +13,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 (`tests/docs.test.mjs` fails if a module in `src/index.js` is missing from this file).
 
 ## Contents
-People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
+People: [people and bodies](#people-and-bodies) · [faces](#faces) · [sewn clothes](#sewn-clothes) · [uniforms and staff](#uniforms-and-staff) ·
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
@@ -58,6 +58,22 @@ faceKey(face); faceDistance(a, b);                          // cache keys; how d
 Used by: fg. README: Faces. Limits: a face on a figure bakes one body (~6 ms) and its hair (~7 ms) on desktop; bake
 ahead or spread over frames on a phone. Ancestry mix is the football league's (`FACES.mix`); pass your own mix for
 another population.
+
+## Sewn clothes
+I need clothes that hang and fold like cloth, on anyone, for a whole crowd → `src/garments.js`, `src/cloth_weave.js` + `kits/1924/outfits.js`
+```js
+const clothes = await readClothes(assets, { path: kit1924.outfits.clothes, read });   // the list (a few KB)
+await clothes.load(kit1924.outfits.sets.hero.wear, { near: false });                     // middle and far levels, small maps
+const hero = clothes.outfit({ key: 'hero', ...kit1924.outfits.sets.hero });              // an outfit like any other: makeFigure, setOutfit
+await clothes.load(hero.wear); if (clothes.hasNear(hero.wear)) fig.setLevel(0);        // someone comes close: the near level
+clothes.unloadNear(hero.wear);                                                           // and lets it go again
+```
+Cut from patterns and draped by an offline simulator (`tools/clothes/README.md`), so there is no cloth simulation at runtime: bent
+elbows, raised arms, knees and hips blend in the folds cloth really took there, and loose hems trail and settle. One draw for a whole
+outfit; `looks` set each part's colour, cloth (`CLOTHS`: serge, cotton, drill, linen, canvas, leather, silk, brass, braid...), wear, dirt, stripes;
+`marks` paint or pin on numbers, chevrons and badges. Fits every body shape. Look: `tools/gallery/lists/clothes_1924.js`.
+Limits: draped on one body, then moved with the others' shapes; up to four sheets of maps an outfit (all boots, belts and caps share one);
+a cap is fitted to the body's own head, not a baked face's; nothing collides with a chair or a wall.
 
 ## Uniforms and staff
 I need 1924 military uniforms with ranks, or kitchen/dining staff, or the hero's fatigues → `src/tailored.js` + `kits/1924/uniforms.js`, `kits/1924/staff.js`
@@ -241,9 +257,9 @@ The motion player moves the fingers after each clip. Limits: about 45 ms a body 
 while loading or when someone first comes near, not mid-frame; the far levels keep the simple hand.
 
 ## Things people do (acts)
-I need someone to cook, sit, eat, drink, play cards, smoke, salute, march with a rifle, write, stamp, telephone or search a man, with hands that hold and touch things → `src/acts.js`, with the sets in `src/acts_kitchen.js`, `src/acts_table.js`, `src/acts_duty.js`
+I need someone to cook, eat, drink, play cards, salute, write, telephone, open a door, climb, kneel, talk or shrug, with hands that hold and touch things → `src/acts.js`, with the sets in `src/acts_kitchen.js`, `src/acts_table.js`, `src/acts_duty.js`, `src/acts_climb.js`, `src/acts_everyday.js`
 ```js
-import { actLoader, withActs, KITCHEN_ACTS, TABLE_ACTS, DUTY_ACTS } from '3d-engine';
+import { actLoader, withActs, KITCHEN_ACTS, TABLE_ACTS, DUTY_ACTS, CLIMB_ACTS, EVERYDAY_ACTS } from '3d-engine';
 const lib2 = withActs(lib, figure.skeleton, KITCHEN_ACTS);      // all at once, while loading (about 5 ms an act in node)
 const L = actLoader(lib, figure.skeleton, TABLE_ACTS);          // or a few ms a frame: L.step(4); players use L.lib
 setAction(m, 'stir', { target: [0.1, 1.02, 0.5] });             // in, then on and on; the hands work over the target (35 cm at most)
@@ -251,7 +267,7 @@ setAction(m, 'stir_out');                                       // and out, back
 ```
 Each act names its `grips`, what is `held`, its `events`, and for a climb where it ends (`goes`) or how fast it travels (`pace`):
 your game moves the root. Write your own: a few key poses, with `tool()` to put a spoon's tip or a knife's edge on a point and
-`touch()` to lay a palm on one. Fingers need `addHands` (Hands with real fingers).
+`touch()` to lay a palm on one. Fingers need `addHands` (Hands with real fingers). Stand-in props: `tools/motion_props.js`.
 Limits: made for the average body (the hands follow a target on others); no two-person acts; a door or an oven follows
 the hand only if your game turns it.
 
@@ -464,6 +480,18 @@ const m = marketStalls(THREE, { mergeGeometries }, townDressing(plan).flatMap((d
 ```
 Plank counters, sagging striped awnings, crates and baskets of fruit, sacks, a scale. Same footprint as `buildTown`'s plain stalls: hide those (materials `stall`, `stall_roof`).
 About 14,000 triangles a stall; the wood takes any plank surface (`m.wood`).
+
+## Furnished 1920s rooms
+I need the rooms `buildInterior` lays out to look lived in: real wood, bedding, silver, books, bottles → `kits/street_1924/rooms/furniture.js`
+```js
+const pen = shapePen(7); furnishRoom(pen, 'tribunal', room); hangPictures(pen, room.size, { pictures, rugs }); const geometry = pen.shapes(THREE);   // one per material, about 8 draws
+```
+36 kinds of furniture on the layout's own footprints (walking and hiding don't change), 15,000 to 95,000 triangles a room, plus painted portraits, landscapes, a map,
+notices and a woven rug. `FURNITURE_SLOTS` names each slot's surface. `furnishSteps` does it a piece at a time for a streamer; `skip` leaves a kind out where a baked piece stands.
+
+## Drawing things in code
+I need a detailed object without a model file → `src/shape_pen.js`: `shapePen()` draws boards with rounded edges, turned legs, rods, cushions and cloth, with texture
+coordinates in metres and the grain along each board. Merged per material.
 
 ## Furniture
 I need modern furniture with states (on, dirty, broken, fire, water) → `src/furniture.js` + `kits/modern/`

@@ -31,7 +31,7 @@ export function roomMaterial(THREE, finish, maps = null, C = ROOM_SURFACES) {
   if (maps) { m.map = maps.c; m.normalMap = maps.n; m.roughnessMap = maps.r; m.aoMap = maps.r; const k = C.relief[finish.tex] ?? 1; m.normalScale.set(k, k); } return m;
 }
 /** Prepare a decoded picture as a texture of a surface: tiles every so many metres. */
-export function surfaceTexture(THREE, image, name, map, C = ROOM_SURFACES) { const t = new THREE.Texture(image), r = 1 / C.metres[name]; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); t.anisotropy = C.anisotropy; if (map === 'c') t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
+export function surfaceTexture(THREE, image, name, map, C = ROOM_SURFACES) { const t = new THREE.Texture(image), r = 1 / (C.metres[name] ?? 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); t.anisotropy = C.anisotropy; if (map === 'c') t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
 
 export const rooms1920sKit = { name: 'rooms_1920s', surfaces: ROOM_SURFACES, finishes: ROOM_FINISHES };
 export default rooms1920sKit;

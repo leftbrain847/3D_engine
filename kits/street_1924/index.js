@@ -28,6 +28,7 @@ export const street1924Kit = {
 };
 // indoor surfaces and finishes for src/room_shell.js (rooms/index.js)
 export { ROOM_SURFACES, ROOM_FINISHES, finishesFor, surfacesFor, roomMaterial, surfaceTexture } from './rooms/index.js';
+export { furnishRoom, furnishSteps, FURNITURE_SLOTS, PIECES as FURNITURE_PIECES, hangPictures, ART } from './rooms/furniture.js';
 export { STREET_PROPS, streetPropUrl, pickStreetProp, loadStreetProp, STREET_TEXTURES, DRAWN_SURFACES, streetTexturePaths, streetMaterial };
 export { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal };
 export { MARKET, marketStalls } from './market.js';
