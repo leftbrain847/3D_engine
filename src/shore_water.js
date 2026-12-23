@@ -13,7 +13,7 @@
  *   water.setBodies(bodies); water.dispose();
  *
  * grid = { n, cell, size, h }: n*n heights row by row from -z to +z, each row -x to +x, centred on 0,0.
- * The mesh covers every cell with a wet corner and `margin` cells more, so it runs under the banks and the terrain
+ * The mesh covers every cell with a wet corner and `margin` cells more, so it runs under the shores and the terrain
  * itself draws the shoreline. Flat still water is merged into big fans (no T-junctions). The shader reads the ground's
  * height and slope from one half-float texture made from grid.h: depth colour, a soft edge, and foam at an estimated
  * distance from shore. Four texture reads of its own a pixel (ground, two ripple layers, broad patches).
@@ -34,15 +34,15 @@ export const SHORE_WATER = {
   clearDepth: 1.3, // the bed shows through, less and less, down to this depth
   shoreDepth: 0.35, // on a flat shore each metre out from land counts as this much depth, so the shallows stay a narrow band
   alphaShallow: 0.1, alphaDeep: 0.9,
-  rockDepth: 1.1, // under a steep bank the bed is gone by this depth, so its hard detail does not show through
+  rockDepth: 1.1, // under a steep shore the bed is gone by this depth, so its hard detail does not show through
   edgeDepth: 0.22, // metres of depth over which the water fades in from the ground
   // ripples: two layers (tile metres, turn radians, drift m/s), slope strength, fade with camera distance
   ripple: { tileA: 29, turnA: 0.3, windA: [0.7, 0.32], tileB: 12.5, turnB: 2.2, windB: [-0.4, 0.58], strength: 0.14, fadeNear: 60, fadeFar: 220, far: 0.2, shade: 0.11, crest: 0.035 }, // shade: light and dark painted from the slopes; crest: sky on them
   sky: { horizon: '#bccdcb', zenith: '#8aa6ac', strength: 0.5 }, // mirrored sky; it brightens and dims with the light on the water
   // broad slow patches of light and dark, as wind and sky leave on real water
   drift: { tile: 47, speed: 1.4, amount: 0.12, ripple: 0.24 }, // amount: the broad layer; ripple: patches a few metres across
-  // water darkens close under a steep bank, so a moat sits in the ground: bank slope (rise per metre) and reach (m)
-  bank: { from: 0.3, full: 1.1, reach: 1.8, amount: 0.55 },
+  // water darkens close under a steep shore, so a moat sits in the ground: shore slope (rise per metre) and reach (m)
+  shore: { from: 0.3, full: 1.1, reach: 1.8, amount: 0.55 },
   glint: { roughness: 0.22, max: 0.55 },
   foam: { color: '#c3d9cf', reach: 0.95, lap: 0.28, lapSpeed: 0.9, amount: 0.5, depth: 1.8 }, // a ragged collar `reach` m wide, none over `depth` m
   wet: { color: '#27433c', width: 0.5, amount: 0.75 }, // the dark damp edge; its width and strength vary // the thin line where water meets land
@@ -93,7 +93,7 @@ uniform vec4 uRipA, uRipB; // 1 / tile, turn, drift x, drift z
 uniform vec4 uRipK;   // strength, fade near, fade far, far share
 uniform vec4 uRipC;   // slope shade, crest sky, moving roughness, streak amount
 uniform vec4 uFoam;   // reach, lap, lap speed, amount
-uniform vec4 uBank;   // from, full, reach, amount
+uniform vec4 uShore;   // from, full, reach, amount
 uniform vec4 uDrift;  // 1 / tile, speed, amount, ripple patch amount
 uniform vec4 uMisc;   // wet width, wet amount, light depth, foam depth
 uniform float uPeriod; // flow cycle, seconds
@@ -137,8 +137,8 @@ const FRAG_COLOR = /* glsl */`
   col = mix(col, uMid, smoothstep(uMisc.z, uDepthK.x, deep));
   col = mix(col, uDeep, smoothstep(uDepthK.x, uDepthK.y, deep));
   float edge = smoothstep(0.0, uDepthK.w, depth);
-  // the bed shows in the shallows; under a steep bank it goes much sooner, so rock detail fades with depth
-  float rocky = smoothstep(uBank.x, uBank.y, steep);
+  // the bed shows in the shallows; under a steep shore it goes much sooner, so rock detail fades with depth
+  float rocky = smoothstep(uShore.x, uShore.y, steep);
   float alpha = mix(uAlpha.x, uAlpha.y, smoothstep(-0.1, mix(uDepthK.z, uGrid.w, rocky), deep));
   alpha = mix(alpha, 0.97, rocky * smoothstep(0.3, uGrid.w * 1.3, depth));
   alpha = mix(alpha, 0.98, smoothstep(uDepthK.z * 0.8, uDepthK.z * 1.8, deep)); // no hard bed detail through deep water
@@ -149,10 +149,10 @@ const FRAG_COLOR = /* glsl */`
   shTone = 1.0 + (broad.a - 0.5) * 2.0 * uDrift.z + patches * uDrift.w + lean * uRipC.x;
   col *= shTone;
   col = mix(col, uHorizon, smoothstep(0.15, 0.8, lean) * uRipC.y);
-  float bank = rocky * (1.0 - smoothstep(0.15, uBank.z, shore)) * uBank.w;
-  col *= 1.0 - bank;
-  shTone *= 1.0 - bank;
-  alpha = mix(alpha, 0.9, bank);
+  float shoreShade = rocky * (1.0 - smoothstep(0.15, uShore.z, shore)) * uShore.w;
+  col *= 1.0 - shoreShade;
+  shTone *= 1.0 - shoreShade;
+  alpha = mix(alpha, 0.9, shoreShade);
 
   // the damp edge, broken: its width and strength wander
   float px = fwidth(shore);
@@ -356,7 +356,7 @@ export function createShoreWater(grid, bodies, { seed = 1, config, renderer } = 
         for (let y = Math.max(0, j - 1); y <= Math.min(nc - 1, j + 1); y++) for (let x = Math.max(0, i - 1); x <= Math.min(nc - 1, i + 1); x++) cells[y * nc + x] = 1;
       }
     }
-    // dry corners of mesh cells take their owner from a neighbour, so the surface carries on under the bank
+    // dry corners of mesh cells take their owner from a neighbour, so the surface carries on under the shore
     for (let pass = 0; pass <= C.margin; pass++) {
       seen.fill(0);
       for (let j = 0; j < nc; j++) for (let i = 0; i < nc; i++) {
@@ -473,7 +473,7 @@ export function createShoreWater(grid, bodies, { seed = 1, config, renderer } = 
     uRipK: { value: new THREE.Vector4(R.strength, R.fadeNear, R.fadeFar, R.far) },
     uRipC: { value: new THREE.Vector4(R.shade, R.crest, C.river.rough, C.river.streaks) },
     uFoam: { value: new THREE.Vector4(C.foam.reach, C.foam.lap, C.foam.lapSpeed, C.foam.amount) },
-    uBank: { value: new THREE.Vector4(C.bank.from, C.bank.full, C.bank.reach, C.bank.amount) },
+    uShore: { value: new THREE.Vector4(C.shore.from, C.shore.full, C.shore.reach, C.shore.amount) },
     uDrift: { value: new THREE.Vector4(1 / C.drift.tile, C.drift.speed, C.drift.amount, C.drift.ripple) },
     uMisc: { value: new THREE.Vector4(C.wet.width, C.wet.amount, C.lightDepth, C.foam.depth) },
     uPeriod: { value: C.river.period }, uShoreDepth: { value: C.shoreDepth },

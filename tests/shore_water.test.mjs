@@ -112,7 +112,7 @@ test('where a river runs into a lake at the lake\'s level, the water there is th
   w.dispose();
 });
 
-test('on the sample map the lake, pond, river and moat are wet and the edge of the mesh is under the banks', () => {
+test('on the sample map the lake, pond, river and moat are wet and the edge of the mesh is under the shores', () => {
   const G = sampleGround(); carve(G, SAMPLE_RIVER);
   const w = createShoreWater(G, [{ kind: 'river', points: SAMPLE_RIVER }, { kind: 'lake', level: SAMPLE.level, x: -92, z: 8 }, { kind: 'lake', level: SAMPLE.level, x: 70, z: 86 }, { kind: 'ring', ...SAMPLE.moat }]);
   assert.ok(w.isWater(-92, 8) && w.isWater(70, 86));

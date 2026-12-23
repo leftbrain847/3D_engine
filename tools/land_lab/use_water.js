@@ -9,7 +9,7 @@ export const RIVER = [
 ];
 
 /** A smooth, wide river bed: a shallow bowl `deep` under the level that meets it a metre outside the river's half
- *  width and keeps rising, so the banks are gentle enough for the 2 m grid to draw a clean shore. */
+ *  width and keeps rising, so the shores are gentle enough for the 2 m grid to draw a clean shore. */
 export function carve(G, points, deep = 1.5, past = 7) {
   const half = G.size / 2;
   for (let j = 0; j < G.n; j++) for (let i = 0; i < G.n; i++) {
