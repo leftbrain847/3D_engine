@@ -269,8 +269,19 @@ Each act names its `grips`, what is `held`, its `events`, and for a climb where 
 your game moves the root (and turns it by `turns` degrees). Riders and drivers sit on an anchor: see the top of
 `src/acts_ride.js`. Write your own: a few key poses, with `tool()` to put a spoon's tip or a knife's edge on a point and
 `touch()` to lay a palm on one. Fingers need `addHands` (Hands with real fingers). Stand-in props: `tools/motion_props.js`.
-Limits: made for the average body (the hands follow a target on others); no two-person acts; a door or an oven follows
+Limits: made for the average body (the hands follow a target on others); a door or an oven follows
 the hand only if your game turns it.
+
+## Two people together (pairs)
+I need two people to shake hands, one to hand the other an envelope, one to help a hurt man walk, or a guard to walk a prisoner → `src/acts_pair.js`
+```js
+import { withActs, PAIR_ACTS, pairAt } from '3d-engine';
+const p = pairAt('handshake', { x, z, heading });              // also 'hand_over', 'help_along', 'escort' -> { a, b, walk }
+setAction(mA, p.a.action); setAction(mB, p.b.action);          // on the same frame, each at his { x, z, heading }
+setAction(mA, 'escort', { speed: 1, phase: 0 });               // the walking pairs come with the gait styles: same speed, same phase, both
+```
+Events: `clasp`, `given`, `taken` (give the envelope to the other hand then). Limits: made for two average bodies; the walking pairs
+hold together only while both keep the pair's place, speed and phase, on level ground.
 
 ## An arm in a sling
 I need a hurt person with his arm in a sling, standing, walking or running → `src/arm_sling.js`

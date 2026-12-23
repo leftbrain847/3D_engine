@@ -11,6 +11,7 @@ import { addHands, GRIP_NAMES } from '../../../src/hands.js';
 import { ALL_ACTS, GALLERY, galleryOutfit } from '../../motion_sets.js';
 import { actStage, holdThings } from '../../motion_props.js';
 import { loadMount } from '../../mounts.js';
+import { pairAt, ACT_PAIRS } from '../../../src/acts_pair.js';
 import { SCORES } from './motion_scores.js';
 
 const words = (s) => s.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()), BODIES = Object.keys(GALLERY.bodies), OUTFITS = GALLERY.outfits;
@@ -51,15 +52,28 @@ async function player(o) {
     dispose() { things?.dispose(); mount?.dispose(); m?.dispose?.(); fig.dispose?.(); free(floor); if (stage) stage.traverse((x) => x.geometry?.dispose?.()); } };
 }
 
+/** Two people, each playing his part of a pair (src/acts_pair.js). */
+async function couple(kind, outfits) {
+  const { assets, load } = await ready(), P = pairAt(kind, { x: 0, z: 0, heading: 0 }), acts = ['a', 'b'].map((k) => ALL_ACTS.find((x) => x.name === P[k].action)), root = new THREE.Group(), floor = ground(); root.add(floor); for (const a of acts) if (a) load.need(a.name);
+  const make = (k, i) => { const fig = makeFigure(assets, { spec: { kind: 'character', values: i ? { weight: -0.2 } : {} }, outfit: galleryOutfit(outfits[i]), team: teamCache(), skin: i ? 'tan' : 'medium', device: 'phone', level: 0 }); addHands(fig); fig.root.position.set(P[k].x, fig.ground, P[k].z); fig.root.rotation.y = P[k].heading; root.add(fig.root); return { fig, act: acts[i], action: P[k].action, x: P[k].x, z: P[k].z, things: holdThings(fig, acts[i]), m: null }; };
+  const both = [make('a', 0), make('b', 1)], mid = [(P.a.x + P.b.x) / 2, 0.95, (P.a.z + P.b.z) / 2], long = P.walk ? 0 : Math.max(...acts.map((a) => a.once.at(-1)[0])); let t = 0, z = 0;
+  const begin = () => { t = 0; for (const p of both) { p.m?.dispose?.(); p.m = createMotion(p.fig, load.lib, { facing: false }); if (P.walk) p.m.setAction(p.action, { speed: P.walk, phase: 0 }); } }; begin();
+  const update = (dt) => { t += dt; if (long && t > long + 0.8) begin(); z += P.walk * dt; for (const p of both) { p.m.setAction(P.walk || t < p.act.once.at(-1)[0] ? p.action : 'stand', { speed: P.walk, heading: 0 }); p.fig.root.position.z = p.z + z; p.m.update(dt); p.things.update(p.m.state.entries.at(-1)?.name, t); p.fig.stepCloth?.(dt); } root.position.z = -z; floor.position.z = Math.round(z); };
+  let tris = 0; root.traverse((x) => { if (x.isSkinnedMesh && x.visible) tris += (x.geometry.index?.count ?? x.geometry.attributes.position.count) / 3; });
+  return { object: root, plays: true, update, focus: mid, radius: 1.15, az: P.walk ? 35 : 90, el: 6, shotAt: long ? 1.2 : 1, info: `Two people: ${Math.round(tris).toLocaleString('en-US')} triangles`, dispose() { for (const p of both) { p.things.dispose(); p.m?.dispose?.(); p.fig.dispose?.(); } free(floor); } };
+}
+const PAIRS = { handshake: ['Shake hands', ['casual', 'officer']], hand_over: ['Hand over an envelope', ['officer', 'casual']], help_along: ['Help a hurt man walk', ['casual', 'prisoner']], escort: ['Walk a prisoner', ['field', 'prisoner']] };
+
 const PACE = { stand: 0, stroll: GAITS.pace.stroll, walk: GAITS.pace.walk, brisk_walk: GAITS.pace.brisk, jog: GAITS.pace.jog, run: GAITS.pace.run, sprint: GAITS.pace.sprint };
 const act = (n) => ALL_ACTS.find((a) => a.name === n), long = (a) => (a.once ? `${a.once.at(-1)[0].toFixed(1)} s` : `${a.seconds.toFixed(1)} s loop, with a way in and out`);
 const item = (a) => ({ id: a.name, name: words(a.name), group: a.group, size: long(a), note: note(a.name), build: () => player({ act: a }) });
 /** How long an item takes to show itself once (s). */
-export const span = (id) => { const a = ALL_ACTS.find((x) => x.name === id); return !a ? 1.2 : a.once ? a.once.at(-1)[0] : (a.in ?? 0.7) + Math.max(a.seconds, 1.2); };
+export const span = (id) => { const two = ACT_PAIRS[id.replace('pair_', '')]; if (id.startsWith('pair_')) return two.walk ? 1.34 : ALL_ACTS.find((x) => x.name === two.b).once.at(-1)[0]; const a = ALL_ACTS.find((x) => x.name === id); return !a ? 1.2 : a.once ? a.once.at(-1)[0] : (a.in ?? 0.7) + Math.max(a.seconds, 1.2); };
 export const items = [
   ...Object.entries(PACE).map(([n, v]) => ({ id: `gait_${n}`, name: words(n), group: 'Walking and running', size: v ? `${v.toFixed(1)} m/s` : 'Standing', note: note(n), build: () => player({ action: v ? 'move' : 'stand', speed: v }) })),
-  ...Object.entries(GAIT_STYLES).map(([n, s]) => ({ id: `style_${n}`, name: words(n), group: 'Ways of walking', size: `${s.speeds[0].toFixed(1)} m/s`, note: note(n), build: () => player({ action: n, speed: s.speeds[0], outfit: { march: 'field', stroll: 'officer', tray_walk: 'waiter', limp: 'prisoner', tired: 'prisoner' }[n] }) })),
+  ...Object.entries(PAIRS).map(([k, [name, outfits]]) => ({ id: `pair_${k}`, name, group: 'Two people', size: ACT_PAIRS[k].walk ? `${ACT_PAIRS[k].walk.toFixed(1)} m/s` : `${ALL_ACTS.find((x) => x.name === ACT_PAIRS[k].b).once.at(-1)[0].toFixed(1)} s`, note: note(`pair_${k}`), build: () => couple(k, outfits) })),
+  ...Object.entries(GAIT_STYLES).filter(([n]) => !Object.values(ACT_PAIRS).some((p) => p.a === n || p.b === n)).map(([n, s]) => ({ id: `style_${n}`, name: words(n), group: 'Ways of walking', size: `${s.speeds[0].toFixed(1)} m/s`, note: note(n), build: () => player({ action: n, speed: s.speeds[0], outfit: { march: 'field', stroll: 'officer', tray_walk: 'waiter', limp: 'prisoner', tired: 'prisoner' }[n] }) })),
   ...ALL_ACTS.filter((a) => a.group === 'Starts, stops and turns').map((a) => item(a)),
   { id: 'hands', name: 'Hands with 22 grips', group: 'Hands', size: '15 joints a hand', note: 'Choose a grip', build: () => player({ act: act('show_hands'), grips: true, outfit: 'casual' }) },
-  ...ALL_ACTS.filter((a) => a.name !== 'show_hands' && a.group !== 'Starts, stops and turns').map((a) => item(a)),
+  ...ALL_ACTS.filter((a) => a.name !== 'show_hands' && a.group !== 'Two people' && a.group !== 'Starts, stops and turns').map((a) => item(a)),
 ];

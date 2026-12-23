@@ -13,6 +13,9 @@ const TAU = 2 * Math.PI, wave = (p, at = 0) => Math.cos(TAU * (p - at));
 /** Both hands (or one) held at a place that rides with the hips: [x, y over the hips, z]. */
 const hold = (ch, S, p, pole, grip) => { ch[`hand${S}`] = [ch.hips[0] + p[0], ch.hips[1] + p[1], p[2]]; ch[`pole${S}`] = pole; if (grip != null) ch[`grip${S}`] = grip; };
 
+/** The step two people walking arm in arm share: nothing here may differ between them. */
+const PACED = { cadence: 1.5, duty: 0.65 };
+
 export const GAIT_STYLES = {
   march: { speeds: [1.5], style: {
     cadence: 2.0, duty: 0.6, lean: -1.5, kneeSwing: 50, kneeLoad: 11, thighLift: 33, landPitch: 27, offPitch: -46, toeOut: 6, pelvisYaw: 3.5, chestYaw: 3, pelvisDrop: 2, sway: 0.01, width: 0.055,
@@ -45,6 +48,18 @@ export const GAIT_STYLES = {
   sneak: { speeds: [0.75], style: {
     cadence: 1.3, duty: 0.64, crouch: -0.13, lean: 26, thighLift: 58, thighAt: 0.6, kneeSwing: 84, kneeAt: 0.42, kneeLoad: 30, kneeOff: 48, landPitch: -7, level: 0, offPitch: -44, clear: 0.05, width: 0.075, toeOut: 7, sway: 0.03, bob: 0.4, chestYaw: 5, pelvisYaw: 6,
     armFwd: 42, armBack: -14, armOut: 15, armIn: 14, elbowBack: 48, elbowFwd: 78, grip: 0.2, head: [2, 0], over: (ch) => { ch.clavL = [3, 9]; ch.clavR = [3, 9]; } } },
+  // two at a time (src/acts_pair.js places them): one speed, one phase, the same step
+  help_along: { speeds: [0.6], style: { // the hurt man on his right: that arm round his back, the left hand holding his wrist
+    ...PACED, lean: 9, bob: 0.8, crouch: -0.045, over: (ch, p) => { ch.back = [ch.back[0], ch.back[1], ch.back[2] - 5]; ch.neck = [ch.neck[0] + 2, -8, 4]; const y = ch.hips[1];
+      ch.handR = [-0.42, y + 0.15, -0.13]; ch.palmR = [-0.8, -0.1, 0.5, 0.1, 0.1, 1, 1]; ch.poleR = [-0.3, -0.7, -1]; ch.gripR = 0.35;
+      ch.handL = [0.23, y + 0.32, 0.2]; ch.palmL = [-0.6, 0.75, -0.1, -0.2, 0, -1, 1]; ch.poleL = [0.6, -1, 0.1]; ch.gripL = 0.8; } } },
+  helped_along: { speeds: [0.6], style: { // his left arm over the helper's shoulders, his weight on it as the sore right leg is down
+    ...PACED, limp: 0.125, lean: 12, right: { kneeSwing: 20, thighLift: 13, swingOut: 0.04 }, over: (ch, p) => { const k = Math.max(0, wave(p, 0.76)) ** 1.5; ch.back = [ch.back[0] + 3 * k, ch.back[1], ch.back[2] - 7 - 5 * k]; ch.neck = [ch.neck[0] + 9 + 4 * k, 4, -5]; ch.head = [ch.head[0] + 5, 0, -4];
+      const y = ch.hips[1]; ch.handL = [0.56, y + 0.44, 0.13]; ch.palmL = [0.3, -0.9, 0.3, -0.3, 0, -1, 1]; ch.poleL = [0.3, 0.6, -1]; ch.gripL = 0.35; ch.girdle = 1; ch.clavL = [26, 8]; hold(ch, 'R', [-0.17, -0.1, 0.12], [-0.8, 0.1, -0.7], 0.3); } } },
+  escort: { speeds: [1], style: { // behind the prisoner's left shoulder, a hand round his arm
+    ...PACED, lean: 2, armFwd: 12, armBack: -20, over: (ch) => { const y = ch.hips[1]; ch.handR = [-0.27, y + 0.2, 0.25]; ch.palmR = [-0.35, 0.1, 1, -1, 0, -0.3, 1]; ch.poleR = [-0.6, -1, -0.3]; ch.gripR = 0.75; ch.neck = [ch.neck[0] + 1, -9, 0]; ch.head = [ch.head[0], ch.head[1] - 8, 0]; } } },
+  escorted: { speeds: [1], style: { // hands tied behind him, shoulders pulled back, eyes down
+    ...PACED, lean: 5, chestYaw: 3, over: (ch) => { hold(ch, 'L', [0.035, -0.02, -0.19], [0.9, -0.1, -0.6], 0.5); hold(ch, 'R', [-0.035, 0, -0.2], [-0.9, -0.1, -0.6], 0.5); ch.palmL = [-0.8, -0.6, 0, 0, 0, -1, 1]; ch.palmR = [0.8, -0.6, 0, 0, 0, -1, 1]; ch.clavL = ch.clavR = [1, -11]; ch.neck = [ch.neck[0] + 9, ch.neck[1], 0]; ch.head = [ch.head[0] + 8, ch.head[1], 0]; } } },
 };
 export const GAIT_STYLE_NAMES = Object.keys(GAIT_STYLES);
 
