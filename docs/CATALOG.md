@@ -199,7 +199,7 @@ One instanced mesh per kind and level (both sides in it) plus one draw of soft c
 keeps step within a kind; `attack` picks another variant each swing. `actT` >= 0 drives a clip by the game's clock, -1
 uses the army's own. `checkArmyBudget(data)` asserts the triangle caps (`ARMY.triCaps`); `ARMY.trisBudget` (150k)
 demotes the farthest men first. Lab: `tools/army_lab.html?units=600&data=synthetic`. Also in `src/army_data.js`
-without three: `poseMatrices`, `createArmyClips`, `armyLevel`, `fitArmyBudget`. Used by: castle_wars. Limits: keep
+without three: `poseMatrices`, `armyRestCentres`, `createArmyClips`, `armyLevel`, `fitArmyBudget`. Used by: castle_wars. Limits: keep
 `army.group` at the origin (positions are the scene's own); at most 65,535 slots; far men blend no bones and do not
 cast real shadows.
 

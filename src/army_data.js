@@ -5,6 +5,7 @@
 //   ARMY_ACTIONS                          the action names; army.put() takes the index
 //   readArmyData(json, arrayBuffer)       army.json + army.bin -> typed views, validated (clear errors on bad data)
 //   checkArmyBudget(data, cfg)            throws if a level of a kind is over its triangle cap
+//   armyRestCentres(data, matrices?)     where a fallen man ends up, for his shadow
 //   poseMatrices(data, out?)              every frame's skinning matrices, 12 floats a bone (rows of a 3x4)
 //   createArmyClips(data, max, cfg)       per-slot clip state: which two pose frames a man is drawn from, and how mixed
 //   armyLevel(px, prev, cfg)              0 near, 1 middle, 2 far, by height on screen with a hold band
@@ -125,6 +126,28 @@ export function poseMatrices(data, out = new Float32Array(data.frames * data.bon
     out[o + 4] = 2 * (x * y + z * w) * s; out[o + 5] = (1 - 2 * (x * x + z * z)) * s; out[o + 6] = 2 * (y * z - x * w) * s; out[o + 7] = p[a + 5] * data.unit;
     out[o + 8] = 2 * (x * z - y * w) * s; out[o + 9] = 2 * (y * z + x * w) * s; out[o + 10] = (1 - 2 * (x * x + y * y)) * s; out[o + 11] = p[a + 6] * data.unit;
   }
+  return out;
+}
+
+/**
+ * Where each kind's middle ends up in each clip's last frame, against its feet: out[(kind * clips + clip) * 2] = x, z
+ * (m, the figure facing +z). Read off the far level's vertices: a fallen man's contact shadow slides there.
+ */
+export function armyRestCentres(data, matrices = poseMatrices(data)) {
+  const nC = data.clips.length, out = new Float32Array(data.kinds.length * nC * 2), B = data.bones.length;
+  data.kinds.forEach((kind, k) => {
+    const lod = kind.lods[2], v = armyVertices(lod, data.unit, true);
+    for (const c of data.clips) {
+      let x = 0, z = 0;
+      const row = (c.start + c.frames - 1) * B * 12, p = v.position;
+      for (let i = 0; i < lod.vertCount; i++) {
+        const o = row + v.skin[i * 4] * 12, a = p[i * 3], b = p[i * 3 + 1], d = p[i * 3 + 2];
+        x += matrices[o] * a + matrices[o + 1] * b + matrices[o + 2] * d + matrices[o + 3];
+        z += matrices[o + 8] * a + matrices[o + 9] * b + matrices[o + 10] * d + matrices[o + 11];
+      }
+      out[(k * nC + c.id) * 2] = x / lod.vertCount; out[(k * nC + c.id) * 2 + 1] = z / lod.vertCount;
+    }
+  });
   return out;
 }
 

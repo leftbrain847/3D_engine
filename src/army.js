@@ -12,7 +12,7 @@
 // he lives: his clip, step and size hang on it. Heading is radians about +y, 0 facing +z. Nothing is allocated per frame.
 
 import * as THREE from 'three';
-import { ARMY, ARMY_ACTIONS, armyHash, armyLevel, armyVertices, createArmyClips, fitArmyBudget, poseMatrices } from './army_data.js';
+import { ARMY, ARMY_ACTIONS, armyHash, armyLevel, armyRestCentres, armyVertices, createArmyClips, fitArmyBudget, poseMatrices } from './army_data.js';
 import { armyBlobMaterial, armyDepthMaterial, armyMaterial } from './army_shader.js';
 
 export * from './army_data.js';
@@ -35,9 +35,11 @@ function upload(mesh, buffer, n) {
 }
 
 export function createArmy(data, o = {}) {
-  const cfg = { ...ARMY, ...o.cfg }, max = o.max ?? cfg.max, scale = o.scale ?? 1, budget = o.trisBudget ?? cfg.trisBudget;
+  const cfg = { ...ARMY, ...o.cfg }, max = o.max ?? cfg.max, scale = o.scale ?? 1;
+  cfg.trisBudget = o.trisBudget ?? cfg.trisBudget;
   const nK = data.kinds.length, B = data.bones.length;
-  const pose = new THREE.DataTexture(poseMatrices(data), B * 3, data.frames, THREE.RGBAFormat, THREE.FloatType);
+  const matrices = poseMatrices(data), rest = armyRestCentres(data, matrices), nC = data.clips.length;
+  const pose = new THREE.DataTexture(matrices, B * 3, data.frames, THREE.RGBAFormat, THREE.FloatType);
   pose.needsUpdate = true;
   const sides = Array.from({ length: cfg.maxSides }, (_, i) => new THREE.Color(o.sides?.[i] ?? '#888888'));
   const shared = { uPose: { value: pose }, uSides: { value: sides } };
@@ -119,7 +121,7 @@ export function createArmy(data, o = {}) {
     // smallest on screen (farthest) first, by counting
     for (let b = 0, sum = 0; b < BUCKETS; b++) { const c = bins[b]; bins[b] = sum; sum += c; }
     for (let i = 0; i < v; i++) order[bins[bucket[i]]++] = i;
-    stats.tris = fitArmyBudget(level, order, v, trisOf, budget);
+    stats.tris = fitArmyBudget(level, order, v, trisOf, cfg.trisBudget);
 
     counts.fill(0); stats.levels[0] = stats.levels[1] = stats.levels[2] = 0;
     for (let j = 0; j < v; j++) {
@@ -130,8 +132,13 @@ export function createArmy(data, o = {}) {
       a[p + 8] = side[i]; a[p + 9] = shade[s];
       a[p + 10] = action[i] === HIT ? Math.max(0, 1 - clips.clock[s] / cfg.hit.seconds) : 0;
       const b = blobs.array, q = j * 4;
-      b[q] = at[i * 4]; b[q + 1] = at[i * 4 + 1] + cfg.blob.lift; b[q + 2] = at[i * 4 + 2];
-      b[q + 3] = data.kinds[k].radius * size[s] * cfg.blob.radius * (action[i] === FALL ? cfg.blob.fallen : 1);
+      let bx = at[i * 4], bz = at[i * 4 + 2], r = data.kinds[k].radius * size[s] * cfg.blob.radius;
+      if (action[i] === FALL) { // the shade follows him down
+        const c = data.clips[clips.clip[s]], u = Math.min(1, clips.clock[s] * data.fps / Math.max(1, c.frames - 1)), o = (k * nC + c.id) * 2;
+        const x = rest[o] * size[s] * u, z = rest[o + 1] * size[s] * u, cos = Math.cos(at[i * 4 + 3]), sin = Math.sin(at[i * 4 + 3]);
+        bx += x * cos + z * sin; bz += z * cos - x * sin; r *= 1 + (cfg.blob.fallen - 1) * u;
+      }
+      b[q] = bx; b[q + 1] = at[i * 4 + 1] + cfg.blob.lift; b[q + 2] = bz; b[q + 3] = r;
       stats.levels[l]++;
     }
     stats.draws = 0;
@@ -142,6 +149,8 @@ export function createArmy(data, o = {}) {
 
   return {
     group, material, depthMaterial: depth, clips,
+    /** This army's own knobs (a copy of ARMY): levels and budget can be changed while it runs. */
+    cfg,
     begin(dt) { n = 0; clips.begin(dt); },
     put(slot, kind, sideIndex, x, y, z, heading, act, speed, actT) {
       if (n >= max || slot >= max || slot < 0) return;

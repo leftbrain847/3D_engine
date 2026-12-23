@@ -43,6 +43,15 @@ test('pose matrices turn and move as the quaternion says', () => {
   assert.deepEqual(apply(12, [3, 4, 5]), [0, 1, 0]); // scale 0 hides: every vertex lands on the bone's place
 });
 
+test('a fallen man\'s shadow slides to where he lies', () => {
+  const army = createArmy(data, { max: 4 }), cam = camera(), blob = army.group.getObjectByName('army_blobs').geometry.getAttribute('iBlob');
+  const at = (actT) => { army.begin(1 / 30); army.put(0, 0, 0, 2, 0, 3, 0, A.fall, 0, actT); army.end(cam, 844); return [blob.getX(0), blob.getZ(0), blob.getW(0)]; };
+  const up = at(0), down = at(5);
+  near(up[0], 2); near(up[1], 3);
+  assert.ok(down[1] < up[1] - 0.5, `falls backward: ${down[1]}`); assert.ok(down[2] > up[2], 'and spreads');
+  army.dispose();
+});
+
 test('loops wrap, one-shots hold, attacks go round with another variant, changes fade', () => {
   const c = createArmyClips(data, 8), dt = 1 / 30;
   const step = (action, speed = 0, actT = -1) => { c.begin(dt); c.put(0, 0, action, speed, actT); };
