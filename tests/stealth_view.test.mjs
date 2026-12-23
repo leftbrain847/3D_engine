@@ -50,3 +50,7 @@ test('a mark over someone right beside you is no bigger on screen than six metre
   for (const d of [0.5, 1, 2, 4, 5.9]) assert.ok(Math.abs(onScreen(d) - onScreen(M.hold)) < 1e-9, `${d} m`);
   assert.ok(onScreen(12) < onScreen(M.hold)); assert.equal(markScale(30), overheadScale(30));
 });
+
+test('a speech bubble stays whole on screen for a speaker at, or just past, the edge', () => {
+  for (const half of [0.3, 0.6]) for (const x of [-1.25, -1, -0.9, 0, 0.9, 1, 1.25]) { const c = keepOnScreen(x, half), left = x - c * 2 * half, right = left + 2 * half; assert.ok(left >= -1 - 1e-9 && right <= 1 + 1e-9, `${x} ${half}: ${left} to ${right}`); }
+});
