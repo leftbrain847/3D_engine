@@ -126,3 +126,8 @@ test('the coarser a level, the further in front of the skin it is sorted; the sh
   const a = await assetsP, c = await clothesP, F = GARMENTS.front, o = wear(c, 'hero'), geos = bodyFor(a, { kind: 'character', values: {} }).geos; assert.ok(F[0] < F[1] && F[1] < F[2]);
   ['body', 'body_lod1', 'body_lod2'].forEach((lev, k) => { for (const g of o.garments) { const w = g.cut(geos[lev]).attributes.gpart; assert.equal(w.normalized, false); assert.equal(w.array[3], Math.round(F[k] * 1000), `${g.name} ${lev}`); } });
 });
+
+test('the hero wears his own fatigues: nothing he has on is worn by anyone on the base, and the camouflage is only his', () => {
+  const S = outfits.sets, him = S.hero, camo = (o) => Object.values(o.looks).some((g) => Object.values(g).some((p) => p.pattern === 'camo')); assert.ok(camo(him)); assert.ok(him.wear.includes('fatigue_tee') && him.wear.includes('fatigue_trousers'));
+  for (const [k, o] of Object.entries(S)) if (k !== 'hero') { assert.ok(!camo(o) || !o.wear.includes('fatigue_trousers'), k); assert.equal(o.wear.filter((n) => him.wear.includes(n)).length, 0, `${k} shares a piece with the hero`); }
+});

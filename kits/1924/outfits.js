@@ -60,6 +60,12 @@ const work = ({ shirt, trousers, dirt = 0.4 }) => ({
   work_shirt: { cloth: { color: shirt, cloth: 'cotton', wear: 0.5, dirt, folds: 1.25 }, button: horn }, work_trousers: { cloth: { color: trousers, cloth: 'canvas', wear: 0.6, dirt: dirt * 1.1, folds: 1.25 } }, work_boots: boots,
   work_belt: { leather: { color: '#4a3021', cloth: 'leather', worn: '#87613f' }, metal: brass, loop: { color: trousers, cloth: 'canvas', wear: 0.6 } }, field_cap: { cloth: { color: trousers, cloth: 'canvas', wear: 0.6, dirt }, metal: horn },
 });
+/** The hero's fatigues: a light green undershirt and jungle camouflage, which nobody on the base wears. */
+const camo = { color: '#53563a', color2: '#6e5c40', cloth: 'canvas', pattern: 'camo', patternScale: 0.105, wear: 0.4, dirt: 0.35, folds: 1.2 };
+const fatigues = {
+  fatigue_tee: { cloth: { color: '#7f8c69', cloth: 'cotton', wear: 0.4, dirt: 0.4, folds: 1.3 }, collar: { color: '#77845f', cloth: 'knit', inside: 1, dirt: 0.3 } }, fatigue_trousers: { cloth: camo, button: { color: '#3c3a28', cloth: 'horn' } }, field_boots: { leather: { ...blackLeather, wear: 0.75, dirt: 0.5 }, sole, lace },
+  fatigue_belt: { leather: { color: '#3b4029', cloth: 'canvas', wear: 0.25, worn: '#5a6044' }, metal: dull, loop: camo },
+};
 const prison = { color: '#a3946f', color2: '#3f434a', cloth: 'canvas', pattern: 'bands', patternScale: 0.09, patternWidth: 0.42, fade: 0.3, wear: 0.85, dirt: 0.95, folds: 1.25, worn: '#bcae8a' };
 const suit = (jacket, trousers, tie, cloth) => ({ ...table, jacket_shirt: { cloth: linen(C.white), button: pearl }, suit_jacket: { cloth: { color: jacket, cloth, wear: 0.25, dirt: 0.12 }, button: horn }, dress_trousers: { cloth: { color: trousers, cloth, wear: 0.3, dirt: 0.15 } }, necktie: { cloth: { color: tie, cloth: 'silk' } }, service_shoes: boots });
 const frock = (cloth, trim) => ({ day_dress: { cloth: { cloth: 'cotton', wear: 0.2, dirt: 0.08, ...cloth }, button: pearl, collar: linen(C.white), cuff: linen(C.white) }, dress_sash: { cloth: linen(trim) }, service_shoes: boots });
@@ -76,7 +82,8 @@ export const outfits = {
   /** The folder of the garments, for readClothes. */
   clothes: new URL('./clothes/', import.meta.url).href,
   sets: {
-    hero: { label: 'Hero, work clothes', group: 'Leads', wear: WORK, looks: work({ shirt: '#8fa3ad', trousers: '#7d6a4c' }) },
+    hero: { label: 'Hero, fatigues', group: 'Leads', wear: ['fatigue_tee', 'fatigue_trousers', 'field_boots', 'fatigue_belt'], looks: fatigues },
+    workman: { label: 'Workman', group: 'Town', wear: WORK, looks: work({ shirt: '#8fa3ad', trousers: '#7d6a4c' }) },
     prisoner: {
       label: 'Prisoner, faded stripes', group: 'Leads', wear: ['prison_smock', 'prison_trousers', 'prison_shoes'],
       looks: { prison_smock: { cloth: prison }, prison_trousers: { cloth: prison }, prison_shoes: { leather: { ...brown, color: '#4a3a2e', dirt: 0.8 }, sole } },
@@ -111,6 +118,6 @@ export const outfits = {
     poncho: { label: 'Farmhand, poncho', group: 'Town', wear: [...WORK, 'poncho'], looks: { ...work({ shirt: '#a39372', trousers: '#8b8068', dirt: 0.7 }), poncho: blanket('#7a2f28', '#c9a45c') } },
     poncho_grey: { label: 'Muleteer, grey poncho', group: 'Town', variantOf: 'poncho', wear: [...WORK, 'poncho'], looks: { ...work({ shirt: '#8d816a', trousers: '#5a4d3e', dirt: 0.9 }), poncho: blanket('#6d6a62', '#d3c8ae') } },
     clerk: { label: 'Clerk, waistcoat and tie', group: 'Town', variantOf: 'waiter', wear: ['vest_shirt', 'waistcoat', 'dress_trousers', 'service_shoes', 'socks', 'necktie'], looks: { ...table, waistcoat: { cloth: wool('#6a5a48'), button: horn }, dress_trousers: { cloth: wool('#54483a') }, service_shoes: boots } },
-    mechanic: { label: 'Mechanic', group: 'Town', variantOf: 'hero', wear: [...WORK, 'field_cap'], looks: work({ shirt: '#5b6a78', trousers: '#44505c', dirt: 1.1 }) },
+    mechanic: { label: 'Mechanic', group: 'Town', variantOf: 'workman', wear: [...WORK, 'field_cap'], looks: work({ shirt: '#5b6a78', trousers: '#44505c', dirt: 1.1 }) },
   },
 };
