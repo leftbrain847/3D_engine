@@ -72,7 +72,7 @@ Cut from patterns and draped by an offline simulator (`tools/clothes/README.md`)
 elbows, raised arms, knees and hips blend in the folds cloth really took there, and loose hems trail and settle. One draw for a whole
 outfit; `looks` set each part's colour, cloth (`CLOTHS`: serge, cotton, drill, linen, canvas, leather, silk, brass, braid...), wear, dirt, stripes;
 `marks` paint or pin on numbers, chevrons and badges. Fits every body shape. Look: `tools/gallery/lists/clothes_1924.js`.
-Sets: hero, prisoner, mechanic; private, sergeant, lieutenant, colonel, general, military_police, medic, telegraph_operator, cavalry_officer,
+Sets: hero, prisoner, mechanic; private, sergeant, lieutenant, colonel, general, telegraph_operator, cavalry_officer,
 bandsman (`variantOf` names the set it only recolours or trims differently).
 Limits: draped on one body, then moved with the others' shapes; up to four sheets of maps an outfit (all boots, belts and caps share one);
 a cap is fitted to the body's own head, not a baked face's; nothing collides with a chair or a wall.
