@@ -1,0 +1,145 @@
+// What the town's buildings are made of: walls that can stand or break, gabled roofs with rafters under them, doors, windows, rubble. All drawn with castlePen.
+// Metres, y up, front +z. Build steps: 0 foundation, 1 frame posts, 2 walls, 3 rafters, 4 roof, 5 details.
+export const STEP = { base: 0, frame: 1, walls: 2, rafters: 3, roof: 4, trim: 5 };
+// w, d: the footprint everything stays inside (from the centre: half each way). h: the highest point. tier: which triangle budget it keeps.
+export const BUILDINGS = {
+  deep: 1.5, // foundations reach this far below ground, so a slope never shows a gap
+  door: { w: 1.3, h: 2.5 }, // a soldier is 2.25 m tall
+  charred: 0.22, scorch: 0.3,
+  budget: { small: [1500, 450, 80], house: [2600, 800, 120], big: [4500, 1300, 200] },
+  kinds: {
+    yurt: { w: 8.6, d: 8.6, h: 7, tier: 'house' },
+    tent: { w: 5.4, d: 6, h: 4.2, tier: 'small' },
+    pavilion: { w: 6.6, d: 6.6, h: 6.4, tier: 'house' },
+    house_small: { w: 8, d: 7.4, h: 6.6, tier: 'house' },
+    house_big: { w: 10.6, d: 8.6, h: 9.4, tier: 'big' },
+    well: { w: 3.4, d: 3.4, h: 3.8, tier: 'small' },
+    market: { w: 12, d: 7, h: 4, tier: 'big' },
+    granary: { w: 7.4, d: 8, h: 7.6, tier: 'big' },
+    barracks: { w: 15, d: 9.6, h: 7.4, tier: 'big' },
+    archery_range: { w: 13, d: 11, h: 4.4, tier: 'big' },
+    stables: { w: 13, d: 9, h: 4.8, tier: 'big' },
+    workshop: { w: 14, d: 11, h: 9, tier: 'big' },
+  },
+};
+const C = BUILDINGS, FLAT = { b: 0 }; // small things get no bevel: it would cost 44 triangles for nothing seen
+export const small = (o = {}) => ({ ...FLAT, ...o });
+export const between = (p, a, b) => a + p.R() * (b - a);
+
+/** A beam from a to b with a square section: cheaper than a bevelled block and truer than a round rod. */
+export function beam(p, slot, a, b, r, o = {}) { return p.rod(slot, a, b, r * 1.2, { seg: 4, ...o }); }
+
+/** A plain box of walls on y0, in two courses so it rises; broken (damage 2) into four ragged sides with a burnt floor. */
+export function walls(p, { slot, x = 0, z = 0, w, d, y, h, damage = 0, t = 0.3, k = [0.76, 1] }) {
+  p.step(STEP.walls);
+  if (damage < 2) {
+    if (p.level > 1) { p.block(slot, x, y, z, w, h, d, { k }); return; }
+    p.block(slot, x, y, z, w, h / 2, d, { b: 0.05, k: [k[0], 0.95] }).block(slot, x, y + h / 2, z, w, h / 2, d, { b: 0.05, k: [0.95, 1] });
+  } else {
+    p.block('dark', x, y - 0.1, z, w - 0.1, 0.16, d - 0.1, small({ k: 0.45 }));
+    const side = (cx, cz, len, heading) => p.at(cx, y, cz, heading, () => {
+      const n = p.level > 1 ? 2 : Math.max(2, Math.round(len / 1.3)), s = len / n;
+      for (let i = 0; i < n; i++) { const u = i === 0 || i === n - 1 ? between(p, 0.6, 0.95) : between(p, 0.15, 0.7); p.block(slot, -len / 2 + s * (i + 0.5), 0, 0, s + 0.002, h * u, t, small({ k: [0.6, i % 2 ? 0.55 : 0.85] })); }
+    });
+    side(x, z + d / 2 - t / 2, w, 0); side(x, z - d / 2 + t / 2, w, Math.PI); side(x + w / 2 - t / 2, z, d - 2 * t, Math.PI / 2); side(x - w / 2 + t / 2, z, d - 2 * t, -Math.PI / 2);
+  }
+}
+
+/** A triangle of wall under a roof's end, facing +z of the frame it is drawn in. */
+export function gable(p, slot, w, rise, k = 1) {
+  p.sheet(slot, (u, v) => [(u - 0.5) * w * (1 - v * 0.995), v * rise, 0], { nu: 1, nv: 1, w, h: rise, one: true, vary: 0.02 + (1 - k) });
+}
+
+/** A gabled roof, ridge along x, on eaves at height y: rafters, then thick shingles or thatch in courses, verge and ridge boards. Holed (1) or fallen (2). */
+export function gableRoof(p, { slot = 'roof', x = 0, z = 0, w, d, y, rise, over = 0.55, side = 0.45, damage = 0, gables = 'plaster', rafters = true, t = slot === 'thatch' ? 0.34 : 0.16 }) {
+  const half = d / 2, a = Math.atan2(rise, half), cos = Math.cos(a), sin = Math.sin(a), L = (half + over) / cos, W = w + 2 * side;
+  // a point s metres up the slope from the eave on the -z side, lifted n off the rafters
+  const at = (s, n) => [y - over * Math.tan(a) + s * sin + n * cos, -half - over + s * cos - n * sin];
+  const slab = (slot_, cx, s0, len, wide, n, th, o) => { const [py, pz] = at(s0 + len / 2, n); p.block(slot_, cx, py - th / 2, pz, wide, th, len, { rx: -a, ...o }); };
+  p.at(x, 0, z, 0, () => {
+    const pairs = p.level ? 3 : Math.max(3, Math.round(w / 1.7) + 1);
+    if (rafters && (p.level < 2 || damage)) {
+      p.step(STEP.rafters);
+      for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => { for (let i = 0; i < pairs; i++) {
+        const rx = -w / 2 + 0.1 + (w - 0.2) * i / (pairs - 1), gone = damage > 1 && p.R() < 0.3, cut = damage > 1 ? between(p, 0.45, 1) : 1;
+        if (!gone) slab('wood', rx, over / cos * 0.6, (L - over / cos * 0.6) * cut, 0.14, -0.04, 0.16, small({ k: damage > 1 ? C.charred : 0.8 }));
+      } });
+      if (damage < 2) p.block('wood', 0, y + rise - 0.2, 0, w + side, 0.18, 0.18, small());
+      else for (let i = 0; i < 3; i++) p.block('wood', between(p, -w, w) * 0.25, between(p, 0.1, y * 0.5), between(p, -d, d) * 0.2, between(p, 2, Math.min(w, d) * 0.8), 0.2, 0.2, small({ ry: between(p, -1, 1), rz: between(p, -0.35, 0.35), k: C.charred }));
+    }
+    if (gables && damage < 2) { p.step(STEP.walls); for (const s of [-1, 1]) p.at(s * (w / 2 - 0.01), y, 0, s * Math.PI / 2, () => gable(p, gables, d, rise)); }
+    p.step(STEP.roof);
+    const rows = p.level ? (damage === 1 ? 2 : 1) : 3, cols = damage === 1 ? (p.level > 1 ? 3 : 4) : 1, n = t / 2 + 0.05;
+    for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => {
+      if (damage > 1) { if (h === 0 || p.level < 2) slab(slot, (h ? 1 : -1) * W * 0.3, 0, L * between(p, 0.3, 0.55), W * 0.3, n, t, small({ k: C.scorch })); return; }
+      const hole = [Math.floor(p.R() * cols), Math.floor(p.R() * rows)];
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        if (damage === 1 && i === hole[0] && j === hole[1]) continue;
+        const burnt = damage === 1 && Math.abs(i - hole[0]) + Math.abs(j - hole[1]) === 1, len = L / rows, lift = rows > 1 && j < rows - 1 && p.level === 0 ? 0.03 : 0;
+        slab(slot, -W / 2 + W / cols * (i + 0.5), len * j, len + (j < rows - 1 ? 0.14 : 0.04), W / cols + 0.002, n + lift * (rows - 1 - j), t, { b: rows * cols > 3 ? 0 : 0.05, k: burnt ? C.scorch : j === 0 ? 0.88 : 1 });
+      }
+    });
+    if (damage > 1) return;
+    p.step(STEP.trim);
+    if (p.level < 2) {
+      for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => { for (const s of [-1, 1]) slab('wood', s * (W / 2 + 0.05), -0.02, L + 0.06, 0.12, n, t + 0.14, small({ k: 0.92 })); });
+      p.block(slot === 'thatch' ? 'thatch' : 'wood', 0, y + rise + (t + 0.05) / cos - 0.16, 0, W + 0.3, 0.24, slot === 'thatch' ? 0.6 : 0.3, small({ k: slot === 'thatch' ? 0.75 : 0.9 }));
+    }
+  });
+}
+
+/** A planked door with frame and step, on the wall whose outside is at z. */
+export function door(p, x, y, z, { damage = 0, w = C.door.w, h = C.door.h } = {}) {
+  if (damage > 1) { p.step(STEP.trim); p.block('planks', x + 0.5, y + 0.12, z + 0.45, w, 0.1, h * 0.7, small({ ry: 0.5, rx: 0.06, k: 0.45 })); return; }
+  p.step(STEP.walls); p.block('void', x, y, z + 0.02, w, h, 0.06, small());
+  p.step(STEP.trim); p.block('planks', x - (damage ? 0.08 : 0), y, z + 0.07, w - 0.1, h - 0.05, 0.08, small({ rz: damage ? 0.07 : 0, k: [0.6, 0.85] }));
+  if (p.level > 1) return;
+  for (const s of [-1, 1]) p.block('wood', x + s * (w / 2 + 0.08), y, z + 0.08, 0.16, h + 0.1, 0.18, small({ k: [0.6, 0.9] }));
+  p.block('wood', x, y + h, z + 0.1, w + 0.45, 0.2, 0.24, small()).block('stone', x, y - 0.35, z + 0.35, w + 0.5, 0.35, 0.6, { b: 0.06 });
+  if (p.near) for (const q of [0.45, 1.7]) p.block('iron', x - 0.15, y + q, z + 0.125, w - 0.45, 0.09, 0.03, small());
+}
+
+/** A window with shutters on a wall facing +z of the frame it is drawn in; the wall's face is at z. */
+export function window_(p, x, y, z, { damage = 0, w = 0.8, h = 0.95, shutters = true } = {}) {
+  if (damage > 1 || p.level > 1) return;
+  p.step(STEP.trim); p.block('void', x, y, z + 0.015, w, h, 0.04, small());
+  p.block('wood', x, y - 0.12, z + 0.09, w + 0.22, 0.12, 0.18, small()).block('wood', x, y + h, z + 0.07, w + 0.18, 0.11, 0.14, small());
+  if (p.near) p.block('wood', x, y, z + 0.045, 0.07, h, 0.03, small());
+  if (shutters) for (const s of [-1, 1]) {
+    if (damage && s > 0) { if (p.R() < 0.5) p.block('planks', x + s * (w * 0.75 + 0.1), y - 0.3, z + 0.07, w / 2, h, 0.07, small({ rz: -0.45, k: 0.5 })); continue; }
+    p.block('planks', x + s * (w * 0.75 + 0.06), y, z + 0.055, w / 2, h, 0.07, small({ k: damage ? 0.5 : 0.95 }));
+  }
+}
+
+/** Soot on a wall facing +z: ragged dark patches. */
+export function scorch(p, x, y, z, w, h) {
+  if (p.level > 1) return; p.step(STEP.trim);
+  for (let i = 0; i < 3; i++) p.block('dark', x + between(p, -0.4, 0.4) * w, y + between(p, 0, 0.5) * h, z + 0.02 + i * 0.012, w * between(p, 0.3, 0.6), h * between(p, 0.3, 0.55), 0.01, small({ rz: between(p, -0.5, 0.5), k: C.scorch }));
+}
+
+/** A heap of fallen stone and burnt timber round (x, z), no wider than r. */
+export function rubble(p, x, z, r, n = 9) {
+  p.step(STEP.trim);
+  for (let i = 0; i < (p.level > 1 ? 2 : p.level ? Math.ceil(n * 0.6) : n); i++) {
+    const a = p.R() * 6.283, q = p.R() * r * 0.7, s = between(p, 0.25, 0.55) * (p.level > 1 ? 2 : 1);
+    p.block(i % 4 === 3 ? 'wood' : 'rubble', x + Math.cos(a) * q, -0.1, z + Math.sin(a) * q * 0.7, i % 4 === 3 ? s * 3 : s * 1.4, s * (i % 4 === 3 ? 0.4 : 0.9), i % 4 === 3 ? 0.18 : s, small({ ry: a, rz: between(p, -0.4, 0.4), k: i % 4 === 3 ? C.charred : 0.85 }));
+  }
+}
+
+/** A flag on a pole from (x, y, z), h tall. Returns the point at its top. */
+export function flagPole(p, x, y, z, h, { size = 1.3, damage = 0 } = {}) {
+  p.step(STEP.trim); const top = y + (damage > 1 ? h * 0.6 : h);
+  beam(p, 'wood', [x, y, z], [x, top, z], 0.06);
+  if (p.level < 2) p.sheet('flag', (u, v) => [x + u * size, top - 0.05 - u * 0.16 * size - v * size * 0.55 * (1 - u * 0.55), z + Math.sin(u * 6) * 0.14 * u * size], { nu: p.level ? 4 : 8, nv: 2, w: size, h: size * 0.55 });
+  else p.sheet('flag', (u, v) => [x + u * size, top - v * size * 0.55, z], { nu: 1, nv: 1 });
+  return [x, top, z];
+}
+
+/** A barrel standing at (x, y, z). */
+export function barrel(p, x, y, z, r = 0.42, h = 1) {
+  if (p.level > 1) return p.block('wood', x, y, z, r * 1.8, h, r * 1.8);
+  const seg = p.level ? 7 : 10;
+  p.drum('wood', x, y, z, [[r * 0.82, 0], [r, h * 0.5], [r * 0.82, h], [0, h]], { seg, k: [0.65, 0.95, 1, 0.8] });
+  if (p.near) for (const q of [0.18, 0.76]) p.drum('iron', x, y + h * q, z, [[r * 0.97, 0], [r * 0.97, 0.07]], { seg });
+  return p;
+}
