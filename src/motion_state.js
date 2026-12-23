@@ -18,10 +18,11 @@
 //                   mirrors it when both reach), from, to (fractions of a one-shot when it reaches fully; a loop reaches all the
 //                   time), until, out (it lets go after `until` over `out`), width (m: each hand's offset from `at` when both reach) }
 //   events          { name: fraction } fired once as the clip passes them (a throw's release)
+//   phase           where in its cycle a locomotion blend starts from a stand (0..1; default 0): a step already under way
 //   turn            false: hold the facing (a spin turns itself)
 //
 // requestAction params: speed, heading, target, rate (times the action's), fade, restart (start it again even if it is
-// playing), from (a one-shot starts this many seconds into its clip: a move cut to where its sim effect begins). A game
+// playing), phase (a blend started from a stand begins there: give each walker in a crowd his own), from (a one-shot starts this many seconds into its clip: a move cut to where its sim effect begins). A game
 // that asks each frame for a one-shot that has finished and handed over to its `next` keeps the next (asking again
 // replays it only with restart); asking for anything else first ends that.
 
@@ -80,7 +81,7 @@ export function requestAction(st, name, params = {}) {
   const fade = params.fade ?? a.fade ?? MOTION.fade;
   for (const e of st.entries) { e.fading = true; e.fadeFrom = e.weight; e.fadeT = 0; e.fadeLen = fade; }
   // a locomotion blend that follows another keeps its phase (no stutter when a jog becomes a sprint)
-  const phase = top && a.blend && st.table.actions[top.name]?.blend ? top.phase : 0;
+  const phase = top && a.blend && st.table.actions[top.name]?.blend ? top.phase : a.blend ? params.phase ?? a.phase ?? 0 : 0;
   const t = a.once && params.from > 0 ? params.from : 0;
   st.entries.push({ name, t, phase, weight: st.entries.length ? 0 : 1, fadeIn: fade, fired: new Set(), done: false, after: null });
   return st;
