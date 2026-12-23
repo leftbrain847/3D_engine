@@ -72,6 +72,8 @@ Cut from patterns and draped by an offline simulator (`tools/clothes/README.md`)
 elbows, raised arms, knees and hips blend in the folds cloth really took there, and loose hems trail and settle. One draw for a whole
 outfit; `looks` set each part's colour, cloth (`CLOTHS`: serge, cotton, drill, linen, canvas, leather, silk, brass, braid...), wear, dirt, stripes;
 `marks` paint or pin on numbers, chevrons and badges. Fits every body shape. Look: `tools/gallery/lists/clothes_1924.js`.
+Sets: hero, prisoner, mechanic; private, sergeant, lieutenant, colonel, general, telegraph_operator, cavalry_officer,
+bandsman (`variantOf` names the set it only recolours or trims differently).
 Limits: draped on one body, then moved with the others' shapes; up to four sheets of maps an outfit (all boots, belts and caps share one);
 a cap is fitted to the body's own head, not a baked face's; nothing collides with a chair or a wall.
 
@@ -453,12 +455,12 @@ const cups = props.many('tin_cup', [{ x: 1, y: 0.9, z: 2 }]);  // copies in one 
 S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', renderer)] });   // full-size textures up close (src/stream.js)
 ```
 The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets`), each set loaded only when asked for; see them all with
-`tools/gallery/lists/base_pieces.js`. `barracks_small`: army_boots, kit_bag, tin_plates, boot_brush_box, lantern, bugle, folded_blankets,
-field_drum, water_pail (spots: open, polish, light, play, draw).
-Set `tribunal`: judge_bench judge_chair witness_stand courtroom_bench gavel_block flag_on_stand
-law_books brass_scales office_typewriter filing_cabinet clerk_desk.
-Set `jail`: cell_bunk enamel_bucket cell_door (leaf swings) key_rack
-warden_desk swivel_chair wall_shackles oil_lantern warden_ledger wooden_stool tin_plate_cup. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+`tools/gallery/lists/base_pieces.js`. Set `tribunal`: judge_bench judge_chair witness_stand courtroom_bench gavel_block flag_on_stand
+law_books brass_scales office_typewriter filing_cabinet clerk_desk. Set `jail`: cell_bunk enamel_bucket cell_door (leaf swings) key_rack
+warden_desk swivel_chair wall_shackles oil_lantern warden_ledger wooden_stool tin_plate_cup. Set `telegraph`: telegraph_key telegraph_sounder
+wet_cells switchboard candlestick_phone pigeonhole_cabinet wall_clock operator_desk tape_reel desk_lamp. Set `card_room`: card_table bentwood_chair chip_stacks
+card_hand bar_counter bar_stool bottle_row billiard_table cue_rack upright_piano spittoon. Set `barracks_small`: army_boots kit_bag tin_plates
+boot_brush_box lantern bugle folded_blankets field_drum water_pail. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built

@@ -14,6 +14,7 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `quarters` set, Poly Haven models: ArmChair_01, GothicCommode_01, sofa_02
 - `quarters_study` set, Poly Haven models: ArmChair_01, GothicCommode_01
 - `dining_decor` set, Poly Haven models: ClassicConsole_01, fancy_picture_frame_02
+- `balcony` set: all modelled here
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here
