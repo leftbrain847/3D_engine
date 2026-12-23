@@ -169,17 +169,32 @@ def _sack(m, x, y, z, w, d, h, rz=0, lie=True, seed=0):
     move(s, x, y, z, rz=rz); return s
 
 
+def _print(o, lines, w, h, z, name, turn=0.0):
+    """Stencil lines onto the sack's own cloth: its front, seen along -y, takes ink where the letters fall."""
+    ph = 256; pw = int(ph * w / h); mk = words(pw, ph, lines); holder = picture('stencil_' + name, np.dstack([mk] * 3), .9)
+    img = next(q for q in holder.node_tree.nodes if q.type == 'TEX_IMAGE').image
+    m = o.data.materials[0].copy(); m.name = 'sack_' + name; o.data.materials[0] = m
+    N, L = m.node_tree.nodes, m.node_tree.links; b = next(q for q in N if q.type == 'BSDF_PRINCIPLED'); base = b.inputs['Base Color']
+    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'print'; tx = N.new('ShaderNodeTexImage'); tx.image = img; tx.extension = 'CLIP'; L.new(uv.outputs[0], tx.inputs[0])
+    ink = N.new('ShaderNodeMath'); ink.operation = 'MULTIPLY'; ink.inputs[1].default_value = .88; L.new(tx.outputs[0], ink.inputs[0])
+    mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; L.new(ink.outputs[0], mx.inputs[0])
+    if base.links: L.new(base.links[0].from_socket, mx.inputs[6])
+    else: mx.inputs[6].default_value = base.default_value
+    mx.inputs[7].default_value = (.035, .012, .006, 1); L.new(mx.outputs[2], base)
+    layer = o.data.uv_layers.new(name='print', do_init=False); c, sn = math.cos(turn), math.sin(turn)
+    for f in o.data.polygons:
+        front = f.normal.y < -.25
+        for li in f.loop_indices:
+            p = o.data.vertices[o.data.loops[li].vertex_index].co
+            layer.data[li].uv = ((p.x * c + p.y * sn) / w + .5, (p.z - z) / h + .5) if front else (-2, -2)
+
+
 def feed_sacks():
-    """Four hessian sacks of feed, stacked two, one and one leaning, printed with their contents."""
+    """Four hessian sacks of feed, stacked two, one and one leaning, their contents stencilled on the cloth."""
     cv = [cloth('canvas', c, key=f'feed{i}', grime=.55) for i, c in enumerate(('#a98f62', '#98825a', '#b39a6c'))]; o = []
-    o += _sack(cv[0], -.34, 0, 0, .5, .66, .26, .05, seed=1); o += _sack(cv[1], .34, .02, 0, .5, .66, .26, -.07, seed=2)
+    a = _sack(cv[0], -.34, 0, 0, .5, .66, .26, .05, seed=1); b = _sack(cv[1], .34, .02, 0, .5, .66, .26, -.07, seed=2); o += a + b
     o += _sack(cv[2], .02, .03, .215, .48, .68, .25, .12, seed=3)
 
-    def label(x, y, z, rz, lines, seed, base):
-        c = np.ones((128, 224, 3)) * hexrgb(base) * (.9 + .2 * np.random.default_rng(seed).random((16, 28)).repeat(8, 0).repeat(8, 1))[..., None]
-        mk = words(224, 128, lines); c = c * (1 - .85 * mk[..., None]) + hexrgb('#2a1c10') * .85 * mk[..., None]
-        g = grid(picture(f'feed_label{seed}', c, .9), 1, 1, 6, 3, lambda u, v: ((u - .5) * .28, -.008 - .01 * (1 - (2 * u - 1) ** 2), (v - .5) * .14))
-        lay_uv(g, lambda co: (co.x / .28 + .5, co.z / .14 + .5)); move(g, x, y, z, rz=rz); o.append(g)
     # a fourth sack standing, open-topped and tied
     rings = []; n = 20
     for z, r in ((.004, .16), (.05, .2), (.16, .215), (.3, .2), (.4, .17), (.46, .09), (.485, .055), (.51, .075), (.555, .095)):
@@ -187,10 +202,10 @@ def feed_sacks():
     s = [loft(cv[0], rings)]
     s[0].data.flip_normals()  # the flared neck makes loft's own face-the-outside guess come out inward
     s.append(tube(cloth('canvas', '#5a3c1e', key='tie'), [(.058 * math.cos(a), .05 * math.sin(a), .485) for a in (2 * math.pi * k / 12 for k in range(12))], .011, 5, closed=True))
+    _print(s[0], [('AVENA', .5, .3, .36), ('40 KG', .5, .74, .25)], .3, .19, .23, 'avena')
     move(s, .86, -.02, 0, rz=-.2); o += s
-    label(.86, -.21, .22, -.2, [('AVENA', .5, .32, .36), ('40 KG', .5, .74, .24)], 1, '#a58c60')
-    label(-.34, -.338, .11, .05, [('MAÍZ', .5, .34, .38), ('No 3', .5, .76, .22)], 2, '#a58c60')
-    label(.34, -.322, .11, -.07, [('SALVADO', .5, .5, .34)], 3, '#94805a')
+    for q, x, rz, lines, name in ((a, -.34, .05, [('MAÍZ', .5, .36, .5), ('No 3', .5, .8, .26)], 'maiz'), (b, .34, -.07, [('SALVADO', .5, .5, .4)], 'salvado')):
+        move(q[0], -x, 0, 0); _print(q[0], lines, .34, .18, .125, name, turn=rz); move(q[0], x, 0, 0)
     rnd = random.Random(3)
     o += strands(rnd, 40, lambda: (Vector((rnd.uniform(-.6, .9), rnd.uniform(-.42, -.3), .004)), Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), .02))), .04, .11)
     return o

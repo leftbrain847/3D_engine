@@ -45,6 +45,8 @@ async function player(o) {
   if (a?.move && !load.lib.clips[a.name]) { const x = withMoves(load.lib, assets.skeleton); Object.assign(load.lib.clips, x.clips); Object.assign(load.lib.table.clips, x.table.clips); for (const [n, v] of Object.entries(x.table.actions)) load.lib.table.actions[n] ??= v; }
   if (a) { load.need(a.name); for (const x of ALL_ACTS) if (a.next?.startsWith(x.name) || x.name === 'attention' || x.name === 'seated') load.need(x.name); }
   let body = 'average', outfit = a?.outfit ?? o.outfit ?? (a?.group === 'Kitchen' ? 'chef' : 'casual'), grip = 'relaxed', fig, m, things, z = 0, t = 0, phase = 'in';
+  // the man he inspects, facing him, or searches from behind
+  let man = null; if (a?.prop === 'post') { load.need('attention'); load.need('be_searched'); const x = makeFigure(assets, { spec: { kind: 'character', values: {} }, face: faceOf(`${a.name} man`), outfit: await clothe(a.name === 'search_man' ? 'prisoner' : 'field'), team: teamCache(), device: 'phone', level: 0 }); addHands(x); x.root.position.set(0, x.ground, a.name === 'search_man' ? 0.62 : 0.6); x.root.rotation.y = a.name === 'search_man' ? 0 : Math.PI; root.add(x.root); man = { fig: x, m: createMotion(x, load.lib, { facing: false }) }; }
   const begin = () => { m?.dispose?.(); m = createMotion(fig, load.lib, { facing: false }); t = 0; phase = 'in'; };
   let wearing = null, asked = 0; const dress = async () => { const mine = ++asked, w = await clothe(outfit); if (mine !== asked) return; wearing = w; if (fig) { things?.dispose(); root.remove(fig.root); m?.dispose?.(); m = null; fig.dispose?.(); } fig = makeFigure(assets, { spec: { kind: 'character', values: { ...GALLERY.bodies[body] } }, face: faceOf(a?.name ?? o.action), outfit: wearing, team: teamCache(), device: 'phone', level: 0 }); addHands(fig); root.add(fig.root); things = holdThings(fig, a); begin(); };
   await dress();
@@ -56,6 +58,7 @@ async function player(o) {
     // an act that ends elsewhere stays there until it starts again; then the game would move the root
     if (!(a?.once && a.goes && at >= clip(a.name))) { m.setAction(action, { speed: o.speed ?? 0, heading: 0 }); z += (o.speed ?? 0) * dt; if (mount) { mount.update(dt, pace); mount.seat(sway); fig.root.position.copy(sway); floor.material.map.offset.y -= pace * dt; } else fig.root.position.set(0, fig.ground, z); m.update(dt); }
     root.position.z = -z; floor.position.z = Math.round(z); if (o.grips) for (const s of ['left', 'right']) fig.hands.grip(s, grip, { fade: 0.2 });
+    if (man) { man.m.setAction(a.name === 'search_man' ? 'be_searched_loop' : 'attention_loop', {}); man.m.update(dt); man.fig.stepCloth?.(dt); }
     fig.stepCloth?.(dt); root.updateMatrixWorld(true); if (mount && a.grips.left === 'handle') { ['left', 'right'].forEach((s, i) => { const h = fig.hands.hold(s, 'handle'); fig.hands.bone(s).localToWorld(at2[i].copy(h.position)); }); mount.hold(at2); } const now = m.state.entries.at(-1)?.name; things.update(now, at); if (stage) stage.userData.follow?.(fig, t, a.once ? a.name : t < clip(a.name) ? a.name : `${a.name}_loop`);
   };
   if (a?.treads || a?.rungs || a?.stage) floor.visible = false; root.position.y = a?.stage ?? (a?.treads ? 0.72 : mount?.lift ?? 0); if (mount) floor.position.y = 0.004 - mount.lift; 
@@ -63,7 +66,7 @@ async function player(o) {
   let tris = 0; root.traverse((x) => { if (x.isSkinnedMesh && x.visible) tris += (x.geometry.index?.count ?? x.geometry.attributes.position.count) / 3; });
   return { object: root, plays: true, update, focus, radius: mount ? { saddle: 1.75, cart: 2.6, car: 2.1, truck: 2.3 }[a.mount] : o.grips ? 0.24 : a?.goes ? 1.15 + Math.abs(a.goes[1]) / 2 : 1.12, az: mount ? 58 : a?.view != null ? (a.view * 180) / Math.PI : o.grips ? 60 : 32, el: 8, shotAt: o.shotAt ?? (a ? (a.once ? clip(a.name) * 0.45 : clip(a.name) + a.seconds * 0.4) : 1.3), info: `Person: ${Math.round(tris).toLocaleString('en-US')} triangles`,
     tools: [...(o.grips ? [{ label: 'Grip', options: GRIP_NAMES.map(words), value: 0, pick: (i) => { grip = GRIP_NAMES[i]; } }] : []), { label: 'Outfit', options: OUTFITS.map(words), value: OUTFITS.indexOf(outfit), pick: (i) => { outfit = OUTFITS[i]; dress(); } }, { label: 'Body', options: BODIES.map(words), value: 0, pick: (i) => { body = BODIES[i]; dress(); } }],
-    dispose() { asked++; things?.dispose(); mount?.dispose(); m?.dispose?.(); fig.dispose?.(); free(floor); if (stage) stage.traverse((x) => x.geometry?.dispose?.()); } };
+    dispose() { asked++; man?.m.dispose?.(); man?.fig.dispose?.(); things?.dispose(); mount?.dispose(); m?.dispose?.(); fig.dispose?.(); free(floor); if (stage) stage.traverse((x) => x.geometry?.dispose?.()); } };
 }
 
 /** Two people, each playing his part of a pair (src/acts_pair.js). */

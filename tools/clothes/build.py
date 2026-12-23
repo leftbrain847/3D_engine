@@ -9,6 +9,7 @@ from pattern import Sewn, Sim, nearest, rays
 import garments as GM, hard as HD
 from bake import Baker, KEYS, SLOTS
 from wardrobe import WARDROBE, BELT_Y
+from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__)); SIM = 7  # raise when the way things are draped changes: cached drapes are thrown away
 LODS = [('body', 1.), ('body_lod1', 2.1), ('body_lod2', 4.2)]
 
@@ -25,7 +26,7 @@ class Shop:
     def body(self, p, lev='body'): B = self.r.meshes[lev]; return self.r.skin(B['P'], B['W'], self.r.mats(rotations(self.r.J, p)) if isinstance(p, dict) else self.M[p]).astype(np.float32)
     def drape(self, name, redo=False):
         S = WARDROBE[name]; r, T = self.r, self.B['T']; pc, sm = getattr(GM, S['pattern'])(r, S.get('cut', {})); out = outward(r.JS); G = Sewn(pc, sm, self.h, out); ph = {k: S.get('sim', {}).get(k) for k in S.get('sim', {})}
-        key = hashlib.sha1(repr((S.get('drape_as', name), self.h, [(p.name, p.poly.round(6).tobytes(), p.layer) for p in pc], sm, sorted(ph.items(), key=str), {k: getattr(S.get(k), '__name__', S.get(k)) for k in ('belt', 'waist', 'thick', 'rest', 'keys', 'over', 'bend', 'mass', 'stiff_parts', 'tie')}, [os.path.getsize(f'{HERE}/.drape_cache/worn_{q}.npz') for q in S.get('over', [])], POSES, GM.VERSION, SIM) + (('armless',) if S.get('armless') else ())).encode()).hexdigest()[:12]
+        key = hashlib.sha1(repr((S.get('drape_as', name), self.h, [(p.name, p.poly.round(6).tobytes(), p.layer) for p in pc], sm, sorted(ph.items(), key=str), {k: getattr(S.get(k), '__name__', S.get(k)) for k in ('belt', 'waist', 'thick', 'rest', 'keys', 'over', 'bend', 'mass', 'stiff_parts', 'tie')}, [os.path.getsize(f'{HERE}/.drape_cache/worn_{q}.npz') for q in S.get('over', [])], POSES, GM.VERSION, SIM) + (('armless',) if S.get('armless') else ()) + ((S['robe'],) if 'robe' in S else ())).encode()).hexdigest()[:12]
         os.makedirs(HERE + '/.drape_cache', exist_ok=True); f = f"{HERE}/.drape_cache/{S.get('drape_as', name)}_{key}.npz"
         if os.path.exists(f) and not redo: z = np.load(f); return pc, G, out, {k: z[k] for k in z.files}
         t0 = time.time(); CB, CT, T = self.collide(S.get('over', []), S.get('armless')); b0 = CB(POSES['sew']); fold = {i: p.kw['fold'] for i, p in enumerate(pc) if p.kw.get('fold')}; sk = S.get('stiff_parts', {})
@@ -136,9 +137,11 @@ class Shop:
                 if S.get('hides'): ok |= (bd['W'][:, [i for i, b in enumerate(self.r.bones) if any(q in b for q in S['hides'])]].sum(1) > .5) & (bd['P'][:, 1] < S['opts']['height'] - .014)
                 if S.get('sleeve'): # the arm in its sleeve, down to a little short of the end
                     for sd in ('Left', 'Right'):
-                        a, e, h = (self.r.J[sd + q] for q in ('Arm', 'ForeArm', 'Hand')); l1, l2 = np.linalg.norm(e - a), np.linalg.norm(h - e); fw = bd['W'][:, [self.r.index[sd + 'ForeArm'], self.r.index[sd + 'Hand']]].sum(1); t = np.where(fw > .5, l1 + (bd['P'] - e) @ (h - e) / l2, (bd['P'] - a) @ (e - a) / l1); ok |= (groups(self.r, bd['W']) == (1 if sd == 'Left' else 2)) & (t < min(S['sleeve'], l1 + l2 - .085))
-                for kind, lo, hi in S.get('hide', ()): gr = groups(self.r, bd['W']); y = bd['P'][:, 1]; ok |= np.isin(gr, {'torso': (0,), 'arm': (1, 2), 'leg': (3, 4)}[kind]) & (y > lo) & (y < hi)
+                        a, e, h = (self.r.J[sd + q] for q in ('Arm', 'ForeArm', 'Hand')); l1, l2 = np.linalg.norm(e - a), np.linalg.norm(h - e); fw = bd['W'][:, [self.r.index[sd + 'ForeArm'], self.r.index[sd + 'Hand']]].sum(1); t = np.where(fw > .5, l1 + (bd['P'] - e) @ (h - e) / l2, (bd['P'] - a) @ (e - a) / l1); ok |= (groups(self.r, bd['W']) == (1 if sd == 'Left' else 2)) & (t < min(S['sleeve'], l1 + l2 - .085)); ok &= ~((groups(self.r, bd['W']) == (1 if sd == 'Left' else 2)) & (t > S['sleeve'] + .012)) # and the bare arm below it is never hidden, however close the skirt hangs
+                for kind, lo, hi in S.get('hide', ()): gr = groups(self.r, bd['W']); y = bd['P'][:, 1]; ok |= np.isin(gr, {'torso': (0,), 'yoke': (0, 1, 2), 'arm': (1, 2), 'leg': (3, 4)}[kind]) & (y > lo) & (y < hi) & ((kind != 'yoke') | (np.abs(bd['P'][:, 0]) > .095)) # the yoke: the shoulders, clear of the neck
                 if S.get('cap'): hd = bd['W'][:, self.r.index['Head']] > .5; ok |= hd & (bd['P'][:, 1] > bd['P'][hd][:, 1].max() - .068)
+                if k == 0: near_ = (cKDTree(bd['P']), ok.copy())
+                else: j_ = near_[0].query(bd['P'])[1]; ok |= near_[1][j_] # a coarse level hides at least what the near one does: its own cloth is too rough to judge by
                 hid = ok.astype(np.uint8)
             put(np.packbits(hid, bitorder='little'), L, 'hide'); L['nb'] = len(hid); L['hidden'] = int(hid.sum()); head['lods'].append(L)
         open(f'{out}/{name}.bin', 'wb').write(blob); j = f'{out}/clothes.json'; doc = json.load(open(j)) if os.path.exists(j) else {'keys': KEYS, 'garments': {}}; doc['keys'] = KEYS; head.update({'range': S['range']} if 'range' in S else {}); head['parts'] = S['parts']; head['sheet'] = S.get('sheet', name); head.update({'cap': True} if S.get('cap') else {}); head['pieces'] = {p.name: [*np.round(bk.at[i] - bk.box[i], 5).tolist(), int(bk.G.flip[p.name])] for i, p in enumerate(bk.G.pieces)} if hasattr(bk, 'G') else {}; doc['garments'][name] = head; doc['garments'] = dict(sorted(doc['garments'].items())); open(j, 'w').write(json.dumps(doc, separators=(',', ':')) + '\n')

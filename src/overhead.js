@@ -56,7 +56,7 @@ export function wrapWords(text, max, measure) {
 }
 
 /** Where along a bubble (0..1) its speaker sits, so a bubble half as wide as `half` (screen units, -1..1) stays on screen. Pure. */
-export function keepOnScreen(x, half, gap = 0.04) { const c = Math.max(-1 + gap + half, Math.min(1 - gap - half, x)); return Math.max(0.08, Math.min(0.92, 0.5 + (x - c) / (2 * half))); }
+export function keepOnScreen(x, half, gap = 0.04) { const c = Math.max(-1 + gap + half, Math.min(1 - gap - half, x)); return Math.max(-0.5, Math.min(1.5, 0.5 + (x - c) / (2 * half))); } // past 0 or 1 the speaker is at the very edge: the bubble stays whole and he is just outside it
 
 export function createSpeechBubbles(C = OVERHEAD) {
   const group = new THREE.Group(); group.name = 'speech_bubbles'; const B = C.bubble, live = new Map(), v = new THREE.Vector3();
@@ -80,7 +80,7 @@ export function createSpeechBubbles(C = OVERHEAD) {
       for (const [id, b] of live) {
         b.t += dt; const p = at(id); if (!p || b.t >= b.seconds) { drop(id); continue; }
         b.s.position.set(p.x, p.y + C.up, p.z); const far = v.copy(b.s.position).distanceTo(camera.position), wide = 2 * far * Math.tan(((camera.fov ?? 50) * Math.PI) / 360) * (camera.aspect ?? 1), k = Math.min(overheadScale(far, B), (B.widest * wide) / b.w); b.s.scale.set(b.w * k, b.h * k, 1);
-        const x = v.project(camera).x, half = (b.w * k) / wide; b.s.center.set(v.z < 1 && Math.abs(x) < 1.1 ? keepOnScreen(x, half, B.edgeGap) : 0.5, 0);
+        const x = v.project(camera).x, half = (b.w * k) / wide; b.s.center.set(v.z < 1 && Math.abs(x) < 1.3 ? keepOnScreen(x, half, B.edgeGap) : 0.5, 0);
         b.s.material.opacity = Math.min(1, b.t / B.fade, (b.seconds - b.t) / B.fade);
       }
     },

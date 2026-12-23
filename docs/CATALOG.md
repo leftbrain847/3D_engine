@@ -72,7 +72,7 @@ Cut from patterns and draped by an offline simulator (`tools/clothes/README.md`)
 elbows, raised arms, knees and hips blend in the folds cloth really took there, and loose hems trail and settle. One draw for a whole
 outfit; `looks` set each part's colour, cloth (`CLOTHS`: serge, cotton, drill, linen, canvas, leather, silk, brass, braid...), wear, dirt, stripes;
 `marks` paint or pin on numbers, chevrons and badges. Fits every body shape. Look: `tools/gallery/lists/clothes_1924.js`.
-Sets: hero, prisoner, mechanic, clerk; chef, line_cook, waiter, bus_boy; private, sergeant, lieutenant, colonel, general, military_police, medic, telegraph_operator, cavalry_officer,
+Sets: hero, prisoner; mechanic, clerk, priest, suit, suit_dark, day_dress, day_dress_striped, poncho, poncho_grey; chef, line_cook, waiter, bus_boy; private, sergeant, lieutenant, colonel, general, general_cape, military_police, medic, telegraph_operator, cavalry_officer,
 bandsman (`variantOf` names the set it only recolours or trims differently).
 Limits: draped on one body, then moved with the others' shapes; up to four sheets of maps an outfit (all boots, belts and caps share one);
 a cap is fitted to the body's own head, not a baked face's; nothing collides with a chair or a wall.
@@ -267,7 +267,7 @@ const L = actLoader(lib, figure.skeleton, TABLE_ACTS);          // or a few ms a
 setAction(m, 'stir', { target: [0.1, 1.02, 0.5] });             // in, then on and on; the hands work over the target (35 cm at most)
 setAction(m, 'stir_out');                                       // and out, back to the stand; `carry_pot_move` walks with it
 ```
-Each act names its `grips`, what is `held`, its `events`, and for a climb where it ends (`goes`) or how fast it travels (`pace`):
+Each act names its `grips`, what is `held` (and its `roll`: degrees to turn it about its own handle), its `events`, and for a climb where it ends (`goes`) or how fast it travels (`pace`):
 your game moves the root (and turns it by `turns` degrees). Riders and drivers sit on an anchor: see the top of
 `src/acts_ride.js`. Write your own: a few key poses, with `tool()` to put a spoon's tip or a knife's edge on a point and
 `touch()` to lay a palm on one. Fingers need `addHands` (Hands with real fingers). Stand-in props: `tools/motion_props.js`.
@@ -460,7 +460,7 @@ law_books brass_scales office_typewriter filing_cabinet clerk_desk. Set `jail`: 
 warden_desk swivel_chair wall_shackles oil_lantern warden_ledger wooden_stool tin_plate_cup. Set `telegraph`: telegraph_key telegraph_sounder
 wet_cells switchboard candlestick_phone pigeonhole_cabinet wall_clock operator_desk tape_reel desk_lamp. Set `card_room`: card_table bentwood_chair chip_stacks
 card_hand bar_counter bar_stool bottle_row billiard_table cue_rack upright_piano spittoon. Set `barracks_small`: army_boots kit_bag tin_plates
-boot_brush_box lantern bugle folded_blankets field_drum water_pail. Set `church`: church_pew church_altar confessional church_pulpit baptismal_font votive_stand bell_frame (bell swings). Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+boot_brush_box lantern bugle folded_blankets field_drum water_pail. Set `church`: church_pew church_altar confessional church_pulpit baptismal_font votive_stand bell_frame (bell swings). Set `civic`: bank_counter vault_door (leaf swings) platen_press type_case barber_chair barber_mirror. Set `civic_street`: cigar_bench shoeshine_stand stone_fountain poster_column. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built
