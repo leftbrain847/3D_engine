@@ -11,13 +11,13 @@ export default function edit(lab) {
   const wear = createWear(G, { path }), x = 34, z = 70;
   wear.stamp({ points: [[4, 130], [2, 90], [-3, 60], [0, 42]], w: 4, amount: 0.75 });   // the old road to the castle
 
-  const site = levelSite(G, { x, z, r: 25 });
+  const site = levelSite(G, { x, z, r: 26 });
   land.setHeights(site);
   const gaps = [{ angle: Math.PI, width: 6 }, { angle: Math.PI / 2, width: 4 }];
-  land.setHeights(digRing(G, { x, z, r0: 15, r1: 24, floor: site.y - 4, slope: 2, gaps }));
+  land.setHeights(digRing(G, { x, z, r0: 13, r1: 25, floor: site.y - 3.2, slope: 0.62, gaps }));
   const arc = (r, a, b) => Array.from({ length: 13 }, (_, k) => [x + r * Math.cos(a + ((b - a) * k) / 12), z + r * Math.sin(a + ((b - a) * k) / 12)]);
-  land.setHeights(raiseMound(G, { points: arc(30, -1.9, 0.5), h: 3.2, w: 9 }));
-  land.setHeights(digLine(G, { points: [[x + 6, z + 34], [x + 22, z + 40], [x + 34, z + 33], [x + 52, z + 38]], w: 7, depth: 1.5 }));
+  land.setHeights(raiseMound(G, { points: arc(34, -1.15, 0.6), h: 2.6, w: 12 }));
+  land.setHeights(digLine(G, { points: [[x + 2, z + 38], [x + 16, z + 46], [x + 30, z + 42], [x + 42, z + 48]], w: 7, depth: 1.5 }));
 
   // people walking: out of the west gate, then forking; and out of the south gate
   const routes = [

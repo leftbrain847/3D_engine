@@ -15,9 +15,9 @@
 
 export const LAND_EDIT = {
   siteSlope: 2.5, blendMin: 8, blendMax: 60,   // levelSite: metres of easing per metre of height difference, and limits
-  moatDepth: 5, moatSlope: 2,                  // digRing: depth when no floor is given; wall rise per metre of run
+  moatDepth: 5, moatSlope: 2,                  // digRing: depth with no floor; wall rise per metre (over ~0.7 draws as rock)
   ditchWidth: 8, ditchDepth: 2, ditchSlope: 1, // digLine
-  moundHeight: 3, moundWidth: 10, moundCrest: 0.25,   // raiseMound: crest is the flat top, as a share of the width
+  moundHeight: 2.5, moundWidth: 12, moundCrest: 0.15,   // raiseMound: crest is the flat top, as a share of the width
   jobEvery: 0.25,                              // startEdit: seconds between changes of the ground
   jobSpan: 0.12, jobStages: 4,                 // share of the whole job one spot takes, in this many spadefuls
   wearRate: 0.04, wearFade: 1 / 600, wearMax: 0.9,   // wear per walker per second; recovery per second; cap
@@ -157,11 +157,11 @@ function planLine(grid, opts) {
 
 function planMound(grid, opts) {
   const C = LAND_EDIT, round = !opts.points, up = opts.h ?? C.moundHeight, w = round ? 2 * (opts.r ?? C.moundWidth / 2) : opts.w ?? C.moundWidth;
-  const o = outline(opts, round ? w / 2 : 0, !!opts.closed), bank = (w / 2) * (1 - C.moundCrest), P = planner(grid), h = grid.h;
+  const o = outline(opts, round ? w / 2 : 0, !!opts.closed), flank = (w / 2) * (1 - C.moundCrest), P = planner(grid), h = grid.h;
   each(grid, o, round ? grid.cell : w / 2 + grid.cell, (k, x, z) => {
     let d;
     if (round) { d = w / 2 - Math.hypot(x - o.cx, z - o.cz); o.u = (Math.atan2(z - o.cz, x - o.cx) / TAU + 1) % 1; } else d = w / 2 - o.near(x, z);
-    if (d > 0) P.add(k, h[k] + up * smooth(d / bank), o.u);
+    if (d > 0) P.add(k, h[k] + up * smooth(d / flank), o.u);
   });
   return P.done({});
 }

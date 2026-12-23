@@ -629,7 +629,7 @@ const wear = createWear(grid, { path });  wear.walk(xz, count, 0.5);  wear.stamp
 const p = wear.step(dt); if (p) land.setKinds(p);                                     // path: the array createLand got
 ```
 Numbers: `LAND_EDIT`. See it: `node tools/land_lab/shot.mjs top,far,game --parts land,edit --out <folder>`. Used by: castle_wars (built for it).
-Limits: walls are no steeper than the grid can draw (one cell); causeways come out about 1.4 cells wider on each side
+Limits: walls are no steeper than the grid can draw (one cell), and over about 0.7 rise per metre are drawn as rock; causeways come out about 1.4 cells wider on each side
 than asked; a job must not overlap another change of the same points; wear's rect covers every walker's changes at once.
 
 ---
