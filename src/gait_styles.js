@@ -26,7 +26,7 @@ export const GAIT_STYLES = {
     over: (ch, p) => { ch.chest = [ch.chest[0] - 5, ch.chest[1], ch.chest[2]]; ch.neck = [ch.neck[0] + 4, ch.neck[1], 0]; hold(ch, 'L', [0.045, -0.04, -0.175], [0.9, -0.1, -0.5], 0.55); hold(ch, 'R', [-0.045, -0.015, -0.19], [-0.9, -0.1, -0.5], 0.5); ch.clavL = ch.clavR = [0, -8]; } } },
   tray_walk: { speeds: [1.25], style: {
     bob: 0.7, sway: 0.014, chestYaw: 4, pelvisYaw: 4, pelvisDrop: 2.5, lean: 0, armFwd: 6, armBack: -10, elbowFwd: 18, thighLift: 25,
-    over: (ch, p) => { ch.chest = [ch.chest[0] - 3, ch.chest[1], ch.chest[2]]; ch.neck = [ch.neck[0] + 3, ch.neck[1], 0]; hold(ch, 'L', [0.3 - 0.8 * ch.hips[0], 0.42 - 0.9 * (ch.hips[1] - 1), 0.17 + 0.012 * wave(2 * p)], [0.35, -1, 0.05], 0.05); ch.palmL = [0.4, -0.25, 1, 0, 1, 0.2]; ch.girdle = 1; ch.clavL = [2, 2]; } } },
+    over: (ch, p) => { ch.chest = [ch.chest[0] - 3, ch.chest[1], ch.chest[2]]; ch.neck = [ch.neck[0] + 3, ch.neck[1], 0]; hold(ch, 'L', [0.3 - 0.8 * ch.hips[0], 0.42 - 0.9 * (ch.hips[1] - 1), 0.17 + 0.012 * wave(2 * p)], [0.35, -1, 0.05], 0.05); ch.palmL = [0.596, 0.12, 0.794, -0.072, 0.993, -0.096, 1]; /* the hold_tray_up hand: the tray lies level */ ch.girdle = 1; ch.clavL = [2, 2]; } } },
   tired: { speeds: [0.8], style: {
     cadence: 1.45, duty: 0.67, lean: 11, bob: 1.5, kneeSwing: 48, thighLift: 21, kneeLoad: 25, landPitch: 7, offPitch: -40, clear: 0.006, toeOut: 13, sway: 0.028, width: 0.08, chestYaw: 2, armFwd: 16, armBack: -13, armIn: 10, armLag: 0.09, elbowBack: 9, elbowFwd: 17, head: [18, 0], crouch: -0.02,
     over: (ch, p) => { ch.clavL = [-5, 12]; ch.clavR = [-5, 12]; ch.chest = [ch.chest[0] + 6 + 1.5 * wave(2 * p, 0.2), ch.chest[1], ch.chest[2]]; ch.head = [ch.head[0] + 2 * wave(2 * p), ch.head[1], 2 * wave(p)]; } } },
