@@ -9,9 +9,9 @@ VW = dict(rear=.56, front=.42, wb=1.62, track=.72)   # victoria: wheel radii, re
 CW = dict(r=.66, track=.74)
 
 
-def wheel(r, spokes, m_wood, m_line, hub=.075, width=.042):
+def wheel(r, spokes, m_wood, m_line, hub=.075, width=.042, cap='brass'):
     """A wooden carriage wheel standing in the y-z plane about the origin, outside toward +x: iron tyre, felloes, turned hub, tapered spokes."""
-    iron, br = metal('steel', key='tyre', color='#6d6a66', rough=.42, spots=.3), metal('brass'); o = []; w = width
+    iron, br = metal('steel', key='tyre', color='#6d6a66', rough=.42, spots=.3), metal(cap); o = []; w = width
     o.append(lathe(iron, [(r - .012, -w / 2), (r - .001, -w / 2), (r, -w / 2 + .003), (r, w / 2 - .003), (r - .001, w / 2), (r - .012, w / 2)], 48, axis='x'))
     o.append(lathe(m_wood, [(r - .06, -w * .42), (r - .052, -w * .48), (r - .012, -w * .5), (r - .012, w * .5), (r - .052, w * .48), (r - .06, w * .42), (r - .06, -w * .42)], 48, axis='x'))
     for i in range(spokes):
@@ -86,8 +86,8 @@ def victoria(part='body'):
     # hood: folded down behind, a stack of leather pleats over the bows
     for k in range(5):
         a = .10 + k * .13; R = .60 - k * .015
-        def pleat(u, v, a=a, R=R, k=k): t = (u - .5) * 2; r = R * (1 - .06 * (abs(t) ** 4)); b = a + .115 * v; bulge = .022 * math.sin(math.pi * v); return (t * (.525 + .012 * math.sin(math.pi * v)), .50 + math.cos(b) * (r * .62 + bulge) * (1 - .12 * abs(t) ** 3) - .06, 1.20 + math.sin(b) * (r * .55 + bulge) + .02 * (1 - abs(t) ** 6))
-        o.append(grid(ho, 1, 1, 18, 5, pleat, thick=.008)); o.append(tube(wood('oak'), [pleat(i / 14, 1.02) for i in range(15)], .010, 7))
+        def pleat(u, v, a=a, R=R, k=k): t = (u - .5) * 2; r = R * (1 - .06 * (abs(t) ** 4)); b = a + .115 * v; bulge = (.034 + .010 * math.sin(t * 5 + k * 2.1) + .006 * math.sin(t * 13 + k)) * math.sin(math.pi * min(1, max(0, v))) ** .7; return (t * (.525 + .012 * math.sin(math.pi * v)), .50 + math.cos(b) * (r * .62 + bulge) * (1 - .12 * abs(t) ** 3) - .06, 1.20 + math.sin(b) * (r * .55 + bulge) + .02 * (1 - abs(t) ** 6))
+        o.append(grid(ho, 1, 1, 24, 7, pleat, thick=.008)); o.append(tube(wood('dark'), [pleat(i / 14, 1.02) for i in range(15)], .007, 7))
     for s in (-1, 1): o.append(tube(bl, [(s * .535, .30, 1.20), (s * .55, .52, 1.32), (s * .55, .80, 1.36)], .009, 8, smooth_path=4)); o.append(rod(br, .020, .014, s * .545 - .007, .30, 1.20, axis='x', seg=16)); o.append(tube(bl, [(s * .55, .52, 1.32), (s * .55, .60, 1.20), (s * .545, .46, 1.10)], .008, 8, smooth_path=4))
     # coachman's box on scrolled irons, dash, footboard, rail
     by = -1.50; o.append(box(la, .92, .42, .20, 0, by, 1.06, bevel=.015, taper=(.97, .94))); o.append(cushion(hoodm(), .92, .42, .11, 0, by, 1.25, puff=.35, n=10)); o.append(tube(bl, [(-.45, by + .16, 1.28), (-.46, by + .24, 1.50), (0, by + .27, 1.53), (.46, by + .24, 1.50), (.45, by + .16, 1.28)], .011, 9, smooth_path=5)); [o.append(tube(bl, [(x, by + .20, 1.28), (x, by + .25, 1.515)], .006, 7)) for x in (-.25, 0, .25)]
@@ -130,13 +130,13 @@ def farm_cart():
     for s in (-1, 1): o.append(tube(ir, [(s * .45, L / 2 + .07, z + .02), (s * .46, L / 2 + .075, z + .2), (s * .47, L / 2 + .075, z + .38)], .008, 6)); o.append(tube(ir, [(s * .62, L / 2 + .03, z + .36), (s * .60, L / 2 + .09, z + .30), (s * .52, L / 2 + .09, z + .28)], .004, 6, smooth_path=3))
     # driver's plank seat, footboard, shafts
     o.append(box(gr, W + .16, .30, .035, 0, -.70, z + .445, bevel=.006)); o.append(cushion(cloth('canvas', '#8d7a58', key='sackseat'), .62, .30, .07, 0, -.70, z + .475, puff=.5, n=8)); o.append(box(gr, W - .1, .26, .028, 0, -1.10, z + .05, bevel=.005, rot=Matrix.Rotation(-.35, 3, 'X')))
-    for s in (-1, 1): o.append(tube(wd, [(s * .42, .3, z - .06), (s * .42, -.8, z - .055), (s * .44, -1.5, z + .06), (s * .44, -2.3, z + .20), (s * .43, -3.05, z + .24)], .03, 10, smooth_path=5, radii=[.036, .036, .034, .030, .024])); o.append(lathe(ir, [(.024, -.05), (.028, -.045), (.028, .05), (0, .05)], 12, s * .43, -3.04, z + .24, axis='y')); o.append(tube(ir, [(s * .44, -2.05, z + .19), (s * .47, -2.05, z + .24), (s * .44, -2.09, z + .25)], .006, 6))
+    for s in (-1, 1): o.append(tube(wd, [(s * .42, .3, z - .06), (s * .42, -.8, z - .055), (s * .44, -1.5, z + .06), (s * .44, -2.3, z + .20), (s * .43, -3.05, z + .24)], .03, 10, smooth_path=5, radii=[.036, .036, .034, .030, .024])); o.append(lathe(ir, [(0, -.045), (.022, -.044), (.029, -.036), (.030, .05), (.024, .052), (0, .052)], 12, s * .43, -3.04, z + .24, axis='y')); o.append(tube(ir, [(s * .44, -2.05, z + .19), (s * .47, -2.05, z + .24), (s * .44, -2.09, z + .25)], .006, 6))
     for s in (-1, 1): o.append(tube(leather('#2a1a11', key='trace', rough=.45), [(s * .40, -.98, z - .05), (s * .38, -1.3, z + .02), (s * .365, -1.58, .965)], .017, 6, flat=.3))
     # a load: sacks, a barrel, straw
-    import random; rnd = random.Random(5); sack = cloth('canvas', '#a08a62', key='sack', bump=.8)
+    import random; rnd = random.Random(5); sack = cloth('canvas', '#94784d', key='sack', bump=1.2, contrast=2.2, blotch=.3)
     def bag(w, d, h, seed):
         b = cushion(sack, w, d, h, puff=.55, n=12, square=5); q = random.Random(seed); ph = [q.uniform(0, 6) for _ in range(4)]
-        for v in b.data.vertices: c = v.co; v.co += Vector((.012 * math.sin(c.y * 19 + ph[0]) + .008 * math.sin(c.z * 31 + ph[1]), .012 * math.sin(c.x * 17 + ph[2]), .014 * math.sin(c.x * 13 + c.y * 9 + ph[3])))
+        for v in b.data.vertices: c = v.co; v.co += Vector((.018 * math.sin(c.y * 23 + ph[0]) + .012 * math.sin(c.z * 37 + ph[1]), .012 * math.sin(c.x * 17 + ph[2]), .016 * math.sin(c.x * 17 + c.y * 9 + ph[3]) + .010 * math.sin(c.x * 41 + c.y * 27 + ph[0])))
         ear = [tube(sack, [(e * w * .42, d * .30 * t, h * .55), (e * w * .52, d * .36 * t, h * .62)], .018, 7, radii=[.03, .008]) for e in (-1, 1) for t in (1,)]; return [b] + ear
     for i, (x, y, zz, a) in enumerate(((-.28, .75, 0, .1), (.27, .72, 0, -.15), (-.25, .36, 0, 1.62), (.02, .70, .19, .5))): o += move(bag(.50, .36, .21, i), x, y, z + .03 + zz, rz=a)
     o.append(lathe(wood('oak', key='keg'), [(.13, 0), (.15, .08), (.165, .22), (.15, .36), (.13, .44), (.12, .43), (0, .43)], 24, .30, .22, z + .03)); [o.append(lathe(ir, [(q - .002, h - .014), (q + .004, h - .014), (q + .004, h + .014), (q - .002, h + .014)], 24, .30, .22, z + .03)) for q, h in ((.139, .04), (.158, .14), (.158, .30), (.139, .40))]
@@ -145,7 +145,7 @@ def farm_cart():
     return o
 
 
-def c_wheel(): return wheel(CW['r'], 12, paint('#40586b', over='#7d6a4f', chips=.95, rough=.75, key='cart_blue'), wood('raw'), hub=.095, width=.06)
+def c_wheel(): return wheel(CW['r'], 12, paint('#40586b', over='#7d6a4f', chips=.95, rough=.75, key='cart_blue'), wood('raw'), hub=.095, width=.06, cap='iron')
 
 
 def turn(): return dict(axis='x', deg=20)
