@@ -3,7 +3,7 @@ in CI. Units are metres, +z up, and an item's FRONT faces -y (so glTF export tur
 
 A material is a node graph over CC0 Poly Haven surfaces laid by box projection, with rounded edges (Cycles bevel
 normal), worn edges and grime in the corners. bake.py flattens it into the set's shared sheet."""
-import bpy, bmesh, math, os
+import bpy, bmesh, math, os, random
 from mathutils import Vector, Matrix
 
 TEX = os.environ.get('PH_TEX', 'phtex')
@@ -189,6 +189,11 @@ def cloth(kind='linen', color='#d8ccb0', **o):
     d.update(o); return mat(key, **d)
 
 
+def enamel():
+    """White enamelled tinware with a blue rim: (body, rim)."""
+    return (paint('#d8d6ca', over='#2b2a2c', chips=.45, rough=.22, noise_bump=.04, key='enamel'), paint('#27365a', over='#1c1a1a', chips=.5, rough=.25, key='enamel_rim'))
+
+
 def ticking(color='#d3ccb8', stripe='#3f4c66', every=.06):
     """Mattress ticking: a woven stripe down the cloth."""
     m = cloth('cotton', color, key='ticking' + color + stripe)
@@ -356,6 +361,21 @@ def cushion(m, w, d, h, x=0, y=0, z=0, puff=.35, n=10, sag=0, square=6):
         k = (1 - puff) + puff * (max(ex, 0) * max(ey, 0)) ** .5
         rx = 1 - .06 * abs(p.z) ** 4; v.co = Vector((p.x * w / 2 * rx * (1 - .03 * abs(p.y) ** 6), p.y * d / 2 * rx * (1 - .03 * abs(p.x) ** 6), p.z * h / 2 * k - (sag * ex * ey if p.z > 0 else 0) + h / 2))
     o = _obj(bm, m, smooth=180); o.data.transform(Matrix.Translation((x, y, z))); return o
+
+
+def loft(m, rings, cap=(True, True), smooth=60):
+    """Skin closed rings of points (all the same length, going the same way round), capped or left open."""
+    bm = bmesh.new(); V = [[bm.verts.new(Vector(p)) for p in r] for r in rings]; n = len(V[0])
+    for A, B in zip(V, V[1:]):
+        for k in range(n): bm.faces.new((A[k], A[(k + 1) % n], B[(k + 1) % n], B[k]))
+    if cap[0]: bm.faces.new(V[0][::-1])
+    if cap[1]: bm.faces.new(V[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(bm, m, smooth=smooth)
+
+
+def nail(m, x, y, z, r=.006, axis='z'):
+    return lathe(m, [(0, 0), (r, 0), (r * .85, r * .4), (r * .45, r * .65), (0, r * .7)], 8, x, y, z, axis)
 
 
 def apply(o):

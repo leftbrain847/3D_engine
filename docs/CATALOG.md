@@ -442,7 +442,8 @@ const cups = props.many('tin_cup', [{ x: 1, y: 0.9, z: 2 }]);  // copies in one 
 S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', renderer)] });   // full-size textures up close (src/stream.js)
 ```
 The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets`), each set loaded only when asked for; see them all with
-`tools/gallery/lists/base_pieces.js`. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+`tools/gallery/lists/base_pieces.js`. `barracks_small`: army_boots, kit_bag, tin_plates, boot_brush_box, lantern, bugle, folded_blankets,
+field_drum, water_pail (spots: open, polish, light, play, draw). Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built
