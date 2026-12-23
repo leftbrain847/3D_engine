@@ -114,3 +114,28 @@ test('dispose frees the geometries, materials and textures and leaves the scene'
 test('every mesh carries a normal attribute (three 0.187 compiles it flat-shaded without one, and the shader breaks)', () => {
   const D = createDressing([]); for (const m of D.group.children) assert.equal(m.geometry.attributes.normal?.count, m.geometry.attributes.position.count); D.dispose();
 });
+
+test('the contact patch lies on the slope at any size, and small stones have none', () => {
+  const D = createDressing([]), lib = THREE.ShaderLib.standard;
+  const s = patchDressingShader({ uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader }, D.uniforms);
+  // the offsets come out of the instance matrix already scaled, so the rise is divided by the scale once, not twice
+  assert.ok(s.vertexShader.includes('dot( ldW, aData.zw ) / sqrt( ldScale2 )'));
+  assert.equal(D.uniforms.uPatchFrom.value, D.config.patch.from);
+  assert.ok(s.vertexShader.includes('ldScale2 < uPatchFrom * uPatchFrom'));
+  D.dispose();
+});
+
+test('boulders are flatter than they are wide, and tufts keep to their 27 triangles with many thin blades', () => {
+  const D = createDressing([]), { data, width } = D.texture.image, V = D.config.variants;
+  for (let v = 0; v < V; v++) { // the near boulders are the first shapes
+    const lo = [9, 9], hi = [-9, -9];
+    for (let k = 0; k < width; k++) {
+      if (data[((v * 3 + 2) * width + k) * 4 + 1] !== 0) continue; // the patch
+      const x = data[(v * 3 * width + k) * 4], y = data[(v * 3 * width + k) * 4 + 1];
+      lo[0] = Math.min(lo[0], x); hi[0] = Math.max(hi[0], x); lo[1] = Math.min(lo[1], y); hi[1] = Math.max(hi[1], y);
+    }
+    assert.ok(hi[1] - lo[1] < 0.62 * (hi[0] - lo[0]), `${hi[0] - lo[0]} by ${hi[1] - lo[1]}`);
+  }
+  assert.equal(D.slotTriangles[2], 27);
+  D.dispose();
+});
