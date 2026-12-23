@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CASTLE_CAVALRY as C } from '../kits/castle/soldiers/cavalry/index.js';
-import { readArmyData, checkArmyBudget, ARMY } from '../src/army_data.js';
+import { readArmyData, checkArmyBudget, armyVertices, ARMY } from '../src/army_data.js';
 
 const LIMITS = { bytes: 450 * 1024, frames: 450, bones: 64, hoof: 0.04, seat: 0.03, sink: 0.04, dead: 0.95, still: 0.03, step: 1.25 };
 const dir = new URL('../kits/castle/soldiers/cavalry/assets/', import.meta.url);
@@ -168,4 +168,21 @@ test('castle cavalry: the lance keeps 5 cm off the head and helm in every clip',
   });
   const bad = Object.entries(worst).filter(([, w]) => w.gap < 0.05).map(([n, w]) => `${n} frame ${w.k}: ${w.gap.toFixed(3)} m`);
   assert.deepEqual(bad, []);
+});
+
+test('every level is wound the way it is shaded: a face lit from behind renders black', () => {
+  for (const [dirName, file] of [['../kits/castle/soldiers/cavalry/assets/', 'cavalry'], ['../kits/castle/soldiers/assets/', 'army']]) {
+    const at = (ext) => new URL(`${dirName}${file}.${ext}`, import.meta.url), f = readFileSync(at('bin'));
+    const d = readArmyData(JSON.parse(readFileSync(at('json'), 'utf8')), f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength));
+    for (const k of d.kinds) k.lods.forEach((l, level) => {
+      const { position: P, normal: N } = armyVertices(l, d.unit); let wrong = 0, all = 0;
+      for (let t = 0; t < l.index.length; t += 3) {
+        const [a, b, c] = l.index.subarray(t, t + 3), e = [0, 1, 2].map((q) => P[b * 3 + q] - P[a * 3 + q]), g = [0, 1, 2].map((q) => P[c * 3 + q] - P[a * 3 + q]);
+        const x = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], n = [0, 1, 2].map((q) => N[a * 3 + q] + N[b * 3 + q] + N[c * 3 + q]);
+        const area = Math.hypot(...x), dot = x.reduce((s, v, q) => s + v * n[q], 0) / ((area || 1) * (Math.hypot(...n) || 1));
+        all += area; if (dot < -0.2) wrong += area;
+      }
+      assert.ok(wrong / all < 0.02, `${k.name} level ${level}: ${(100 * wrong / all).toFixed(1)}% of it faces the wrong way`);
+    });
+  }
 });

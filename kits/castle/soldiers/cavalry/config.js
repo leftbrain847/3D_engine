@@ -39,7 +39,7 @@ export const CASTLE_CAVALRY = {
   lift: 0.7,
   ao: { rays: 120, reach: 0.4, strength: 0.5, floor: 0.66 },
   /** Lance girth against the soldiers' spear (near, middle), and the shield's size on horseback. */
-  lance: [1.3, 2.2],
+  lance: [0.8, 1],
   shield: 0.74,
   /** The saddle seat on the back bone (from its rest joint) and how far the rider's hip joint rides above it. */
   seat: { at: [0, 0.215, -0.05], hips: 0.085 },

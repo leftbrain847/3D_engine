@@ -50,8 +50,8 @@ function pennon(m, level) {
   if (level === 2) return;
   for (const s of [-1, 1]) {
     const v = (p) => m.verts.push({ p, n: [s, 0, 0], b: [B.prop_r, B.prop_r], w: 1, tone: C.tone.pennon }) - 1;
-    const a = v([0.004 * s, 1.34, 0]), b = v([0.004 * s, 1.08, 0]), c = v([0.004 * s, 1.2, -0.42]);
-    m.tris.push(s > 0 ? [a, c, b] : [a, b, c]);
+    const a = v([0.007 * s, 1.34, 0]), b = v([0.007 * s, 1.08, 0]), c = v([0.007 * s, 1.2, -0.42]);
+    m.tris.push(s > 0 ? [a, b, c] : [a, c, b]);
   }
 }
 
