@@ -138,3 +138,35 @@ test('castle cavalry: the lance never goes through the helm, the chest or the sh
     }
   }
 });
+
+test('castle cavalry: the lance keeps 5 cm off the head and helm in every clip', () => {
+  const head = near.filter((v) => v.b[0] === bone('Head') && v.b[1] === bone('Head')), lance = near.filter((v) => v.b[0] === bone('prop_r'));
+  // the head and helm as a stack of discs about its own upright axis: solid, so a shaft through the middle is caught too
+  const lo = Math.min(...head.map((v) => v.p[1])), hi = Math.max(...head.map((v) => v.p[1])), step = 0.04;
+  const cx = head.reduce((a, v) => a + v.p[0], 0) / head.length, cz = head.reduce((a, v) => a + v.p[2], 0) / head.length;
+  const discs = [];
+  for (let y = lo; y < hi; y += step) {
+    const at = head.filter((v) => v.p[1] >= y - step / 2 && v.p[1] <= y + step * 1.5);
+    if (at.length) discs.push([y, Math.min(hi, y + step), Math.max(...at.map((v) => Math.hypot(v.p[0] - cx, v.p[2] - cz)))]);
+  }
+  // the shaft's thickness (not the pennon's reach) and its length, from its own rest shape
+  const butt = Math.min(...lance.map((v) => v.p[1])), tip = Math.max(...lance.map((v) => v.p[1]));
+  const girth = Math.max(...lance.filter((v) => Math.abs(v.p[2]) < 0.1).map((v) => Math.hypot(v.p[0], v.p[2])));
+  const worst = {};
+  for (const name of Object.keys(json.clips)) frames(name).forEach((f, k) => {
+    const a = carry([0, butt, 0], f, bone('prop_r')), b = carry([0, tip, 0], f, bone('prop_r')), H = pose(f, bone('Head'));
+    const [qx, qy, qz, qw] = [-H[0], -H[1], -H[2], H[3]].map((x) => x / 32767), s = H[7] / 32767;
+    for (let i = 0; i <= 200; i++) {
+      // the point of the shaft, taken back into the head's rest space
+      const x = a[0] + (b[0] - a[0]) * i / 200 - H[4] * U, y = a[1] + (b[1] - a[1]) * i / 200 - H[5] * U, z = a[2] + (b[2] - a[2]) * i / 200 - H[6] * U;
+      const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
+      const p = [(x + qw * tx + qy * tz - qz * ty) / s, (y + qw * ty + qz * tx - qx * tz) / s, (z + qw * tz + qx * ty - qy * tx) / s];
+      const r = Math.hypot(p[0] - cx, p[2] - cz);
+      const gap = Math.min(...discs.map(([y0, y1, R]) => Math.hypot(Math.max(0, r - R), Math.max(0, y0 - p[1], p[1] - y1)))) - girth;
+      if (!(name in worst) || gap < worst[name].gap) worst[name] = { gap, k };
+    }
+  });
+  if (process.env.GAPS) console.log(JSON.stringify(worst));
+  const bad = Object.entries(worst).filter(([, w]) => w.gap < 0.05).map(([n, w]) => `${n} frame ${w.k}: ${w.gap.toFixed(3)} m`);
+  assert.deepEqual(bad, []);
+});

@@ -40,8 +40,9 @@ export function gallopFrame(rest, phase) {
   out.neck3 = about(out.neck1, 'neck3', 8 * reach);
   out.head = about(out.neck3, 'head', -6 - 14 * reach);
   out.ear_L = about(out.head, 'ear_L', -28); out.ear_R = about(out.head, 'ear_R', -28);
-  out.tail1 = about(out.pelvis, 'tail1', G.tail + 10 * wave(0.2));
-  out.tail3 = about(out.tail1, 'tail3', 6 + 16 * wave(0.45));
+  // the dock lifts, the hair below it falls away and a wave runs down it
+  out.tail1 = about(out.pelvis, 'tail1', G.tail + 9 * wave(0.2));
+  out.tail3 = about(out.tail1, 'tail3', -G.droop + 24 * wave(0.5));
 
   for (const [hoof, start] of Object.entries(G.start)) {
     const front = hoof[0] === 'f', s = hoof.slice(-1);

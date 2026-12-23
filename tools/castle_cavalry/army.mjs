@@ -71,7 +71,7 @@ export function lancerMesh(horse, J, level) {
   horse.gearFrom = m.verts.length;
   tackle(m, J, level);
   const lance = m.verts.length;
-  if (level === 2) loft(m, [ring([0, -0.98, 0], [0, 1, 0], 0.075, 0.075, { tone: C.tone.pennon, skin: [[B.prop_r, 1]] }), ring([0, 1.75, 0], [0, 1, 0], 0.045, 0.045, { tone: C.tone.pennon, skin: [[B.prop_r, 1]] })], 3, { cap: [false, false] });
+  if (level === 2) loft(m, [ring([0, -0.98, 0], [0, 1, 0], 0.112, 0.112, { tone: C.tone.pennon, skin: [[B.prop_r, 1]] }), ring([0, 1.75, 0], [0, 1, 0], 0.068, 0.068, { tone: C.tone.pennon, skin: [[B.prop_r, 1]] })], 3, { cap: [false, false] });
   else {
     spear(m, level, B.prop_r);
     for (let i = lance; i < m.verts.length; i++) { m.verts[i].p[0] *= C.lance[level]; m.verts[i].p[2] *= C.lance[level]; }
@@ -81,6 +81,7 @@ export function lancerMesh(horse, J, level) {
   for (let i = from; i < m.verts.length; i++) { m.verts[i].p = m.verts[i].p.map((x) => x * C.shield); m.verts[i].p[2] += SHIELD_OUT; }
   // toy colours: the man and his gear near the full team colour, like the coat under him
   for (let i = horse.riderFrom; i < m.verts.length; i++) m.verts[i].tone = Math.round(m.verts[i].tone + (255 - Math.min(255, m.verts[i].tone)) * C.lift);
+  for (let i = horse.riderFrom; i < horse.gearFrom; i++) if (m.verts[i].b[0] === B.Hips) m.verts[i].tone = C.seatTone;
   if (level === 2) return m;
   // the hide takes what the cap leaves (never more than asked), so a richer soldier body cannot push a level over; it
   // goes in first, ahead of the rider, so the ranges above stay true

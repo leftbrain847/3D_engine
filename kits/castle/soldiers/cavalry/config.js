@@ -20,7 +20,7 @@ export const CASTLE_CAVALRY = {
   /** The toy's build over the horse's own shape. Thickness of each leg part and joint (1 = the horse's), how much
    *  thicker again at the middle and far levels, the barrel, shoulder and haunch widened, the neck's arch and the head's
    *  wedge (m and factors). */
-  mould: { femur: 1.15, humerus: 1.15, radius: 1.45, tibia: 1.42, fcannon: 1.22, hcannon: 1.22, fpastern: 1.3, hpastern: 1.3, hoof: 1.16, knee: 1.3, hock: 1.28, farther: 1.3,
+  mould: { femur: 1.15, humerus: 1.15, radius: 1.45, tibia: 1.42, fcannon: 1.22, hcannon: 1.22, fpastern: 1.3, hpastern: 1.3, hoof: 1.16, knee: 1.3, hock: 1.28, farther: 1.69, fartherFoot: 1.3,
     barrel: 1.17, shoulder: 0.04, haunch: 0.05, arch: 0.085, jaw: 1.2, muzzle: 0.9 },
   /** Triangles left under each cap, for the soldiers' body and gear growing before the next bake. */
   spare: [60, 25, 8],
@@ -29,12 +29,17 @@ export const CASTLE_CAVALRY = {
   /** How much dearer it is to take a vertex away from these parts (dominant bone). */
   protect: { head: 5, ear_L: 12, ear_R: 12, neck3: 1.5, fhoof_L: 8, fhoof_R: 8, hhoof_L: 8, hhoof_R: 8, fpastern_L: 4, fpastern_R: 4, hpastern_L: 4, hpastern_R: 4, fcannon_L: 2.5, fcannon_R: 2.5, hcannon_L: 2.5, hcannon_R: 2.5, radius_L: 2, radius_R: 2, tibia_L: 2, tibia_R: 2 },
   /** Shade of each part as a share of the team colour (255 = the colour itself). */
-  tone: { hide: 252, muzzle: 205, hoof: 150, eye: 90, mane: 208, saddle: 185, cloth: 255, border: 205, strap: 165, pennon: 255 },
+  tone: { hide: 252, muzzle: 205, hoof: 150, eye: 90, mane: 208, saddle: 150, cloth: 255, border: 205, band: 160, strap: 165, pennon: 255 },
+  /** The saddle blanket: from z to z, its straight hem's height, the hem's border, how far it stands off the hide and
+   *  how thick its edge is (m). */
+  blanket: { z: [-0.46, 0.34], hem: 0.92, border: 0.06, off: 0.022, thick: 0.02 },
+  /** The rider's seat (what moves with his hips), a darker band between him and the horse. */
+  seatTone: 170,
   /** The rider's and his gear's tones, taken this far of the way to full team colour. */
   lift: 0.7,
   ao: { rays: 120, reach: 0.4, strength: 0.5, floor: 0.66 },
   /** Lance girth against the soldiers' spear (near, middle), and the shield's size on horseback. */
-  lance: [1.3, 1.8],
+  lance: [1.3, 2.2],
   shield: 0.74,
   /** The saddle seat on the back bone (from its rest joint) and how far the rider's hip joint rides above it. */
   seat: { at: [0, 0.215, -0.05], hips: 0.085 },
@@ -45,7 +50,7 @@ export const CASTLE_CAVALRY = {
   /** The made gallop. speed m/s; duty: share of the stride a hoof is down; start: when each lands (0..1); under: where a
    *  stance is centred (z) for fore and hind; lift: how high a swinging hoof comes; drive, float: phases of the push and
    *  of the gathered float; pitch, fold, neck, tail in degrees; bob, crouch in metres. */
-  gallop: { speed: 6.8, seconds: 0.5, duty: 0.23, start: { hhoof_R: 0, hhoof_L: 0.11, fhoof_R: 0.32, fhoof_L: 0.45 }, under: [0.56, -0.56], lift: [0.5, 0.4], drive: 0.13, float: 0.84, pitch: 8, fold: 13, neck: [-14, 32], tail: 54, bob: 0.09, crouch: 0.06 },
+  gallop: { speed: 6.8, seconds: 0.5, duty: 0.23, start: { hhoof_R: 0, hhoof_L: 0.11, fhoof_R: 0.32, fhoof_L: 0.45 }, under: [0.56, -0.56], lift: [0.5, 0.4], drive: 0.13, float: 0.84, pitch: 8, fold: 13, neck: [-14, 32], tail: 46, droop: 20, bob: 0.09, crouch: 0.06 },
   /** Lying dead: how far above the ground the lowest point rests (m). */
   rest: 0.004,
 };

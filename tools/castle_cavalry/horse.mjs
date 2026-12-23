@@ -204,7 +204,8 @@ export function mould(mesh, rest, thick = 1, M = C.mould) {
       if (leg === 'radius' || leg === 'tibia') g = 1 + (g - 1) * (1 - 0.45 * u); // the forearm and gaskin taper down
       g += (M.knee - g) * bump(y, 0.52, 0.09) * (side && /fcannon|radius/.test(leg) ? 1 : 0);
       g += (M.hock - g) * bump(y, 0.575, 0.1) * (/hcannon|tibia/.test(leg) ? 1 : 0);
-      g = 1 + (g * thick - 1) * share(/radius|tibia|cannon|pastern|hoof/);
+      // hooves and pasterns thicken less far off: a wide tilted sole would cut the ground
+      g = 1 + (g * (thick > 1 && /hoof|pastern/.test(leg) ? M.fartherFoot : thick) - 1) * share(/radius|tibia|cannon|pastern|hoof/);
       x = cx + (x - cx) * g; z = cz + (z - cz) * g;
     }
     return { ...v, p: [x, y, z] };
@@ -228,7 +229,7 @@ export function addHide(m, src, B) {
   for (const t of src.tris) m.tris.push(t.map((i) => base + i));
 }
 
-/** Saddle, cloth, breast strap, girth, crupper, bridle, mane and tail round the hide `body` (full detail, for fitting). */
+/** Blanket, saddle, breast strap, bridle, mane and tail round the hide `body` (full detail, for fitting). */
 export function addTack(m, body, B, level) {
   const near = level === 0;
   const weights = (p) => fold(nearest(body, p).w).map(([n, s]) => [B[n], s]);
@@ -244,29 +245,36 @@ export function addTack(m, body, B, level) {
     }
   };
   const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
-  // ---- saddle cloth, with a darker border
-  const zs = near ? [-0.42, -0.37, -0.22, -0.06, 0.1, 0.22, 0.27] : [-0.42, -0.08, 0.27];
-  const as = near ? [-2.02, -1.82, -1.25, -0.7, -0.25, 0, 0.25, 0.7, 1.25, 1.82, 2.02] : [-1.9, -1.1, 0, 1.1, 1.9];
-  drape(zs, as, 0.042, (i, j) => (near && (i === 0 || i === zs.length - 2 || j === 0 || j === as.length - 2) ? T.border : T.cloth), 1.18);
-  // ---- the caparison: a skirt hanging from the barrel to the knees, flaring, with a scalloped hem
+  // ---- the saddle blanket: a plain rectangle close round the barrel, a straight hem, its edges turned in
   {
-    const zz = near ? [-0.66, -0.52, -0.34, -0.14, 0.06, 0.26, 0.44, 0.58] : [-0.62, -0.1, 0.52];
+    const K = C.blanket, zz = span(K.z[0], K.z[1], near ? 5 : 2);
+    const dz = (K.z[1] - K.z[0]) / (zz.length - 1), w = [[B.back, 1]];
+    // the widest the hide is anywhere near a point of the sheet, so nothing shows through between its corners
+    const far = (o, d, z) => Math.max(...span(-0.6, 0.6, 4).flatMap((k) => span(-0.04, 0.04, 2).map((e) => reach(body, [o[0], o[1] + (d[1] ? 0 : e), z + k * dz], d))));
     for (const s of [-1, 1]) {
-      const trunk = (z) => [[z > 0.2 ? B.chest : z < -0.3 ? B.pelvis : B.back, 1]];
-      const rows = zz.map((z, i) => {
-        // round in at its ends, so it wraps the barrel and does not stand off like a board
-        const end = i === 0 || i === zz.length - 1 ? 0.86 : i === 1 || i === zz.length - 2 ? 0.96 : 1;
-        // over the barrel first, standing clear of it, then hanging from its widest
-        const over = (near ? [1.0, 1.35, 1.72] : [1.05, 1.65]).map((ang) => on(z, s * ang, 0.072, 1.18));
-        const wide = Math.max(...over.map((p) => Math.abs(p[0]))) * end;
-        const hem = [s * (wide + 0.015), 0.8 + (near && i % 2 ? 0.075 : 0) + (end < 0.9 ? 0.06 : 0), z];
-        return [...over, hem].map((p, k) => ({ p, w: k ? trunk(z) : weights(p) }));
+      const rows = zz.map((z) => {
+        const out = (a) => { const d = [s * Math.sin(a), Math.cos(a), 0]; return add([0, 1.2, z], mul(d, far([0, 1.2, z], d, z) + K.off)); };
+        const side = (y) => [s * (far([0, y, z], [s, 0, 0], z) + K.off), y, z];
+        const pts = near ? [out(0), out(0.5), out(1.0), side(1.2), side(1.06), side(K.hem + K.border), side(K.hem)] : [out(0), out(0.9), side(1.2), side(K.hem)];
+        // below its widest the cloth hangs straight
+        for (let k = near ? 4 : 3; k < pts.length; k++) pts[k][0] = s * Math.max(Math.abs(pts[k][0]), Math.abs(pts[k - 1][0]) - 0.012);
+        return pts;
       });
-      const ids = rows.map((r) => r.map((q, k) => m.verts.push({ p: q.p, ...skin(q.w), tone: k === r.length - 1 ? T.border : T.cloth }) - 1));
-      for (let i = 0; i + 1 < ids.length; i++) for (let k = 0; k + 1 < ids[i].length; k++) {
-        const [a, b, c, d] = [ids[i][k], ids[i + 1][k], ids[i + 1][k + 1], ids[i][k + 1]];
-        // z runs forward and k runs down: faces look out on each side
+      // faces of one tone share their corners, so the light runs smoothly over the cloth
+      const seen = new Map(), vert = (p, tone) => { const k = `${p}|${tone}`; if (!seen.has(k)) seen.set(k, m.verts.push({ p, ...skin(w), tone }) - 1); return seen.get(k); };
+      const face = (q, tone) => {
+        const [a, b, c, d] = q.map((p) => vert(p, tone));
         if (s > 0) m.tris.push([a, b, c], [a, c, d]); else m.tris.push([a, c, b], [a, d, c]);
+      };
+      const n = rows[0].length, turned = (p) => [p[0] - s * K.thick, p[1] + (p[1] < K.hem + 0.01 ? K.thick * 0.4 : -K.thick), p[2]];
+      for (let i = 0; i + 1 < rows.length; i++) {
+        const [r, q] = [rows[i], rows[i + 1]];
+        for (let k = 0; k + 1 < n; k++) face([r[k], q[k], q[k + 1], r[k + 1]], k < (near ? 2 : 1) ? T.band : near && k === n - 2 ? T.border : T.cloth);
+        face([r[n - 1], q[n - 1], turned(q[n - 1]), turned(r[n - 1])], T.strap);
+      }
+      for (const [r, back] of [[rows[0], true], [rows[rows.length - 1], false]]) for (let k = 0; k + 1 < n; k++) {
+        const q = back ? [turned(r[k]), r[k], r[k + 1], turned(r[k + 1])] : [r[k], turned(r[k]), turned(r[k + 1]), r[k + 1]];
+        face(q, T.strap);
       }
     }
   }
@@ -304,11 +312,11 @@ export function addTack(m, body, B, level) {
     const y = (z) => 1.6 + reach(body, [0, 1.6, z], [0, 1, 0]);
     loft(m, [f([0, y(1.0) + 0.01, 1.0], 0.04), f([-0.01, y(1.07) + 0.025, 1.08], 0.045), f([-0.025, y(1.13) - 0.01, 1.15], 0.008)], 5);
   }
-  // ---- tail: a full sweep from the dock to the hocks
+  // ---- tail: rooted inside the rump, narrow at the dock, full below it, ending in a point
   const tl = (y, z, rx, rz, b) => ({ c: [0, y, z], u: [rx, 0, 0], v: [0, rz * 0.45, rz], e: 2, tone: T.mane, skin: b });
   const t1 = [[B.tail1, 1]], t13 = [[B.tail1, 0.5], [B.tail3, 0.5]], t3 = [[B.tail3, 1]];
-  const tail = [tl(1.385, -0.74, 0.1, 0.11, [[B.pelvis, 0.5], [B.tail1, 0.5]]), tl(1.34, -0.89, 0.12, 0.13, t1), tl(1.16, -1.0, 0.13, 0.13, t13), tl(0.9, -1.01, 0.14, 0.14, t3), tl(0.66, -0.99, 0.1, 0.1, t3), tl(0.48, -0.93, 0.012, 0.012, t3)];
-  loft(m, near ? tail : [tail[0], tail[2], tail[3], tail[5]], near ? 8 : 4);
+  const tail = [tl(1.33, -0.6, 0.07, 0.07, [[B.pelvis, 1]]), tl(1.36, -0.82, 0.065, 0.06, [[B.pelvis, 0.4], [B.tail1, 0.6]]), tl(1.24, -0.95, 0.09, 0.085, t1), tl(1.04, -1.0, 0.11, 0.095, t13), tl(0.82, -1.01, 0.105, 0.09, t3), tl(0.63, -0.99, 0.075, 0.065, t3), tl(0.46, -0.94, 0.01, 0.01, t3)];
+  loft(m, near ? tail : [tail[0], tail[2], tail[4], tail[6]], near ? 8 : 4);
 }
 
 /** The farthest horse: a handful of prisms strung on the joints. */
@@ -317,10 +325,10 @@ export function farHorse(m, at, B) {
   const r = (c, rx, ry, b, t = tone, u = [1, 0, 0], v = [0, 1, 0]) => ({ c, u: mul(u, rx), v: mul(v, ry), tone: t, skin: one(b) });
   loft(m, [r([0, 1.22, -0.8], 0.3, 0.3, 'pelvis'), r([0, 1.18, 0.55], 0.3, 0.34, 'chest')], 4);
   loft(m, [r([0, 1.3, 0.45], 0.17, 0.27, 'neck1', tone, [1, 0, 0], [0, 0.6, -0.8]), r([0, 1.8, 1.0], 0.14, 0.17, 'head', tone, [1, 0, 0], [0, 0.6, -0.8]), r([0, 1.42, 1.3], 0.08, 0.085, 'head', T.muzzle, [1, 0, 0], [0, 0.6, -0.8])], 3, { cap: [false, false] });
-  loft(m, [r([0, 1.36, -0.82], 0.13, 0.13, 'tail1', T.mane, [1, 0, 0], [0, 0, 1]), r([0, 0.6, -1.0], 0.1, 0.09, 'tail3', T.mane, [1, 0, 0], [0, 0, 1])], 3, { cap: [false, false] });
+  loft(m, [r([0, 1.3, -0.72], 0.08, 0.08, 'pelvis', T.mane, [1, 0, 0], [0, 0.6, 0.8]), r([0, 1.0, -1.0], 0.13, 0.11, 'tail1', T.mane, [1, 0, 0], [0, 0, 1]), r([0, 0.55, -0.97], 0.035, 0.035, 'tail3', T.mane, [1, 0, 0], [0, 0, 1])], 3, { cap: [false, false] });
   for (const s of ['L', 'R']) for (const [a, hoof] of [['humerus', 'fhoof'], ['femur', 'hhoof']]) {
     const j = (n) => at[`${n}_${s}`], h = j(hoof), mid = hoof === 'fhoof' ? j('fcannon') : j('hcannon');
     const flat = (p, rad, bn, t = tone) => ({ c: p, u: [rad, 0, 0], v: [0, 0, rad], tone: t, skin: one(`${bn}_${s}`) });
-    loft(m, [flat(j(a), 0.17, a), flat(mid, 0.092, hoof === 'fhoof' ? 'fcannon' : 'hcannon'), flat([h[0], 0, h[2] + 0.01], 0.12, hoof, T.hoof)], 3, { cap: [false, false] });
+    loft(m, [flat(j(a), 0.2, a), flat(mid, 0.12, hoof === 'fhoof' ? 'fcannon' : 'hcannon'), flat([h[0], 0, h[2] + 0.01], 0.155, hoof, T.hoof)], 3, { cap: [false, false] });
   }
 }
