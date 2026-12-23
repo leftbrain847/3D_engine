@@ -19,7 +19,7 @@ export const ARMY = {
   /** Triangles for all the men together on a phone, shadows excluded. */
   trisBudget: 150_000,
   /** Height on screen, in pixels of the viewportHeight given to end(), to be drawn near / middle (else far). */
-  nearPx: 110,
+  nearPx: 70,
   middlePx: 38,
   /** A finer level holds until the height falls this fraction under its threshold. */
   hold: 0.15,
@@ -53,6 +53,12 @@ export const ARMY = {
 
 export const ARMY_ACTIONS = ['hold', 'march', 'run', 'attack', 'shoot', 'hit', 'fall', 'walk', 'carry', 'hammer', 'idle', 'cheer', 'ride_walk', 'ride_gallop', 'ride_attack'];
 
+/** What a kind without an action does instead, nearest first (then it stands): a soldier told to walk marches, not glides. */
+const STAND_IN = {
+  walk: ['march'], march: ['walk'], run: ['march', 'walk'], carry: ['walk', 'march'], attack: ['shoot'], shoot: ['attack'],
+  ride_walk: ['march', 'walk'], ride_gallop: ['run'], ride_attack: ['attack'],
+};
+
 const VERT_BYTES = 16, POSE_SHORTS = 8, QUAT = 32767;
 const bad = (msg) => { throw new Error(`army data: ${msg}`); };
 const int = (v, min, what) => (Number.isInteger(v) && v >= min ? v : bad(`${what} must be a whole number >= ${min}, got ${v}`));
@@ -72,7 +78,7 @@ export function readArmyData(json, buffer) {
   const poses = view(Int16Array, json.poses?.offset, frames * bones * POSE_SHORTS, 'poses');
   const clips = [], byName = {};
   for (const [name, c] of Object.entries(json.clips ?? {})) {
-    const clip = { name, id: clips.length, start: int(c.start, 0, `clip ${name} start`), frames: int(c.frames, 1, `clip ${name} frames`), loop: !!c.loop, speed: c.speed || 0, events: c.events ?? {} };
+    const clip = { name, id: clips.length, start: int(c.start, 0, `clip ${name} start`), frames: int(c.frames, 1, `clip ${name} frames`), loop: !!c.loop, speed: c.speed || 0, events: c.events ?? {}, strike: c.events?.strike ?? 0 };
     if (clip.start + clip.frames > frames) bad(`clip ${name} ends at frame ${clip.start + clip.frames}, past the ${frames} stored`);
     clips.push(clip); byName[name] = clip;
   }
@@ -89,8 +95,9 @@ export function readArmyData(json, buffer) {
     });
     for (const [action, list] of Object.entries(k.actions ?? {})) for (const c of list) if (!byName[c]) bad(`kind ${name} action ${action} names a clip that is not there: ${c}`);
     if (!k.actions?.hold?.length) bad(`kind ${name} has no hold action`);
-    const actions = ARMY_ACTIONS.map((a) => (k.actions[a]?.length ? k.actions[a] : k.actions.hold).map((c) => byName[c].id));
-    return { name, height: k.height, radius: k.radius, lods, actions };
+    const own = (a) => k.actions[a]?.length > 0;
+    const actions = ARMY_ACTIONS.map((a) => k.actions[[a, ...(STAND_IN[a] ?? []), 'hold'].find(own)].map((c) => byName[c].id));
+    return { name, height: k.height, radius: k.radius, lods, actions, own: ARMY_ACTIONS.filter(own) };
   });
   if (!kinds.length) bad('no kinds');
   return { fps: json.fps, unit: json.unit, bones: json.bones, frames, poses, clips, clipsByName: byName, kinds, kindIndex: Object.fromEntries(kinds.map((k, i) => [k.name, i])) };
@@ -151,6 +158,17 @@ export function armyRestCentres(data, matrices = poseMatrices(data)) {
   return out;
 }
 
+/**
+ * Where in a blow's clip to be, so it lands when the game says it does: the game is t seconds into a blow of `period` that
+ * lands at the share `blowAt`; the clip is `length` long and lands at `strike`. A clip shorter than the game's wait starts
+ * late, a longer one is hurried; either way t = blowAt * period shows the strike. Pure.
+ */
+export function strikeTime(t, period, blowAt, strike, length) {
+  const land = Math.max(1e-3, blowAt * period), rest = Math.max(1e-3, period - land), tail = length - strike;
+  if (t < land) return strike >= land ? strike * t / land : Math.max(0, strike - land + t);
+  return Math.min(length, strike + (t - land) * Math.max(1, tail / rest));
+}
+
 /** A steady 0..1 number for a slot (salt: a different number for the same slot). */
 export function armyHash(slot, salt = 0) {
   let h = Math.imul((slot + 1) ^ Math.imul(salt + 1, 0x27d4eb2d), 0x85ebca6b);
@@ -159,7 +177,7 @@ export function armyHash(slot, salt = 0) {
 }
 
 /**
- * Per-slot clip state in typed arrays. begin(dt) once a frame, then put(slot, kind, action, speed, actT) for each man;
+ * Per-slot clip state in typed arrays. begin(dt) once a frame, then put(slot, kind, action, speed, actT, period, blowAt) for each man;
  * the answer is in frameA[slot], frameB[slot], mix[slot] (rows of the pose texture), clip[slot] and clock[slot] (s).
  * A man not put on the frame before starts fresh (no blend from a dead man's pose).
  */
@@ -181,7 +199,7 @@ export function createArmyClips(data, max = ARMY.max, cfg = ARMY) {
       now[0] = step; frame++;
       for (let k = 0; k < nK; k++) { stepClock[k] += step * (stepN[k] ? stepSum[k] / stepN[k] : 1); stepSum[k] = 0; stepN[k] = 0; }
     },
-    put(slot, kind, action, speed, actT) {
+    put(slot, kind, action, speed, actT, period = 0, blowAt = 0.5) {
       const list = data.kinds[kind].actions[action], fresh = seen[slot] !== frame - 1 || kindOf[slot] !== kind, changed = fresh || act[slot] !== action;
       seen[slot] = frame;
       if (changed) {
@@ -196,7 +214,7 @@ export function createArmyClips(data, max = ARMY.max, cfg = ARMY) {
       let c = data.clips[clip[slot]];
       const rate = c.loop && c.speed > 0 ? Math.min(cfg.rate[1], Math.max(cfg.rate[0], speed / c.speed)) : 1;
       let t;
-      if (actT >= 0) { lastT[slot] = actT; t = actT * 1.0; } // times 1: keeps t an unboxed double whatever actT was
+      if (actT >= 0) { lastT[slot] = actT; t = period > 0 && c.strike > 0 ? strikeTime(actT, period, blowAt, c.strike, (c.frames - 1) / data.fps) : actT * 1.0; } // times 1: keeps t an unboxed double whatever actT was
       else if (steps[action]) { stepSum[kind] += rate; stepN[kind]++; t = stepClock[kind]; }
       else t = changed ? clock[slot] : clock[slot] + now[0] * rate;
       let dur = c.frames / data.fps;

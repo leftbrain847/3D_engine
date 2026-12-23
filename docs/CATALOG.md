@@ -202,6 +202,14 @@ demotes the farthest men first. Lab: `tools/army_lab.html?units=600&data=synthet
 without three: `poseMatrices`, `armyRestCentres`, `createArmyClips`, `armyLevel`, `fitArmyBudget`. Used by: castle_wars. Limits: keep
 `army.group` at the origin (positions are the scene's own); at most 65,535 slots; far men blend no bones.
 
+I need a battle sim's units played on those armies → `src/army_drive.js`
+```js
+const drive = driveArmies([{ army: foot, data: footData }, { army: horse, data: horseData }]);   // then once: drive.kind('spear'), drive.act('attack')
+drive.begin(dt); drive.put(i, kind, side, x, y, z, heading, act, speed, actT, period, blowAt); drive.end(camera, viewportHeight);
+```
+Blows land when the sim says (`strikeTime`: a short clip starts late, a long one is hurried); walking and standing keep
+the army's own clock. A sim's words for acts: `ARMY_DRIVE.acts`. Used by: castle_wars.
+
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
 ```js
