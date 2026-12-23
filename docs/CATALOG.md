@@ -16,7 +16,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
-World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [interiors](#interiors) ·
+World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
@@ -301,6 +301,25 @@ b.group.position.set(x, 0, z); scene.add(b.group);
 b.footprint; b.door; b.signAnchor; b.interior;   // obstacle rect, door thing, where to letter the sign, buildInterior args
 ```
 Used by: wb (via towns). README: Buildings. Limits: no walk-inside floors in the shell itself; use the interior.
+
+## Rooms built like rooms
+I need a room with thick walls, framed windows and doors, mouldings, panelling, curtains and a beamed or coffered ceiling → `src/room_shell.js` + `kits/street_1924/rooms/`
+```js
+const shell = roomShell({ w: 10, d: 7, h: 3.4, doors, windows, style: { panel: 1, ceiling: 'coffer' } });   // { geometry: { slot: BufferGeometry }, atlas, openings }
+const finish = finishesFor('dining');                          // slot -> surface and colour: dining quarters kitchen hall tribunal jail barracks telegraph saloon
+const material = roomMaterial(THREE, finish.wall, maps);       // maps: { c, n, r } from surfaceTexture(THREE, image, 'wallpaper', 'c')
+```
+Same frame and wall names as `buildInterior`, so a shell can stand round its furniture and walk grid. About 8 draws and 1,000 to 11,000 triangles.
+Surfaces (16, about 1.4 MB, drawn by `tools/surfaces/make_surfaces.py`): parquet, boards, cement tiles, terracotta, flagstones, plaster, wallpaper, mahogany, painted wood, tin ceiling, marble, white tiles.
+Limits: square rooms; curtains and doors don't move.
+
+I need a room lit softly (daylight at the windows, shadows under the furniture, warm lamps) for one texture read a pixel → `src/room_light.js` + `tools/bake/`
+```js
+const light = roomLight(json, image, way);                     // what tools/bake/bake.mjs wrote for this room: about 12 KB
+litByMap(wallMaterial, light); litByAir(tableMaterial, light); // the shell's flat slots / anything standing in the room
+light.place(group);                                            // when the room is moved; light.lamps and light.sky turn the evening on
+```
+Limits: baked by hand when the furniture moves (needs gcc and Python); people are not lit by it.
 
 ## Interiors
 I need a furnished room of a kind (shop, diner, bar, office, home, church, workshop, tribunal, jail_cell, kitchen, dining, balcony) → `src/interiors.js` + `kits/1924/interiors.js`
