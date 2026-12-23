@@ -95,7 +95,7 @@ export function sword(m, level, bone) {
 export function shield(m, level, bone) {
   const s = at(bone), k = G * 0.98;
   // the outline, clockwise from the top left as seen from the front
-  const full = [[-0.26, 0.31], [-0.13, 0.335], [0, 0.345], [0.13, 0.335], [0.26, 0.31], [0.262, 0.12], [0.235, -0.07], [0.165, -0.24], [0, -0.41], [-0.165, -0.24], [-0.235, -0.07], [-0.262, 0.12]];
+  const full = [[-0.26, 0.31], [0, 0.345], [0.26, 0.31], [0.262, 0.1], [0.22, -0.12], [0.13, -0.29], [0, -0.41], [-0.13, -0.29], [-0.22, -0.12], [-0.262, 0.1]];
   const pts = (level ? [[-0.26, 0.32], [0.26, 0.32], [0.23, -0.08], [0, -0.41], [-0.23, -0.08]] : full).map(([x, y]) => [x * k, y * k]);
   const bulge = (x) => -0.95 * x * x;
   const v = (x, y, z, tone) => m.verts.push({ p: [x, y, z + bulge(x)], ...skin(s), tone }) - 1;
@@ -110,7 +110,7 @@ export function shield(m, level, bone) {
   // rim: a raised band; face: a shallow dome inside it; back: flat
   const out0 = pts.map(([x, y]) => v(x, y, -0.014, T.rim)), rimA = pts.map(([x, y]) => v(x, y, 0.026, T.rim)), rimB = inner.map(([x, y]) => v(x, y, 0.026, T.rim));
   const face = inner.map(([x, y]) => v(x, y, 0.014, T.shield)), mid = v(0, 0.02, 0.05, T.shield), back = pts.map(([x, y]) => v(x, y, -0.014, T.belt)), bc = v(0, 0, -0.014, T.belt);
-  const band = (a, b) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; m.tris.push([a[i], b[j], b[i]], [a[i], a[j], b[j]]); } };
+  const band = (a, b) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; m.tris.push([a[i], b[i], b[j]], [a[i], b[j], a[j]]); } };
   band(out0, rimA); band(rimA, rimB); band(rimB, face); fan(face, mid, true); fan(back, bc, false);
   const boss = (z, r) => ring([0, 0.05, z], [0, 0, 1], r, r, { tone: T.boss, skin: s, side: [1, 0, 0] });
   loft(m, [boss(0.03, 0.085), boss(0.066, 0.064), boss(0.09, 0.012)], 6, { cap: [false, true] });
@@ -121,12 +121,12 @@ export const BOW = { half: 0.7, tip: -0.15, nock: -0.15 };
 export function bow(m, level, bone, nock) {
   const s = at(bone), h = BOW.half;
   const zAt = (t) => BOW.tip * t * t + (Math.abs(t) > 0.8 ? 0.05 * ((Math.abs(t) - 0.8) / 0.2) : 0);
-  const seg = level === 2 ? [-1, 0, 1] : level ? [-1, -0.5, 0, 0.5, 1] : [-1, -0.82, -0.58, -0.3, -0.09, 0.09, 0.3, 0.58, 0.82, 1];
+  const seg = level === 2 ? [-1, 0, 1] : level ? [-1, -0.5, 0, 0.5, 1] : [-1, -0.78, -0.45, -0.1, 0.1, 0.45, 0.78, 1];
   loft(m, seg.map((t) => {
     const grip = Math.abs(t) < 0.1, r = level === 2 ? 0.035 : grip ? 0.036 : 0.033 - 0.018 * Math.abs(t);
     // a D section: flat on the back, round toward the archer
     return ring([0, t * h, zAt(t)], [0, 1, 0], r * G, r * G * 0.85, { tone: grip ? T.belt : T.wood, skin: s, side: [1, 0, 0], e: 2.6, turn: 0 });
-  }), level ? 3 : 6, { cap: [!level, !level] });
+  }), level ? 3 : 5, { cap: [!level, !level] });
   if (level === 2) return;
   const tipZ = zAt(1), rs = 0.006;
   for (const y of [-h, h]) {
@@ -143,7 +143,7 @@ export function arrow(m, level, bone) {
   rod(m, [0, 0, 0], [0, 0, 0.8], 0.012, 0.012, 3, T.wood, s, { cap: [false, false], side: [0, 1, 0] });
   rod(m, [0, 0, 0.78], [0, 0, 0.88], 0.032, 0.001, level ? 3 : 4, T.blade, s, { cap: [true, false], side: [0, 1, 0] });
   if (level) return;
-  for (const side of [[1, 0, 0], [0, 1, 0]]) { const f = (z, w) => ring([0, 0, z], [0, 0, 1], w, 0.003, { tone: T.fletch, skin: s, side, turn: 0 }); loft(m, [f(0.03, 0.04), f(0.16, 0.014)], 4); }
+  for (const side of [[1, 0, 0], [0, 1, 0]]) { const f = (z, w) => ring([0, 0, z], [0, 0, 1], w, 0.003, { tone: T.fletch, skin: s, side, turn: 0 }); loft(m, [f(0.03, 0.04), f(0.16, 0.014)], 3, { cap: [true, false] }); }
 }
 
 /** A conical helm with a nasal, or a kettle hat, over a head whose crown is at y `top` (body space), centred at (0, z). */
@@ -153,11 +153,11 @@ export function hat(m, level, kind, bone, top, z) {
   if (level === 2) return;
   if (kind === 'kettle') {
     const rings = level ? [r(-0.085, 0.19, 0.2, T.brim), r(-0.055, 0.115, 0.125), r(0.045, 0.02, 0.02)] : [r(-0.07, 0.112, 0.124, T.brim), r(-0.092, 0.19, 0.2, T.brim), r(-0.074, 0.188, 0.198, T.brim), r(-0.05, 0.12, 0.132), r(-0.05, 0.12, 0.132), r(0.012, 0.098, 0.108), r(0.048, 0.05, 0.056), r(0.056, 0.004, 0.004)];
-    loft(m, rings, level ? 6 : 10, { cap: [true, false] });
+    loft(m, rings, level ? 6 : 8, { cap: [true, false] });
     return;
   }
   const rings = level ? [r(-0.085, 0.118, 0.132, T.brim), r(0, 0.092, 0.1), r(0.12, 0.004, 0.004)] : [r(-0.09, 0.114, 0.128, T.brim), r(-0.092, 0.122, 0.137, T.brim), r(-0.058, 0.12, 0.134, T.brim), r(-0.058, 0.114, 0.128), r(-0.005, 0.099, 0.111), r(0.05, 0.068, 0.075), r(0.1, 0.028, 0.03), r(0.135, 0.004, 0.004)];
-  loft(m, rings, level ? 6 : 10, { cap: [true, false] });
+  loft(m, rings, level ? 6 : 8, { cap: [true, false] });
   if (level) return;
   // the nasal, down over the nose from the band
   const nz = z + 0.139 * k;
@@ -169,10 +169,10 @@ export function hat(m, level, kind, bone, top, z) {
 export function quiver(m, level, bone) {
   if (level === 2) return;
   const s = at(bone), a = [0.1, 1.08, -0.2], b = [-0.15, 1.52, -0.21], d = sub(b, a);
-  rod(m, a, b, 0.052, 0.07, level ? 4 : 8, T.quiver, s, { side: [1, 0, 0] });
+  rod(m, a, b, 0.052, 0.07, level ? 4 : 6, T.quiver, s, { side: [1, 0, 0] });
   if (level) { rod(m, b, add(b, mul(norm(d), 0.13)), 0.05, 0.03, 3, T.fletch, s); return; }
-  rod(m, add(a, mul(d, 0.93)), b, 0.078, 0.078, 8, T.belt, s, { side: [1, 0, 0], cap: [false, false] });
-  for (const [x, z, l] of [[0.028, 0.02, 0.17], [-0.025, -0.01, 0.14], [0.0, -0.03, 0.19]]) {
+  rod(m, add(a, mul(d, 0.93)), b, 0.078, 0.078, 6, T.belt, s, { side: [1, 0, 0], cap: [false, false] });
+  for (const [x, z, l] of [[0.028, 0.02, 0.17], [-0.025, -0.02, 0.14]]) {
     const p = add(b, [x, 0, z]), q = add(p, mul(norm(d), l));
     rod(m, p, q, 0.008, 0.008, 3, T.wood, s, { cap: [false, false] });
     const f = (t, w) => ring(add(p, mul(norm(d), t)), d, w, 0.006, { tone: T.fletch, skin: s, side: [1, 0.4, 0] });
