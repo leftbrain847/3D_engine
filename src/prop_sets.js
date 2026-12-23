@@ -27,7 +27,24 @@ export const PROP_SETS = {
   budget: { tris: 5000, hero: 9000, lod1: 1200, lod2: 700, meshBytes: 450e3, sheetBytes: 2.4e6, phoneSheetBytes: 0.75e6 },
   glass: { color: 0xdfe8e4, roughness: 0.06, metalness: 0, opacity: 0.24, envMapIntensity: 1.6 },
   aniso: 4,
+  /** Fine grain over every sheet, so a surface still has something to show with your nose against it: one small shared tile,
+   *  `repeat` times across a sheet, changing colour and roughness by up to this share. It averages out with distance. */
+  grain: { size: 128, repeat: 72, color: 0.17, rough: 0.16, seed: 7 },
 };
+
+let tile = null; // one for every set
+/** The grain tile: soft specks and short fibres, mid grey on average, seamless. */
+export function grainTile(G = PROP_SETS.grain) {
+  const n = G.size, a = new Float32Array(n * n), d = new Uint8Array(n * n * 4); let q = G.seed; const r = () => ((q = (q * 16807) % 2147483647) - 1) / 2147483646;
+  for (let k = 0; k < n * 14; k++) { const x = r() * n, y = r() * n, long = r() < 0.4 ? 2 + r() * 3 : 1, t = r() * 6.283, v = r() - 0.5; for (let s = 0; s < long; s++) a[(((y + Math.sin(t) * s) | 0) & (n - 1)) * n + (((x + Math.cos(t) * s) | 0) & (n - 1))] += v; }
+  let m = 0; for (const v of a) m += v; m /= a.length; let e = 0; for (const v of a) e += (v - m) ** 2; e = Math.sqrt(e / a.length) || 1; for (let i = 0; i < a.length; i++) { const v = Math.max(0, Math.min(255, 128 + ((a[i] - m) / e) * 44)); d.set([v, v, v, 255], i * 4); }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; t.name = 'prop_grain'; return t;
+}
+function addGrain(m, G) {
+  if (!G) return m; tile ??= grainTile(G); const u = { grainMap: { value: tile } }, f = (v) => Number(v).toFixed(4);
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D grainMap;').replace('#include <map_fragment>', `#include <map_fragment>\n float grain = texture2D(grainMap, vMapUv * ${f(G.repeat)}).r - 0.502; diffuseColor.rgb *= 1.0 + grain * ${f(G.color * 2)};`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + grain * ${f(G.rough * 2)}, 0.03, 1.0);`); };
+  m.customProgramCacheKey = () => `prop_grain_${G.repeat}_${G.color}_${G.rough}`; return m;
+}
 
 /** Every item in a kit's sets: name -> { set, ...its data }. */
 export const propItems = (sets) => Object.fromEntries(Object.values(sets).flatMap((s) => Object.entries(s.items).map(([n, d]) => [n, { set: s.name, ...d }])));
@@ -54,7 +71,7 @@ export function createPropSets(data, { base, gltf, texture, phone = false, K = P
       color.colorSpace = THREE.SRGBColorSpace;
       for (const t of [color, normal, orm]) { t.flipY = false; t.anisotropy = K.aniso; t.needsUpdate = true; }
       S.textures = [color, normal, orm];
-      S.material = new THREE.MeshStandardMaterial({ map: color, normalMap: normal, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 }); S.material.name = `props_${set}`;
+      S.material = addGrain(new THREE.MeshStandardMaterial({ map: color, normalMap: normal, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 }), K.grain); S.material.name = `props_${set}`;
       g.scene.updateMatrixWorld(true);
       g.scene.traverse((m) => { if (!m.isMesh) return; let n = m; while (n && !/_lod\d$/.test(n.name)) n = n.parent; if (!n) return; const geo = m.geometry; geo.userData.at = m.matrixWorld.clone(); S.geo.set(n.name, geo); }); // the mesh file's positions are small integers: `at` puts them back in metres
       return S;
@@ -65,7 +82,7 @@ export function createPropSets(data, { base, gltf, texture, phone = false, K = P
   function materialFor(S, name, tint) {
     if (/_glass$/.test(name)) { const k = 'glass'; if (!glassMat.has(k)) glassMat.set(k, new THREE.MeshStandardMaterial({ ...K.glass, transparent: true, depthWrite: false })); return glassMat.get(k); }
     if (tint == null) return S.material;
-    if (!S.tints.has(tint)) { const m = S.material.clone(); m.color.set(tint); S.tints.set(tint, m); } return S.tints.get(tint);
+    if (!S.tints.has(tint)) { const m = addGrain(S.material.clone(), K.grain); m.color.set(tint); S.tints.set(tint, m); } return S.tints.get(tint);
   }
   function lods(S, name, o) {
     const d = itemOf(name), D = propLodDistances(o.size ?? d.size, K.lod), L = new THREE.LOD(); L.name = name;
