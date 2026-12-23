@@ -49,10 +49,11 @@ test('fits every body shape: finite, outside the skin it was cut to lie on, and 
   const a = await assetsP, c = await clothesP;
   for (const k of Object.keys(outfits.sets)) for (const [s, values] of Object.entries(SHAPES)) for (const lev of ['body', 'body_lod1', 'body_lod2']) {
     const o = wear(c, k), geo = bodyFor(a, { kind: 'character', values }).geos[lev];
+    geo.computeBoundingBox(); const top = geo.boundingBox.max.y; // a cap or a toque stands a little over the head, nothing else does
     for (const g of o.garments) {
       const m = g.cut(geo), P = m.attributes.position; assert.ok(P.array.every(Number.isFinite) && m.attributes.normal.array.every(Number.isFinite), `${k}/${g.name}/${s}`);
       const L = c.doc.garments[g.name].lods.find((l) => l.nb === geo.attributes.position.count); assert.equal(m.index.count, L.nt * 3);
-      m.computeBoundingBox(); const h = m.boundingBox; assert.ok(h.min.y > -0.05 && h.max.y < 2.1 && Math.abs(h.max.x) < 1, `${k}/${g.name}/${s}: ${JSON.stringify(h)}`);
+      m.computeBoundingBox(); const h = m.boundingBox; assert.ok(h.min.y > -0.05 && h.max.y < top + 0.2 && Math.abs(h.max.x) < 1, `${k}/${g.name}/${s}: ${JSON.stringify(h)}`);
     }
   }
 });

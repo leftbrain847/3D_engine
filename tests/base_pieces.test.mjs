@@ -30,6 +30,9 @@ test('every item: label, size, spots, parts, and three levels inside the triangl
     assert.ok(t[0] <= (d.hero ? B.hero : B.tris), `${n} near ${t[0]}`); assert.ok(t[1] <= B.lod1, `${n} middle ${t[1]}`); assert.ok(t[2] <= B.lod2 && t[2] <= t[1], `${n} far ${t[2]}`);
     const m = L.levels[0].object, P = m.geometry.attributes.position, b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) b.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(m.matrix)); const s = b.getSize(v);
     for (const [i, k] of ['x', 'y', 'z'].entries()) assert.ok(Math.abs(s[k] - d.size[i]) < 0.02 + d.size[i] * 0.02, `${n} ${k}: ${s[k].toFixed(3)} against ${d.size[i]}`);
-    if (!d.partOf) assert.ok(Math.abs(b.min.y) < 0.01, `${n} stands on the floor (${b.min.y})`); for (const a of ['normal', 'uv']) assert.ok(m.geometry.attributes[a], `${n} ${a}`);
+    if (!d.partOf) { // it stands on the floor on whatever reaches down: its own body, or its parts (a cart stands on its wheels)
+      const o = props.make(n, { gone: false }), f = new THREE.Box3(); o.updateMatrixWorld(true); o.traverse((c) => { if (!c.isLOD) return; const g = c.levels[0].object, Q = g.geometry.attributes.position; for (let i = 0; i < Q.count; i++) f.expandByPoint(v.fromBufferAttribute(Q, i).applyMatrix4(g.matrixWorld)); }); assert.ok(Math.abs(f.min.y) < 0.01, `${n} stands on the floor (${f.min.y})`);
+    }
+    for (const a of ['normal', 'uv']) assert.ok(m.geometry.attributes[a], `${n} ${a}`);
   }
 });
