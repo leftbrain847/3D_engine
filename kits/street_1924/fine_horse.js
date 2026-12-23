@@ -23,7 +23,7 @@ export const FINE_HORSE = {
   gaits: { stand: { from: 0 }, walk: { from: 0.12, rate: [0.55, 1.45] }, trot: { from: 2.3, rate: [0.72, 1.3] }, canter: { from: 4.6, rate: [0.8, 1.5] } },
   hold: 0.25, fade: 0.3,
   lod: [9, 26, 90], // m: middle from, far from, gone from
-  hair: { alphaTest: 0.42, roughness: 0.8 },
+  hair: { alphaTest: 0.34, roughness: 0.7, shine: 0.45, root: 0.45 },
   shoulder: 1.95, // m: radius of a sphere that always holds the whole horse, for culling
 };
 
@@ -55,8 +55,11 @@ function coatOf(T, model, coat, H) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = horseMask.g;');
   };
   body.customProgramCacheKey = () => 'fine_horse';
-  const hair = new THREE.MeshStandardMaterial({ map: X.hair, alphaTest: H.hair.alphaTest, side: THREE.DoubleSide, roughness: H.hair.roughness, metalness: 0, color: new THREE.Color(C.points).multiplyScalar(1.1) }); hair.name = `horse_hair_${key}`; // the strands are drawn mid grey
-  hair.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal); nonPerturbedNormal = normal;'); }; hair.customProgramCacheKey = () => 'fine_horse_hair'; // a lock is lit by the way the neck faces, from either side
+  const hair = new THREE.MeshStandardMaterial({ map: X.hair, alphaTest: H.hair.alphaTest, side: THREE.DoubleSide, alphaToCoverage: true, roughness: H.hair.roughness, metalness: 0, color: new THREE.Color(C.points).multiplyScalar(1.1) }); hair.name = `horse_hair_${key}`; // the strands are drawn mid grey
+  hair.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal); nonPerturbedNormal = normal;')
+    .replace('#include <map_fragment>', `#include <map_fragment>\n diffuseColor.rgb *= mix(${H.hair.root.toFixed(2)}, 1.15, smoothstep(0.0, 0.7, 1.0 - vMapUv.y));`) // darker toward the root, where locks shade each other
+    .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n material.specularColor *= ${H.hair.shine.toFixed(2)}; material.specularF90 *= ${H.hair.shine.toFixed(2)};`); }; // black hair stays black in sky light
+   hair.customProgramCacheKey = () => 'fine_horse_hair'; // a lock is lit by the way the neck faces, from either side
   const out = { body, hair, uniforms }; model.coats.set(key, out); return out;
 }
 
