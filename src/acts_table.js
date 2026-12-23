@@ -25,7 +25,7 @@ const dip = (at, along = [0.62, -0.6, 0.34], face = [0.2, -0.65, -0.7]) => tool(
 // a cigar between two fingers, its mouth end at a point: the palm covers the mouth, or rests in front of the chest
 const cigar = (side, at, along, fingers) => tool(side, 'cigar', { at, reach: 0.075, along, palm: fingers.map((x) => -x) });
 // the right hand comes down across the left palm
-const clap = (gap) => ({ ...touch('left', { at: [0.012 + gap * 0.35, 1.2, 0.33], fingers: [-0.12, 0.62, 0.78], palm: [-1, -0.08, -0.08] }), ...touch('right', { at: [0.004 - gap * 0.9, 1.205 + gap * 0.25, 0.335], fingers: [0.3, 0.82, 0.48], palm: [1, -0.1, -0.1] }) });
+const clap = (gap) => ({ ...touch('left', { at: [0.008 + gap * 0.35, 1.27, 0.35], fingers: [-0.12, 0.62, 0.78], palm: [-1, -0.08, -0.08] }), ...touch('right', { at: [0.002 - gap * 0.9, 1.275 + gap * 0.25, 0.355], fingers: [0.3, 0.82, 0.48], palm: [1, -0.1, -0.1] }) });
 export const TABLE_ACTS = [
   { name: 'seated', group: G, seconds: 6, in: 1.35, out: 1.25, seat: 0.46, pose: SEAT, grips: { left: 'relaxed', right: 'relaxed' },
     via: { hips: [0, 0.74, -0.07], pelvis: [30, 0, 0], back: [12, 0, 0], neck: [-12, 0, 0], head: [-4, 0, 0], handL: [0.17, 0.78, 0.2], handR: [-0.17, 0.78, 0.2] },
@@ -52,7 +52,7 @@ export const TABLE_ACTS = [
     pose: { back: [4, 0, 0], ...look(14), handL: [0.23, 0.98, 0.31], palmL: palm([-0.15, 0.55, 0.8], [-0.95, 0.1, -0.2]), handR: [-0.23, 0.98, 0.31], palmR: palm([0.15, 0.55, 0.8], [0.95, 0.1, -0.2]), poleL: [0.6, -0.9, -0.3], poleR: [-0.6, -0.9, -0.3] },
     loop: [[0, { ...look(9, 8) }], [1.4, { ...look(13, -7) }], [2.8, { ...look(16, 7) }], [4.2, { ...look(20, -6), handL: [0.23, 0.99, 0.31], handR: [-0.23, 0.99, 0.31] }]] },
   { name: 'light_cigar', group: G, seconds: 4.4, grips: { left: 'cigar', right: 'pinch' }, held: { left: 'cigar', right: 'match' }, outfit: 'officer',
-    once: [[0, LET_GO], [0.7, { ...cigar('left', [0.02, 1.3, 0.2], [-0.4, 0.2, -0.9], [-0.9, 0.45, 0.1]), ...tool('right', 'pinch', { at: [-0.08, 1.2, 0.3], along: [0.4, 0.8, 0], palm: [0.55, -0.25, -0.8] }), ...look(14) }], [0.95, { ...tool('right', 'pinch', { at: [-0.02, 1.25, 0.32], along: [0.4, 0.8, 0], palm: [0.55, -0.25, -0.8] }), ...look(16) }], [1.45, { ...cigar('left', [0.005, 1.625, 0.185], [-0.3, 0.12, -0.94], [-0.85, 0.5, -0.2]), poleL: [0.7, -0.8, 0.1], ...look(6) }], [1.9, { ...tool('right', 'pinch', { at: [0.03, 1.597, 0.297], reach: 0.045, along: [0.35, 0.85, 0.1], palm: [0.6, -0.1, -0.8] }), poleR: [-0.5, -1, 0.1], ...look(8) }], [2.7, { ...tool('right', 'pinch', { at: [0.033, 1.603, 0.297], reach: 0.045, along: [0.35, 0.85, 0.1], palm: [0.6, -0.1, -0.8] }), chest: [-2, 0, 0] }],
+    once: [[0, LET_GO], [0.7, { ...cigar('left', [0.02, 1.3, 0.2], [-0.4, 0.2, -0.9], [-0.9, 0.45, 0.1]), ...tool('right', 'pinch', { at: [-0.08, 1.2, 0.3], along: [0.4, 0.8, 0], palm: [0.55, -0.25, -0.8] }), ...look(14) }], [0.95, { ...tool('right', 'pinch', { at: [-0.02, 1.25, 0.32], along: [0.4, 0.8, 0], palm: [0.55, -0.25, -0.8] }), ...look(16) }], [1.45, { ...cigar('left', [0.005, 1.625, 0.185], [-0.3, 0.12, -0.94], [-0.85, 0.5, -0.2]), poleL: [0.7, -0.8, 0.1], ...look(6) }], [1.9, { ...tool('right', 'pinch', { at: [0.03, 1.597, 0.297], reach: 0.06, along: [0.15, 0.95, -0.25], palm: [0.75, -0.1, -0.6] }), poleR: [-0.5, -1, 0.1], ...look(8) }], [2.7, { ...tool('right', 'pinch', { at: [0.033, 1.603, 0.297], reach: 0.06, along: [0.15, 0.95, -0.25], palm: [0.75, -0.1, -0.6] }), chest: [-2, 0, 0] }],
       [3.0, { ...tool('right', 'pinch', { at: [-0.17, 1.36, 0.37], along: [0.4, 0.75, 0], palm: [0.55, -0.25, -0.8] }), ...look(0) }], [3.12, { ...tool('right', 'pinch', { at: [-0.21, 1.34, 0.36], along: [0.6, 0.6, 0], palm: [0.5, -0.35, -0.8] }) }], [3.55, { ...cigar('left', [0.09, 1.36, 0.28], [-0.35, 0.25, -0.9], [-0.8, 0.55, 0.15]), ...look(-8), chest: [-3, 0, 0], handR: null, palmR: palm([0, -1, 0.1], [1, 0, 0], 0) }], [4.4, LET_GO]] },
   { name: 'smoke_cigar', group: G, seconds: 6.5, grips: { left: 'relaxed', right: 'cigar' }, held: { right: 'cigar' }, outfit: 'officer',
     pose: { hips: [-0.055, 0.99, 0], pelvis: [0, 4, -5], back: [0, -1, 4], chest: [-2, -1, 1], footL: foot(0.15, 0.08), footR: foot(-0.11, -0.03), handL: [0.07, 1.05, -0.17], palmL: palm([-0.8, -0.3, -0.2], [0, 0, -1]), poleL: [0.9, -0.1, -0.6], poleR: [-0.7, -0.9, 0] },
@@ -64,7 +64,7 @@ export const TABLE_ACTS = [
     // head back and shaking, then doubled over it, a hand on his belly
     pose: { ...touch('right', { at: [-0.03, 1.13, 0.15], fingers: [0.95, -0.1, 0.1], palm: [0.05, 0, -1] }), poleR: [-0.9, -0.3, -0.1] },
     loop: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const lean = [0, 0, 0.1, 0.45, 0.9, 1, 0.75, 0.3][i], up = i % 2; return [i * 0.3, { chest: [-8 + lean * 20 + up * 4, 0, 0], back: [lean * 16, 0, 0], pelvis: [lean * 9, 0, 0], hips: [0, 0.995 - lean * 0.02 - up * 0.008, -lean * 0.03], neck: [-14 + lean * 20, up * 4, 2], head: [-14 + lean * 22, up * 4, 3], clavL: [up * 7, 0], clavR: [up * 7, 0], ...touch('right', { at: [-0.03, 1.13 - lean * 0.05, 0.15 + lean * 0.06], fingers: [0.95, -0.1, 0.1], palm: [0.05, -0.2 * lean, -1] }) }]; }) },
-  { name: 'applaud', group: G, seconds: 0.44, in: 0.5, grips: { left: 'flat', right: 'flat' },
+  { name: 'applaud', group: G, seconds: 0.5, in: 0.5, grips: { left: 'flat', right: 'flat' },
     pose: { chest: [-2, 0, 0], poleL: [0.7, -0.8, -0.3], poleR: [-0.7, -0.8, -0.3] },
-    loop: [[0, clap(0.12)], [0.16, clap(0.004)], [0.22, clap(0.004)]] },
+    loop: [[0, clap(0.15)], [0.15, clap(0)], [0.29, clap(0)]] },
 ];
