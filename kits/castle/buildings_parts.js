@@ -16,7 +16,7 @@ export const BUILDINGS = {
   well: { r: 1.6, w: 3.6, d: 4, h: 3.8, tier: 'small' },
   granary: { r: 3.4, w: 7.2, d: 7.6, h: 7.6, tier: 'big' },
   market: { r: 4.2, w: 9, d: 8.4, h: 4, tier: 'big' },
-  barracks: { r: 4.8, w: 9, d: 7.6, h: 7.6, tier: 'big' },
+  barracks: { r: 4.8, w: 9, d: 7.8, h: 7.6, tier: 'big' },
   range: { r: 4.8, w: 8.6, d: 9.4, h: 4.6, tier: 'big' },
   stables: { r: 5.2, w: 9.6, d: 7.6, h: 4.8, tier: 'big' },
   workshop: { r: 5.2, w: 9.6, d: 9.4, h: 9, tier: 'big' },
@@ -52,22 +52,25 @@ export function gable(p, slot, w, rise, k = 1) {
   p.sheet(slot, (u, v) => [(u - 0.5) * w * (1 - v * 0.995), v * rise, 0], { nu: 1, nv: 1, w, h: rise, one: true, vary: 0.02 + (1 - k) });
 }
 
+/** A piece of roof that has come down: its foot on the floor, its far edge `up` above it, leaning towards s along z. */
+export function fallen(p, slot, x, floor, z, wide, reach, s, { up = 0.8, t = 0.16, k = BUILDINGS.scorch } = {}) {
+  const a = Math.atan2(up, reach); p.block(slot, x, floor + up / 2 - t / 2, z + s * reach / 2, wide, t, Math.hypot(up, reach), small({ rx: -s * a, k }));
+}
+
 /** A gabled roof, ridge along x, on eaves at height y: rafters, then thick shingles or thatch in courses, verge and ridge boards. Holed (1) or fallen (2). */
-export function gableRoof(p, { slot = 'roof', x = 0, z = 0, w, d, y, rise, over = 0.55, side = 0.45, damage = 0, gables = 'plaster', rafters = true, t = slot === 'thatch' ? 0.34 : 0.16 }) {
+export function gableRoof(p, { slot = 'roof', x = 0, z = 0, w, d, y, rise, over = 0.55, side = 0.45, damage = 0, gables = 'plaster', rafters = true, floor = 0.1, t = slot === 'thatch' ? 0.34 : 0.16 }) {
   const half = d / 2, a = Math.atan2(rise, half), cos = Math.cos(a), sin = Math.sin(a), L = (half + over) / cos, W = w + 2 * side;
   // a point s metres up the slope from the eave on the -z side, lifted n off the rafters
   const at = (s, n) => [y - over * Math.tan(a) + s * sin + n * cos, -half - over + s * cos - n * sin];
   const slab = (slot_, cx, s0, len, wide, n, th, o) => { const [py, pz] = at(s0 + len / 2, n); p.block(slot_, cx, py - th / 2, pz, wide, th, len, { rx: -a, ...o }); };
   p.at(x, 0, z, 0, () => {
     const pairs = p.level ? 3 : Math.max(3, Math.round(w / 1.7) + 1);
-    if (rafters && p.level < 2) {
+    if (rafters && p.level < 2 && damage < 2) {
       p.step(STEP.rafters);
       for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => { for (let i = 0; i < pairs; i++) {
-        const rx = -w / 2 + 0.1 + (w - 0.2) * i / (pairs - 1), gone = damage > 1 && p.R() < 0.3, cut = damage > 1 ? between(p, 0.45, 1) : 1;
-        if (!gone) slab('wood', rx, over / cos * 0.6, (L - over / cos * 0.6) * cut, 0.14, -0.04, 0.16, small({ k: damage > 1 ? C.charred : 0.8 }));
+        slab('wood', -w / 2 + 0.1 + (w - 0.2) * i / (pairs - 1), over / cos * 0.6, L - over / cos * 0.6, 0.14, -0.04, 0.16, small({ k: 0.8 }));
       } });
-      if (damage < 2) p.block('wood', 0, y + rise - 0.2, 0, w + side, 0.18, 0.18, small());
-      else for (let i = 0; i < 3; i++) p.block('wood', between(p, -w, w) * 0.25, between(p, 0.1, y * 0.5), between(p, -d, d) * 0.2, between(p, 2, Math.min(w, d) * 0.8), 0.2, 0.2, small({ ry: between(p, -1, 1), rz: between(p, -0.35, 0.35), k: C.charred }));
+      p.block('wood', 0, y + rise - 0.2, 0, w + side, 0.18, 0.18, small());
     }
     // the gable ends come with the rafters: the wall under them may be a storey up
     if (damage === 1 && gables) { p.step(STEP.rafters); p.sheet('void', (u, v) => [(u - 0.5) * (w - 0.1), y + 0.015, (0.5 - v) * (d - 0.1)], { nu: 1, nv: 1, one: true }); } // the dark under a hole
@@ -75,7 +78,10 @@ export function gableRoof(p, { slot = 'roof', x = 0, z = 0, w, d, y, rise, over 
     p.step(STEP.roof);
     const rows = p.level ? 1 : 3, cols = damage === 1 ? (p.level > 1 ? 3 : 4) : 1, n = t / 2 + 0.05;
     for (let h = 0; h < 2; h++) p.at(0, 0, 0, h * Math.PI, () => {
-      if (damage > 1) { if (h === 0 || p.level < 2) slab(slot, (h ? 1 : -1) * W * 0.3, 0, L * between(p, 0.3, 0.55), W * 0.3, n, t, small({ k: C.scorch })); return; }
+      if (damage > 1) { // one slope's scrap and a couple of its beams, down inside the walls
+        fallen(p, slot, (h ? 1 : -1) * w * 0.2, floor, 0, w * 0.32, half * between(p, 0.6, 0.75), 1, { t });
+        if (p.level < 2) for (let i = 0; i < 2; i++) fallen(p, 'wood', between(p, -0.4, 0.4) * w, floor, 0, 0.18, half * 0.75, 1, { up: between(p, 0.5, 1.2), t: 0.18, k: C.charred });
+        return; }
       const hole = [Math.floor(p.R() * cols), Math.floor(p.R() * rows)];
       for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
         if (damage === 1 && i === hole[0] && j === hole[1]) continue;

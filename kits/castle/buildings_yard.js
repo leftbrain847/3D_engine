@@ -29,7 +29,7 @@ export function elephant_yard(p, { damage }) {
     });
   }
   // the pen: stout posts and two courses of logs
-  if (far) { p.step(STEP.trim); for (const [a, b] of [[0, 2], [2, 3], [4, 5], [5, 7]]) if (!(damage > 1 && a % 2 === 0)) beam(p, 'wood', [PEN[a][0], 1.3, PEN[a][1]], [PEN[b][0], 1.3, PEN[b][1]], 0.22); }
+  if (far) { p.step(STEP.trim); for (const [a, b] of [[0, 2], [2, 3], [4, 5], [5, 7]]) if (!(damage > 1 && a % 2 === 0)) beam(p, 'wood', [PEN[a][0], 0.3, PEN[a][1]], [PEN[b][0], 0.3, PEN[b][1]], 0.34); }
   else for (let i = 0; i < PEN.length; i++) {
     const [x, z] = PEN[i], h = damage > 1 ? between(p, 0.6, 1.6) : 2.1;
     p.step(STEP.frame);

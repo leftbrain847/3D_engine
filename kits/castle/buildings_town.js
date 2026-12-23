@@ -1,5 +1,5 @@
 // The town: two houses, the well, the market, the granary, barracks, archery range, stables and the siege workshop.
-import { BUILDINGS, STEP, small, between, beam, later, walls, gable, gableRoof, door, window_, scorch, rubble, flagPole, barrel } from './buildings_parts.js';
+import { BUILDINGS, STEP, small, between, beam, later, walls, gable, gableRoof, fallen, door, window_, scorch, rubble, flagPole, barrel } from './buildings_parts.js';
 
 const TAU = Math.PI * 2, C = BUILDINGS;
 const base = (p, x, z, w, d, top = 0.3) => { p.step(STEP.base); p.block(p.level > 1 ? 'dark' : 'stone', x, -C.deep, z, w, C.deep + top, d, { b: 0.06, k: [0.6, 0.85] }); };
@@ -34,7 +34,7 @@ function houseSmall(p, { damage, seed }) {
   const slot = thatch ? 'thatch' : 'roof', fz = z + d / 2;
   base(p, 0, z, w + 0.25, d + 0.25, y);
   walls(p, { slot: 'plaster', z, w, d, y, h, damage }); frame(p, 0, z, w, d, y, h, damage);
-  gableRoof(p, { slot, z, w, d, y: y + h, rise, over: 0.4, side: 0.3, damage });
+  gableRoof(p, { slot, z, w, d, y: y + h, rise, over: 0.4, side: 0.3, damage, floor: y });
   if (damage < 2 && p.near) { p.step(STEP.rafters); for (const s of [-1, 1]) p.at(s * (w / 2 + 0.03), y + h, z, s * Math.PI / 2, () => { p.block('wood', 0, 0, 0, 0.16, rise - 0.1, 0.08, small()).block('wood', 0, rise * 0.42, 0.01, d * 0.56, 0.14, 0.08, small()); if (s === side && p.near) window_(p, 0, 0.1, 0.02, { w: 0.55, h: 0.6, shutters: false }); }); }
   chimney(p, side * (w / 2 - 0.55), z - d / 2 + 0.7, y + h - 0.2, y + h + rise + 0.55, damage);
   door(p, -side * 0.9, y - 0.35, fz, { damage, h: 2.45 });
@@ -65,7 +65,7 @@ function houseBig(p, { damage, seed }) {
     for (let i = 0; i < (p.level ? 4 : 7); i++) { const x = -w / 2 + 0.25 + (w - 0.5) * i / (p.level ? 3 : 6); p.block('wood', x, y + h1 - 0.22, fz + jut * 0.5, 0.2, 0.22, jut + 0.2, small({ k: 0.7 })); if (p.near && i % 2 === 0) beam(p, 'wood', [x, y + h1 - 0.85, fz + 0.04], [x, y + h1 - 0.15, fz + jut * 0.8], 0.06, { k: 0.7 }); } }
   const up = later(p, STEP.rafters);
   walls(up, { slot: 'plaster', z: uz, w: w + 0.3, d: ud, y: p.level > 1 ? y + h1 : Y, h: damage > 1 ? h2 * 0.6 : h2, damage }); frame(up, 0, uz, w + 0.3, ud, Y, h2, damage);
-  gableRoof(p, { slot, z: uz, w: w + 0.3, d: ud, y: Y + h2, rise, over: 0.32, side: 0.2, damage });
+  gableRoof(p, { slot, z: uz, w: w + 0.3, d: ud, y: Y + h2, rise, over: 0.32, side: 0.2, damage, floor: y + h1 + 0.2 });
   if (damage < 2 && p.level < 2) { p.step(STEP.rafters); if (p.near) for (const s of [-1, 1]) p.at(s * (w / 2 + 0.18), Y + h2, uz, s * Math.PI / 2, () => { p.block('wood', 0, 0, 0, 0.18, rise - 0.1, 0.08, small()).block('wood', 0, rise * 0.45, 0.01, ud * 0.52, 0.15, 0.08, small()); window_(p, -0.8, 0.18, 0.02, { w: 0.5, h: 0.6, shutters: false, damage }); window_(p, 0.8, 0.18, 0.02, { w: 0.5, h: 0.6, shutters: false, damage }); }); }
   chimney(p, side * (w / 2 - 0.7), z - d / 2 + 0.8, y + h1, Y + h2 + rise + 0.6, damage);
   door(p, -side * 1.0, y - 0.35, fz, { damage, h: 2.6, w: 1.4 });
@@ -102,7 +102,7 @@ function stall(p, x, z, ry, kind, damage) {
   p.at(x, 0, z, ry, () => {
     const far = p.level > 1;
     p.step(STEP.base); p.block('dark', 0, -C.deep, 0, 2.8, C.deep + 0.06, 2.1, small({ k: 0.8 }));
-    p.step(STEP.frame); if (!far) for (const s of [-1, 1]) { post(p, s * 1.25, 0.9, 0, 2.25, 0.15, damage); post(p, s * 1.25, -0.9, 0, 2.9, 0.15, damage); }
+    p.step(STEP.frame); if (far) post(p, 0, -0.9, 0, 2.9, 0.2, damage); else for (const s of [-1, 1]) { post(p, s * 1.25, 0.9, 0, 2.25, 0.15, damage); post(p, s * 1.25, -0.9, 0, 2.9, 0.15, damage); }
     p.step(STEP.walls); if (damage < 2 || kind !== 1) p.block('planks', 0, 0.06, 0.65, 2.5, 0.9, 0.6, small({ k: [0.7, 1] }));
     // the awning: bright and striped, sagging a little, with a hanging edge
     p.step(STEP.roof);
@@ -169,7 +169,7 @@ export function barracks(p, { damage }) {
   base(p, 0, z, w + 0.4, d + 0.4, y);
   walls(p, { slot: 'stone', z, w, d, y, h, damage });
   if (!far) { p.step(STEP.frame); for (const x of [-3.7, -1.85, 1.85, 3.7]) for (const s of [-1, 1]) p.block('stone', x * 0.985, 0, z + s * (d / 2 + 0.08), 0.6, damage > 1 ? between(p, 0.9, 2.4) : y + h - 0.35, 0.45, { b: 0.06, k: [0.65, 0.95] }); }
-  gableRoof(p, { z, w, d, y: y + h, rise, over: 0.45, side: 0.3, damage, gables: 'planks' });
+  gableRoof(p, { z, w, d, y: y + h, rise, over: 0.45, side: 0.3, damage, gables: 'planks', floor: y });
   chimney(p, -w / 2 - 0.1, z, 0, y + h + rise + 0.5, damage);
   door(p, 0, y - 0.6, fz, { damage, w: 1.9, h: 2.9 });
   if (damage < 2 && !far) { p.step(STEP.frame); for (const s of [-1, 1]) post(p, s * 1.35, fz + 1.2, 0, 3.0, 0.2); p.at(0, 0, fz + 0.6, Math.PI / 2, () => gableRoof(later(p, STEP.roof), { w: 1.5, d: 3.1, y: 3.0, rise: 0.9, over: 0.2, side: 0.12, damage: 0, gables: 'planks', rafters: false, t: 0.12 })); }
@@ -195,7 +195,7 @@ export function barracks(p, { damage }) {
 /** A round straw butt on a three-legged easel, facing +z, with arrows in it. */
 function target(p, x, z, damage, down) {
   p.at(x, 0, z, 0, () => {
-    const far = p.level > 1, seg = far ? 6 : p.level ? 10 : 18, R = 0.95, cy = down ? 0.3 : 1.55;
+    const far = p.level > 1, seg = far ? 6 : p.level ? 10 : 18, R = 0.95, cy = down ? 0.3 : far ? 0.95 : 1.55; // no easel far off, so the butt rests on the ground
     if (!far) { p.step(STEP.frame); for (const s of [-1, 1]) beam(p, 'wood', [s * 0.95, -0.1, 0.35], [s * 0.2, down ? 1.0 : 2.5, -0.15], 0.07); beam(p, 'wood', [0, -0.1, -1.25], [0, down ? 1.0 : 2.5, -0.2], 0.07); }
     p.step(STEP.walls);
     p.turn(0, cy, down ? 0.7 : 0.1, down ? 0.25 : Math.PI / 2 - 0.12, 0, 0, () => {
@@ -236,10 +236,11 @@ export function stables(p, { damage }) {
   for (const s of [-1, 1]) p.block('planks', s * w / 2, 0.05, z, 0.18, damage > 1 ? 0.9 : hb - 0.1, d, small({ k: [0.6, 0.95] }));
   if (!far) for (let i = 1; i < n; i++) p.block('planks', -w / 2 + w * i / n, 0.05, z - 0.35, 0.14, 1.5, d - 0.9, small({ k: [0.55, damage > 1 ? 0.4 : 0.95] }));
   const slope = (x, wide, slot, th, lift, len, off, o) => p.block(slot, x, (hf + hb) / 2 + lift + off * Math.sin(a) - th / 2, z + off * Math.cos(a), wide, th, len, { rx: -a, ...o });
-  if (!far) { p.step(STEP.rafters); for (let i = 0; i <= (p.level ? 4 : 8); i++) { if (damage > 1 && p.R() < 0.4) continue; slope(-w / 2 + 0.12 + (w - 0.24) * i / (p.level ? 4 : 8), 0.15, 'wood', 0.18, 0.06, d + 0.5, 0, small({ k: damage > 1 ? C.charred : 0.75 })); } }
+  if (!far && damage < 2) { p.step(STEP.rafters); for (let i = 0; i <= (p.level ? 4 : 8); i++) { slope(-w / 2 + 0.12 + (w - 0.24) * i / (p.level ? 4 : 8), 0.15, 'wood', 0.18, 0.06, d + 0.5, 0, small({ k: damage > 1 ? C.charred : 0.75 })); } }
   p.step(STEP.roof);
   const cols = damage ? (far ? 3 : 6) : 1, len = (d + 1.2) / Math.cos(a), W = w + 0.7;
-  for (let i = 0; i < cols; i++) { if (damage === 1 && i === (far ? 1 : 3) || damage > 1 && i !== 0 && i !== (far ? 2 : 4)) continue; slope(-W / 2 + W / cols * (i + 0.5), W / cols + 0.002, 'roof', 0.16, 0.28, damage > 1 ? len * 0.55 : len, damage > 1 ? -1.2 : 0, small({ k: damage && (i === 2 || i === 4 || damage > 1) ? C.scorch : 1 })); }
+  for (let i = 0; i < cols; i++) { if (damage > 1) break; if (damage === 1 && i === (far ? 1 : 3)) continue; slope(-W / 2 + W / cols * (i + 0.5), W / cols + 0.002, 'roof', 0.16, 0.28, len, 0, small({ k: damage && (i === 2 || i === 4) ? C.scorch : 1 })); }
+  if (damage > 1) for (const s of [-1, 1]) fallen(p, 'roof', s * 2.3, 0.1, z - 1.4, 2.2, 2.4, 1);
   if (damage === 1 && !far) slope(-W / 2 + W / 6 * 3.5, W / 6, 'roof', 0.16, 0.28, len * 0.4, -len * 0.3, small({ k: C.scorch }));
   p.step(STEP.trim);
   if (damage < 2 && !far) { p.block('wood', 0, hf - 0.15, fz - 0.15, w, 0.22, 0.22, small()); slope(0, W + 0.1, 'wood', 0.2, 0.26, 0.14, len / 2 + 0.02, small()); }
@@ -280,7 +281,8 @@ export function workshop(p, { damage }) {
   for (let i = 0; i < (far ? (damage ? 0 : 1) : 9); i++) { const row = i < 4 ? 0 : i < 7 ? 1 : 2, col = i - [0, 4, 7][row], lx = -3.6 + col * 0.46 + row * 0.23, ly = 0.22 + row * 0.38; if (far) p.block('wood', -3, 0, 2.6, 1.4, 0.8, 1.9); else beam(p, 'wood', [lx, ly, 1.7], [lx + between(p, -0.1, 0.1), ly, between(p, 3.4, 3.7)], 0.18, { open: false, k: between(p, 0.7, damage > 1 ? 0.5 : 1.05) }); }
   // a siege wheel on trestles, half built: the rim stops short and two spokes are still to go in
   p.at(0.1, 0, 3.0, -0.15, () => {
-    const R = 1.35, cy = 1.55, m = far ? 5 : 12, have = far ? 3 : 9;
+    if (far) { if (damage < 2) p.block('wood', 0, 0, 0, 2.3, 2.3, 0.2); return; }
+    const R = 1.35, cy = 1.55, m = 12, have = 9;
     for (let i = 0; i < have; i++) { if (damage > 1 && i % 2) continue; const q = (i + 0.5) / m * TAU - 0.6, len = TAU * R / m + 0.08; p.block('wood', Math.cos(q) * R, cy + Math.sin(q) * R - 0.15, 0, len, 0.3, 0.26, small({ rz: q + Math.PI / 2 })); }
     if (!far) { for (let i = 0; i < 6; i++) { if (i === 2 || i === 5) continue; const q = i / 6 * TAU - 0.35; beam(p, 'wood', [0, cy, 0], [Math.cos(q) * (R - 0.1), cy + Math.sin(q) * (R - 0.1), 0], 0.08); } beam(p, 'iron', [0, cy, -0.3], [0, cy, 0.3], 0.2, { open: false }); for (const s of [-1, 1]) { beam(p, 'wood', [s * 0.8, -0.1, 0.45], [0, cy, 0.22], 0.08); beam(p, 'wood', [s * 0.8, -0.1, -0.45], [0, cy, -0.22], 0.08); } }
   });

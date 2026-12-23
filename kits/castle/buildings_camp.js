@@ -35,7 +35,7 @@ export function yurt(p, { damage }) {
     for (let i = 0; i < n; i++) { const a0 = i / n * TAU, o = { a0, a1: a0 + TAU / n, seg: far ? 2 : p.level ? 2 : 3 }, holed = gap.includes(i), burnt = gap.some((g) => Math.abs(i - g) === 1);
       p.drum('hide', 0, 0, 0, holed ? prof.slice(0, 2) : far ? [prof[0], prof[2], prof[3]] : prof, { ...o, k: burnt ? 0.45 : 0.95 });
       if (!far) p.drum('void', 0, -0.07, 0, prof.slice().reverse(), { ...o, k: 1 }); }
-  } else for (let i = 0; i < 2; i++) p.drum('hide', 0, 0, 0, prof.slice(0, 2), { a0: i * 2.6 + 3.4, a1: i * 2.6 + 4.3, seg: 2, k: C.scorch * 1.5 });
+  } else for (let i = 0; i < 2; i++) p.drum('hide', 0, 0.2 - prof[0][1], 0, prof.slice(0, 2), { a0: i * 2.6 + 3.4, a1: i * 2.6 + 4.3, seg: 2, k: C.scorch * 1.5 });
   p.step(STEP.trim);
   if (damage < 2) {
     // crown ring, its little cap, and the ropes that hold the felt down
