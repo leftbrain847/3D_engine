@@ -2,6 +2,7 @@
 // ram's head hung on ropes from the ridge. The log swings as a pendulum on two equal ropes, so it stays level and the ropes
 // stay on it. The head stands well out past the roof even at rest.
 // Data and arithmetic only (no three.js): see src/beast_rig.js for how a kind is drawn. Metres, front (where it hits) +z.
+import { SIEGE_SHADE } from './shade_data.js';
 export const RAM = {
   length: 6, sill: { x: 1.28, y: 0.72 }, eave: { x: 1.55, y: 2.3 }, ridge: 3.66, roof: 5.0,   // m
   posts: { z: 2.38, top: { x: 1.32, y: 2.34 }, snap: 1.5 },                        // snap: the height they break at
@@ -220,6 +221,7 @@ function drawRopes(pen, level) {
 }
 
 export const ram = {
+  fixed: ['root', 'chassis', 'ridge', 'left', 'left_back', 'right', 'roof_left', 'roof_right'], shade: SIEGE_SHADE.ram,
   name: 'ram', radius: 4.6, seed: 5, joints: JOINTS, acts: RAM.acts,
   draw(pen, level) { draw(pen, level); drawRopes(pen, level); },
   anchors: {

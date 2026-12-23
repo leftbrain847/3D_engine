@@ -2,6 +2,7 @@
 // the arm tips, a slider in a trough and a winch behind, on two wheels and a trail. The string keeps its length: where
 // the slider is decides where the arms are. Aim with vary: { pitch, yaw } (radians, pitch up positive).
 // Data and arithmetic only (no three.js): see src/beast_rig.js for how a kind is drawn. Metres, front (where it shoots) +z.
+import { SIEGE_SHADE } from './shade_data.js';
 import { siegeTimber } from './ram.js';
 
 export const BALLISTA = {
@@ -205,6 +206,7 @@ function draw(pen, level) {
 }
 
 export const ballista = {
+  fixed: ['root', 'stand', 'bow', 'shield', 'burst', 'slider', 'winch'], shade: SIEGE_SHADE.ballista,
   name: 'ballista', radius: 3.1, seed: 7, joints: JOINTS, acts: BALLISTA.acts, draw,
   anchors: {
     bolt: { joint: 'bolt', at: [0, Y + B.bolt.lift, DRAWN + B.bolt.length / 2] },
