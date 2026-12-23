@@ -209,6 +209,13 @@ const data = readArmyData(await (await fetch(SOLDIER_FILES.json)).json(), await 
 Kinds `spear`, `sword`, `archer`; hold, march, run, attack (three each), shoot, hit and three falls, in one 390 KB file.
 Numbers: `CASTLE_SOLDIERS`. Change them: edit `tools/castle_soldiers/poses.js` or `tools/castle_soldiers/gear.js`, run `node tools/castle_soldiers/bake.mjs`, look at
 the sheets from `tools/castle_soldiers/preview.mjs`. Limits: life size (scale in `createArmy`); no phone timing yet.
+I need a battle sim's units played on those armies → `src/army_drive.js`
+```js
+const drive = driveArmies([{ army: foot, data: footData }, { army: riders, data: ridersData }]);   // then once: drive.kind('spear'), drive.act('attack')
+drive.begin(dt); drive.put(i, kind, side, x, y, z, heading, act, speed, actT, period, blowAt); drive.end(camera, viewportHeight);
+```
+Blows land when the sim says (`strikeTime`: a short clip starts late, a long one is hurried); walking and standing keep
+the army's own clock. A sim's words for acts: `ARMY_DRIVE.acts`. Used by: castle_wars.
 
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
@@ -658,6 +665,17 @@ Numbers: `LAND_EDIT`. See it: `node tools/land_lab/shot.mjs top,far,game --parts
 Limits: walls are no steeper than the grid can draw (one cell), and over about 0.7 rise per metre are drawn as rock; causeways come out about 1.4 cells wider on each side
 than asked; a job must not overlap another change of the same points; wear's rect covers every walker's changes at once.
 
+I need open country dressed: boulders at cliff feet and rims, shore stones, reeds, grass tufts → `src/land_dressing.js`
+```js
+const list = scatterDressing(grid, { waterLevel: -1.2, sand, path, forest, seed: 3, keepOut: [{ x: 0, z: 0, r: 50 }] });
+const dressing = createDressing(list, { seed: 3 });  scene.add(dressing.group);
+dressing.update(camera, t);                                   // each frame, t in seconds
+dressing.setKeepOut([{ x0: -20, z0: -20, x1: 20, z1: 20 }]);  // hide what stands where something is being built
+```
+See it: `node tools/land_lab/shot.mjs game,cliff_game --parts land,trees,dressing --out <folder>`. Used by: castle_wars (built for it). Limits: three draws and
+one material; items are fixed once made (only hidden, not moved: after digging, make a new one); grass thins out past about 150 m; first
+version, looks still being worked on.
+
 ---
 
 ## Moving people (tap-to-go and crowd avoidance)
@@ -840,6 +858,15 @@ const yard = buildStreetDressing({ posters, drapes, strings, cannons, bags }, RE
 Used by: uc. README: this entry. Limits: one sky preset (dusk); leaf cards use alpha test, so keep crowns to a few dozen on
 screen; the dressing is one merged mesh (move a piece by rebuilding).
 
+## A short film inside the game
+I need a cutscene: a few camera cuts in slow motion, then back to play → `src/cutscene.js`
+```js
+const shot = { cuts: [{ seconds: 1, camera: [1.2, 1.4, 4], look: [0, 1.5, 0], fov: 44, to: { camera: [0.9, 1.3, 3] } }] };
+const { pos, at, fov } = shotCamera(shot, { x, y, z, heading }, aspect, CUTSCENE, t, (who) => bodyPoint(bodies.get(who)));
+const bars = createLetterbox(end); bars.show(true);   // one tap or key skips; body.cutscene is on meanwhile
+```
+Used by: uc (the three accidents). README: this entry. Limits: the game must hold its own rules still while it plays, and put its camera back.
+
 ## Fewer shaders
 I need the start to spend less time making shaders → `src/fold_looks.js`
 ```js
@@ -912,16 +939,26 @@ herd.anchor(t, 'hook', out);                                   // a named point 
 A kind: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
 Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
 
-Battle effects for them (`src/beast_fx.js`): lit dust and smoke puffs, stone chips and splinters that land and rest, water splashes, arrows and stones in flight and arrows left standing, in at most 5 draws.
+Played from a battle sim (`src/beast_drive.js`): give it each unit's place, act and how far into the blow it is; clips line up so blows and shots land when the sim says, throwers load again, the gone are let go.
+```js
+const drive = driveBeasts(herd, moves); drive.begin(dt);       // moves: { ox: { idle: 'graze', attack: { act: 'butt', hit: 0.6 }, fall: 'drop' } }
+drive.put(i, 'ox', side, x, y, z, heading, 'attack', actT, period, blowAt, speed); drive.end(); herd.update(dt, camera);
+```
+
+Battle effects for them (`src/beast_fx.js`): lit dust, leaning smoke, fire with embers, chunky stone and earth blocks and broken planks that bounce, roll and rest, scars on the ground, tall water splashes, arrows, boulders with one unbroken wisp and arrows left standing, in 6 draws.
 Particles are written once at birth and moved by the shader; `update` writes one number.
 ```js
-const fx = createBeastFx({ sides: ['#2f6fde', '#d8432f'] }); scene.add(fx.group);   // fx.update(dt) each frame
-fx.dust(x, y, z, { size: 1, dx: -0.5 }); fx.impact(x, y, z, { kind: 'wood', power: 1, nx, ny, nz, groundY });   // also smoke, splash, trail
+const fx = createBeastFx({ sides: ['#2f6fde', '#d8432f'], wind: [1.1, 0, 0.3] }); scene.add(fx.group);   // fx.update(dt) each frame
+fx.dust(x, y, z, { size: 1, dx: -0.5 }); fx.dust(x, y, z, { burst: true });   // feet and wheels; a heavy landing
+fx.smoke(x, y, z); fx.fire(x, y, z, { size: 1 });                             // call again and again while it burns
+fx.impact(x, y, z, { kind: 'wood', power: 1, nx, ny, nz, groundY }); fx.scar(x, y, z, { size: 1, nx, ny, nz }); fx.splash(x, y, z);
 const s = lob(from, to, { speed: 30 }); if (s) lobAt(s, t, out);             // a path that really lands on `to`
+fx.trail(out[0], out[1], out[2]);                                             // along a stone's flight
 fx.shots.begin(); fx.shots.arrow(x, y, z, dx, dy, dz, side); fx.shots.stone(x, y, z, side, size, spin); fx.shots.end();
-fx.shots.stuck(x, y, z, dx, dy, dz, side);                                   // it stays in the ground
+fx.shots.stuck(x, y, z, dx, dy, dz, side);                                   // it stays in the ground, leaning its own way
 ```
-Numbers in `BEAST_FX`; puffs carry their own light (`BEAST_FX.light`), so set it to your sun. Look: `node tools/beast_shot.mjs views.json out/ tools/beast_fx_lab.html`.
+Numbers in `BEAST_FX`; puffs carry their own light (`BEAST_FX.light`), so set it to your sun. Chips and stones cast shadows (`shadows: false` to stop them).
+Look: `node tools/beast_shot.mjs views.json out/ tools/beast_fx_lab.html`.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
