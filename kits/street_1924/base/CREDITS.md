@@ -11,6 +11,7 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `mess_hall` set: all modelled here
 - `stable` set: all modelled here
 - `dining` set, Poly Haven models: Chandelier_03
+- `quarters` set, Poly Haven models: ArmChair_01, GothicCommode_01, sofa_02
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here
