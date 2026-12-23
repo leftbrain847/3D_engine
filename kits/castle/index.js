@@ -3,3 +3,4 @@ export { CASTLE } from './config.js';
 export { castleTones, linearColor } from './tones.js';
 export { castlePixels, castleTexture, castleMaterial } from './surfaces.js';
 export { castlePen, builtTo } from './pen.js';
+export { WALLS, ringLayout, pathLayout, castleWall, castleCorner, castleGate } from './walls.js';
