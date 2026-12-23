@@ -4,4 +4,6 @@ import { TABLE_ACTS } from '../src/acts_table.js';
 import { DUTY_ACTS } from '../src/acts_duty.js';
 import { CLIMB_ACTS } from '../src/acts_climb.js';
 import { EVERYDAY_ACTS } from '../src/acts_everyday.js';
-export const all = [...KITCHEN_ACTS, ...TABLE_ACTS, ...DUTY_ACTS, ...CLIMB_ACTS, ...EVERYDAY_ACTS];
+import { RIDE_ACTS } from '../src/acts_ride.js';
+import { STEP_ACTS } from '../src/acts_step.js';
+export const all = [...KITCHEN_ACTS, ...TABLE_ACTS, ...DUTY_ACTS, ...CLIMB_ACTS, ...EVERYDAY_ACTS, ...RIDE_ACTS, ...STEP_ACTS];

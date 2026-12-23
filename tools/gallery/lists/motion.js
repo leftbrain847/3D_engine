@@ -10,6 +10,7 @@ import { actLoader } from '../../../src/acts.js';
 import { addHands, GRIP_NAMES } from '../../../src/hands.js';
 import { ALL_ACTS, GALLERY, galleryOutfit } from '../../motion_sets.js';
 import { actStage, holdThings } from '../../motion_props.js';
+import { loadMount } from '../../mounts.js';
 import { SCORES } from './motion_scores.js';
 
 const words = (s) => s.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()), BODIES = Object.keys(GALLERY.bodies), OUTFITS = GALLERY.outfits;
@@ -26,7 +27,7 @@ const free = (o) => o.traverse((x) => { if (x.isMesh) { x.geometry.dispose(); fo
 
 /** One person doing one thing. o: { action, speed, act, grips: true for the hands' item } */
 async function player(o) {
-  const { assets, load } = await ready(), a = o.act, root = new THREE.Group(), floor = ground(), stage = a ? actStage(a) : null; root.add(floor); if (stage) root.add(stage);
+  const { assets, load } = await ready(), a = o.act, root = new THREE.Group(), floor = ground(), stage = a ? actStage(a) : null; root.add(floor); if (stage) root.add(stage); const mount = a?.mount ? await loadMount(a.mount, a.side) : null, sway = new THREE.Vector3(), at2 = [new THREE.Vector3(), new THREE.Vector3()], pace = a?.mount ? a.pace?.[0] ?? 7 : 0; if (mount) root.add(mount.object);
   if (a) { load.need(a.name); for (const x of ALL_ACTS) if (a.next?.startsWith(x.name) || x.name === 'attention' || x.name === 'seated') load.need(x.name); }
   let body = 'average', outfit = a?.outfit ?? o.outfit ?? (a?.group === 'Kitchen' ? 'chef' : 'casual'), grip = 'relaxed', fig, m, things, z = 0, t = 0, phase = 'in';
   const begin = () => { m?.dispose?.(); m = createMotion(fig, load.lib, { facing: false }); t = 0; phase = 'in'; };
@@ -38,23 +39,27 @@ async function player(o) {
     if (a?.once) { const d = clip(a.name); if (t > d + 0.9) begin(); action = a.name; at = Math.min(t, d); }
     else if (a) { const i = clip(a.name), out = clip(`${a.name}_out`); if (t < i + loops) { action = a.name; at = t; } else { if (phase !== 'out') { phase = 'out'; } action = `${a.name}_out`; at = t - i - loops; if (t > i + loops + out + 0.6) { begin(); action = a.name; at = 0; } } }
     // an act that ends elsewhere stays there until it starts again; then the game would move the root
-    if (!(a?.once && a.goes && at >= clip(a.name))) { m.setAction(action, { speed: o.speed ?? 0, heading: 0 }); z += (o.speed ?? 0) * dt; fig.root.position.set(0, fig.ground, z); m.update(dt); }
+    if (!(a?.once && a.goes && at >= clip(a.name))) { m.setAction(action, { speed: o.speed ?? 0, heading: 0 }); z += (o.speed ?? 0) * dt; if (mount) { mount.update(dt, pace); mount.seat(sway); fig.root.position.copy(sway); floor.material.map.offset.y -= pace * dt; } else fig.root.position.set(0, fig.ground, z); m.update(dt); }
     root.position.z = -z; floor.position.z = Math.round(z); if (o.grips) for (const s of ['left', 'right']) fig.hands.grip(s, grip, { fade: 0.2 });
-    fig.stepCloth?.(dt); root.updateMatrixWorld(true); const now = m.state.entries.at(-1)?.name; things.update(now, at); if (stage) stage.userData.follow?.(fig, t, a.once ? a.name : t < clip(a.name) ? a.name : `${a.name}_loop`);
+    fig.stepCloth?.(dt); root.updateMatrixWorld(true); if (mount && a.grips.left === 'handle') { ['left', 'right'].forEach((s, i) => { const h = fig.hands.hold(s, 'handle'); fig.hands.bone(s).localToWorld(at2[i].copy(h.position)); }); mount.hold(at2); } const now = m.state.entries.at(-1)?.name; things.update(now, at); if (stage) stage.userData.follow?.(fig, t, a.once ? a.name : t < clip(a.name) ? a.name : `${a.name}_loop`);
   };
-  if (a?.treads || a?.rungs || a?.stage) floor.visible = false; root.position.y = a?.stage ?? (a?.treads ? 0.72 : 0); 
-  const lift = root.position.y, focus = o.grips ? [-0.3, 1.36, 0.42] : a?.goes ? [0, 0.9 + lift + a.goes[1] / 2, a.goes[0] / 2] : [0, 0.92 + lift, a?.table ? 0.25 : 0];
+  if (a?.treads || a?.rungs || a?.stage) floor.visible = false; root.position.y = a?.stage ?? (a?.treads ? 0.72 : mount?.lift ?? 0); if (mount) floor.position.y = 0.004 - mount.lift; 
+  const lift = root.position.y, focus = mount ? [0, a.mount === 'horse' ? 1.25 : 1.1, a.mount === 'cart' ? 0.9 : 0] : o.grips ? [-0.3, 1.36, 0.42] : a?.goes ? [0, 0.9 + lift + a.goes[1] / 2, a.goes[0] / 2] : [0, 0.92 + lift, a?.table ? 0.25 : 0];
   let tris = 0; root.traverse((x) => { if (x.isSkinnedMesh && x.visible) tris += (x.geometry.index?.count ?? x.geometry.attributes.position.count) / 3; });
-  return { object: root, plays: true, update, focus, radius: o.grips ? 0.24 : a?.goes ? 1.15 + Math.abs(a.goes[1]) / 2 : 1.12, az: a?.view != null ? (a.view * 180) / Math.PI : o.grips ? 60 : 32, el: 8, shotAt: o.shotAt ?? (a ? (a.once ? clip(a.name) * 0.45 : clip(a.name) + a.seconds * 0.4) : 1.3), info: `Person: ${Math.round(tris).toLocaleString('en-US')} triangles`,
+  return { object: root, plays: true, update, focus, radius: mount ? { horse: 1.75, cart: 2.6, car: 2.1, truck: 2.3 }[a.mount] : o.grips ? 0.24 : a?.goes ? 1.15 + Math.abs(a.goes[1]) / 2 : 1.12, az: mount ? 58 : a?.view != null ? (a.view * 180) / Math.PI : o.grips ? 60 : 32, el: 8, shotAt: o.shotAt ?? (a ? (a.once ? clip(a.name) * 0.45 : clip(a.name) + a.seconds * 0.4) : 1.3), info: `Person: ${Math.round(tris).toLocaleString('en-US')} triangles`,
     tools: [...(o.grips ? [{ label: 'Grip', options: GRIP_NAMES.map(words), value: 0, pick: (i) => { grip = GRIP_NAMES[i]; } }] : []), { label: 'Outfit', options: OUTFITS.map(words), value: OUTFITS.indexOf(outfit), pick: (i) => { outfit = OUTFITS[i]; dress(); } }, { label: 'Body', options: BODIES.map(words), value: 0, pick: (i) => { body = BODIES[i]; dress(); } }],
-    dispose() { things?.dispose(); m?.dispose?.(); fig.dispose?.(); free(floor); if (stage) stage.traverse((x) => x.geometry?.dispose?.()); } };
+    dispose() { things?.dispose(); mount?.dispose(); m?.dispose?.(); fig.dispose?.(); free(floor); if (stage) stage.traverse((x) => x.geometry?.dispose?.()); } };
 }
 
 const PACE = { stand: 0, stroll: GAITS.pace.stroll, walk: GAITS.pace.walk, brisk_walk: GAITS.pace.brisk, jog: GAITS.pace.jog, run: GAITS.pace.run, sprint: GAITS.pace.sprint };
 const act = (n) => ALL_ACTS.find((a) => a.name === n), long = (a) => (a.once ? `${a.once.at(-1)[0].toFixed(1)} s` : `${a.seconds.toFixed(1)} s loop, with a way in and out`);
+const item = (a) => ({ id: a.name, name: words(a.name), group: a.group, size: long(a), note: note(a.name), build: () => player({ act: a }) });
+/** How long an item takes to show itself once (s). */
+export const span = (id) => { const a = ALL_ACTS.find((x) => x.name === id); return !a ? 1.2 : a.once ? a.once.at(-1)[0] : (a.in ?? 0.7) + Math.max(a.seconds, 1.2); };
 export const items = [
   ...Object.entries(PACE).map(([n, v]) => ({ id: `gait_${n}`, name: words(n), group: 'Walking and running', size: v ? `${v.toFixed(1)} m/s` : 'Standing', note: note(n), build: () => player({ action: v ? 'move' : 'stand', speed: v }) })),
   ...Object.entries(GAIT_STYLES).map(([n, s]) => ({ id: `style_${n}`, name: words(n), group: 'Ways of walking', size: `${s.speeds[0].toFixed(1)} m/s`, note: note(n), build: () => player({ action: n, speed: s.speeds[0], outfit: { march: 'field', stroll: 'officer', tray_walk: 'waiter', limp: 'prisoner', tired: 'prisoner' }[n] }) })),
+  ...ALL_ACTS.filter((a) => a.group === 'Starts, stops and turns').map((a) => item(a)),
   { id: 'hands', name: 'Hands with 22 grips', group: 'Hands', size: '15 joints a hand', note: 'Choose a grip', build: () => player({ act: act('show_hands'), grips: true, outfit: 'casual' }) },
-  ...ALL_ACTS.filter((a) => a.name !== 'show_hands').map((a) => ({ id: a.name, name: words(a.name), group: a.group, size: long(a), note: note(a.name), build: () => player({ act: a }) })),
+  ...ALL_ACTS.filter((a) => a.name !== 'show_hands' && a.group !== 'Starts, stops and turns').map((a) => item(a)),
 ];
