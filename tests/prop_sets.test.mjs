@@ -54,3 +54,8 @@ test('unloading while it loads throws away what arrives; a missing texture frees
   const { props, textures } = world(); let gone = 0; const wait = props.load('den'); assert.equal(props.unload('den'), true); const seen = assert.rejects(wait, /unloaded while/); await Promise.resolve(); for (const t of textures) t.addEventListener('dispose', () => gone++); await seen; assert.equal(gone, 3); assert.deepEqual(props.loaded(), []); await props.load('den'); assert.deepEqual(props.loaded(), ['den']);
   let freed = 0; const w = world({ texture: async (u) => { if (/_orm/.test(u)) throw new Error('missing'); const t = new THREE.Texture(); t.addEventListener('dispose', () => freed++); return t; } }).props; await assert.rejects(w.load('den'), /missing/); assert.equal(freed, 2);
 });
+
+test('a full-size sheet that half fails keeps none of it; unloading frees the one being worn', async () => {
+  let freed = 0, bad = true; const { props } = world({ texture: async (u) => { if (bad && u === '/a/den/den_orm.webp') throw new Error('missing'); const t = new THREE.Texture(); t.addEventListener('dispose', () => freed++); return t; } }); await props.load('den');
+  await assert.rejects(props.fineSheet('den', {}).load(), /missing/); assert.equal(freed, 2); bad = false; const L = props.fineSheet('den', { initTexture() {} }), tex = await L.load(); L.show(tex); props.unload('den'); assert.equal(freed, 2 + 3 + 3); assert.throws(() => props.many('cup', []), /load/);
+});

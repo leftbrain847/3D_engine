@@ -87,7 +87,7 @@ export function createPropSets(data, { base, gltf, texture, phone = false, K = P
   }
   /** Many copies in one draw at one detail level (0 near, 1, 2). at: [{ x, y, z, ry, s }]. Parts are not drawn. */
   function many(name, at, { lod = 1, tint, shadow = true } = {}) {
-    const S = loaded(name), geo = S.geo.get(`${name}_lod${lod}`), m = new THREE.InstancedMesh(geo, materialFor(S, name, tint), at.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), V = new THREE.Vector3();
+    const S = loaded(name), geo = S.geo.get(`${name}_lod${lod}`); if (!geo) throw new Error(`prop sets: '${name}' has no detail level ${lod}`); const m = new THREE.InstancedMesh(geo, materialFor(S, name, tint), at.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), V = new THREE.Vector3();
     at.forEach((a, i) => { M.compose(P.set(a.x ?? 0, a.y ?? 0, a.z ?? 0), Q.setFromAxisAngle(Y, a.ry ?? 0), V.setScalar(a.s ?? 1)).multiply(geo.userData.at); m.setMatrixAt(i, M); });
     m.castShadow = shadow; m.receiveShadow = true; m.name = `prop_${name}_x${at.length}`; m.computeBoundingSphere(); S.live.add(m); return m;
   }
@@ -103,14 +103,14 @@ export function createPropSets(data, { base, gltf, texture, phone = false, K = P
   function fineSheet(name, renderer) {
     const set = setOf(name), u = propSetUrls(base, set, { phone: false, K }), S = () => sets.get(set), keys = { color: ['map'], normal: ['normalMap'], orm: ['aoMap', 'roughnessMap', 'metalnessMap'] };
     const wear = (tex) => { const s = S(); if (!s?.material) return; for (const m of [s.material, ...s.tints.values()]) K.maps.forEach((k, i) => { for (const slot of keys[k]) m[slot] = tex[i]; }); s.wearing = tex; }, drop = (tex) => { if (S()?.wearing === tex) wear(S().textures); for (const t of tex) t.dispose(); };
-    return { bytes: Object.values(data).find((d) => d.name === set).bytes?.sheet, load: () => Promise.all([load(set), ...K.maps.map((k) => texture(u[k]))]).then(([, ...tex]) => tex),
+    return { bytes: Object.values(data).find((d) => d.name === set).bytes?.sheet, load: () => Promise.allSettled([load(set), ...K.maps.map((k) => texture(u[k]))]).then(([own, ...r]) => { const bad = [own, ...r].find((x) => x.status === 'rejected'), tex = r.map((x) => x.value); if (bad) { for (const t of tex) t?.dispose(); throw bad.reason; } return tex; }), // all of the sheet or none
       jobs: (tex) => [...tex.map((t, i) => () => { t.flipY = false; t.anisotropy = K.aniso; if (K.maps[i] === 'color') t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; renderer.initTexture(t); }), () => tex], show: wear, hide: () => S()?.material && wear(S().textures), free: drop, drop };
   }
   /** Free a set and take its items off the scene. */
   function unload(name) {
     const set = setOf(name), S = sets.get(set); if (!S) return false; sets.delete(set); if (!S.material) return true; // still loading: what arrives is thrown away
     for (const g of S.live) { g.removeFromParent(); if (g.isInstancedMesh) g.dispose(); }
-    for (const x of S.geo.values()) x.dispose(); for (const t of S.textures) t.dispose(); for (const m of [S.material, ...S.tints.values()]) m.dispose(); return true;
+    for (const x of S.geo.values()) x.dispose(); for (const t of [...S.textures, ...(S.wearing && S.wearing !== S.textures ? S.wearing : [])]) t.dispose(); for (const m of [S.material, ...S.tints.values()]) m.dispose(); return true;
   }
   return { items, load, make, many, warm, fineSheet, unload, loaded: () => [...sets.values()].filter((S) => S.material).map((S) => S.name), dispose() { for (const n of [...sets.keys()]) unload(n); for (const m of glassMat.values()) m.dispose(); glassMat.clear(); } };
 }
