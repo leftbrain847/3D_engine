@@ -30,6 +30,7 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `field_works` set: all modelled here
 - `market_street` set: all modelled here
 - `shop_extras` set: all modelled here
+- `street_shop` set: all modelled here
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here
