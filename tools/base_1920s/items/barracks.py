@@ -43,9 +43,9 @@ def words(pw, ph, lines):
     from PIL import Image, ImageDraw, ImageFont
     im = Image.new('L', (pw, ph), 0); d = ImageDraw.Draw(im)
     for text, x, y, size in lines:
-        f = ImageFont.load_default(size=size * ph)
-        while d.textlength(text, font=f) > pw * .9 and size > .02: size *= .93; f = ImageFont.load_default(size=size * ph)
-        d.text((x * pw, y * ph), text, font=f, fill=255, anchor='mm', stroke_width=max(0, int(size * ph / 28)), stroke_fill=255)
+        face = '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'; f = ImageFont.truetype(face, max(1, round(size * ph)))  # a system face with Spanish accents, only ever pixels in the sheet
+        while d.textlength(text, font=f) > pw * .9 and size > .02: size *= .93; f = ImageFont.truetype(face, max(1, round(size * ph)))
+        d.text((x * pw, y * ph), text, font=f, fill=255, anchor='mm')
     return np.asarray(im, np.float32)[::-1] / 255
 
 
@@ -447,7 +447,8 @@ def notice_board():
         a = rs.random((ph // 24 + 2, pw // 24 + 2)); blot = a[(np.arange(ph) // 24)][:, np.arange(pw) // 24]
         for _ in range(12): blot = (blot + np.roll(blot, 3, 0) + np.roll(blot, -3, 0) + np.roll(blot, 3, 1) + np.roll(blot, -3, 1)) / 5
         yy, xx = np.mgrid[0:ph, 0:pw]; edge = np.minimum(np.minimum(xx, pw - 1 - xx), np.minimum(yy, ph - 1 - yy))
-        c = hexrgb(col) * (.95 + .1 * blot[..., None]) * (.82 + .18 * np.clip(edge / 14, 0, 1))[..., None]
+        c = hexrgb(col) * (.9 + .16 * blot[..., None]) * (.68 + .32 * np.clip(edge / 22, 0, 1))[..., None]
+        fox = np.clip((blot - .68) * 4, 0, 1) * (rs.random((ph, pw)) > .35); c = c * (1 - .5 * fox[..., None]) + hexrgb('#8a6436') * .5 * fox[..., None]
         mask = np.zeros((ph, pw))
         if text:
             n = len(text) - 1
@@ -469,10 +470,10 @@ def notice_board():
         move(g, 0, 0, 0, ry=tilt); move(g, x, y, z); o.append(g)
         pz = z + h / 2 - .018
         p = lathe(br if r.random() < .6 else red, [(.009, 0), (.007, .007), (0, .01)], 10); p.data.transform(Matrix.Rotation(math.pi / 2, 4, 'X')); move(p, x + math.sin(tilt) * (h / 2 - .018), y - .002, pz); o.append(p)
-    paper(-.3, .46, .24, .34, .05, '#e2d8bd', ['ORDEN', 'DEL DIA', 'DIANA 5:00', 'RANCHO 12', 'RETRETA 6'], 1, seal=True)
+    paper(-.3, .46, .24, .34, .05, '#e2d8bd', ['ORDEN', 'DEL DÍA', 'DIANA 5:00', 'RANCHO 12', 'RETRETA 6'], 1, seal=True)
     paper(-.02, .5, .2, .24, -.06, '#d9cfae', ['AVISO', 'SIN PASE', 'NO SALIR'], 2)
-    paper(.27, .47, .27, .36, .02, '#e8dfc6', ['GUARDIA', 'LUNES  A', 'MARTES  B', 'JUEVES  C', 'SABADO  D'], 3, seal=True)
-    paper(-.27, .2, .26, .15, -.04, '#cbb98e', ['RANCHO', 'ARROZ Y CAFE'], 4)
+    paper(.27, .47, .27, .36, .02, '#e8dfc6', ['GUARDIA', 'LUNES  A', 'MARTES  B', 'JUEVES  C', 'SÁBADO  D'], 3, seal=True)
+    paper(-.27, .2, .26, .15, -.04, '#cbb98e', ['RANCHO', 'ARROZ Y CAFÉ'], 4)
     paper(.03, .23, .16, .2, .09, '#ddd4bb', [], 5, photo=True)
     paper(.27, .18, .22, .14, -.08, '#c9d0c2', ['BARBERO', 'VIERNES'], 7)
     tape = cloth('cotton', '#5a2018', key='tape')
