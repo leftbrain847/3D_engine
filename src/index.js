@@ -20,6 +20,7 @@ export * from './room_shell.js';
 export * from './floors.js';
 export * from './staircase.js';
 export * from './room_light.js';
+export * from './weather.js';
 export * from './room_camera.js';
 export * from './vehicles.js';
 export * from './ladders.js';
