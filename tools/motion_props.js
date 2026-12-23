@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { shapePen } from '../src/shape_pen.js';
 import { heldThing } from '../kits/street_1924/held.js';
 
-const M = { wood: '#7a5233', steel: '#aeb2b5', iron: '#3a3a3c', white: '#e8e2d4', glass: '#5d7a55', brass: '#b98d3e', paper: '#e9e0c8', red: '#8d3b2e', lace: '#2b1c12', salt: '#f7f4ea', dough: '#e5d2a8' };
+const M = { wood: '#7a5233', steel: '#aeb2b5', iron: '#3a3a3c', white: '#e8e2d4', glass: '#5d7a55', brass: '#b98d3e', paper: '#e9e0c8', red: '#8d3b2e', lace: '#2b1c12', salt: '#f7f4ea', rag: '#5f7f98', dough: '#e5d2a8' };
 const mats = {}, mat = (k) => (mats[k] ||= new THREE.MeshStandardMaterial({ color: M[k], roughness: k === 'steel' || k === 'brass' ? 0.35 : 0.75, metalness: k === 'steel' || k === 'brass' || k === 'iron' ? 0.7 : 0, side: THREE.DoubleSide }));
 const mesh = (g, k, at = [0, 0, 0], rot = [0, 0, 0]) => { const m = new THREE.Mesh(g, mat(k)); m.position.set(...at); m.rotation.set(...rot); m.castShadow = m.receiveShadow = true; return m; };
 const cyl = (r0, r1, h, k, at, rot, open = false) => mesh(new THREE.CylinderGeometry(r0, r1, h, 24, 1, open), k, at, rot), box = (w, h, d, k, at, rot) => mesh(new THREE.BoxGeometry(w, h, d), k, at, rot);
@@ -26,7 +26,7 @@ export const HELD = {
   envelope: () => group(box(0.11, 0.22, 0.004, 'paper', [0, 0.09, 0])),
   cards: () => group(...[-24, -12, 0, 12, 24].map((d) => { const c = box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0]); const h = new THREE.Group(); h.add(c); h.rotation.z = (d * Math.PI) / 180; return h; })), card: () => group(box(0.06, 0.09, 0.001, 'paper', [0, 0.04, 0])),
   watch: () => group(cyl(0.024, 0.024, 0.008, 'brass', [0, 0, 0.012], [Math.PI / 2, 0, 0])), phone: () => group(cyl(0.012, 0.012, 0.2, 'iron'), cyl(0.032, 0.024, 0.04, 'iron', [0, 0.11, 0])), gavel: () => group(cyl(0.01, 0.01, 0.24, 'wood', [0, 0.07, 0]), cyl(0.032, 0.032, 0.09, 'wood', [0, 0.19, 0], [0, 0, Math.PI / 2])),
-  stamp: () => group(cyl(0.014, 0.014, 0.1, 'wood', [0, 0.005, 0]), mesh(new THREE.SphereGeometry(0.024, 16, 12), 'red', [0, 0.066, 0]), box(0.07, 0.022, 0.045, 'brass', [0, -0.049, 0])), key: () => group(cyl(0.006, 0.006, 0.12, 'brass', [0, 0.04, 0]), mesh(new THREE.TorusGeometry(0.03, 0.006, 8, 20), 'brass', [0, -0.045, 0]), box(0.022, 0.018, 0.004, 'brass', [0.012, 0.08, 0])), brush: () => group(box(0.055, 0.15, 0.03, 'wood', [0, 0, 0.0]), box(0.05, 0.14, 0.03, 'dough', [0, 0, 0.03])), cloth: () => group(box(0.1, 0.012, 0.1, 'red', [0, 0, 0])), crate: () => group(box(0.4, 0.28, 0.3, 'wood')), receiver: () => group(cyl(0.012, 0.012, 0.12, 'iron'), cyl(0.026, 0.02, 0.04, 'iron', [0, 0.07, 0])),
+  stamp: () => group(cyl(0.014, 0.014, 0.1, 'wood', [0, 0.005, 0]), mesh(new THREE.SphereGeometry(0.024, 16, 12), 'red', [0, 0.066, 0]), box(0.07, 0.022, 0.045, 'brass', [0, -0.049, 0])), key: () => group(cyl(0.006, 0.006, 0.12, 'brass', [0, 0.04, 0]), mesh(new THREE.TorusGeometry(0.03, 0.006, 8, 20), 'brass', [0, -0.045, 0]), box(0.022, 0.018, 0.004, 'brass', [0.012, 0.08, 0])), brush: () => group(box(0.055, 0.15, 0.03, 'wood', [0, 0, 0.0]), box(0.05, 0.14, 0.03, 'dough', [0, 0, 0.03])), crate: () => group(box(0.4, 0.28, 0.3, 'wood')), receiver: () => group(cyl(0.012, 0.012, 0.12, 'iron'), cyl(0.026, 0.02, 0.04, 'iron', [0, 0.07, 0])),
   rifle_up: () => { const g = group(cyl(0.012, 0.014, 0.75, 'iron', [0, 0.72, 0]), box(0.035, 0.42, 0.06, 'wood', [0, 0.17, 0]), box(0.03, 0.4, 0.04, 'wood', [0, 0.54, 0])); return g; },
 };
 /** Things in both hands: their middle between the hands, x from right to left. */
@@ -34,7 +34,7 @@ export const HELD_BOTH = {
   pot: () => group(cyl(0.16, 0.15, 0.2, 'steel', [0, 0, 0.02]), ...[-1, 1].map((k) => mesh(new THREE.TorusGeometry(0.05, 0.01, 8, 20), 'iron', [k * 0.165, 0, 0.02], [Math.PI / 2, 0, 0]))), broom: (d) => { const g = group(cyl(0.012, 0.012, 1.4, 'wood', [0, -0.3, 0]), box(0.3, 0.14, 0.05, 'dough', [0, -1.04, 0])); g.userData.along = true; void d; return g; },
   laces: () => { // from the knot on his left shoe to each hand, slack in the middle
     const g = group(...[0, 1].map(() => mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(), new THREE.Vector3(0, 1, 0)), 12, 0.0028, 6), 'lace')), ...[-1, 1].map((k) => mesh(new THREE.TorusGeometry(0.016, 0.0026, 6, 16).scale(1.5, 1, 1), 'lace', [0.13 + k * 0.024, 0.112, 0.385], [-1.1, 0, k * 0.35]))), K = new THREE.Vector3(0.13, 0.11, 0.385);
-    g.userData.place = (L, R) => [R, L].forEach((to, i) => { const p = g.children[i].geometry.attributes.position, b = (g.children[i].userData.rest ??= p.array.slice()); for (let v = 0; v < p.count; v++) { const u = b[v * 3 + 1]; p.setXYZ(v, K.x + (to.x - K.x) * u + b[v * 3], K.y + (to.y - K.y) * u - 0.05 * u * (1 - u) + b[v * 3 + 2], K.z + (to.z - K.z) * u + b[v * 3 + 2]); } p.needsUpdate = true; g.children[i].frustumCulled = false; }); return g; },
+    g.userData.place = (L, R) => { g.visible = Math.max(L.distanceTo(K), R.distanceTo(K)) < 0.24; [R, L].forEach((to, i) => { const p = g.children[i].geometry.attributes.position, b = (g.children[i].userData.rest ??= p.array.slice()); for (let v = 0; v < p.count; v++) { const u = b[v * 3 + 1]; p.setXYZ(v, K.x + (to.x - K.x) * u + b[v * 3], K.y + (to.y - K.y) * u - 0.05 * u * (1 - u) + b[v * 3 + 2], K.z + (to.z - K.z) * u + b[v * 3 + 2]); } p.needsUpdate = true; g.children[i].frustumCulled = false; }); }; return g; },
   paper: () => group(box(0.5, 0.32, 0.002, 'paper', [0, 0.07, 0.004])), crate: () => group(box(0.42, 0.26, 0.32, 'wood', [0, 0.05, 0.12])), rifle: () => { const g = group(cyl(0.012, 0.014, 0.75, 'iron', [0, 0.3, 0]), box(0.035, 0.42, 0.06, 'wood', [0, -0.25, 0]), box(0.03, 0.4, 0.04, 'wood', [0, 0.12, 0])); g.userData.along = true; return g; },
 };
 const table = (y, z = 0.5, w = 1.1, d = 0.55) => group(box(w, 0.05, d, 'wood', [0, y - 0.025, z + 0.02]), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => box(0.06, y - 0.05, 0.06, 'wood', [a * (w / 2 - 0.05), (y - 0.05) / 2, z + 0.02 + b * (d / 2 - 0.05)])));
@@ -51,7 +51,8 @@ const PROP = {
     g.userData.follow = (fig, t, a) => { if (t < a.opens[0]) d.rotation.y = 0; else if (t <= a.opens[1]) { const p = fig.hands?.hold('right', 'handle'), v = p ? fig.root.worldToLocal(fig.hands.bone('right').localToWorld(p.position.clone())) : null; if (v) d.rotation.y = -Math.max(0, Math.atan2(0.61 - v.z, 0.3 - v.x) - 0.09); } }; return g; },
 };
 /** A held thing by name: the 1924 kit's own, a stand-in where it has none. */
-const thing = (n) => heldThing(THREE, shapePen(1), n) ?? HELD[n]();
+const RAG = () => { const r = new THREE.SphereGeometry(1, 28, 18), p = r.attributes.position; for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)], k = 1 + 0.12 * Math.sin(x * 7 + y * 3) + 0.1 * Math.sin(y * 9 - x * 4); p.setXYZ(i, x * 0.062 * k, y * 0.088 * k, z * 0.02 * (1 + 0.35 * Math.sin(x * 9 + y * 8))); } r.computeVertexNormals(); return mesh(r, 'rag'); };
+const thing = (n) => n === 'cloth' ? group(RAG()) : heldThing(THREE, shapePen(1), n) ?? HELD[n]();
 /** Grains that fall from his right hand into the pot. */
 function falling(g) {
   const N = 40, d = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.0028), mat('salt'), N), M = new THREE.Matrix4(), v = new THREE.Vector3(); d.frustumCulled = false; g.add(d);

@@ -43,7 +43,7 @@ export const KITCHEN_ACTS = [
   { name: 'carry_pot', group: G, seconds: 3, carry: true, grips: { left: 'handle', right: 'handle' }, held: { both: 'pot' },
     pose: { hips: [0, 0.985, 0.035], pelvis: [-3, 0, 0], back: [-7, 0, 0], chest: [-5, 0, 0], neck: [8, 0, 0], handL: [0.2, 1.08, 0.31], handR: [-0.2, 1.08, 0.31], palmL: palm([-0.1, 0.1, 1], [-1, 0.15, 0]), palmR: palm([0.1, 0.1, 1], [1, 0.15, 0]), poleL: [0.45, -0.9, -0.5], poleR: [-0.45, -0.9, -0.5] },
     loop: [[0, {}], [1.5, { chest: [-6.5, 0, 0], handL: [0.2, 1.088, 0.31], handR: [-0.2, 1.088, 0.31] }]] },
-  { name: 'wash_dishes', group: G, seconds: 1.2, via: { handR: [-0.2, 1.05, 0.32], palmR: palm([0.35, 0.5, 0.8], [0.7, -0.35, 0.5]), handL: [0.18, 0.98, 0.34] }, grips: { left: 'page', right: 'flat' }, held: { left: 'plate', right: 'cloth' }, table: 0.85, prop: 'sink', view: -2, follow: { hands: ['left', 'right'], anchor: [0, 1.02, 0.42] },
+  { name: 'wash_dishes', group: G, seconds: 1.2, via: { handR: [-0.2, 1.05, 0.32], palmR: palm([0.35, 0.5, 0.8], [0.7, -0.35, 0.5]), handL: [0.18, 0.98, 0.34] }, grips: { left: 'page', right: 'flat' }, held: { left: 'plate', right: 'cloth' }, table: 0.85, prop: 'sink', view: -1.6, follow: { hands: ['left', 'right'], anchor: [0, 1.02, 0.42] },
     pose: { ...lean(9, 27), ...tool('left', 'page', { at: PLATE.at, reach: 0.115, along: [-0.55, 0.8, 0.22], palm: PLATE.n }) },
     loop: [0, 1, 2, 3, 4, 5].map((k) => [k * 0.2, { ...scrub((k * Math.PI) / 3), chest: [1 + Math.sin((k * Math.PI) / 3) * 1.5, Math.cos((k * Math.PI) / 3) * 3, 0] }]) },
   { name: 'open_oven', group: G, seconds: 3.4, grips: { left: 'relaxed', right: 'handle' }, prop: 'oven', view: 2.5, opens: [0.75, 1.7],
