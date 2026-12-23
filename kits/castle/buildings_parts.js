@@ -140,8 +140,8 @@ export function rubble(p, x, z, r, n = 9) {
 export function flagPole(p, x, y, z, h, { size = 1.3, damage = 0 } = {}) {
   p.step(STEP.trim); const top = y + (damage > 1 ? h * 0.6 : h);
   beam(p, 'wood', [x, y, z], [x, top, z], 0.06);
-  if (p.level < 2) p.sheet('flag', (u, v) => [x + u * size, top - 0.05 - u * 0.16 * size - v * size * 0.55 * (1 - u * 0.55), z + Math.sin(u * 6) * 0.14 * u * size], { nu: p.level ? 4 : 8, nv: 2, w: size, h: size * 0.55 });
-  else p.sheet('flag', (u, v) => [x + u * size, top - v * size * 0.55, z], { nu: 1, nv: 1 });
+  if (p.level < 2) p.sheet('banner', (u, v) => [x + u * size, top - 0.05 - u * 0.16 * size - v * size * 0.55 * (1 - u * 0.55), z + Math.sin(u * 6) * 0.14 * u * size], { nu: p.level ? 4 : 8, nv: 2, w: size, h: size * 0.55 });
+  else p.sheet('banner', (u, v) => [x + u * size, top - v * size * 0.55, z], { nu: 1, nv: 1 });
   return [x, top, z];
 }
 

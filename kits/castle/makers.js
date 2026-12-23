@@ -5,6 +5,7 @@ import { castleWall, castleCorner, castleGate } from './walls.js';
 import { castleTower, castleBanner } from './towers.js';
 import { castleGatehouse } from './gatehouse.js';
 import { castleKeep } from './keep.js';
+import { BUILDINGS, castleBuilding } from './buildings.js';
 
 export const MAKE = {
   flag: { watchtower: 1.9, tower: 2.6, gatehouse: 2.4, keep: 3.2, great: 4.4 }, // height of the pole on each
@@ -25,6 +26,7 @@ function scaled(g, k) { const P = g.attributes.position.array; for (let i = 0; i
 const flown = (T, d, o, kind, g, at = [g.userData.marks?.flag]) => { if (o.damage > 1) return g; const b = castleBanner(T, d, { kind: 'pole', h: MAKE.flag[kind], level: o.level, seed: o.seed }); return joined(T, [{ g }, ...at.filter(Boolean).flatMap((q) => [{ g: b.pole, at: q }, { g: b.cloth, at: q }])]); };
 
 export const CASTLE_MAKERS = {
+  ...Object.fromEntries(Object.keys(BUILDINGS).filter((k) => BUILDINGS[k].tier !== undefined).map((kind) => [kind, (T, d, o) => ({ geometry: castleBuilding(T, d, { ...o, kind }) })])),
   wall: (T, d, o) => ({ geometry: castleWall(T, d, o) }),
   corner: (T, d, o) => ({ geometry: castleCorner(T, d, o) }),
   gate: (T, d, o) => { const g = castleGate(T, d, o); return { geometry: g.frame, moving: g.leaves.map((l) => ({ geometry: l.geometry, x: l.x, y: l.y, z: l.z, turn: 'y', from: 0, to: l.open })) }; },

@@ -50,3 +50,11 @@ test('view: a gatehouse lets its bridge down, lifts its portcullis, and the chai
   const frame = v.group.children.find((m) => m.children.length === 4), [bridge, grille, chain] = frame.children, up = bridge.rotation.x, low = grille.position.y; v.gate = 1; for (let i = 0; i < 60; i++) v.update(0.05); assert.ok(Math.abs(bridge.rotation.x - up) > 1); assert.ok(grille.position.y > low + 2);
   frame.updateMatrixWorld(true); const end = chain.localToWorld(new THREE.Vector3(0, 1, 0)), back = bridge.worldToLocal(end.clone()); assert.ok(Math.abs(back.y - 0.14) < 0.02 && back.z > 3, `chain ends at ${back.toArray()}`);
 });
+test('makers: every building the game can hold is drawn, at every level and state, inside the limit for a phone', () => {
+  const lib = castleLibrary(THREE, { shapePen }), kinds = ['yurt', 'tent', 'house', 'well', 'granary', 'market', 'barracks', 'range', 'stables', 'workshop', 'elephant_yard', 'watchtower', 'tower', 'gatehouse', 'keep', 'great'];
+  for (const make of kinds) for (const level of [0, 1, 2]) for (const damage of [0, 1, 2]) { const g = lib.get({ make, o: { damage, seed: 2 } }, level).geometry; assert.ok(g.index.count > 90, `${make} ${level} ${damage}`); assert.ok(g.attributes.position.array.every(Number.isFinite)); assert.equal(g.userData.steps.at(-1), g.index.count); }
+});
+test('view: a full stone castle stays under its budget at each level', () => {
+  const B = (kind, x, z) => ({ kind, x, z, ry: 0, done: 1, hp: 1 }), a = (i, r) => [Math.sin((i + 0.5) * Math.PI / 4) * r, Math.cos((i + 0.5) * Math.PI / 4) * r], c = { x: 0, z: 0, rings: [ring()], town: { great: 1 }, buildings: [B('keep', 0, -4), B('gatehouse', 0, 28), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => B('tower', ...a(i, 29))), ...[0, 1, 2, 3, 4, 5].map((i) => B('house', ...a(i, 19))), B('market', 8, 14), B('barracks', -9, 14), B('stables', 15, 0), B('workshop', -16, 0), B('well', 0, 12)] };
+  for (const [d, most] of [[10, 160000], [70, 52000], [500, 8000]]) { const v = view(); const w = castleView(THREE, castleLibrary(THREE, { shapePen }), { material: new THREE.MeshBasicMaterial() }); v.dispose(); w.look(d); w.sync(c); while (!w.work(99)); assert.ok(w.triangles < most, `${w.triangles} triangles at ${d} m, limit ${most}`); assert.ok(w.group.children.filter((m) => m.visible).length <= 3); }
+});

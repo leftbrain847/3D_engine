@@ -12,7 +12,7 @@ import { builtTo } from './pen.js';
 import { planCastle } from './plan.js';
 import { CASTLE_MAKERS } from './makers.js';
 
-export const VIEW = { near: 34, far: 130, slack: 6, start: 1, gateSpeed: 0.7, spare: 1.25, keep: 160 }; // metres to the castle's middle for each level; slack stops flicker; share of a gate's swing a second; room to grow; pieces kept for reuse
+export const VIEW = { near: 34, far: 105, slack: 6, start: 1, gateSpeed: 0.7, spare: 1.25, keep: 160 }; // metres to the castle's middle for each level; slack stops flicker; share of a gate's swing a second; room to grow; pieces kept for reuse
 
 /** Draws each different piece once and keeps it. makers: more kinds, or other drawings of the kit's (makers.js). */
 export function castleLibrary(THREE, deps, makers = {}) {
