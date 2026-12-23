@@ -27,7 +27,7 @@ Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stic
 [evening light and the edge of town](#evening-light-and-the-edge-of-town) ·
 [rooms you walk into](#rooms-you-walk-into) ·
 [townspeople in period clothes](#townspeople-in-period-clothes) ·
-[far stand-ins](#far-stand-ins)
+[far stand-ins](#far-stand-ins) · [beasts and siege engines](#beasts-and-siege-engines)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -858,6 +858,17 @@ const geo = latheStandIn(lamp);                       // once a kind: a few hund
 const far = createFarSwap({ near: 16, gone: 80 }); far.add(lamp, geo, material); far.update(hero);
 ```
 Used by: uc. README: this entry. Limits: for upright, roughly round things (lamp posts, barrels, bins); one flat colour.
+
+## Beasts and siege engines
+I need machines or animals with moving parts, many at once, any side's colour, in a draw per kind → `src/beast_rig.js` (packed sculpted shapes: `src/beast_pack.js`)
+```js
+const herd = createBeasts([crane], { sides: ['#2f6fde', '#d8432f'] }); scene.add(herd.group);  // one material, one draw per kind and level
+const t = herd.add('crane', { side: 0 }); t.place(x, y, z, heading); t.act('lift');       // blends from what it was doing
+herd.update(dt, camera);                                       // poses, detail levels, off-screen ones skipped
+herd.anchor(t, 'hook', out);                                   // a named point of it, now, in the world
+```
+A kind: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
+Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
