@@ -1,7 +1,7 @@
 // Scores from 1 to 5 by fresh reviewers who did not build the motions (2026-12-23), shown under each one. The bar is 4.
 // Each is the latest review's, higher or lower than the one before.
 export const SCORES = {
-  stand: 3, stroll: 4, walk: 4, brisk_walk: 4, jog: 4, run: 4, sprint: 4, march: 4, tray_walk: 4, tired: 4, hurry: 3, old: 4, drunk: 3, limp: 3,
+  stand: 3, stroll: 4, walk: 4, brisk_walk: 4, jog: 4, run: 4, sprint: 4, march: 4, tray_walk: 3, tired: 4, hurry: 3, old: 4, drunk: 3, limp: 3,
   sneak: 4, stir: 4, chop: 3, knead: 4, season: 3, taste: 4, lift_lid: 4, carry_pot: 4, wash_dishes: 3, open_oven: 3, pour_wine: 4, plate_food: 3,
   hold_tray_up: 3, sweep: 4, seated: 4, eat_spoon: 4, cut_food: 3, drink: 4, toast: 4, deal_cards: 3, hold_cards: 4, play_card: 3, read_paper: 4,
   light_cigar: 3, smoke_cigar: 3, lean_rail: 3, laugh: 3, applaud: 3, attention: 4, salute_hold: 4, at_ease: 4, rifle_shoulder: 3, present_arms: 4,
