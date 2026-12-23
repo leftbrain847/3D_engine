@@ -6,7 +6,6 @@ Everything here is free to ship in a public repo.
 Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets; the originals are not in the repo.
 - Models: vintage_grandfather_clock_01 (grandfather_clock), brass_pot_01 (copper_pot), bolt_action_rifle_7_62 (bolt_rifle, without its scope and wrap)
 - `mess_hall` set: all modelled here
-- `stable` set: all modelled here
 - `dining` set, Poly Haven models: Chandelier_03
 - `quarters` set, Poly Haven models: ArmChair_01, GothicCommode_01, sofa_02
 - `quarters_study` set, Poly Haven models: ArmChair_01, GothicCommode_01
@@ -32,6 +31,7 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `quarters_small` set, Poly Haven models: jug_01, vintage_suitcase
 - `quarters_desk` set: all modelled here
 - `barracks` set, Poly Haven models: bolt_action_rifle_7_62
+- `stable` set: all modelled here
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here

@@ -14,14 +14,25 @@ def hay_bale_stack():
     straw = straw_mat(); twine = cloth('canvas', '#4a3018', key='twine'); o = []; rnd = random.Random(2)
     L, D, H = .92, .46, .38
     for k, (x, y, z, rz) in enumerate(((-.47, 0, 0, .03), (.47, .02, 0, -.04), (.02, .0, H - .012, .11))):
-        b = cushion(straw, L, D, H, puff=.12, n=8, square=12)
-        for v in b.data.vertices: v.co += Vector((rnd.uniform(-.008, .008), rnd.uniform(-.008, .008), rnd.uniform(-.008, .008) * (v.co.z > .01)))
-        lay(b, 'x'); s = [b]
-        for tx in (-.22, .22):
-            ring = [(tx, -D / 2 - .004, .03), (tx, -D / 2 - .002, H - .03), (tx, -D / 2 + .05, H - .004), (tx, 0, H - .014), (tx, D / 2 - .05, H - .004), (tx, D / 2 + .002, H - .03), (tx, D / 2 + .004, .03), (tx, D / 2 - .05, .004), (tx, -D / 2 + .05, .004)]
-            s.append(tube(twine, ring, .009, 4, closed=True))
-            s.append(tube(twine, [(tx, -D / 2 - .008, H * .62), (tx + .02, -D / 2 - .03, H * .5), (tx + .026, -D / 2 - .025, H * .36)], .004, 4))
-        s += strands(rnd, 36, lambda: _on_box(rnd, L, D, H), .06, .15, .0042)
+        # pressed in rings along its length: ragged all over, and bitten in where each twine is drawn tight
+        xs = [-.46, -.445, -.4, -.31, -.245, -.22, -.195, -.1, 0, .1, .195, .22, .245, .31, .4, .445, .46]; n = 22; rings = []; ties = {}
+        for x_ in xs:
+            end = .86 if abs(x_) > .455 else .96 if abs(x_) > .44 else 1.0
+            tie = abs(abs(x_) - .22) < .001; pinch = .91 if tie else 1.0
+            ring = []
+            for q in range(n):
+                a = 2 * math.pi * (q + .5) / n; c_, sn = math.cos(a), math.sin(a)
+                rag = 0 if tie else .019
+                ring.append(Vector((x_ + rnd.uniform(-rag, rag) * .8,
+                                    D / 2 * math.copysign(abs(c_) ** .36, c_) * end * pinch + rnd.uniform(-rag, rag),
+                                    max(.003, H / 2 + H / 2 * math.copysign(abs(sn) ** .36, sn) * end * pinch + rnd.uniform(-rag, rag)))))
+            rings.append(ring)
+            if tie: ties[1 if x_ > 0 else -1] = [Vector((p.x, p.y * 1.025, max(.004, H / 2 + (p.z - H / 2) * 1.025))) for p in ring]
+        b = loft(straw, rings, smooth=50); lay(b, 'x'); s = [b]
+        for sx in (-1, 1):
+            tx = sx * .22; s.append(tube(twine, ties[sx], .008, 4, closed=True))
+            s.append(tube(twine, [(tx, -D / 2 * .93, H * .62), (tx + .02, -D / 2 - .02, H * .5), (tx + .026, -D / 2 - .015, H * .36)], .004, 4))
+        s += strands(rnd, 62, lambda: _on_box(rnd, L, D, H), .05, .14, .0045)
         move(s, x, y, z, rz=rz); o += s
     o += strands(rnd, 28, lambda: (Vector((rnd.uniform(-.95, .95), rnd.uniform(-.34, -.22), .004)), Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), .02))), .1, .22, .004)
     return o
@@ -138,9 +149,9 @@ def horseshoe_board():
 
 
 def pitchfork_and_broom():
-    """Leaning together against a wall: a three-tined fork on an ash shaft and a bound birch broom."""
+    """Resting on a pegged wall rail: a three-tined fork on an ash shaft and a bound birch broom."""
     ash = wood('pine', key='ash', color='#b5915f', rough=.5, wear=.3); iron = metal('steel', key='fork_steel', color='#6f6c66', spots=.35); twig = mat('birch', '#6e5034', rough=.85, noise_bump=.6, noise_scale=90, spots=.3, spot_color='#3a2616'); wire = metal('iron'); o = []
-    a, b = Vector((-.34, -.22, .28)), Vector((-.1, .19, 1.55)); d = (b - a).normalized()
+    a, b = Vector((-.36, -.22, .28)), Vector((-.24, .19, 1.55)); d = (b - a).normalized()
     o.append(tube(ash, [a, a.lerp(b, .5), b], .019, 10, radii=[.019, .018, .017]))
     o.append(P.lathe(ash, [(0, -.015), (.02, -.008), (.022, .004), (.014, .018), (0, .02)], 12, b.x, b.y, b.z))
     o.append(tube(iron, [a + d * .06, a - d * .03, a - d * .08], .022, 10, radii=[.021, .024, .012]))
@@ -148,7 +159,7 @@ def pitchfork_and_broom():
     for k in (-1, 0, 1):
         p1 = hub - d * .03 + side * k * .06; p2 = hub - d * .11 + side * k * .075; tip = Vector((p2.x - d.x * .1, p2.y - d.y * .12, .008))
         o.append(tube(iron, [hub, p1, p2, tip], .0075, 6, smooth_path=3, radii=[.009, .0085, .007, .0015]))
-    a, b = Vector((.3, -.16, .42)), Vector((-.02, .2, 1.5)); d = (b - a).normalized()
+    a, b = Vector((.3, -.16, .42)), Vector((.18, .2, 1.5)); d = (b - a).normalized()
     o.append(tube(ash, [a - d * .08, b], .018, 10))
     s1 = d.cross(Vector((0, 1, 0))).normalized(); s2 = d.cross(s1).normalized(); rnd = random.Random(7)
     for i in range(64):
@@ -160,6 +171,12 @@ def pitchfork_and_broom():
     for k in (-.035, .0, .035):
         c = a + d * k
         o.append(tube(wire, [c + (s1 * math.cos(t) + s2 * math.sin(t)) * (.036 + max(0, -k) * .18) for t in (2 * math.pi * i / 14 for i in range(14))], .0045, 5, closed=True))
+    # the wall rail they rest on, a pair of pegs for each
+    rail = wood('oak', key='tool_rail', color='#6a4626', wear=.6); z = 1.4
+    o.append(box(rail, .84, .035, .12, 0, .232, z - .055, bevel=.008, grain='x'))
+    for x in (-.37, .37): o.append(screw(wire, x, .214, z + .005, r=.014))
+    for x, y in ((-.252, .143), (.19, .166)):
+        for sx in (-1, 1): o.append(tube(rail, [(x + sx * .036, .225, z - .012), (x + sx * .036, y - .045, z), (x + sx * .036, y - .06, z + .018)], .012, 6))
     return o
 
 
