@@ -158,8 +158,10 @@ def staff_car():
         o += headlamp(ni, s * .365, -1.70, .93); o.append(tube(bk, [(s * .365, -1.62, .82), (s * .365, -1.62, .55)], .014, 8)); o.append(lathe(ni, [(0, .05), (.03, .045), (.042, .01), (.044, -.01), (.036, -.016), (0, -.02)][::-1], 16, s * .60, -.42, 1.06, axis='y')); o.append(tube(bk, [(s * .40, -1.95, .50), (s * .40, -2.02, .47)], .02, 8))
     o.append(tube(ni, [(-.365, -1.63, .82), (.365, -1.63, .82)], .012, 8)); o.append(box(ni, .34, .008, .11, 0, -1.70, .60, bevel=.002)); o.append(tube(bk, [(0, -1.80, .44), (0, -1.70, .44)], .018, 8)); o.append(tube(bk, [(0, -1.80, .44), (.14, -1.81, .43), (.15, -1.87, .43), (.24, -1.88, .42)], .011, 7))
     sp = tyre_wheel(V, bk, g); o += move(sp, 0, 2.07, .82, rz=math.pi / 2); o.append(tube(bk, [(-.18, 1.9, .62), (0, 1.98, .72), (.18, 1.9, .62)], .018, 8, smooth_path=4)); o.append(box(paint('#d8d0b8', chips=.4, key='plate'), .30, .010, .10, -.40, 1.965, .66, bevel=.002)); o.append(lathe(paint('#7a1512', key='tail_red', rough=.15, chips=.05), [(0, .03), (.02, .026), (.032, .01), (.032, 0)][::-1], 14, -.56, 1.955, .74, axis='y'))
-    flag, trim = cloth('cotton', '#7f1f1a', key='pennant'), cloth('cotton', '#d9c27a', key='pennant_gold')
-    for s in (-1, 1): o.append(rod(ni, .006, .36, s * .66, -1.50, .885)); o.append(lathe(ni, [(0, 0), (.012, .008), (0, .03)], 10, s * .66, -1.50, 1.243)); o.append(grid(flag, 1, 1, 14, 8, lambda u, v, s=s: (s * .66 + .020 * math.sin(u * 7 + s) * u, -1.49 + .25 * u, 1.225 - .16 * v * (1 - .75 * u) - .08 * u * .5 - .01 * math.sin(u * 5)), thick=.003)); o.append(grid(trim, 1, 1, 14, 2, lambda u, v, s=s: (s * .66 + .020 * math.sin(u * 7 + s) * u, -1.49 + .25 * u, 1.225 - .16 * (.42 + .16 * v) * (1 - .75 * u) - .04 * u - .01 * math.sin(u * 5)), thick=.006))
+    bands = [cloth('cotton', c, key='pennant' + c) for c in ('#2f6b3a', '#f2d04a', '#b3302c')]  # the regime's flag, as the game flies it
+    for s in (-1, 1):
+        o.append(rod(ni, .006, .36, s * .66, -1.50, .885)); o.append(lathe(ni, [(0, 0), (.012, .008), (0, .03)], 10, s * .66, -1.50, 1.243))
+        for k, m in enumerate(bands): o.append(grid(m, 1, 1, 14, 3, lambda u, v, s=s, k=k: (s * .66 + .020 * math.sin(u * 7 + s) * u, -1.49 + .26 * u, 1.225 - .17 * ((k + v) / 3) * (1 - .35 * u) - .05 * u - .01 * math.sin(u * 5)), thick=.003))
     return o
 
 
@@ -177,7 +179,7 @@ def army_truck():
         o.append(tube(bk, [(s * .64, -.80, 1.36), (s * .64, -.76, 2.02)], .018, 8)); o.append(tube(bk, [(s * .64, .16, 1.32), (s * .64, .18, 2.03)], .018, 8)); o.append(tube(bk, [(s * .682, -.55, 1.14), (s * .70, -.60, 1.35), (s * .69, -.66, 1.56)], .009, 7, smooth_path=3))
     o.append(grid(cv, 1, 1, 16, 10, lambda u, v: ((u - .5) * 1.42, -.98 + 1.22 * v, 2.03 + .10 * math.sin(math.pi * u) ** .7 - .012 * math.sin(math.pi * 3 * v) ** 2 - .05 * max(0, .1 - v) / .1), thick=.012)); o.append(grid(cv, 1, 1, 16, 3, lambda u, v: ((u - .5) * 1.42, -.98 + .012 * math.sin(u * 40), 1.99 + .10 * math.sin(math.pi * u) ** .7 - .10 * v - .012 * math.sin(u * 25) ** 2 * v), thick=.008))
     for a, b in ((1.42, 1.66), (1.68, 1.96)): o.append(tube(bk, [(-.60, -.80, a), (.60, -.80, a), (.60, -.775, b), (-.60, -.775, b)], .010, 7, closed=True))
-    o += buttoned_seat(leather('#3a2c20', key='truck_hide', rough=.6, wear=.6), 1.18, .44, .14, 0, -.06, 1.0, .44, rolls=7); o.append(box(g, 1.24, .46, .30, 0, -.06, .72, bevel=.01)); o.append(box(wd, 1.30, .04, .62, 0, .22, 1.0, bevel=.004)); o += steering(-.32, -.36, 1.40, lean=.42, r=.215)
+    o += buttoned_seat(leather('#3a2c20', key='truck_hide', rough=.6, wear=.6), 1.18, .42, .14, 0, -.13, 1.0, .44, lean=.08, rolls=7); o.append(box(g, 1.24, .46, .30, 0, -.06, .72, bevel=.01)); o.append(box(wd, 1.30, .03, .62, 0, .252, 1.0, bevel=.004)); o += steering(-.32, -.36, 1.40, lean=.42, r=.215)
     # the bed: planks on bearers, stake sides, tailboard on chains, a bench down each side
     y0, y1, W, z = .30, 2.78, 1.72, 1.06; r = random.Random(3)
     for y in (.45, 1.0, 1.55, 2.1, 2.65): o.append(box(wd, W - .1, .07, .09, 0, y, z - .13, bevel=.005))
@@ -203,14 +205,15 @@ def army_truck():
     o.append(grid(cv, 1, 1, 36, 6, lambda u, v: (arch(u)[0] * (1 - .004 * v), y0 - .04, z + .42 + (arch(u)[1] - z - .42) * (1 - v) if True else 0), thick=.008))
     P = [tilt(.16 + .68 * i / 20, 1) for i in range(21)]; o.append(tube(cv, [(x * .94, y + .015, zz - .055 - .006 * math.sin(i * 2.1)) for i, (x, y, zz) in enumerate(P)], .045, 10)); [o.append(tube(rope, [(P[i][0] * .94 + math.cos(a) * 0, P[i][1] + .015 + math.cos(a) * .052, P[i][2] - .055 + math.sin(a) * .052) for a in [2 * math.pi * k / 10 for k in range(10)]], .005, 5, closed=True)) for i in (4, 10, 16)]
     for s in (-1, 1):
-        o += wing(bk, [(-2.12, .72), (-2.00, .90), (-1.64, .975), (-1.24, .86), (-1.02, .62), (-.86, .52)], s * .60, s * .30); o.append(box(wd, .30, 1.10, .035, s * .75, -.32, .49, bevel=.005)); [o.append(tube(bk, [(s * .42, y, .60), (s * .74, y, .485)], .014, 7)) for y in (-.7, .05)]
+        o += wing(bk, [(-2.12, .72), (-2.00, .90), (-1.64, .975), (-1.24, .86), (-1.02, .62), (-.86, .52)], s * .60, s * .30); o.append(box(wd, .30, 1.10, .035, s * .75, -.32, .49, bevel=.005)); [o.append(tube(bk, [(s * .42, y, .60), (s * .46, y, .475), (s * .88, y, .470)], .020, 8, flat=.6)) for y in (-.75, -.32, .10)]
         o += headlamp(bk, s * .37, -1.93, 1.10, .10); o.append(tube(bk, [(s * .37, -1.85, 1.0), (s * .37, -1.82, .68)], .014, 8))
     o.append(tube(bk, [(-.37, -1.86, .99), (.37, -1.86, .99)], .012, 8)); o.append(box(bk, 1.30, .06, .10, 0, -2.24, .56, bevel=.01)); [o.append(box(bk, .07, .30, .08, s * .40, -2.08, .57)) for s in (-1, 1)]; o.append(tube(bk, [(0, -2.28, .52), (0, -2.10, .52)], .018, 8)); o.append(tube(bk, [(0, -2.29, .52), (.15, -2.30, .51), (.16, -2.36, .51), (.26, -2.37, .50)], .012, 7))
     # on board: jerry-can era fuel tin, shovel and pick on the side, a stencilled number
     o.append(box(paint('#7d1f18', chips=.8, rough=.5, key='fuel_tin'), .13, .24, .34, -.78, -.05, .525, bevel=.012)); o.append(tube(st, [(-.78, -.12, .875), (-.78, -.12, .90), (-.78, .02, .90), (-.78, .02, .875)], .006, 6))
     q = W / 2 + .085; o.append(rod(wood('pine'), .016, 1.05, q, 1.15, z + .30, axis='y')); o.append(extrude(metal('iron'), [(1.0, .22), (1.16, .20), (1.17, .40), (1.0, .38), (.86, .30)], .008, axis='x', x=q, z=z, bevel=0))
-    star = paint('#d9d2b6', over='#4d5234', chips=.9, key='stencil'); a = [(math.sin(math.pi * i / 5) * (.085 if i % 2 == 0 else .036), math.cos(math.pi * i / 5) * (.085 if i % 2 == 0 else .036) + 1.16) for i in range(10)]
-    for s in (-1, 1): o.append(extrude(star, [(y - .56, zz - .23) for y, zz in a], .004, axis='x', x=s * .678, bevel=0))
+    for k, c in enumerate(('#2f6b3a', '#d8b843', '#a83230')):  # the regime's colours on the doors, painted by hand
+        m = paint(c, over='#4d5234', chips=.8, rough=.65, key='door_band' + c)
+        for s in (-1, 1): o.append(box(m, .005, .26, .055, s * .6775, -.56, 1.0 - .056 * k, bevel=0))
     return o
 
 

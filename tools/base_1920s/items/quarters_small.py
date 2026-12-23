@@ -1,5 +1,5 @@
-"""The small things of the officer's quarters: globe, washstand, humidor, ashtray, sabre on its stand, campaign map,
-valve wireless with its horn, field glasses, luggage and a green-shaded desk lamp."""
+"""The small things of the officer's quarters: washstand, humidor, sabre on its stand, valve wireless with its horn,
+field glasses and luggage. (Globe, ashtray, map and lamp are quarters_desk.)"""
 import math, random
 from parts import *
 import bake as B
@@ -31,35 +31,6 @@ def ring(m, r, x, y, z, rt, plane='z', n=28, seg=8):
 
 def turned_leg(m, x, y, h, r=.028):
     return lathe(m, [(0, 0), (r * .55, 0), (r * .8, .03), (r * .5, .06), (r * .75, .09), (r, h * .32), (r * .6, h * .55), (r * 1.05, h * .7), (r * .65, h * .74), (r * .9, h * .8), (r * .9, h)], 12, x, y, 0)
-
-
-def globe():
-    """A library globe on a turned tripod: brass meridian, horizon ring, a painted earth."""
-    m = dwood(); br = brass(); o = []; R = .24; cz = .86; tilt = math.radians(23)
-    for k in range(3):
-        a = k * 2 * math.pi / 3 - math.pi / 2; c, s = math.cos(a), math.sin(a)
-        o.append(tube(m, [(c * .05, s * .05, .28), (c * .16, s * .16, .22), (c * .25, s * .25, .09), (c * .31, s * .31, .035)], .03, 10, smooth_path=4, radii=[.032, .032, .022, .03]))
-        o.append(lathe(br, [(.022, 0), (.026, .018), (.015, .036), (0, .038)], 10, c * .31, s * .31, 0))
-    o.append(lathe(m, [(0, .2), (.035, .2), (.075, .25), (.08, .28), (.05, .3), (.032, .34), (.055, .4), (.06, .43), (.03, .48), (.024, .52), (.04, .535), (.022, .555), (.022, .565), (0, .565)], 28))
-    sea = mottled('globe_earth', '#4f7377', '#a98f55', scale=7.5, lo=.515, hi=.535, rough=.3)
-    o.append(lathe(sea, [(R * math.sin(a), -R * math.cos(a)) for a in (i * math.pi / 24 for i in range(25))], 40, 0, 0, cz, smooth=180))
-    o.append(ring(mat('g_line', '#c9b88a', rough=.35), R + .0005, 0, 0, cz, .0022, 'z', 40, 6))
-    for dz in (-.12, .12): o.append(ring(mat('g_line', '#c9b88a', rough=.35), math.sqrt(R * R - dz * dz) + .0003, 0, 0, cz + dz, .0014, 'z', 36, 5))
-    # meridian, tilted axis, horizon ring on four curved arms
-    Rm = R + .022
-    o.append(tube(br, [(Rm * math.cos(a), 0, cz + Rm * math.sin(a)) for a in (i * 2 * math.pi / 48 for i in range(48))], .009, 8, closed=True, flat=1.0))
-    ax = Vector((math.sin(tilt), 0, math.cos(tilt)))
-    for s in (-1, 1):
-        p = Vector((0, 0, cz)) + ax * s * R
-        o.append(tube(br, [p - ax * s * .004, Vector((0, 0, cz)) + ax * s * (Rm + .02)], .007, 8))
-        k = Vector((0, 0, cz)) + ax * s * (Rm + .022); o.append(lathe(br, [(0, -.016), (.013, -.008), (.014, .006), (0, .016)], 12, k.x, k.y, k.z))
-    o.append(extrude(m, [((R + .1) * math.cos(a), (R + .1) * math.sin(a)) for a in (i * 2 * math.pi / 40 for i in range(40))], .022, 'z', 0, 0, cz - .012, bevel=.006, holes=[[((R + .033) * math.cos(a), (R + .033) * math.sin(a)) for a in (-i * 2 * math.pi / 40 for i in range(40))]]))
-    o.append(ring(br, R + .066, 0, 0, cz + .0, .004, 'z', 40, 6))
-    for k in range(4):
-        a = k * math.pi / 2 + math.pi / 4; c, s = math.cos(a), math.sin(a)
-        o.append(tube(m, [(c * .02, s * .02, .55), (c * .19, s * .19, .565), (c * .3, s * .3, .68), (c * (R + .065), s * (R + .065), cz - .02)], .016, 8, smooth_path=5, radii=[.022, .017, .014, .018]))
-    o.append(tube(br, [(0, 0, .565), (0, 0, cz - Rm)], .012, 10))
-    return o
 
 
 def washstand():
@@ -153,25 +124,6 @@ def humidor():
     return o
 
 
-def ashtray():
-    """A heavy brass ashtray with three rests, a lit cigar, ash and two matches."""
-    br = brass(); o = []
-    o.append(lathe(br, [(0, 0), (.07, 0), (.082, .005), (.085, .016), (.092, .03), (.09, .037), (.078, .037), (.07, .022), (.062, .013), (.02, .011), (0, .012)], 36, smooth=35))
-    o.append(ring(br, .083, 0, 0, .012, .0028, 'z', 36, 6))
-    for k in range(3):
-        a = k * 2 * math.pi / 3 + .3
-        for d in (-.014, .014):
-            o.append(move(box(br, .024, .007, .01, 0, d, 0, bevel=.0028), .083 * math.cos(a), .083 * math.sin(a), .035, rz=a))
-    a = .3; cigar(o, .052 * math.cos(a), .052 * math.sin(a), .046, a, L_=.135, r=.0095, lit=True)
-    r = random.Random(2)
-    ash = mat('ash', '#a9a49a', rough=1)
-    for i in range(14): o.append(cushion(ash, r.uniform(.006, .016), r.uniform(.006, .014), .004, r.uniform(-.045, .025), r.uniform(-.04, .04), .0115, puff=.6, n=2))
-    for x, y, rz in ((-.02, -.02, .9), (.0, .03, -.4)):
-        p = [box(mat('match', '#c9a778', rough=.8), .045, .0028, .0028, 0, 0, 0), box(mat('char', '#171210', rough=.9), .008, .004, .004, .025, 0, 0, bevel=.0012)]
-        move(p, x, y, .013, rz=rz); o += p
-    return o
-
-
 def sword_stand():
     """A sabre in its black scabbard and gilt fittings, resting on a two-cradle mahogany stand."""
     m = dwood(); gilt = metal('gold', wear=.35); o = []; L_ = 1.02
@@ -206,66 +158,6 @@ def sword_stand():
     cord = cloth('cotton', '#a8842e', key='cord', rough=.5)
     o.append(tube(cord, [(pe.x + .025, -.012, pe.z - .02), (pe.x + .02, -.04, pe.z - .07), (pe.x + .03, -.06, pe.z - .14)], .0042, 6, smooth_path=5))
     o.append(lathe(cord, [(0, -.075), (.018, -.07), (.012, -.025), (.005, -.018), (.011, -.008), (0, 0)], 12, pe.x + .03, -.06, pe.z - .138))
-    return o
-
-
-def wall_map():
-    """A framed campaign map of a coast that never was: land, contour lines, rivers, a compass rose, pins and ribbon."""
-    m = dwood(); br = brass(); o = []; W, H = 1.05, .76; fw = .055
-    for z in (0, H - fw): o.append(box(m, W, .04, fw, 0, 0, z, bevel=.014, seg=2, grain='x')); o.append(box(br, W - 2 * fw + .012, .006, .007, 0, -.02, z + (fw - .004 if z == 0 else -.003), bevel=.002))
-    for x in (-W / 2 + fw / 2, W / 2 - fw / 2): o.append(box(m, fw, .04, H - 2 * fw, x, 0, fw, bevel=.014, seg=2, grain='z')); o.append(box(br, .007, .006, H - 2 * fw, x - math.copysign(fw / 2, x), -.02, fw, bevel=.002))
-    for sx in (-1, 1):
-        for z in (fw / 2, H - fw / 2): o.append(move(lathe(br, [(.018, 0), (.014, .005), (.007, .008), (0, .012)], 14), sx * (W / 2 - fw / 2), -.02, z, rx=math.pi / 2))
-    sea = mat('map_sea', '#a9bdb2', rough=.85, spots=.14, spot_color='#8a9a8a', spot_scale=7, grime=.2)
-    o.append(box(sea, W - 2 * fw + .01, .006, H - 2 * fw + .01, 0, .004, fw - .005))
-    w, h = W - 2 * fw, H - 2 * fw
-    P2 = lambda u, v: (u * w / 2, H / 2 + v * h / 2)
-    r = random.Random(11)
-
-    def coast(u0):
-        pts = []
-        for i in range(61):
-            v = -1 + 2 * i / 60
-            u = u0 + .2 * math.sin(2.1 * v + .7) + .09 * math.sin(6.3 * v) + .045 * math.sin(15 * v + 2) + r.uniform(-.018, .018)
-            pts.append((max(-.95, min(.85, u)), v))
-        return pts
-    cl = coast(.02)
-    land = mat('map_land', '#d9c792', rough=.85, spots=.18, spot_color='#b99c62', spot_scale=9, grime=.2)
-    o.append(extrude(land, [P2(*p) for p in cl] + [P2(1, 1), P2(1, -1)], .002, 'y', 0, -.0, 0))
-    ink = mat('map_ink', '#4a3424', rough=.8, grime=0)
-
-    def line(pts, y, rr, m_=None, closed=False):
-        o.append(tube(m_ or ink, [(a, y, b) for a, b in (P2(*p) for p in pts)], rr, 4, closed=closed))
-    line(cl, -.0022, .0028)
-    line([(u - .045, v) for u, v in cl], -.0012, .0012, mat('map_shoal', '#547478', rough=.8, grime=0))
-    hill = mat('map_hill', '#8a5c32', rough=.8, grime=0)
-    for cu, cv, n, s in ((.55, .42, 5, .3), (.45, -.45, 4, .26), (.75, -.02, 3, .2)):
-        ph = r.uniform(0, 6)
-        for k in range(n):
-            R_ = s * (1 - k / (n + .5))
-            line([(cu + R_ * math.cos(a) * (1 + .22 * math.sin(3 * a + ph)) * .75, cv + R_ * math.sin(a) * (1 + .18 * math.sin(2 * a + ph))) for a in (i * 2 * math.pi / 26 for i in range(26))], -.0016, .0015, hill, True)
-    river = mat('map_river', '#3d6478', rough=.6, grime=0)
-    line([(.55, .42), (.42, .2), (.45, .06), (.3, -.04), (.22, -.02), (cl[29][0] + .0, cl[29][1])], -.002, .0026, river)
-    line([(.45, -.45), (.34, -.62), (.2, -.66), (cl[11][0], cl[11][1])], -.002, .0022, river)
-    for k in range(1, 4):
-        line([(-1 + k * .5, -1), (-1 + k * .5, 1)], -.0008, .0007)
-        line([(-1, -1 + k * .5), (1, -1 + k * .5)], -.0008, .0007)
-    for u, v, s in ((-.5, -.75, 1), (-.72, .72, .5), (.12, .76, .4)):
-        cx, cz = P2(u, v)
-        if s == 1:
-            for k in range(8):
-                a = k * math.pi / 4; rr = .07 if k % 2 == 0 else .042
-                o.append(extrude(ink if k % 2 == 0 else hill, [(0, 0), (math.cos(a + .35) * .016, math.sin(a + .35) * .016), (math.cos(a) * rr, math.sin(a) * rr), (math.cos(a - .35) * .016, math.sin(a - .35) * .016)], .002, 'y', cx, -.002, cz))
-            o.append(ring(ink, .05, cx, -.002, cz, .0012, 'y', 24, 4))
-        else:
-            for i in range(3): o.append(box(ink, .11 * s + .04 - .02 * i, .001, .006, cx, -.0016, cz - i * .014))
-    towns = [(.12, .3), (.28, -.02), (.6, .16), (.34, -.6), (.18, .62), (.68, -.62)]
-    for i, (u, v) in enumerate(towns):
-        a, b = P2(u, v)
-        o.append(tube(metal('steel'), [(a, -.001, b), (a, -.016, b)], .0016, 5))
-        o.append(move(lathe(mat('pin%d' % (i % 2), ('#a3221a', '#223c6e')[i % 2], rough=.25), [(0, -.009), (.0075, -.005), (.0095, 0), (.0075, .006), (0, .0095)], 10), a, -.019, b))
-    rib = cloth('cotton', '#9c1f18', key='ribbon', rough=.55)
-    o.append(tube(rib, [(P2(*towns[i])[0], -.015, P2(*towns[i])[1]) for i in (4, 0, 1, 2, 5, 3)], .0028, 5))
     return o
 
 
@@ -308,7 +200,7 @@ def radio_set():
     path = [(hx, .03, .07), (hx, .045, .15), (hx, .07, .24), (hx, .06, .32), (hx, .015, .355), (hx, -.04, .35)]
     o.append(tube(black, path, .02, 20, smooth_path=6, radii=[.016, .018, .022, .03, .042, .055], cap=False))
     bell = [(.055, 0), (.062, .03), (.078, .06), (.108, .088), (.14, .1), (.142, .104), (.134, .104), (.104, .094), (.072, .066), (.054, .03), (.046, 0)]
-    hn = lathe(black, bell, 36, smooth=60)
+    hn = lathe(black, bell + [(0, -.008)], 36, smooth=60)  # the throat is closed
     hn.data.transform(Matrix.Translation((hx, -.036, .35)) @ Matrix.Rotation(math.radians(93), 4, 'X')); o.append(hn)
     o.append(move(ring(br, .141, 0, 0, .104, .0042, 'z', 40, 6), 0)); o[-1].data.transform(Matrix.Translation((hx, -.036, .35)) @ Matrix.Rotation(math.radians(93), 4, 'X'))
     o.append(ring(br, .022, hx, .037, .11, .007, 'z', 20, 8))
@@ -367,45 +259,11 @@ def hatbox_and_suitcase():
     return o
 
 
-def bankers_lamp():
-    """A brass banker's lamp with a green cased-glass shade, its pull chain and cord."""
-    br = brass(); o = []
-    base = [(math.cos(a) * .12, math.sin(a) * .08) for a in (i * 2 * math.pi / 32 for i in range(32))]
-    o.append(extrude(br, base, .018, 'z', 0, 0, .009, bevel=.006, seg=2))
-    o.append(extrude(br, [(x * .72, y * .68) for x, y in base], .012, 'z', 0, 0, .023, bevel=.004))
-    o.append(lathe(br, [(.035, 0), (.022, .012), (.012, .03), (.018, .05), (.01, .07)], 20, 0, .02, .028))
-    o.append(tube(br, [(0, .02, .09), (0, .032, .2), (0, .025, .3), (0, 0, .335)], .0085, 10, smooth_path=5))
-    for s in (-1, 1):
-        o.append(tube(br, [(0, .025, .29), (s * .1, .02, .31), (s * .155, 0, .345)], .006, 8, smooth_path=5))
-        o.append(lathe(br, [(0, -.014), (.012, -.008), (.012, .004), (.004, .01), (0, .012)], 12, s * .166, 0, .345, axis='x') if s > 0 else lathe(br, [(0, -.012), (.004, -.01), (.012, -.004), (.012, .008), (0, .014)], 12, s * .166, 0, .345, axis='x'))
-    green = mat('shade_green', '#14503a', rough=.05, grime=.15, rough_var=.02); milk = mat('shade_milk', '#ece2c4', rough=.3)
-    R, L_ = .078, .3
-
-    def shade(rr, a0, a1):
-        def f(u, v):
-            a = a0 + (a1 - a0) * v; x = (u - .5) * L_; k = 1 - .35 * abs(2 * u - 1) ** 6
-            return (x, -rr * k * math.cos(a) - .012, .333 + rr * k * math.sin(a))
-        return f
-    o.append(grid(green, 1, 1, 24, 14, shade(R, math.radians(-8), math.radians(168)), thick=.005))
-    o.append(grid(milk, 1, 1, 24, 10, lambda u, v: shade(R - .007, math.radians(-4), math.radians(164))(u * .98 + .01, 1 - v)))
-    for a in (math.radians(-8), math.radians(168)): o.append(tube(br, [shade(R, a, a)(i / 16, 0) for i in range(17)], .0044, 6))
-    for u in (0, 1): o.append(tube(br, [shade(R, math.radians(-8), math.radians(168))(u, i / 12) for i in range(13)], .0044, 6))
-    o.append(rod(milk, .018, .2, -.1, -.008, .345, axis='x'))
-    for i in range(14): o.append(lathe(br, [(0, -.004), (.0032, 0), (0, .004)], 6, .07, -.03, .325 - i * .0088))
-    o.append(lathe(br, [(0, -.018), (.008, -.012), (.005, 0), (0, .004)], 10, .07, -.03, .325 - 14 * .0088))
-    o.append(tube(mat('flex', '#1c1612', rough=.7), [(0, .075, .008), (.05, .13, .005), (.14, .12, .005), (.2, .16, .005)], .0042, 6, smooth_path=8))
-    return o
-
-
 ITEMS = {
-    'globe': dict(build=globe, label='Library globe', tris=2800, density=1.2),
     'washstand': dict(build=washstand, label='Washstand', tris=3300, density=1.0, spots=[dict(verb='wash', at=[0, 0, .6], face=180)]),
     'humidor': dict(build=humidor, label='Cigar humidor', tris=1400, rays=True, density=1.7, solid=False, spots=[dict(verb='open', at=[0, 0, .5], face=180)]),
-    'ashtray': dict(build=ashtray, label='Brass ashtray and cigar', tris=900, density=1.8, solid=False),
     'sword_stand': dict(build=sword_stand, label='Sabre on its stand', tris=2000, density=1.5, solid=False, spots=[dict(verb='take', at=[0, 0, .5], face=180)]),
-    'wall_map': dict(build=wall_map, label='Campaign map', tris=1200, rays=True, density=1.6, solid=False),
     'radio_set': dict(build=radio_set, label='Valve wireless and horn', tris=3100, density=1.3, solid=False, spots=[dict(verb='use', at=[0, 0, .5], face=180)]),
     'binoculars': dict(build=binoculars, label='Field glasses', tris=2500, density=1.3, solid=False, spots=[dict(verb='take', at=[0, 0, .4], face=180)]),
     'hatbox_and_suitcase': dict(build=hatbox_and_suitcase, label='Suitcase and hatbox', tris=2000, density=1.0, spots=[dict(verb='open', at=[0, 0, .65], face=180)]),
-    'bankers_lamp': dict(build=bankers_lamp, label='Green-shaded desk lamp', tris=1500, density=1.5, solid=False, spots=[dict(verb='use', at=[0, 0, .4], face=180)]),
 }
