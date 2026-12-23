@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="claude:search" content="{{search}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./tools/gallery/viewer.css">
+<script type="importmap">{ "imports": { "three": "./three/build/three.module.js", "three/addons/": "./three/examples/jsm/" } }</script>
+</head>
+<body>
+<header><h1>{{title}}</h1><p id="sum">{{sum}}</p><nav id="jump" aria-label="Groups"></nav></header>
+<main id="list"></main>
+<section id="stage" hidden aria-label="Item viewer">
+  <div id="canvas"></div>
+  <div id="bar"><button id="back">Back</button><h2 id="name"></h2><button id="prev" aria-label="Previous item">‹</button><button id="next" aria-label="Next item">›</button></div>
+  <div id="foot"><div id="tools"></div><p id="info"></p></div>
+  <p id="wait" role="status" hidden>Loading the full detail</p>
+</section>
+<script type="module">
+import { openGallery } from './tools/gallery/viewer.js';
+import { items } from './{{list}}';
+const thumbs = {{thumbs}};
+openGallery({ items, thumb: (id) => (thumbs.includes(id) ? `./thumbs/${id}.webp` : null) });
+</script>
+</body>
+</html>

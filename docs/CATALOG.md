@@ -16,7 +16,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
-World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [interiors](#interiors) ·
+World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
@@ -189,16 +189,18 @@ outfits and seven bodies) or `node scripts/motion_strip.mjs --action move --spee
 What it found on 2026-12-23: docs/MOTION_CHECK.md.
 
 ## Locomotion for anyone
-I need a street or uniformed person to stand, walk, jog, run and sprint naturally (shoulders down, soft knees) → `src/locomotion.js`
+I need people to stand, walk, jog, run and sprint like people → `src/gaits.js`; each role with its own walk → `src/gait_styles.js`
 ```js
-const lib2 = withLocomotion(lib, assets.skeleton);           // lib: the football library above; baked at runtime
-const player = createMotion(fig, lib2);
-setAction(player, 'move', { speed: sim.speed, heading });    // walk 1.3 → jog 3.2 → run 4.6 → sprint 8 m/s by speed
-setAction(player, 'stand');                                  // relaxed stand; 'idle' plays it too
+const lib2 = withGaitStyles(withGaits(lib, assets.skeleton), assets.skeleton);   // any library; bakes in about 0.1 s. Add it last: it takes over stand, walk, run, move
+setAction(player, 'move', { speed: sim.speed, heading });       // stroll 0.7 → walk 1.35 → brisk 1.95 → jog 2.7 → run 4.2 → sprint 7 m/s
+setAction(player, walkFor('waiter'), { speed, phase: personPhase(id) });          // out of step with everyone else; soldiers share a phase
 ```
-Used by: nothing yet (uc adopts it in U3). README: Locomotion. Limits: built on the football captures, so the gait is
-an athlete's (a march or a limp would be new clips); `backpedal` is football's. Shoulders keep a quarter of the
-captured clavicle swing (`LOCOMOTION.shrug`). Apply `withTakedowns` before or after: they don't share names.
+Styles: `march`, `stroll` (hands behind the back), `tray_walk`, `tired`, `hurry`, `old`, `drunk`, `limp`, `sneak`. Look:
+`tools/motion_gallery.html?action=march&outfit=officer`. A set of your own: `bakeInto(lib, skeleton, defs, actions)` (`src/motion_bake.js`) bakes clips in and closes their loops. Limits: generated, not captured; the game moves the root and
+turns it; a style has one natural speed (playback stretches from about 0.5 to 1.5 times it).
+
+The older set → `src/locomotion.js` (`withLocomotion`): football's captured walk, jog and run with the shoulders settled.
+Hands swing across the belly and he leans like a ball carrier, so use the gaits above for anyone else; football keeps its own.
 
 ## Street moves
 I need a vault over a low wall, a crouch-walk, a slide into cover, dragging a body backwards, or a hit that knocks someone down → `src/moves.js`
@@ -302,6 +304,25 @@ b.footprint; b.door; b.signAnchor; b.interior;   // obstacle rect, door thing, w
 ```
 Used by: wb (via towns). README: Buildings. Limits: no walk-inside floors in the shell itself; use the interior.
 
+## Rooms built like rooms
+I need a room with thick walls, framed windows and doors, mouldings, panelling, curtains and a beamed or coffered ceiling → `src/room_shell.js` + `kits/street_1924/rooms/`
+```js
+const shell = roomShell({ w: 10, d: 7, h: 3.4, doors, windows, style: { panel: 1, ceiling: 'coffer' } });   // { geometry: { slot: BufferGeometry }, atlas, openings }
+const finish = finishesFor('dining');                          // slot -> surface and colour: dining quarters kitchen hall tribunal jail barracks telegraph saloon
+const material = roomMaterial(THREE, finish.wall, maps);       // maps: { c, n, r } from surfaceTexture(THREE, image, 'wallpaper', 'c')
+```
+Same frame and wall names as `buildInterior`, so a shell can stand round its furniture and walk grid. About 8 draws and 1,000 to 11,000 triangles.
+Surfaces (16, about 1.1 MB, drawn by `tools/surfaces/make_surfaces.py`): parquet, boards, cement tiles, terracotta, flagstones, plaster, wallpaper, mahogany, painted wood, tin ceiling, marble, white tiles.
+Limits: square rooms; curtains and doors don't move.
+
+I need a room lit softly (daylight at the windows, shadows under the furniture, warm lamps) for one texture read a pixel → `src/room_light.js` + `tools/bake/`
+```js
+const light = roomLight(json, image, way);                     // what tools/bake/bake.mjs wrote for this room: about 12 KB
+litByMap(wallMaterial, light); litByAir(tableMaterial, light); // the shell's flat slots / anything standing in the room
+light.place(group);                                            // when the room is moved; light.lamps and light.sky turn the evening on
+```
+Limits: baked by hand when the furniture moves (needs gcc and Python); people are not lit by it.
+
 ## Interiors
 I need a furnished room of a kind (shop, diner, bar, office, home, church, workshop, tribunal, jail_cell, kitchen, dining, balcony) → `src/interiors.js` + `kits/1924/interiors.js`
 Undercover's five rooms (tribunal, jail_cell with the warden's office, kitchen, dining, balcony) are finished scenes:
@@ -355,6 +376,11 @@ S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', r
 ```
 Used by: nobody yet (the 1920s base kit's items come next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
+
+## A gallery to look at what was built
+I need a page where someone scrolls a list, taps a thing, turns it and zooms in (props, outfits, motions, rooms) → `tools/gallery/` (`README.md` there)
+A list module exports `items`, each with a `build` run only when it is opened; `tools/gallery/build.mjs` makes the small pictures and
+a folder of split files to publish. Example: `tools/gallery/lists/engine_1924.js`. Limits: one item live at a time.
 
 ## Street props, surfaces and sky (1924 streets)
 I need real street props (barrels, drum, barrel stove, crates, hand truck, ladder, stool, bench, street lamp, trash cans, manhole cover), PBR street and wall surfaces, or a sky → `kits/street_1924/` (opt-in kit, ~16 MB: `--kits=1924,street_1924`)
