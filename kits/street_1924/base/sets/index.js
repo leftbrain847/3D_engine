@@ -1,11 +1,13 @@
 // Every set in the base kit (written by tools/base_1920s/pack.mjs).
 import barracks from './barracks.js';
+import dining from './dining.js';
 import jail from './jail.js';
 import kitchen from './kitchen.js';
 import kitchen_fittings from './kitchen_fittings.js';
 import mess_hall from './mess_hall.js';
 import proof from './proof.js';
+import quarters from './quarters.js';
 import stable from './stable.js';
 import tribunal from './tribunal.js';
 
-export const SETS = { barracks, jail, kitchen, kitchen_fittings, mess_hall, proof, stable, tribunal };
+export const SETS = { barracks, dining, jail, kitchen, kitchen_fittings, mess_hall, proof, quarters, stable, tribunal };
