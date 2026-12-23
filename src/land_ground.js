@@ -152,20 +152,20 @@ const COLOUR = /* glsl */`
   // banks and cliffs. A low bank is a clean earth face taken from the smooth normal; a tall face is rock with a broken edge
   float low = smoothstep(0.13, 0.22, 1.0 - N.y);
   float creep = max(rim, 0.0) * 0.08, footing = max(-rim, 0.0);
-  float steep = kind.a + (mid.g - 0.5) * 0.12 + (fine.r - 0.5) * (0.07 + footing * 0.3) - creep;
+  float steep = kind.a + (mid.g - 0.5) * 0.12 + (fine.r - 0.5) * (0.07 + footing * 0.13) - creep;
   float rockW = max(mix(low, smoothstep(0.16, 0.23, steep), tall) * (1.0 - smoothstep(0.25, 0.6, kind.r)), landMask(kind.b, edge));
   // the lip: worn, paler ground along the top of a low bank
   float lipW = (1.0 - tall) * smoothstep(0.1, 0.4, rim) * (1.0 - sandW) * (1.0 - rockW);
   col = mix(col, earthy * 1.02, lipW * 0.55);
   // the foot of a tall face: a dark contact line and fallen stones
   float foot = tall * smoothstep(0.08, 0.5, footing) * (1.0 - sandW);
-  float stones = foot * smoothstep(0.63, 0.7, fine.g) * (1.0 - rockW);
+  float stones = foot * smoothstep(0.66, 0.78, fine.g) * 0.7 * (1.0 - rockW);
   col = mix(col, uRock * (0.52 + tiny.g * 0.45), stones);
   col *= 1.0 - 0.14 * foot * (1.0 - stones);
   // wind ripples on the sand, faded out before they could shimmer
   float phase = dot(p, vec2(0.8, 0.6)) * 4.6 + mid.r * 11.0 + fine.r * 2.5;
   float ripAmp = sandW * (1.0 - smoothstep(0.7, 2.0, length(vec2(dot(ddx.xz, vec2(0.8, 0.6)), dot(ddy.xz, vec2(0.8, 0.6)))) * 4.6)) * smoothstep(uLevels.x + 0.4, uLevels.x + 1.8, vLand.y) * (1.0 - smoothstep(0.015, 0.09, 1.0 - N.y));
-  slopeG = mix(slopeG, vec2(0.8, 0.6) * cos(phase) * 0.12 * ripAmp, sandW);
+  slopeG = mix(slopeG, vec2(0.8, 0.6) * cos(phase) * 0.065 * ripAmp, sandW);
   col *= 1.0 + sin(phase) * ripAmp * 0.035;
   vec3 bend = vec3(slopeG.x, 0.0, slopeG.y);
 
@@ -203,7 +203,7 @@ const COLOUR = /* glsl */`
     ao *= 1.0 - 0.15 * cleft * tall * rockW;
   }
   // a dark contact where a tall face meets the ground, broken as the rock's edge is
-  col *= 1.0 - 0.34 * tall * smoothstep(0.03, 0.3, footing) * smoothstep(0.0, 0.45, rockW) * (1.0 - smoothstep(0.55, 1.0, rockW));
+  col *= 1.0 - 0.12 * tall * smoothstep(0.03, 0.3, footing) * smoothstep(0.0, 0.45, rockW) * (1.0 - smoothstep(0.55, 1.0, rockW));
   // wet and dim under the water
   col *= mix(1.0, 0.72, 1.0 - smoothstep(uLevels.x - 1.6, uLevels.x + 0.15, vLand.y));
   diffuseColor.rgb = col * ao;
