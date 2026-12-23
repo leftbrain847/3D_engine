@@ -875,6 +875,15 @@ const tex = castleTexture(THREE), blue = castleMaterial(THREE, tex, '#2f6fde'); 
 const pen = castlePen(shapePen, { seed: 3, level: 1 }).step(0).block('stone', 0, 0, 0, 4, 5, 1.6);   // draw your own piece: level 0 near, 1 game distance, 2 far
 const mesh = new THREE.Mesh(builtTo(pen.geometry(THREE), 0.5), blue);   // half built: steps appear in order
 ```
+A whole castle from its plain state (rings, buildings, work going on), kept in step for a few draws (`kits/castle/castle.js`, `kits/castle/plan.js`):
+```js
+const lib = castleLibrary(THREE, { shapePen });   // once, shared by every castle
+const view = castleView(THREE, lib, { material: blue, height: (x, z) => 0, full: { tower: 900 } }); scene.add(view.group);   // full: hit points of a whole building, by kind
+view.sync(castle); view.work(3); view.look(60); view.update(1 / 60); view.gate = 1;   // sync when the state changes; the rest every frame; blue.userData.time.value waves the flags
+```
+`castle`: `{ x, z, rings: [{ r, wall, gates, hp, hpMax, segs }], buildings: [{ kind, x, z, ry, done, hp }], town: { work, great } }`. Finished pieces are one mesh; what is being built, and gates, are their own.
+A wall part at 0 is a breach in that place. `view.posts`: where archers stand. A stone castle with keep, gatehouse and eight towers: 26,000 triangles at game distance.
+
 Walls round any ring or path, on sloping ground, as stakes, palisade or stone (`kits/castle/walls.js`):
 ```js
 for (const p of ringLayout({ r: 28, gates: [0], kind: 'stone', height: (x, z) => 0 })) {}   // { piece: 'wall' | 'corner' | 'gate', x, y, z, ry, length, rise }
