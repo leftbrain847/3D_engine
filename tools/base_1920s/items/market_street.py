@@ -147,60 +147,117 @@ def bicycle():
     return o
 
 
-def _bloom(m, centre, p, r, rnd, petals, cup):
-    """A flower head as one smooth cup with a scalloped rim (two for a rose), and an eye."""
-    out = []; tilt = Matrix.Rotation(rnd.uniform(-.5, .5), 4, 'X') @ Matrix.Rotation(rnd.uniform(-.5, .5), 4, 'Y') @ Matrix.Rotation(rnd.uniform(0, 6), 4, 'Z')
-    for s, c in ((1.0, cup), (.62, cup * 1.8))[:2 if cup > .4 else 1]:
-        q = r * s; h = r * c
-        o = P.lathe(m, [(0, -r * .12), (q * .62, 0), (q, h), (q * .8, h * .94), (q * .4, h * .45 + r * .1), (0, h * .4 + r * .12)], 2 * petals, smooth=180)
-        for v in o.data.vertices:
-            k = 1 + .17 * math.cos(petals * math.atan2(v.co.y, v.co.x)); v.co.x *= k; v.co.y *= k
-        out.append(o)
-    out.append(P.lathe(centre, [(r * .28, r * cup * .4), (r * .2, r * cup * .4 + r * .3), (0, r * cup * .4 + r * .36)], 8, smooth=180))
-    for o in out: o.data.transform(Matrix.Translation(p) @ tilt)
+PETALS = ('red', 'pink', 'gold', 'lily', 'leaf')  # the cells of the flowers' picture, left to right
+
+
+def flower_picture():
+    """Every flower head seen from above (petal over petal, shaded at the root, pale at the lip) and one leaf with its veins."""
+    n = 192; y, x = (np.mgrid[0:n, 0:n].astype(float) + .5) / n * 2 - 1; r = np.hypot(x, y); t = np.arctan2(y, x) / (2 * math.pi)
+    def ramp(v, stops):
+        rgb = lambda c: [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        return np.stack([np.interp(v, [a for a, _ in stops], [rgb(c)[k] for _, c in stops]) for k in range(3)], -1)
+    cells = []
+    for deep, mid, lip in (('#4a0309', '#c0101c', '#ff5a50'), ('#8e2448', '#e4668a', '#ffc4d2')):  # roses: petals wound round a tight heart
+        ring = r * 3.4 + t + .09 * np.sin(2 * math.pi * t * 5); f = ring % 1; k = np.floor(ring)
+        petal = ramp(f, [(0, deep), (.45, mid), (.82, mid), (.93, lip), (1, deep)])
+        notch = np.abs(((t * 3 + k * .37) % 1) - .5); petal[(notch > .465) & (r > .2)] *= .55
+        petal *= np.clip(.72 + .4 * r, 0, 1)[..., None]; petal[r < .09] = ramp(np.array(0.0), [(0, deep), (1, deep)])
+        cells.append(petal)
+    ring = r * 4.6 + .28 * np.abs(np.sin(math.pi * (t * 13 + np.floor(r * 4.6) * .5))); f = ring % 1  # marigold: ruffle on ruffle
+    cells.append(ramp(f, [(0, '#8a3800'), (.3, '#e57c04'), (.75, '#ffac10'), (.92, '#ffd650'), (1, '#8a3800')]) * np.clip(.7 + .42 * r, 0, 1)[..., None])
+    lily = ramp(r, [(0, '#c8a810'), (.2, '#a9bc4a'), (.45, '#e6ead2'), (.8, '#fbf8ec'), (1, '#e4ddc6')])
+    lily *= (1 - .14 * (np.abs(np.sin(2 * math.pi * t * 9)) < .18) * (r > .25))[..., None]; cells.append(lily)
+    u = (x + 1) / 2; leaf = ramp(u, [(0, '#2f5018'), (.6, '#4c7c28'), (1, '#7aa23c')])  # leaf: x along it, y across
+    vein = (np.abs(y) < .045) | ((np.abs((u * 6 - np.abs(y) * 1.7) % 1 - .5) > .44) & (np.abs(y) < .75)); leaf[vein] = leaf[vein] * .5 + np.array([.62, .72, .34]) * .5
+    leaf *= (1 - .3 * np.clip(np.abs(y) - .65, 0, 1) * 2)[..., None]; cells.append(leaf)
+    return np.clip(np.concatenate(cells, axis=1), 0, 1)
+
+
+def flower_mat():
+    a = flower_picture(); H, W = a.shape[:2]; im = bpy.data.images.new('flower_heads', W, H); rgba = np.ones((H, W, 4), np.float32); rgba[..., :3] = a; im.pixels.foreach_set(rgba.ravel()); im.pack()
+    m = bpy.data.materials.new('flower_heads'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
+    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'paint'; t = N.new('ShaderNodeTexImage'); t.image = im; L.new(uv.outputs[0], t.inputs[0]); L.new(t.outputs[0], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = .62
+    return m
+
+
+def _cell(o, kind, uv):
+    """Give a part its place in the flowers' picture: uv(vertex co) -> (0..1, 0..1) within the kind's cell."""
+    me = o.data; L = me.uv_layers.new(name='paint'); k = PETALS.index(kind); n = len(PETALS)
+    for loop in me.loops:
+        a, b = uv(me.vertices[loop.vertex_index].co); L.data[loop.index].uv = ((k + min(.985, max(.015, a))) / n, min(.99, max(.01, b)))
+    return o
+
+
+def _head(m, kind, tip, R, rnd, lean):
+    """One flower head at tip, tipped outward by lean (a direction): its petals are real and its heart is painted."""
+    out = []; planar = lambda v: (.5 + v.x / (2.3 * R), .5 + v.y / (2.3 * R)); turn = rnd.uniform(0, 6.28)
+    def add(o): out.append(_cell(o, kind, planar)); return o
+    def petal(a, r0, r1, z0, z1, wide, along):
+        c, s = math.cos(a), math.sin(a)
+        def f(u, v):
+            rr = r0 + (r1 - r0) * v; w = (u - .5) * wide * (.45 + .75 * math.sin(math.pi * min(.85, v * .8 + .1)))
+            zz = z0 + (z1 - z0) * v ** .6 + .22 * R * (abs(u - .5) * 2) ** 2 - (.18 * R if v == 1 and abs(u - .5) > .4 else 0)
+            return (c * rr - s * w, s * rr + c * w, zz)
+        add(grid(m, 1, 1, 2, along, f)).data.flip_normals()  # the kit draws front faces only: petals face up
+    if kind in ('red', 'pink'):
+        for k in range(5): petal(turn + k * 1.2566, R * .18, R * 1.08, -R * .22, R * .42, R * 1.25, 2)
+        add(P.lathe(m, [(0, -R * .2), (R * .62, R * .02), (R * .72, R * .42), (R * .48, R * .66), (R * .2, R * .6), (0, R * .7)], 7, smooth=70))
+    elif kind == 'gold':
+        for k in range(9): petal(turn + k * .698, R * .2, R * 1.1, -R * .08, R * .14, R * .66, 1)
+        add(P.lathe(m, [(0, -R * .2), (R * .72, R * .05), (R * .66, R * .34), (R * .36, R * .55), (0, R * .6)], 7, smooth=80))
+    else:  # a calla's trumpet: one white sheet flared and drawn to a point, the yellow spadix in it
+        def f(u, v):
+            a = 6.2832 * u + turn; rr = .006 + R * 1.05 * v ** 1.6 * (1 + .25 * v ** 3 * math.cos(a - turn))
+            return (rr * math.cos(a), rr * math.sin(a), 1.75 * R * v + .55 * R * v ** 4 * math.cos(a - turn))
+        out.append(_cell(grid(m, 1, 1, 8, 2, f), kind, lambda v: (.5 + v.x / (2.6 * R), .5 + v.y / (2.6 * R))))
+        out.append(copy(out[-1])); out[-1].data.flip_normals()
+        out.append(_cell(P.lathe(m, [(.006, .2 * R), (.008, 1.5 * R), (0, 2.1 * R)], 5, smooth=60), 'gold', lambda v: (.5 + v.x * 8, .9)))
+    tilt = Matrix.Rotation(rnd.uniform(.25, .7), 4, Vector((-lean.y, lean.x, 0)).normalized())
+    for o in out: o.data.transform(Matrix.Translation(tip) @ tilt)
     return out
 
 
 def _leaf(m, base, d, ln, w):
     d = d.normalized(); side = d.cross(Vector((0, 0, 1)))
     side = side.normalized() if side.length > 1e-3 else Vector((1, 0, 0))
-    return grid(m, 1, 1, 3, 2, lambda u, v: tuple(base + d * ln * u + side * w * (v - .5) * math.sin(math.pi * min(.96, u * .9 + .05)) + Vector((0, 0, -.35 * ln * u * u + .012 * abs(v - .5)))))
+    at = lambda u, v: base + d * ln * u + side * w * (v - .5) * math.sin(math.pi * min(.96, u * .9 + .05)) + Vector((0, 0, -.35 * ln * u * u + .012 * abs(v - .5) * 2))
+    q = grid(m, 1, 1, 3, 2, lambda u, v: tuple(at(u, v))); L = q.data.uv_layers.new(name='paint'); k = PETALS.index('leaf'); n = len(PETALS)
+    where = [((at(i / 3, j / 2) - v.co).length, i / 3, j / 2) for v in q.data.vertices for i in range(4) for j in range(3)]
+    best = [min(where[x * 12:x * 12 + 12]) for x in range(len(q.data.vertices))]
+    q.data.flip_normals()  # the top of the leaf
+    for loop in q.data.loops: _, a, b = best[loop.vertex_index]; L.data[loop.index].uv = ((k + .02 + .96 * a) / n, .02 + .96 * b)
+    return q
 
 
 def flower_buckets():
-    """Zinc and wooden pails of cut flowers on the pavement and on a crate: roses, marigolds, white lilies."""
-    zinc = metal('steel', key='zinc', color='#8c9498', rough=.45, spots=.5); ir = metal('iron'); wd = wood('pine', key='flower_wood', color='#8a6a44', wear=.7)
-    stem = mat('stem', '#3f6420', rough=.7); leaf = mat('leaf', '#4a7a26', rough=.55, spots=.3, spot_color='#2c4a14', spot_scale=30); water = mat('pail_water', '#20302a', rough=.08)
-    reds = mat('rose', '#b0141c', rough=.55, blotch=.3); pink = mat('rose_pink', '#d9607a', rough=.55, blotch=.3); gold = mat('marigold', '#e8900c', rough=.6, blotch=.3); white = mat('lily', '#efe8d4', rough=.5); heart = mat('pollen', '#d9a81c', rough=.8); dark = mat('flower_eye', '#5a1a0c', rough=.8)
+    """Zinc pails of cut flowers on the pavement and on a low bench: red and pink roses, marigolds, white calla lilies."""
+    zinc = metal('steel', key='zinc', color='#98a0a2', rough=.4, spots=.22, spot_color='#5e6260'); ir = metal('iron'); wd = wood('pine', key='flower_wood', color='#8a6a44', wear=.7)
+    stem = mat('stem', '#3f6420', rough=.7); water = mat('pail_water', '#20302a', rough=.08); petals = flower_mat()
     o = []; rnd = random.Random(9)
-    for k in range(3): o.append(box(wd, .5, .11, .024, .02, .17 + k * .12 - .0, .26, bevel=.005, grain='x'))
+    for k in range(3): o.append(box(wd, .5, .11, .024, .02, .17 + k * .12, .26, bevel=.005, grain='x'))
     for x in (-.2, .24):
         o.append(box(wd, .05, .34, .05, x, .29, .21, bevel=.006, grain='y'))
         for y in (.15, .43): o.append(box(wd, .05, .04, .26, x, y, 0, bevel=.006, grain='z'))
-    spots_ = ((-.42, -.08, 0, reds, heart, 'rose'), (0, -.16, 0, gold, dark, 'gold'), (.43, -.07, 0, white, heart, 'lily'), (-.12, .29, .284, pink, heart, 'rose'), (.18, .3, .284, gold, dark, 'gold'))
-    for k, (x, y, z0, m, c, kind) in enumerate(spots_):
+    spots_ = ((-.435, -.08, 0, 'red'), (0, -.16, 0, 'gold'), (.445, -.07, 0, 'lily'), (-.12, .29, .284, 'pink'), (.18, .3, .284, 'gold'))
+    for k, (x, y, z0, kind) in enumerate(spots_):
         H = .3 - .04 * (z0 > 0); r0, r1 = .105, .145
-        o.append(P.lathe(zinc, [(0, 0), (r0, 0), (r1, H), (r1 + .008, H + .006), (r1 - .006, H + .01), (r0 - .008, .02), (0, .02)], 24, x, y, z0))
-        for f in (.25, .8): o.append(tube(zinc, ring((x, y, z0 + H * f), r0 + (r1 - r0) * f + .003, 24, 'z'), .006, 4, closed=True))
-        o.append(P.lathe(water, [(r1 - .02, 0), (0, .001)], 20, x, y, z0 + H - .06))
+        o.append(P.lathe(zinc, [(0, 0), (r0, 0), (r1, H), (r1 + .008, H + .006), (r1 - .006, H + .01), (r0 - .008, .02), (0, .02)], 16, x, y, z0))
+        for f in (.25, .8): o.append(tube(zinc, ring((x, y, z0 + H * f), r0 + (r1 - r0) * f + .003, 16, 'z'), .007, 3, closed=True))
+        o.append(P.lathe(water, [(r1 - .02, 0), (0, .001)], 16, x, y, z0 + H - .06))
         if k % 2 == 0:
-            o.append(tube(ir, [(x - r1, y, z0 + H - .02), (x - .08, y - .16, z0 + H - .07), (x + .08, y - .16, z0 + H - .07), (x + r1, y, z0 + H - .02)], .005, 4, smooth_path=4))
-        n = 11 if kind != 'lily' else 7
+            o.append(tube(ir, [(x - r1, y, z0 + H - .02), (x - .08, y - .16, z0 + H - .07), (x + .08, y - .16, z0 + H - .07), (x + r1, y, z0 + H - .02)], .005, 3, smooth_path=3))
+        n = 9 if kind != 'lily' else 7
         for i in range(n):
             a = i * 2.4 + rnd.random(); q = math.sqrt((i + .6) / n); base = Vector((x + .05 * math.cos(a), y + .05 * math.sin(a), z0 + H - .12))
-            tip = Vector((x + q * .17 * math.cos(a), y + q * .17 * math.sin(a), z0 + H + .25 - .1 * q * q + rnd.uniform(-.03, .03) + (.1 if kind == 'lily' else 0)))
-            o.append(tube(stem, [base, base.lerp(tip, .55) + Vector((0, 0, .03)), tip], .0045, 3))
-            if kind == 'lily':
-                p = [(.006, 0), (.016, .03), (.032, .07), (.055, .095)]
-                fl = P.lathe(white, p, 10); fl.data.transform(Matrix.Translation(tip) @ Matrix.Rotation(q * .7, 4, Vector((-math.sin(a), math.cos(a), 0))))
-                o.append(fl); o.append(tube(heart, [tip + Vector((0, 0, .02)), tip + Vector((.015 * math.cos(a), .015 * math.sin(a), .11))], .005, 4))
-            else:
-                o += _bloom(m, c, tip, .055 if kind == 'rose' else .056, rnd, 5 if kind == 'rose' else 8, .7 if kind == 'rose' else .3)
-            if i % 2 == 0: o.append(_leaf(leaf, base.lerp(tip, .5), Vector((math.cos(a + .6), math.sin(a + .6), .5)), .13, .06))
-        for i in range(6):
-            a = i * 1.05 + k; o.append(_leaf(leaf, Vector((x + .09 * math.cos(a), y + .09 * math.sin(a), z0 + H - .01)), Vector((math.cos(a), math.sin(a), .55)), .15, .075))
-    for i in range(7):
-        p = Vector((rnd.uniform(-.25, .25), rnd.uniform(-.4, -.32), .008)); o.append(_leaf(leaf, p, Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), .05)), .07, .035))
+            tip = Vector((x + q * .17 * math.cos(a), y + q * .17 * math.sin(a), z0 + H + .25 - .1 * q * q + rnd.uniform(-.03, .03) + (.075 if kind == 'lily' else 0)))
+            o.append(tube(stem, [base, base.lerp(tip, .55) + Vector((0, 0, .03)), tip], .005, 3, cap=False))
+            o += _head(petals, kind, tip, .052 if kind == 'lily' else .056, rnd, Vector((math.cos(a), math.sin(a), 0)))
+            if i % 3 == 0: o.append(_leaf(petals, base.lerp(tip, .5), Vector((math.cos(a + .6), math.sin(a + .6), .5)), .13, .065))
+        for i in range(7):  # the greenery massed at the rim, which the heads stand against
+            a = i * .898 + k; o.append(_leaf(petals, Vector((x + .08 * math.cos(a), y + .08 * math.sin(a), z0 + H - .02)), Vector((math.cos(a), math.sin(a), .8 - .35 * (i % 2))), .16, .09))
+    for i in range(6):
+        p = Vector((rnd.uniform(-.25, .25), rnd.uniform(-.445, -.32), .008)); o.append(_leaf(petals, p, Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), .05)), .07, .035))
     plate(o, ['FLORES', '10 ctvs'], 0, -.305, .17, .17, .1)
     return o
 

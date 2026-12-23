@@ -9,6 +9,7 @@ import { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, dis
 
 import { basePieces } from './base/index.js';
 import { FINE_HORSE, fineGait, fineRate, loadFineHorse, makeFineHorse, makeReins } from './fine_horse.js';
+import { FINE_CARRIAGES, makeFineCarriage } from './fine_carriage.js';
 
 /** The props as town object kinds: footprint, height and solid (buildTown doesn't draw them: they load async; loadStreetProp). */
 export const streetObjectKinds = () => Object.fromEntries(Object.entries(STREET_PROPS.props).map(([n, p]) => [n, { footprint: [p.size[0], p.size[2]], height: p.size[1], solid: p.solid }]));
@@ -22,7 +23,7 @@ export const street1924Kit = {
   },
   vehicleMeshes: { CARS, make: makeVehicleMesh, dispose: disposeVehicleMesh, seatPose },
   base: basePieces, // detailed furniture, tools, weapons and clutter in sets (base/index.js, src/prop_sets.js)
-  fineHorse: { FINE_HORSE, load: loadFineHorse, make: makeFineHorse, reins: makeReins, gait: fineGait, rate: fineRate }, // the detailed horse
+  fineHorse: { FINE_HORSE, load: loadFineHorse, make: makeFineHorse, reins: makeReins, gait: fineGait, rate: fineRate, CARRIAGES: FINE_CARRIAGES, carriage: makeFineCarriage }, // the detailed horse and what it pulls
   horses: { HORSE, GAIT, prepare: prepareHorse, make: makeHorse, disposeModel: disposeHorseModel, gaitFor, gaitRate },
 };
 // indoor surfaces and finishes for src/room_shell.js (rooms/index.js)
@@ -35,5 +36,5 @@ export { FACADE, dressFacade } from './facades.js';
 export { MARKET, marketStalls } from './market.js';
 export { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel };
 export { basePieces };
-export { FINE_HORSE, fineGait, fineRate, loadFineHorse, makeFineHorse, makeReins };
+export { FINE_HORSE, fineGait, fineRate, loadFineHorse, makeFineHorse, makeReins, FINE_CARRIAGES, makeFineCarriage };
 export default street1924Kit;

@@ -208,30 +208,80 @@ def machine_gun_post():
     return o
 
 
+FIRE = dict(lumps=62, tongues=9, bars=16)
+
+
+def glow_picture(kind):
+    """'coal': black crust split by glowing cracks, the underside white-hot (v runs up the lump). 'flame': yellow root to red tip."""
+    W, H = 256, 256; v, u = np.mgrid[0:H, 0:W].astype(float); u = (u + .5) / W; v = (v + .5) / H
+    def ramp(t, stops):
+        return np.stack([np.interp(t, [a for a, _ in stops], [hexrgb(c)[i] for _, c in stops]) for i in range(3)], -1)
+    if kind == 'flame':
+        t = v + .09 * np.sin(u * 4 * 2 * math.pi + v * 7)
+        return np.clip(ramp(t, [(0, '#fff1b0'), (.25, '#ffc43a'), (.55, '#ff7a10'), (.82, '#d8340a'), (1, '#6e1505')]), 0, 1)
+    rnd = np.random.default_rng(21); n = 8; pts = (np.stack(np.mgrid[0:n, 0:n], -1) + rnd.random((n, n, 2))) / n
+    d = np.full((H, W, n * n), 9.0)
+    for k, (py, px) in enumerate(pts.reshape(-1, 2)): d[..., k] = np.hypot((u - px + .5) % 1 - .5, v - py)
+    d.sort(axis=-1); edge = d[..., 1] - d[..., 0]  # nought along the borders between cells: the cracks
+    hot = np.clip(1.32 - v * 1.3, 0, 1)
+    img = ramp(hot, [(0, '#1b1614'), (.3, '#241612'), (.52, '#7c1e06'), (.72, '#e2540a'), (1, '#ffd25a')])
+    crack = np.clip(1 - edge / (.014 + .03 * hot), 0, 1)[..., None]; img += (ramp(hot, [(0, '#a5300a'), (.5, '#ff7a12'), (1, '#fff0a8')]) - img) * crack
+    ash = (rnd.random((H // 4, W // 4)).repeat(4, 0).repeat(4, 1) > .8) & (v > .6); img[ash] = img[ash] * .5 + hexrgb('#8d857c') * .5
+    return np.clip(img, 0, 1)
+
+
+def fire_mat(kind):
+    a = glow_picture(kind); H, W = a.shape[:2]; im = bpy.data.images.new('fire_' + kind, W, H); rgba = np.ones((H, W, 4), np.float32); rgba[..., :3] = a; im.pixels.foreach_set(rgba.ravel()); im.pack()
+    m = bpy.data.materials.new('fire_' + kind); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
+    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'paint'; t = N.new('ShaderNodeTexImage'); t.image = im; L.new(uv.outputs[0], t.inputs[0]); L.new(t.outputs[0], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = .75
+    return m
+
+
+def glow_uv(o, z0, z1, turn=0.0):
+    """u round the part (offset by `turn` so no two lumps match), v from z0 to z1."""
+    me = o.data; L = me.uv_layers.new(name='paint'); c = sum((v.co for v in me.vertices), Vector()) / len(me.vertices)
+    for p in me.polygons:
+        us = [(math.atan2(me.vertices[me.loops[i].vertex_index].co.y - c.y, me.vertices[me.loops[i].vertex_index].co.x - c.x) / 6.283) % 1 for i in p.loop_indices]
+        if max(us) - min(us) > .5: us = [a if a > .5 else a + 1 for a in us]
+        for i, a in zip(p.loop_indices, us): L.data[i].uv = (a * .5 + turn, min(.99, max(.01, (me.vertices[me.loops[i].vertex_index].co.z - z0) / (z1 - z0))))
+    return o
+
+
 def signal_brazier():
-    """An iron fire basket on three legs: banded bars, a perforated pan, live coals heaped in it and ash beneath."""
-    ir = metal('iron', key='brazier_iron', spots=.45, spot_color='#6a3418'); o = []; rnd = random.Random(12)
+    """An iron fire basket on three legs: banded bars, a pan, a heap of burning coals with low flames, ash and cinders beneath."""
+    ir = metal('iron', key='brazier_iron', color='#24211f', spots=.22, spot_color='#5a3018', spot_scale=30); o = []; rnd = random.Random(12)
     for k in range(3):
         a = k * 2.094 + .5; c, s = math.cos(a), math.sin(a)
-        o.append(tube(ir, [(c * .34, s * .34, .012), (c * .24, s * .24, .3), (c * .19, s * .19, .55), (c * .22, s * .22, .72)], .019, 8, smooth_path=2))
-        o.append(P.lathe(ir, [(0, 0), (.035, 0), (.03, .012), (0, .016)], 10, c * .345, s * .345, 0))
-    for z, r in ((.56, .19), (.72, .235), (.88, .275)): o.append(tube(ir, [(r * math.cos(t), r * math.sin(t), z) for t in (2 * math.pi * i / 28 for i in range(28))], .016 if z > .8 else .012, 6, closed=True))
-    for i in range(16):
-        a = 2 * math.pi * i / 16; c, s = math.cos(a), math.sin(a)
-        o.append(tube(ir, [(c * .185, s * .185, .555), (c * .235, s * .235, .72), (c * .275, s * .275, .88), (c * .3, s * .3, .95)], .009, 5))
-        o.append(P.lathe(ir, [(.009, 0), (.015, .012), (0, .05)], 6, c * .3, s * .3, .945))
-    o.append(P.lathe(ir, [(0, .545), (.19, .55), (.2, .565), (0, .57)], 28))
-    o.append(tube(ir, [(.2 * math.cos(t), .2 * math.sin(t), .3) for t in (2 * math.pi * i / 20 for i in range(20))], .009, 5, closed=True))
-    coal = mat('forge_coal', '#171517', rough=.4, noise_bump=.6, noise_scale=60, grime=0)
-    glow = [mat('glow' + c, c, rough=.9, grime=0, rough_var=0, blotch=.55, spots=sp, spot_color=sc, spot_scale=45) for c, sc, sp in (('#ffb02a', '#ffe27a', .5), ('#ff6a10', '#ffb43a', .45), ('#b92a08', '#3a0c04', .5))]
-    for i in range(115):  # lumpy coals, black outside, hotter toward the middle and the top of the draught
-        a, q = rnd.random() * 6.283, rnd.random() ** .5; t = rnd.random()
-        r = rnd.uniform(.022, .042); z = .575 + t * .28; rr = (.17 + .09 * t) * q
-        m = glow[0] if q < .4 and t > .6 and rnd.random() < .5 else glow[1] if rnd.random() < .22 else glow[2] if rnd.random() < .22 else coal
-        cl = P.lathe(m, [(0, -r), (r, -r * .3), (r * .72, r * .55), (0, r * .8)], 6, smooth=50)
-        for v in cl.data.vertices: v.co *= rnd.uniform(.68, 1.32)
-        move(cl, rr * math.cos(a), rr * math.sin(a), z, rx=rnd.uniform(-1.5, 1.5), ry=rnd.uniform(-1.5, 1.5), rz=rnd.uniform(0, 6)); o.append(cl)
-    o.append(P.lathe(mat('ash', '#77716a', rough=.95, noise_bump=1.0, noise_scale=50, spots=.45, spot_color='#2a2724'), [(.22, 0), (.15, .022), (.07, .038), (0, .042)], 24))
+        o.append(tube(ir, [(c * .34, s * .34, .012), (c * .24, s * .24, .3), (c * .19, s * .19, .55), (c * .22, s * .22, .72)], .022, 6, smooth_path=2))
+        o.append(P.lathe(ir, [(0, 0), (.038, 0), (.033, .014), (0, .018)], 8, c * .345, s * .345, 0))
+        o.append(P.lathe(ir, [(.024, -.014), (.03, -.008), (.03, .008), (.024, .014)], 8, c * .198, s * .198, .5))
+    for z, r in ((.56, .19), (.72, .235), (.88, .275)): o.append(tube(ir, [(r * math.cos(t), r * math.sin(t), z) for t in (2 * math.pi * i / 24 for i in range(24))], .018 if z > .8 else .013, 5, closed=True))
+    for i in range(FIRE['bars']):
+        a = 2 * math.pi * i / FIRE['bars']; c, s = math.cos(a), math.sin(a)
+        o.append(tube(ir, [(c * .185, s * .185, .555), (c * .235, s * .235, .72), (c * .275, s * .275, .88), (c * .3, s * .3, .95)], .0095, 4))
+        o.append(P.lathe(ir, [(.009, 0), (.016, .012), (0, .05)], 5, c * .3, s * .3, .945))
+    o.append(P.lathe(ir, [(0, .545), (.19, .55), (.2, .565), (0, .57)], 24))
+    o.append(tube(ir, [(.2 * math.cos(t), .2 * math.sin(t), .3) for t in (2 * math.pi * i / 18 for i in range(18))], .01, 4, closed=True))
+    coal = fire_mat('coal'); flame = fire_mat('flame')
+    def lump(x, y, z, r, heat=1.0):
+        q = P.lathe(coal, [(0, -r), (r * .82, -r * .45), (r, r * .2), (r * .55, r * .72), (0, r * .82)], 5, smooth=30)
+        for v in q.data.vertices: v.co *= rnd.uniform(.72, 1.3)
+        move(q, x, y, z, rx=rnd.uniform(-.7, .7), ry=rnd.uniform(-.7, .7), rz=rnd.uniform(0, 6))
+        o.append(glow_uv(q, z - r / heat, z + r, rnd.random()))
+    for i in range(FIRE['lumps']):  # packed in rings, so the heap fills the basket and shows between the bars
+        t = (i + rnd.random()) / FIRE['lumps']; z = .6 + t ** .9 * .3; a = i * 2.39996
+        rr = (.155 + .085 * t) * (1 if i % 3 else rnd.random() * .6); lump(rr * math.cos(a), rr * math.sin(a), z + (1 - rr / .25) * .03, rnd.uniform(.036, .05), rnd.uniform(.55, 1.0))
+    for k in range(FIRE['tongues']):  # short tongues licking up from the middle of the heap
+        a = k * 2.39996; rr = .02 + .13 * (k / FIRE['tongues']) ** .7; x, y = rr * math.cos(a), rr * math.sin(a); h = rnd.uniform(.11, .2) * (1.25 - rr * 2.2); z = .84; lean = rnd.uniform(-.03, .03); h = min(h, .974 - z)
+        q = tube(flame, [(x, y, z), (x + lean * .3, y - lean * .2, z + h * .3), (x + lean, y + lean * .5, z + h * .65), (x - lean * .2, y + lean, z + h)], .03, 5, radii=[.03, .036, .019, .002], smooth_path=2)
+        o.append(glow_uv(q, z, z + h, rnd.random()))
+    ash = P.lathe(mat('ash', '#58524c', rough=.95, noise_bump=1.0, noise_scale=50, spots=.45, spot_color='#24211f', grime=0), [(.185, 0), (.13, .024), (.065, .048), (0, .06)], 18)
+    for v in ash.data.vertices:
+        k = 1 + .22 * math.sin(math.atan2(v.co.y, v.co.x) * 3 + 1) + .1 * math.sin(math.atan2(v.co.y, v.co.x) * 7); v.co.x *= k; v.co.y *= k
+    o.append(ash)
+    for x, y, r in ((.03, -.05, .03), (-.11, .06, .022), (.12, .1, .02), (.19, -.14, .018), (-.05, -.21, .022), (-.19, -.07, .016)):
+        lump(x, y, .045 if math.hypot(x, y) < .15 else r * 1.3, r, .45)
     return o
 
 

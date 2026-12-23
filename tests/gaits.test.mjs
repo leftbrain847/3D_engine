@@ -86,3 +86,15 @@ test('a blend starts at its own phase from a stand, or at the person\'s; a style
 });
 
 test('the limp hurries off the right leg', () => { const c = gait(M, 0.7, GAIT_STYLES.limp.style).contact, len = ([a, b]) => (b - a + 1) % 1; assert.ok(len(c.right[0]) < len(c.left[0]) - 0.1); });
+
+test('tray_walk: the tray on his hand stays within 8 degrees of level all the way through the step', async () => {
+  const { addHands } = await import('../src/hands.js');
+  const f = makeFigure(assets, { spec: { kind: 'character', values: {} }, team: teamCache() }); addHands(f);
+  const m = createMotion(f, lib, { facing: false }), up = new THREE.Vector3(), q = new THREE.Quaternion(); let worst = 0;
+  for (let k = 0; k < 150; k++) {
+    m.setAction('tray_walk', { speed: 1.25, heading: 0 }); f.hands.grip('left', 'tray'); m.update(1 / 60); f.root.updateMatrixWorld(true); if (k < 60) continue;
+    const h = f.hands.hold('left', 'tray'); up.set(0, 1, 0).applyQuaternion(h.quaternion).applyQuaternion(f.hands.bone('left').getWorldQuaternion(q));
+    worst = Math.max(worst, (Math.acos(Math.min(1, up.y)) * 180) / Math.PI);
+  }
+  assert.ok(worst < 8, `the tray tips ${worst.toFixed(0)} degrees`);
+});
