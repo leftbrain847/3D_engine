@@ -14,13 +14,16 @@ import { loadMount } from '../../mounts.js';
 import { pairAt, ACT_PAIRS } from '../../../src/acts_pair.js';
 import { withMoves, climbName, MOVES } from '../../../src/moves.js';
 import { crowdFace } from '../../../src/crowd_skin.js';
+import { readClothes } from '../../../src/garments.js';
+import { readUrl } from '../../../src/asset_urls.js';
+import { outfits as sewn } from '../../../kits/1924/outfits.js';
 import { SCORES } from './motion_scores.js';
 
 const words = (s) => s.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()), BODIES = Object.keys(GALLERY.bodies), OUTFITS = GALLERY.outfits;
 const note = (id) => (SCORES[id] ? `Reviewer's score: ${SCORES[id]} of 5` : 'Not scored yet');
 let kit = null; const ready = () => (kit ??= (async () => {
   const assets = await loadFigureAssets(footballKit.figures), base = await loadMotionLibrary(footballKit.motions.gltf, footballMotionTable(await (await fetch(footballKit.motions.meta)).json()));
-  return { assets, load: actLoader(withGaitStyles(withGaits(base, assets.skeleton), assets.skeleton), assets.skeleton, ALL_ACTS) };
+  return { assets, clothes: await readClothes(assets, { path: sewn.clothes, read: readUrl }), load: actLoader(withGaitStyles(withGaits(base, assets.skeleton), assets.skeleton), assets.skeleton, ALL_ACTS) };
 })());
 
 /** Half-metre tiles that run back under someone who walks. */
@@ -32,6 +35,10 @@ const free = (o) => o.traverse((x) => { if (x.isMesh) { x.geometry.dispose(); fo
 const HAIR = ['side_part', 'slick', 'crew', 'textured', 'buzz', 'curly_top']; // cuts a man of 1924 could have
 const faceOf = (id) => { for (let k = 0; ; k++) { const f = crowdFace(`${id} ${k}`); if (HAIR.includes(f.choices.hair) || k > 40) return f; } };
 
+/** The gallery's outfits that have sewn clothes (kits/1924/outfits.js); the kitchen's and the rest are the older, tailored ones. */
+const SEWN = { casual: 'hero', prisoner: 'prisoner', fatigues: 'mechanic', officer: 'lieutenant', field: 'private' };
+async function clothe(name) { const { clothes } = await ready(), id = SEWN[name], set = sewn.sets[id]; if (!set) return galleryOutfit(name); await clothes.load(set.wear); return clothes.outfit({ key: id, ...set }); }
+
 /** One person doing one thing. o: { action, speed, act, grips: true for the hands' item } */
 async function player(o) {
   const { assets, load } = await ready(), a = o.act, root = new THREE.Group(), floor = ground(), stage = a ? actStage(a) : null; root.add(floor); if (stage) root.add(stage); const mount = a?.mount ? await loadMount(a.mount, a.side) : null, sway = new THREE.Vector3(), at2 = [new THREE.Vector3(), new THREE.Vector3()], pace = a?.mount ? a.pace?.[0] ?? 7 : 0; if (mount) root.add(mount.object);
@@ -39,8 +46,8 @@ async function player(o) {
   if (a) { load.need(a.name); for (const x of ALL_ACTS) if (a.next?.startsWith(x.name) || x.name === 'attention' || x.name === 'seated') load.need(x.name); }
   let body = 'average', outfit = a?.outfit ?? o.outfit ?? (a?.group === 'Kitchen' ? 'chef' : 'casual'), grip = 'relaxed', fig, m, things, z = 0, t = 0, phase = 'in';
   const begin = () => { m?.dispose?.(); m = createMotion(fig, load.lib, { facing: false }); t = 0; phase = 'in'; };
-  const dress = () => { if (fig) { things?.dispose(); root.remove(fig.root); m?.dispose?.(); m = null; fig.dispose?.(); } fig = makeFigure(assets, { spec: { kind: 'character', values: { ...GALLERY.bodies[body] } }, face: faceOf(a?.name ?? o.action), outfit: galleryOutfit(outfit), team: teamCache(), device: 'phone', level: 0 }); addHands(fig); root.add(fig.root); things = holdThings(fig, a); begin(); };
-  dress();
+  let wearing = null, asked = 0; const dress = async () => { const mine = ++asked, w = await clothe(outfit); if (mine !== asked) return; wearing = w; if (fig) { things?.dispose(); root.remove(fig.root); m?.dispose?.(); m = null; fig.dispose?.(); } fig = makeFigure(assets, { spec: { kind: 'character', values: { ...GALLERY.bodies[body] } }, face: faceOf(a?.name ?? o.action), outfit: wearing, team: teamCache(), device: 'phone', level: 0 }); addHands(fig); root.add(fig.root); things = holdThings(fig, a); begin(); };
+  await dress();
   const loops = a && !a.once ? Math.max(1, Math.round(5 / a.seconds)) * a.seconds : 0, clip = (n) => (load.lib.table.clips[n] ?? load.lib.table.clips[`${n}_in`]).duration;
   const update = (dt) => {
     t += dt; let action = o.action, at = t;
@@ -56,13 +63,13 @@ async function player(o) {
   let tris = 0; root.traverse((x) => { if (x.isSkinnedMesh && x.visible) tris += (x.geometry.index?.count ?? x.geometry.attributes.position.count) / 3; });
   return { object: root, plays: true, update, focus, radius: mount ? { saddle: 1.75, cart: 2.6, car: 2.1, truck: 2.3 }[a.mount] : o.grips ? 0.24 : a?.goes ? 1.15 + Math.abs(a.goes[1]) / 2 : 1.12, az: mount ? 58 : a?.view != null ? (a.view * 180) / Math.PI : o.grips ? 60 : 32, el: 8, shotAt: o.shotAt ?? (a ? (a.once ? clip(a.name) * 0.45 : clip(a.name) + a.seconds * 0.4) : 1.3), info: `Person: ${Math.round(tris).toLocaleString('en-US')} triangles`,
     tools: [...(o.grips ? [{ label: 'Grip', options: GRIP_NAMES.map(words), value: 0, pick: (i) => { grip = GRIP_NAMES[i]; } }] : []), { label: 'Outfit', options: OUTFITS.map(words), value: OUTFITS.indexOf(outfit), pick: (i) => { outfit = OUTFITS[i]; dress(); } }, { label: 'Body', options: BODIES.map(words), value: 0, pick: (i) => { body = BODIES[i]; dress(); } }],
-    dispose() { things?.dispose(); mount?.dispose(); m?.dispose?.(); fig.dispose?.(); free(floor); if (stage) stage.traverse((x) => x.geometry?.dispose?.()); } };
+    dispose() { asked++; things?.dispose(); mount?.dispose(); m?.dispose?.(); fig.dispose?.(); free(floor); if (stage) stage.traverse((x) => x.geometry?.dispose?.()); } };
 }
 
 /** Two people, each playing his part of a pair (src/acts_pair.js). */
 async function couple(kind, outfits) {
   const { assets, load } = await ready(), P = pairAt(kind, { x: 0, z: 0, heading: 0 }), acts = ['a', 'b'].map((k) => ALL_ACTS.find((x) => x.name === P[k].action)), root = new THREE.Group(), floor = ground(); root.add(floor); for (const a of acts) if (a) load.need(a.name);
-  const make = (k, i) => { const fig = makeFigure(assets, { spec: { kind: 'character', values: i ? { weight: -0.2 } : {} }, face: faceOf(`${kind} ${i}`), outfit: galleryOutfit(outfits[i]), team: teamCache(), device: 'phone', level: 0 }); addHands(fig); fig.root.position.set(P[k].x, fig.ground, P[k].z); fig.root.rotation.y = P[k].heading; root.add(fig.root); return { fig, act: acts[i], action: P[k].action, x: P[k].x, z: P[k].z, things: holdThings(fig, acts[i]), m: null }; };
+  const wear = await Promise.all(outfits.map(clothe)), make = (k, i) => { const fig = makeFigure(assets, { spec: { kind: 'character', values: i ? { weight: -0.2 } : {} }, face: faceOf(`${kind} ${i}`), outfit: wear[i], team: teamCache(), device: 'phone', level: 0 }); addHands(fig); fig.root.position.set(P[k].x, fig.ground, P[k].z); fig.root.rotation.y = P[k].heading; root.add(fig.root); return { fig, act: acts[i], action: P[k].action, x: P[k].x, z: P[k].z, things: holdThings(fig, acts[i]), m: null }; };
   const both = [make('a', 0), make('b', 1)], mid = [(P.a.x + P.b.x) / 2, 0.95, (P.a.z + P.b.z) / 2], long = P.walk ? 0 : Math.max(...acts.map((a) => a.once.at(-1)[0])); let t = 0, z = 0;
   const begin = () => { t = 0; for (const p of both) { p.m?.dispose?.(); p.m = createMotion(p.fig, load.lib, { facing: false }); if (P.walk) p.m.setAction(p.action, { speed: P.walk, phase: 0 }); } }; begin();
   const update = (dt) => { t += dt; if (long && t > long + 0.8) begin(); z += P.walk * dt; for (const p of both) { p.m.setAction(P.walk || t < p.act.once.at(-1)[0] ? p.action : 'stand', { speed: P.walk, heading: 0 }); p.fig.root.position.z = p.z + z; p.m.update(dt); p.things.update(p.m.state.entries.at(-1)?.name, t); p.fig.stepCloth?.(dt); } root.position.z = -z; floor.position.z = Math.round(z); };
