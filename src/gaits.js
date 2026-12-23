@@ -42,7 +42,7 @@ export const GAIT = {
   width: [[0.4, 0.09], [1.4, 0.078], [2.3, 0.055], [4.6, 0.045], [8, 0.035]],
   toeOut: [[0.4, 8], [1.4, 7], [3, 5], [8, 2]],
   /** The sole's pitch when it lands and as it leaves (degrees, toes up +), and the parts of the contact it is flat between. */
-  landPitch: [[0.4, 11], [1.4, 19], [2.29, 21], [2.3, 7], [3.2, 6], [4.6, 1], [6, -4], [8, -5.5]],
+  landPitch: [[0.4, 11], [1.4, 19], [2.29, 21], [2.3, 13], [3.2, 11], [4.6, 3], [6, -4], [8, -5.5]],
   offPitch: [[0.4, -42], [1.4, -58], [2.29, -62], [2.3, -50], [4.6, -60], [8, -50]],
   /** Its pitch through mid-contact: flat, until a sprinter stays up off the heel. */
   level: [[4.5, 0], [8, -4.5]],
@@ -51,25 +51,27 @@ export const GAIT = {
   kneeStance: [[0, 7], [0.2, 1], [0.5, 0.45], [0.7, 0.4]], kneeLoad: [[0.4, 12], [1.4, 19], [2.29, 27]], kneeOff: [[0.4, 34], [1.4, 40], [2.29, 44]],
   kneeLand: [[2.3, 12], [3.8, 13], [5.2, 16], [8, 22]],
   /** The free leg: most knee bend and when (share of the swing), furthest thigh lift and when. */
-  kneeSwing: [[0.4, 52], [1.4, 60], [2.29, 66], [2.3, 88], [2.7, 96], [3.8, 114], [5.2, 124], [8, 138]], kneeAt: [[0.4, 0.3], [2.29, 0.3], [2.3, 0.44], [4.6, 0.47], [8, 0.5]],
-  thighLift: [[0.4, 20], [1.4, 27], [2.29, 33], [2.3, 36], [3.2, 44], [4.6, 58], [6, 68], [8, 78]], thighAt: [[0.4, 0.8], [2.29, 0.78], [2.3, 0.72], [4.6, 0.71], [8, 0.74]],
+  kneeSwing: [[0.4, 52], [1.4, 60], [2.29, 66], [2.3, 88], [2.7, 96], [3.8, 114], [5.2, 124], [8, 138]], kneeAt: [[0.4, 0.3], [2.29, 0.3], [2.3, 0.42], [4.6, 0.43], [8, 0.43]],
+  thighLift: [[0.4, 20], [1.4, 27], [2.29, 33], [2.3, 40], [3.2, 48], [4.6, 60], [6, 70], [8, 80]], thighAt: [[0.4, 0.8], [2.29, 0.78], [2.3, 0.7], [4.6, 0.68], [8, 0.67]],
   /** A runner's shin stays folded as the knee comes through: this share of the bend is left late in the swing. */
-  kneeHold: [[2.3, 0.3], [5, 0.4], [8, 0.32]],
+  kneeHold: [[2.3, 0.34], [5, 0.46], [8, 0.5]],
   /** How hard the free leg draws back to meet the ground: the most its thigh and knee turn at the landing (degrees a swing). */
   meetThigh: [[2, 60], [2.8, 140], [4.5, 330], [7, 330]], meetKnee: [[2, 40], [2.8, 150], [4.5, 260], [7, 340]],
   /** Toes clear the ground by this much (m) at the least. */
   clear: [[0.4, 0.014], [2.3, 0.02], [8, 0.04]],
   /** Trunk: forward lean (split over pelvis, back and chest), pelvis turn, drop and sway (m), chest turn against it. */
-  lean: [[0.4, 1], [1.4, 2.5], [2.29, 5], [2.3, 8], [4.6, 12], [6, 14], [8, 17]],
+  lean: [[0.4, 1], [1.4, 2.5], [2.29, 5], [2.3, 8], [4.6, 13], [6, 17], [8, 21]],
   pelvisYaw: [[0.4, 2.5], [1.4, 4.5], [2.29, 7], [2.3, 5], [4.6, 7], [8, 9]], pelvisDrop: [[0.4, 2], [1.4, 4], [2.3, 4.5], [8, 4]], sway: [[0.4, 0.028], [1.4, 0.021], [2.3, 0.01], [8, 0.004]],
-  chestYaw: [[0.4, 3], [1.4, 6], [2.29, 9], [2.3, 10], [4.6, 15], [8, 17]],
+  chestYaw: [[0.4, 3], [1.4, 6], [2.29, 9], [2.3, 12], [4.6, 17], [8, 18]],
   /** The hips' small push and check along the way (m). */
   surge: [[0.4, 0.006], [1.4, 0.012], [2.29, 0.012], [2.3, 0.008], [8, 0.006]],
   /** Arms: furthest forward and back at the shoulder, out from the body, turned in; elbow bend at the back and at the front of the swing. */
-  armFwd: [[0.4, 10], [1.4, 15], [2.29, 24], [2.3, 12], [4.6, 22], [6, 32], [8, 46]], armBack: [[0.4, -17], [1.4, -29], [2.29, -40], [2.3, -42], [4.6, -56], [6, -62], [8, -68]],
-  armOut: [[0.4, 4], [1.4, 5], [2.3, 9], [8, 10]], armIn: [[0.4, 4], [2.29, 6], [2.3, 6], [4.6, 5], [8, 2]],
-  elbowBack: [[0.4, 9], [1.4, 11], [2.29, 24], [2.3, 82], [4.6, 82], [8, 74]], elbowFwd: [[0.4, 15], [1.4, 26], [2.29, 40], [2.3, 96], [4.6, 102], [8, 112]],
-  armLag: 0.03, grip: [[0.4, 0.28], [2.29, 0.34], [2.3, 0.78], [8, 0.72]], clav: [0, 3], clavSwing: [[0.4, 1], [1.4, 2], [4.6, 5], [8, 6]],
+  armFwd: [[0.4, 10], [1.4, 15], [2.29, 24], [2.3, 8], [4.6, 14], [6, 22], [8, 34]], armBack: [[0.4, -17], [1.4, -29], [2.29, -40], [2.3, -50], [4.6, -60], [6, -68], [8, -74]],
+  armOut: [[0.4, 4], [1.4, 5], [2.3, 5], [8, 4]], armIn: [[0.4, 4], [2.29, 6], [2.3, 6], [4.6, 5], [8, 2]],
+  elbowBack: [[0.4, 9], [1.4, 11], [2.29, 24], [2.3, 88], [4.6, 90], [8, 78]], elbowFwd: [[0.4, 15], [1.4, 26], [2.29, 40], [2.3, 108], [4.6, 118], [8, 124]],
+  /** When the arms are furthest apart, after a foot lands (share of the cycle). A walker's legs are widest as the heel lands; a runner's as
+   *  he pushes off, a quarter of a cycle on, and his arms, chest and pelvis go with them. */
+  armLag: [[0.4, 0.03], [2.29, 0.03], [2.3, -0.21], [4.6, -0.24], [8, -0.26]], grip: [[0.4, 0.28], [2.29, 0.34], [2.3, 0.78], [8, 0.72]], clav: [0, 3], clavSwing: [[0.4, 1], [1.4, 2], [4.6, 5], [8, 6]],
   head: [2, 0],
 };
 
@@ -119,7 +121,7 @@ export function gait(M, v, style = {}) {
   const pitchAt = (c) => hermite(pitchRows, (1.2 * (P.level - P.landPitch)) / P.flat, (1.05 * (P.offPitch - P.level)) / (1 - P.heelUp), c);
   const stanceFoot = (i, c) => { const s = i ? -1 : 1; return planted(M, s * P.width, foot(i, c), pitchAt(c), s * P.toeOut); };
   // the pelvis: its turn (the landing side forward), its drop on the free side, its sway over the standing foot
-  const pel = (p) => [P.lean * 0.45 + (P.pelvisFwd ?? 0), -P.pelvisYaw * Math.cos(TAU * p), P.pelvisDrop * Math.cos(TAU * (p - d * 0.42))];
+  const early = walk ? 0 : P.armLag - 0.03, pel = (p) => [P.lean * 0.45 + (P.pelvisFwd ?? 0), -P.pelvisYaw * Math.cos(TAU * (p - early)), P.pelvisDrop * Math.cos(TAU * (p - d * 0.42))];
   const swayX = (p) => P.sway * Math.cos(TAU * (p - d / 2)), surge = (p) => -P.surge * Math.sin(2 * TAU * (p - (walk ? 0.02 : d * 0.5)));
   const hipAt = (p, y, i) => { const h = J3(turn(...pel(p)), M.hip[i]); return [swayX(p) + h[0], y + h[1], surge(p) + h[2]]; };
   // how high the hips are
@@ -153,7 +155,7 @@ export function gait(M, v, style = {}) {
     if (q < d) { const c = q / d; return { foot: stanceFoot(i, c), pitch: pitchAt(c), stance: c, toes: 1 }; }
     const u = (q - d) / (1 - d), W = swing[i];
     const th = hermite([[0, W.off[0]], [P.thighAt, own(i, 'thighLift')], [1, W.on[0]]], W.v0[0], clamp(W.v1[0], -P.meetThigh, 60), u);
-    const kn = hermite([[0, W.off[1]], [P.kneeAt, own(i, 'kneeSwing')], ...(P.walk ? [] : [[0.76, lerp(W.on[1], own(i, 'kneeSwing'), P.kneeHold)]]), [1, W.on[1]]], Math.max(20, W.v0[1]), clamp(W.v1[1], -50, P.meetKnee), u);
+    const kn = hermite([[0, W.off[1]], [P.kneeAt, own(i, 'kneeSwing')], ...(P.walk ? [] : [[0.72, lerp(W.on[1], own(i, 'kneeSwing'), P.kneeHold)]]), [1, W.on[1]]], Math.max(20, W.v0[1]), clamp(W.v1[1], -50, P.meetKnee), u);
     const [z, y] = legEnd(M, [h[2], h[1]], th, kn);
     // the ankle: pointed as the toes leave, back to square with the shin, set for the landing
     const shin = th - kn, rel0 = W.off[2] - (W.off[0] - W.off[1]), rel1 = W.on[2] - (W.on[0] - W.on[1]), mid = P.walk ? 1 : -6;
@@ -170,7 +172,7 @@ export function gait(M, v, style = {}) {
     if (P.wander) { // this step's place, moving to the next one's while the foot is in the air; the body between its two feet
       const place = (i, leg) => { const q = p - land[i], n = 2 * (q < 0 ? round - 1 : round) + i, u = leg.stance >= 0 ? 0 : (frac(q) - dn[i]) / (1 - dn[i]); return lerp(off(n), off(n + 2), ease(u)); }, a = place(0, L), b = place(1, R); L.foot[0] += a; R.foot[0] += b; drift = (a + b) / 2;
     }
-    const chest = P.chestYaw * Math.cos(TAU * (p - 0.02)), turnUp = chest - py, tilt = -pr;
+    const chest = P.chestYaw * Math.cos(TAU * (p - 0.02 - early)), turnUp = chest - py, tilt = -pr;
     // each arm swings against its own leg: forward as the other foot lands
     const arm = (sd) => { const w = 0.5 - 0.5 * Math.cos(TAU * (p - (sd > 0 ? 0 : 0.5) - late)), k = w + 0.06 * Math.sin(2 * TAU * (p - late)) * 0.5, el = 0.5 - 0.5 * Math.cos(TAU * (p - (sd > 0 ? 0 : 0.5) - late - 0.05)); return { a: [lerp(P.armBack, P.armFwd, k), P.armOut + 2 * (1 - w), P.armIn + (P.walk ? 4 : 6) * w], e: [lerp(P.elbowBack, P.elbowFwd, el), P.walk ? 4 * el : -28], c: [P.clav[0], P.clav[1] + P.clavSwing * (2 * w - 1)], wr: [(P.walk ? 6 : -6) - 10 * (el - w), 0] }; };
     const A = arm(1), B = arm(-1), up = P.lean * 0.55, headTo = P.head;
