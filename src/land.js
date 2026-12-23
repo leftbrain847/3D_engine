@@ -24,7 +24,7 @@ export const LAND = {
   error: 0.0022,                    // height error allowed per metre of distance
   hysteresis: 0.12,                 // how far past a boundary the camera goes before the level changes
   push: 0.35, cleft: 0.9, cleftWidth: 11,        // ledges go in and out up to push; wide clefts and buttresses (about cleftWidth m) up to cleft
-  pushRise: 0.9, lowBank: 6.5,      // only where the ground is steeper than pushRise and stands over lowBank tall
+  pushRise: 0.9, lowShore: 6.5,      // only where the ground is steeper than pushRise and stands over lowShore tall
   shadowRange: 5,                   // chunks with this much height cast shadows (m); with dunes in them only if a tall face is too (dunes shade by their normals)
   waterLevel: -1.2,
   aoReach: 12, aoStrength: 0.85,    // occlusion search distance (cells) and how dark
@@ -36,7 +36,7 @@ export const LAND = {
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 /** Which diagonal splits a cell with corners p (x0,z0), q (x1,z0), r (x0,z1), t (x1,z1): true for p-t. The one whose ends
- *  are nearer in height follows the contour, so a round rim or bank has no saw teeth. */
+ *  are nearer in height follows the contour, so a round rim or shore has no saw teeth. */
 const cuts = (p, q, r, t) => Math.abs(p - t) < Math.abs(q - r);
 /** Height on the two triangles of that cell at fractions fx, fz. */
 function onCell(p, q, r, t, fx, fz) {
@@ -87,8 +87,8 @@ export function createLand(grid, { sand = null, path = null, rock = null, seed =
       const nx = H(gi - 1, gj) - H(gi + 1, gj), ny = 2 * cell, nz = H(gi, gj - 1) - H(gi, gj + 1), l = Math.hypot(nx, ny, nz);
       // cliff faces bulge and cut back with height, so their outline breaks up; chunk borders stay put
       if (gi > 0 && gj > 0 && gi < n - 1 && gj < n - 1 && isFace(gi, gj)) {
-        // only tall faces: a moat or a low bank keeps its clean line
-        const flat = Math.hypot(nx, nz) || 1, tall = clamp((relief(gi, gj) - C.lowBank) / 6, 0, 1);
+        // only tall faces: a moat or a low shore keeps its clean line
+        const flat = Math.hypot(nx, nz) || 1, tall = clamp((relief(gi, gj) - C.lowShore) / 6, 0, 1);
         const ledge = hash(Math.floor(y / 2.6), seed, 1) - 0.5, wide = vnoise(x / C.cleftWidth + 17, z / C.cleftWidth + 5) - 0.5;
         const p = tall * (C.push * clamp(ledge + (vnoise(gi / 2.5, gj / 2.5) - 0.5) * 1.6, -1, 1) + C.cleft * clamp(wide * 2.8, -1, 1));
         x += (nx / flat) * p; z += (nz / flat) * p;
@@ -96,7 +96,7 @@ export function createLand(grid, { sand = null, path = null, rock = null, seed =
       pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; nor[o] = nx / l; nor[o + 1] = ny / l; nor[o + 2] = nz / l;
       if (y < lo) lo = y; if (y > hi) hi = y;
       if (sand && sand[gj * n + gi] > 0.3) sandy = true;
-      else if (!crag && Math.hypot(nx, nz) > ny * 0.7 && relief(gi, gj) > C.lowBank) crag = true;
+      else if (!crag && Math.hypot(nx, nz) > ny * 0.7 && relief(gi, gj) > C.lowShore) crag = true;
     }
     for (let bz = 0; bz < perChunk; bz++) for (let bx = 0; bx < perChunk; bx++) measureBlock(ch.cj * perChunk + bz, ch.ci * perChunk + bx);
     const g = ch.mesh.geometry, pad = C.push + C.cleft;
@@ -147,8 +147,9 @@ export function createLand(grid, { sand = null, path = null, rock = null, seed =
       north = Math.max(own, stepAt(row - 1, col)); south = Math.max(own, stepAt(row + 1, col)); west = Math.max(own, stepAt(row, col - 1)); east = Math.max(own, stepAt(row, col + 1));
       for (let j = 0; j < B; j += own) for (let i = 0; i < B; i += own) {
         const a = vert(i, j), b = vert(i, j + own), c = vert(i + own, j + own), d = vert(i + own, j);
-        const x0 = ci0 + bi + i, z0 = cj0 + bj + j;
-        if (cuts(H(x0, z0), H(x0 + own, z0), H(x0, z0 + own), H(x0 + own, z0 + own))) { triangle(a, b, c); triangle(a, c, d); }
+        // the same rule as cuts(), read straight from the grid: heights handed through small functions here cost the phone garbage
+        const x0 = Math.min(ci0 + bi + i, n - 1), x1 = Math.min(x0 + own, n - 1), z0 = Math.min(cj0 + bj + j, n - 1) * n, z1 = Math.min(cj0 + bj + j + own, n - 1) * n;
+        if (Math.abs(h[z0 + x0] - h[z1 + x1]) < Math.abs(h[z0 + x1] - h[z1 + x0])) { triangle(a, b, c); triangle(a, c, d); }
         else { triangle(a, b, d); triangle(b, c, d); }
       }
     }

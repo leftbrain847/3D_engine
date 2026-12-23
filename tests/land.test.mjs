@@ -141,7 +141,7 @@ test('update allocates nothing, standing still or changing levels', async () => 
 
 test('dispose frees every geometry, the material and the four textures', () => {
   const { land } = sample(), scene = new THREE.Scene(); scene.add(land.group);
-  const things = [...land.chunks.map((c) => c.mesh.geometry), land.material, land.textures.shape, land.textures.kind, land.textures.bank, land.textures.detail];
+  const things = [...land.chunks.map((c) => c.mesh.geometry), land.material, land.textures.shape, land.textures.kind, land.textures.shore, land.textures.detail];
   let freed = 0; for (const t of things) t.addEventListener('dispose', () => freed++);
   land.dispose();
   assert.equal(freed, things.length); assert.equal(land.group.parent, null); assert.equal(land.group.children.length, 0);
