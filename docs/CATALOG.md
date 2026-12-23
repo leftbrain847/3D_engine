@@ -364,6 +364,19 @@ each; street props are in the street kit (below); barbed wire is a 2 m run: repe
 top at the wall's height; the flag is a flat two-band board (no cloth); flat-shaded materials. Preview:
 `tools/asset_lab.html?item=occupied_town`.
 
+## Baked prop sets
+I need detailed furniture, tools or clutter that hold up close and stay cheap: many items on one texture sheet, three detail levels each → `src/prop_sets.js` (the loader), with a kit's items as data; make more with `tools/base_1920s/README.md`
+```js
+const props = createPropSets(sets, { base, gltf: gltfMeshopt, texture: textureBitmap, phone: PHONE });   // a kit's sets and its assets folder
+await props.load('kitchen'); await props.warm(renderer, scene, camera);
+const stove = props.make('iron_range'); scene.add(stove);      // front +z; swaps detail with distance by itself
+stove.userData.prop.spots;                                     // [{ verb, at: [x, y, z], face: degrees }]: where people use it
+const cups = props.many('tin_cup', [{ x: 1, y: 0.9, z: 2 }]);  // copies in one draw
+S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', renderer)] });   // full-size textures up close (src/stream.js)
+```
+Used by: nobody yet (the 1920s base kit's items come next). Limits: metal needs `scene.environment` or it goes black; one tint
+an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
+
 ## A gallery to look at what was built
 I need a page where someone scrolls a list, taps a thing, turns it and zooms in (props, outfits, motions, rooms) → `tools/gallery/` (`README.md` there)
 A list module exports `items`, each with a `build` run only when it is opened; `tools/gallery/build.mjs` makes the small pictures and
