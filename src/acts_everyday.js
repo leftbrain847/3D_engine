@@ -57,7 +57,7 @@ export const EVERYDAY_ACTS = [
   { name: 'shine_shoes', group: G, seconds: 0.7, in: 1.1, out: 1.0, grips: { left: 'relaxed', right: 'cup' }, held: { right: 'brush' }, prop: 'shoe_box',
     pose: { ...KNEEL, ...look(22), pelvis: [18, 0, 0], back: [24, 0, 0], spine: [12, 0, 0], footL: foot(0.17, 0.2), ...touch('left', { at: [0.1, 0.37, 0.6], fingers: [-0.35, -0.15, 0.9], palm: [-0.75, -0.65, 0] }) }, via: DOWN,
     loop: [[0, { ...tool('right', 'cup', { at: [-0.13, 0.335, 0.46], along: [1, 0, 0.1], palm: [0, -1, 0.1] }), chest: [2, 8, 0] }], [0.35, { ...tool('right', 'cup', { at: [0.13, 0.335, 0.5], along: [1, 0, 0.1], palm: [0, -1, 0.1] }), chest: [3, -5, 0] }]] },
-  { name: 'tie_lace', group: G, seconds: 3.4, in: 1.1, out: 1.0, grips: { left: 'pinch', right: 'pinch' }, held: { left: 'lace', right: 'lace' }, via: DOWN,
+  { name: 'tie_lace', group: G, seconds: 3.4, in: 1.1, out: 1.0, grips: { left: 'pinch', right: 'pinch' }, held: { both: 'laces' }, via: DOWN,
     pose: { ...KNEEL, footL: foot(0.13, 0.27), pelvis: [31, 0, 0], back: [36, 0, 0], spine: [15, 0, 0], ...look(12, 4) },
     loop: [[0, lace(0.035)], [0.4, { ...lace(0.15), back: [33, 0, 0] }], [0.75, { ...lace(0.16), back: [33, 0, 0] }], [1.2, lace(0.03)], [1.5, { ...lace(0.02, 0.135) }], [1.8, lace(0.02)], [2.1, { ...lace(0.025, 0.145) }], [2.45, { ...lace(0.15), back: [33, 0, 0] }], [2.85, { ...lace(0.165), back: [33, 0, 0] }]] },
   { name: 'pray', group: G, seconds: 6, in: 1.6, out: 1.5, grips: { left: 'pray', right: 'pray' }, via: { ...DOWN, hips: [0, 0.7, 0], pelvis: [12, 0, 0] },
