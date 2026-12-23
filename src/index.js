@@ -51,6 +51,8 @@ export * from './gaits.js';
 export * from './gait_styles.js';
 export * from './motion_bake.js';
 export * from './joint_skin.js';
+export * from './hands.js';
+export * from './acts.js';
 export * from './moves.js';
 export * from './faces.js';
 export * from './face_render.js';
