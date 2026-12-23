@@ -118,7 +118,7 @@ test('ladder: no act jumps', () => {
 // where the string is tied: each arm's tip at rest, and the middle of the string on the slider as drawn
 const AT = { y: BALLISTA.string.y, tip: BALLISTA.spring.x + BALLISTA.arm.length, z: BALLISTA.spring.z, nock: ballistaNock(BALLISTA.arm.drawn) };
 const AIMS = [null, { pitch: 0.4, yaw: -0.45 }, { pitch: -0.2, yaw: 0.5 }];
-const SIDES = [['string_left', 'arm_left', 1], ['string_right', 'arm_right', -1]];
+const SIDES = [['string_left', 'arm_left', 1], ['string_right', 'arm_end', -1]];
 const span = (J, part) => { const a = point(J, part, 0, 0, 0), b = point(J, part, 0, 1, 0); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
 
 test('ballista: the string runs arm tip to slider to arm tip in every act, however it is aimed, and keeps its length', () => {
@@ -151,6 +151,14 @@ test('ballista: aim turns the bolt, the crew stand behind, and nothing sinks int
   close(along(null), [0, 0, 1], 1e-6, 'level and straight'); const d = along({ pitch: 0.3, yaw: 0.2 }); near(Math.asin(d[1]), 0.3, 1e-4); near(Math.atan2(d[0], d[2]), 0.2, 1e-4);
   posed(ballista, J, 'ready', 0); for (const n of ['crew_left', 'crew_right']) { const p = anchor(ballista, J, n); assert.ok(p[1] === 0 && p[2] < -1); }
   for (const [act, a] of Object.entries(ballista.acts)) for (let t = 0; t <= a.seconds; t += 0.05) assert.ok(lowest(ballista, posed(ballista, J, act, t)) > -0.08, `${act} ${t.toFixed(2)} goes into the ground`);
+});
+
+test('ballista: the wreck bursts one spring, snaps the other arm and drops a wheel flat', () => {
+  const J = rig(ballista), S = BALLISTA.arm.snap * BALLISTA.arm.length + BALLISTA.spring.x, gap = () => { const a = point(J, 'arm_right', -S, AT.y, AT.z), b = point(J, 'arm_end', -S - 0.4, AT.y, AT.z), c = point(J, 'arm_right', -S - 0.4, AT.y, AT.z); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0 ? Math.hypot(b[0] - c[0], b[1] - c[1], b[2] - c[2]) : 0; };
+  posed(ballista, J, 'ready', 0); assert.ok(gap() < 1e-4);
+  posed(ballista, J, 'wreck', ballista.acts.wreck.seconds); assert.ok(gap() > 0.25, 'the arm is snapped');
+  const a = point(J, 'burst', 0.49, 1.79, AT.z), b = point(J, 'bow', 0.49, 1.79, AT.z); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.3, 'the frame has come apart');
+  near(point(J, 'wheel_left', BALLISTA.wheel.x, BALLISTA.wheel.r, BALLISTA.wheel.z)[1], 0.1, 0.03, 'the wheel lies flat');
 });
 
 test('ballista: no act jumps', () => {

@@ -33,10 +33,12 @@ export function siegeTimber(pen, level) {
     if (near) for (const e of [-0.19, 0.19]) board(`${joint}:wood_dark`, x + s * (w / 2 + 0.006), r, z + e, 0.035, Math.sqrt(r * r - e * e) * 1.75, 0.09, { b: 0 });
   };
   /** The jagged end of a snapped timber at (x, y, z): points up or down (way +1, -1) its length. They lie inside the timber until it parts. */
-  const splinters = (s, x, y, z, way, axis = 'y') => {
+  const splinters = (s, x, y, z, way, axis = 'y', size = 1) => {
     if (!near) return;
-    const at = [[-0.055, -0.05, 0.34], [0.05, -0.02, 0.22], [0, 0.055, 0.28]];
-    for (const [a, b, h] of at) pen.turned(s, '#fff', ...(axis === 'y' ? [x + a, y, z + b] : [x + a, y + b, z]), [[0.05, 0], [0, h * 0.8]], { seg: 4, ...(axis === 'y' ? { rx: way > 0 ? 0 : Math.PI } : { rx: way > 0 ? Math.PI / 2 : -Math.PI / 2 }) });
+    for (const [u, v, h] of [[-0.055, -0.05, 0.34], [0.05, -0.02, 0.22], [0, 0.055, 0.28]]) {
+      const a = u * size, b = v * size, at = axis === 'y' ? [x + a, y, z + b] : axis === 'x' ? [x, y + a, z + b] : [x + a, y + b, z];
+      pen.turned(s, '#fff', ...at, [[0.05 * size, 0], [0, h * 0.8 * Math.max(size, 0.7)]], { seg: 4, ...(axis === 'y' ? { rx: way > 0 ? 0 : Math.PI } : axis === 'x' ? { rz: way > 0 ? -Math.PI / 2 : Math.PI / 2 } : { rx: way > 0 ? Math.PI / 2 : -Math.PI / 2 }) });
+    }
   };
   return { near, far, board, beam, bolt, wheel, splinters };
 }
