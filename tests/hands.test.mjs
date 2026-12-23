@@ -56,3 +56,13 @@ test('a held thing sits on the palm side; shaped bodies and new outfits get the 
   for (const values of [{}, { height: -0.7 }, { weight: 0.85 }]) { const f = person(values), h = addHands(f), s = h.sides.right, o = h.hold('right', 'cup'), p = o.position.clone().applyQuaternion(s.hq); assert.ok(p.dot(s.J.frame.z) > 0.02 && p.dot(s.J.frame.y) > 0.03); assert.equal(h.hold('right', 'fist'), null); }
   const f = person(); addHands(f); f.setOutfit(casualOutfit(CASUAL.colors)); assert.ok(f.meshes.body.geometry.userData.fingers); assert.ok(f.meshes.body.geometry.attributes.jointAt);
 });
+
+test('an action\'s grips are taken while it plays and let go after; hands with `follow` move with the target, held to the limit', async () => {
+  const { createMotion, readMotionLibrary } = await import('../src/motion.js'), { MOTION } = await import('../src/motion_state.js'), { withGaits } = await import('../src/gaits.js'), { footballMotionTable } = await import('../kits/football/index.js');
+  const lib = withGaits(await readMotionLibrary(footballKit.motions.gltf, footballMotionTable(JSON.parse(await readFile(new URL(footballKit.motions.meta), 'utf8'))), { read }), assets.skeleton);
+  lib.table.actions.work = { clip: 'gait_stand', grips: { right: 'cup' }, follow: { hands: ['right'], anchor: [0, 1, 0.4] }, fade: 0, turn: false };
+  const f = person(), h = addHands(f), m = createMotion(f, lib, { facing: false }), go = (a, p) => { for (let k = 0; k < 30; k++) { m.setAction(a, p); m.update(1 / 60); } f.root.updateMatrixWorld(true); return at(f, 'RightHand'); };
+  go('stand'); assert.equal(h.right, null); const a = go('work', { target: [0, 1, 0.4] }); assert.equal(h.right, 'cup'); const b = go('work', { target: [0, 1.1, 0.4] });
+  assert.ok(Math.abs(b.y - a.y - 0.1) < 0.01 && Math.abs(b.z - a.z) < 0.01, `moved ${b.clone().sub(a).toArray()}`);
+  const far = go('work', { target: [0, 9, 0.4] }); assert.ok(far.distanceTo(a) <= MOTION.follow.max + 0.01); go('stand'); assert.equal(h.right, null);
+});

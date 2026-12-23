@@ -374,6 +374,11 @@ each; street props are in the street kit (below); barbed wire is a 2 m run: repe
 top at the wall's height; the flag is a flat two-band board (no cloth); flat-shaded materials. Preview:
 `tools/asset_lab.html?item=occupied_town`.
 
+## A gallery to look at what was built
+I need a page where someone scrolls a list, taps a thing, turns it and zooms in (props, outfits, motions, rooms) → `tools/gallery/` (`README.md` there)
+A list module exports `items`, each with a `build` run only when it is opened; `tools/gallery/build.mjs` makes the small pictures and
+a folder of split files to publish. Example: `tools/gallery/lists/engine_1924.js`. Limits: one item live at a time.
+
 ## Street props, surfaces and sky (1924 streets)
 I need real street props (barrels, drum, barrel stove, crates, hand truck, ladder, stool, bench, street lamp, trash cans, manhole cover), PBR street and wall surfaces, or a sky → `kits/street_1924/` (opt-in kit, ~16 MB: `--kits=1924,street_1924`)
 Textured town ground: `buildTown(spec, materials, seed, { uvMetres: { road_dirt: 4, walk_plank: 2, ... } })` gives the listed ground slots world-metre UVs (one tile per N m), so a game can pass the street kit's PBR materials for those slots (a material per slot in `materials`). Unlisted slots and the flat-colour default are unchanged. Building slots already have metre UVs.
