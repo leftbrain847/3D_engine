@@ -1,8 +1,8 @@
 // The soldier's body in the rig's neutral standing pose: lofted through rings placed on the engine skeleton's joints, so
 // every part is a clean closed shape with the weights it should have. Moulded plastic: belted tunic over thick legs,
 // boots, closed fists round whatever they hold, a plain face with brow, nose and chin.
-import { CASTLE_SOLDIERS } from '../config.js';
-import { loft, ring, V3 } from '../gear.js';
+import { CASTLE_SOLDIERS } from '../../kits/castle/soldiers/config.js';
+import { loft, ring, V3 } from './gear.js';
 
 const T = CASTLE_SOLDIERS.tone;
 const { add, sub, mul, norm } = V3;

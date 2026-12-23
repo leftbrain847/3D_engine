@@ -6,8 +6,8 @@
 <script type="module">
 // Contact sheets of the baked soldiers, posed on the CPU. window.shot(name) -> a JPEG data URL (preview.mjs saves it).
 import * as THREE from 'three';
-import { SOLDIER_FILES } from '../index.js';
-import { readArmyData, ARMY } from '../../../../src/army_data.js';
+import { SOLDIER_FILES } from '../../kits/castle/soldiers/index.js';
+import { readArmyData, ARMY } from '../../src/army_data.js';
 
 const P = { blue: '#2f6fde', red: '#d8432f', ground: '#97a274', sky: '#c3cac6' };
 const json = await (await fetch(SOLDIER_FILES.json)).json(), data = readArmyData(json, await (await fetch(SOLDIER_FILES.bin)).arrayBuffer()), U = json.unit, B = json.bones.length;

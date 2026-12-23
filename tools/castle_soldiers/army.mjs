@@ -2,16 +2,16 @@
 // transforms, ambient occlusion, and the two files' contents. bake.mjs writes them.
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { readFigureAssets } from '../../../../src/figures.js';
-import { createPoser } from '../../../../src/motion_author.js';
-import { rigMetrics } from '../../../../src/gaits.js';
-import { CASTLE_SOLDIERS } from '../config.js';
-import { createMesh, spear, sword, shield, bow, arrow, hat, quiver, BOW, V3 } from '../gear.js';
-import { clips as makeClips, ACTIONS } from '../poses.js';
+import { readFigureAssets } from '../../src/figures.js';
+import { createPoser } from '../../src/motion_author.js';
+import { rigMetrics } from '../../src/gaits.js';
+import { CASTLE_SOLDIERS } from '../../kits/castle/soldiers/config.js';
+import { createMesh, spear, sword, shield, bow, arrow, hat, quiver, BOW, V3 } from './gear.js';
+import { clips as makeClips, ACTIONS } from './poses.js';
 import { body, fist, crown } from './body.mjs';
 import { occlusion } from './ao.mjs';
 
-const ROOT = new URL('../../../../', import.meta.url);
+const ROOT = new URL('../../', import.meta.url);
 const read = async (p) => { const b = readFileSync(new URL(p, ROOT)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const v3 = (a) => new THREE.Vector3(...a);
 export const KINDS = { spear: { height: 2.0, radius: 0.34 }, sword: { height: 2.0, radius: 0.34 }, archer: { height: 1.94, radius: 0.34 } };

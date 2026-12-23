@@ -1,4 +1,4 @@
-// The toy soldiers' numbers: how they are baked (bake/bake.mjs) and what a game needs to read the result. Metres,
+// The toy soldiers' numbers: how they are baked (tools/castle_soldiers/bake.mjs) and what a game needs to read the result. Metres,
 // seconds, +y up, the figure faces +z, its left is +x.
 export const CASTLE_SOLDIERS = {
   version: 1,

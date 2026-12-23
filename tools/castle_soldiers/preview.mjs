@@ -1,4 +1,4 @@
-// node kits/castle/soldiers/bake/preview.mjs <out dir> [sheet ...]: contact sheets of the baked soldiers, headless.
+// node tools/castle_soldiers/preview.mjs <out dir> [sheet ...]: contact sheets of the baked soldiers, headless.
 //   sheets: near face levels army strip:<kind>:<clip>:<clip>...
 import { createRequire } from 'node:module';
 import { readFileSync, existsSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -11,7 +11,7 @@ const PREVIEW = {
   wait: 120000,
 };
 const pw = createRequire(PREVIEW.playwright)('playwright');
-const root = fileURLToPath(new URL('../../../../', import.meta.url));
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const [out = 'shots', ...sheets] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -23,7 +23,7 @@ await page.route('http://lab.local/**', (r) => {
   if (!f.startsWith(root) || !existsSync(f) || statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
   return r.fulfill({ status: 200, body: readFileSync(f), contentType: PREVIEW.types[extname(f)] || 'application/octet-stream' });
 });
-await page.goto('http://lab.local/kits/castle/soldiers/bake/preview.html');
+await page.goto('http://lab.local/tools/castle_soldiers/preview.html');
 await page.waitForFunction(() => window.ready, null, { timeout: PREVIEW.wait, polling: 200 });
 for (const s of sheets.length ? sheets : ['near', 'face', 'levels', 'army']) {
   const [name, ...arg] = s.split(':');

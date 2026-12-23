@@ -2,7 +2,7 @@
 // Used by the bake only; a game loads the baked files. Pure (no three.js).
 //
 //   const m = createMesh(); spear(m, 0, bone)   // level 0 near, 1 middle, 2 far
-import { CASTLE_SOLDIERS } from './config.js';
+import { CASTLE_SOLDIERS } from '../../kits/castle/soldiers/config.js';
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

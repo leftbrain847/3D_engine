@@ -1,12 +1,12 @@
-// The soldiers' motions, written for the engine's poser (src/motion_author.js channels) and baked by bake/bake.mjs.
+// The soldiers' motions, written for the engine's poser (src/motion_author.js channels) and baked by bake.mjs.
 // Beside the body's channels each pose says what the gear does:
 //   wpn [x, y, z]       the way the weapon points (the right fist turns to hold it so)
 //   shd [x, y, z]       the way the shield (or bow) faces;  shdUp: its top
 //   draw 0..1           the string follows the right hand;  nocked > 0.5: an arrow is on it
 //   drop 0..1           weapon and shield leave the hands and lie on the ground;  lie 0..1: the body rests on it
-import { keyedClip } from '../../../src/motion_author.js';
-import { gait } from '../../../src/gaits.js';
-import { GAIT_STYLES } from '../../../src/gait_styles.js';
+import { keyedClip } from '../../src/motion_author.js';
+import { gait } from '../../src/gaits.js';
+import { GAIT_STYLES } from '../../src/gait_styles.js';
 
 export const POSES = {
   /** Seconds of each clip. */
