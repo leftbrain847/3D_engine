@@ -30,6 +30,7 @@ export { ROOM_SURFACES, ROOM_FINISHES, finishesFor, surfacesFor, roomMaterial, s
 export { furnishRoom, furnishSteps, FURNITURE_SLOTS, PIECES as FURNITURE_PIECES, hangPictures, ART } from './rooms/furniture.js';
 export { STREET_PROPS, streetPropUrl, pickStreetProp, loadStreetProp, STREET_TEXTURES, DRAWN_SURFACES, streetTexturePaths, streetMaterial };
 export { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal };
+export { HELD, heldThing } from './held.js';
 export { FACADE, dressFacade } from './facades.js';
 export { MARKET, marketStalls } from './market.js';
 export { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel };
