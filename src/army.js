@@ -153,9 +153,9 @@ export function createArmy(data, o = {}) {
     /** This army's own knobs (a copy of ARMY): levels and budget can be changed while it runs. */
     cfg,
     begin(dt) { n = 0; clips.begin(dt); },
-    put(slot, kind, sideIndex, x, y, z, heading, act, speed, actT, period, blowAt) {
+    put(slot, kind, sideIndex, x, y, z, heading, act, speed, actT, period = 0, blowAt = 0.5) {
       if (n >= max || slot >= max || slot < 0) return;
-      clips.put(slot, kind, act, speed, actT, period, blowAt);
+      const g = clips.given; g[0] = speed; g[1] = actT; g[2] = period; g[3] = blowAt; clips.play(slot, kind, act); // no fractions passed on (src/army_data.js)
       slots[n] = slot; kinds[n] = kind; side[n] = sideIndex; action[n] = act;
       at[n * 4] = x; at[n * 4 + 1] = y; at[n * 4 + 2] = z; at[n * 4 + 3] = heading;
       n++;

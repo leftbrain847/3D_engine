@@ -78,7 +78,7 @@ export function readArmyData(json, buffer) {
   const poses = view(Int16Array, json.poses?.offset, frames * bones * POSE_SHORTS, 'poses');
   const clips = [], byName = {};
   for (const [name, c] of Object.entries(json.clips ?? {})) {
-    const clip = { name, id: clips.length, start: int(c.start, 0, `clip ${name} start`), frames: int(c.frames, 1, `clip ${name} frames`), loop: !!c.loop, speed: c.speed || 0, events: c.events ?? {}, strike: c.events?.strike ?? 0 };
+    const clip = { name, id: clips.length, start: int(c.start, 0, `clip ${name} start`), frames: int(c.frames, 1, `clip ${name} frames`), loop: !!c.loop, speed: c.speed || 0, events: c.events ?? {}, strike: c.events?.strike ?? 0, length: (c.frames - 1) / json.fps };
     if (clip.start + clip.frames > frames) bad(`clip ${name} ends at frame ${clip.start + clip.frames}, past the ${frames} stored`);
     clips.push(clip); byName[name] = clip;
   }
@@ -158,15 +158,23 @@ export function armyRestCentres(data, matrices = poseMatrices(data)) {
   return out;
 }
 
+// What one man was put with, handed over in a buffer: a fraction passed from function to function may be boxed on the heap.
+const SPEED = 0, ACT_T = 1, PERIOD = 2, BLOW_AT = 3, CLIP_T = 4;
+/** given[CLIP_T] from given[ACT_T, PERIOD, BLOW_AT] and the clip's `strike` and `length` (s). See strikeTime. */
+function lineUp(given, clip) {
+  const t = given[ACT_T], land = Math.max(1e-3, given[BLOW_AT] * given[PERIOD]), rest = Math.max(1e-3, given[PERIOD] - land), strike = clip.strike;
+  if (t < land) given[CLIP_T] = strike >= land ? strike * t / land : Math.max(0, strike - land + t);
+  else given[CLIP_T] = Math.min(clip.length, strike + (t - land) * Math.max(1, (clip.length - strike) / rest));
+}
+
 /**
  * Where in a blow's clip to be, so it lands when the game says it does: the game is t seconds into a blow of `period` that
  * lands at the share `blowAt`; the clip is `length` long and lands at `strike`. A clip shorter than the game's wait starts
  * late, a longer one is hurried; either way t = blowAt * period shows the strike. Pure.
  */
 export function strikeTime(t, period, blowAt, strike, length) {
-  const land = Math.max(1e-3, blowAt * period), rest = Math.max(1e-3, period - land), tail = length - strike;
-  if (t < land) return strike >= land ? strike * t / land : Math.max(0, strike - land + t);
-  return Math.min(length, strike + (t - land) * Math.max(1, tail / rest));
+  const g = new Float64Array(5); g[ACT_T] = t; g[PERIOD] = period; g[BLOW_AT] = blowAt;
+  lineUp(g, { strike, length }); return g[CLIP_T];
 }
 
 /** A steady 0..1 number for a slot (salt: a different number for the same slot). */
@@ -188,18 +196,24 @@ export function createArmyClips(data, max = ARMY.max, cfg = ARMY) {
   const act = new Uint8Array(max), kindOf = new Uint8Array(max);
   const repeats = ARMY_ACTIONS.map((a) => cfg.repeat.includes(a)), steps = ARMY_ACTIONS.map((a) => cfg.inStep.includes(a));
   const nK = data.kinds.length, stepClock = new Float64Array(nK), stepSum = new Float64Array(nK), stepN = new Int32Array(nK);
+  const given = new Float64Array(5);
   const now = new Float64Array(1); // this frame's dt (a plain `let` of a fraction would be boxed anew each frame)
   let frame = 0;
   const variant = (slot, list) => list[(Math.floor(armyHash(slot, 1) * list.length) + loops[slot]) % list.length];
   // the pose on screen now, to blend out of: the heavier of the two frames
   const freeze = (slot) => { prev[slot] = mix[slot] < 0.5 ? frameA[slot] : frameB[slot]; blend[slot] = 0; };
-  return {
-    frameA, frameB, mix, clock, clip, blend,
+  const api = {
+    given, frameA, frameB, mix, clock, clip, blend,
     begin(step) {
       now[0] = step; frame++;
       for (let k = 0; k < nK; k++) { stepClock[k] += step * (stepN[k] ? stepSum[k] / stepN[k] : 1); stepSum[k] = 0; stepN[k] = 0; }
     },
     put(slot, kind, action, speed, actT, period = 0, blowAt = 0.5) {
+      given[SPEED] = speed; given[ACT_T] = actT; given[PERIOD] = period; given[BLOW_AT] = blowAt; api.play(slot, kind, action);
+    },
+    /** put, with speed, actT, period and blowAt already in `given` (in that order): what the army calls every frame. */
+    play(slot, kind, action) {
+      const speed = given[SPEED], actT = given[ACT_T];
       const list = data.kinds[kind].actions[action], fresh = seen[slot] !== frame - 1 || kindOf[slot] !== kind, changed = fresh || act[slot] !== action;
       seen[slot] = frame;
       if (changed) {
@@ -214,7 +228,11 @@ export function createArmyClips(data, max = ARMY.max, cfg = ARMY) {
       let c = data.clips[clip[slot]];
       const rate = c.loop && c.speed > 0 ? Math.min(cfg.rate[1], Math.max(cfg.rate[0], speed / c.speed)) : 1;
       let t;
-      if (actT >= 0) { lastT[slot] = actT; t = period > 0 && c.strike > 0 ? strikeTime(actT, period, blowAt, c.strike, (c.frames - 1) / data.fps) : actT * 1.0; } // times 1: keeps t an unboxed double whatever actT was
+      if (actT >= 0) {
+        lastT[slot] = actT;
+        if (given[PERIOD] > 0 && c.strike > 0) lineUp(given, c); else given[CLIP_T] = actT;
+        t = given[CLIP_T];
+      }
       else if (steps[action]) { stepSum[kind] += rate; stepN[kind]++; t = stepClock[kind]; }
       else t = changed ? clock[slot] : clock[slot] + now[0] * rate;
       let dur = c.frames / data.fps;
@@ -233,6 +251,7 @@ export function createArmyClips(data, max = ARMY.max, cfg = ARMY) {
       else { frameA[slot] = c.start + i; frameB[slot] = c.start + j; mix[slot] = u; }
     },
   };
+  return api;
 }
 
 const floorOf = (k, cfg) => (k === 0 ? cfg.nearPx : cfg.middlePx);

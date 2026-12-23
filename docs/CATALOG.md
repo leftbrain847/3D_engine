@@ -204,7 +204,7 @@ without three: `poseMatrices`, `armyRestCentres`, `createArmyClips`, `armyLevel`
 
 I need a battle sim's units played on those armies → `src/army_drive.js`
 ```js
-const drive = driveArmies([{ army: foot, data: footData }, { army: horse, data: horseData }]);   // then once: drive.kind('spear'), drive.act('attack')
+const drive = driveArmies([{ army: foot, data: footData }, { army: riders, data: ridersData }]);   // then once: drive.kind('spear'), drive.act('attack')
 drive.begin(dt); drive.put(i, kind, side, x, y, z, heading, act, speed, actT, period, blowAt); drive.end(camera, viewportHeight);
 ```
 Blows land when the sim says (`strikeTime`: a short clip starts late, a long one is hurried); walking and standing keep

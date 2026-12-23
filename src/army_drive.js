@@ -1,8 +1,8 @@
 // Plays a battle sim's men on one or more armies (src/army.js): the sim names a kind and an act ('spear', 'attack', 0.4 s into
-// a 1.4 s blow), this finds which army draws that kind and which of its actions the act is. Foot, horse and townsfolk are
-// separate files with separate skeletons, so a game has two or three armies and would otherwise sort its units itself.
+// a 1.4 s blow), this finds which army draws that kind and which of its actions the act is. Men on foot, riders and
+// townsfolk are separate files with separate skeletons, so a game has two or three armies and would otherwise sort its units itself.
 //
-//   const drive = driveArmies([{ army: foot, data: footData }, { army: horse, data: horseData }]);
+//   const drive = driveArmies([{ army: foot, data: footData }, { army: riders, data: ridersData }]);
 //   const spear = drive.kind('spear'), attack = drive.act('attack');          // once: names to numbers (-1: nobody draws it)
 //   drive.begin(dt);                                                          // each frame
 //   for (each unit i) drive.put(i, spear, side, x, y, z, heading, attack, speed, actT, period, blowAt);
