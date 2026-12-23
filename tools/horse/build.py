@@ -72,9 +72,9 @@ def masks(v, marks):
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]; rng = np.sin(v[:, 0] * 41 + y * 23) * .02 + np.sin(z * 57 + y * 31) * .015
     front = y > 0; leg = np.where(front, ramp(-(z + rng), -.62, -.44), ramp(-(z + rng), -.70, -.50)) * (z < .75); hoof = (z < .098) * 1.0
     nose = marks['nose']; muzzle = ramp(-(np.sqrt((y - nose[1] + .02) ** 2 + (z - nose[2] + .03) ** 2) + rng * .5), -.20, -.09) * (y > 1.1); ears = ramp(z + rng, 1.86, 1.95) * (y > .9)
-    e = marks['eye']; de = np.sqrt((x - e[0]) ** 2 + (y - e[1]) ** 2 + (z - e[2]) ** 2); eye = 1 - ramp(de, .0175, .0215); lids = 1 - ramp(de, .022, .045)
+    e = marks['eye']; de = np.sqrt((x - e[0]) ** 2 + (y - e[1]) ** 2 + (z - e[2]) ** 2); eye = 1 - ramp(de, .0190, .0215); lids = 1 - ramp(de, .024, .050); lock = (1 - ramp(x, .045, .065)) * ramp(z + .40 * (y - .95), 1.795, 1.812) * ramp(y, .93, .96) * (1 - ramp(y, 1.108, 1.122))  # the sculpted lock on the brow
     pale = np.maximum(ramp(-z, -.92, -.80) * (y > -.45) * (y < .45), ramp(-np.sqrt((y + .33) ** 2 + (z - 1.02) ** 2), -.22, -.05) * .7) * ramp(z, .74, .84) * (1 - (1 - ramp(np.abs(y - .42), .08, .20)) * (z < .95))
-    return dict(points=np.clip(np.maximum.reduce([leg, muzzle, ears * .9, lids * .75]), 0, 1), own=np.maximum(hoof, eye), pale=pale, eye=eye, hoof=hoof)
+    return dict(points=np.clip(np.maximum.reduce([leg, muzzle, ears * .9, lids * .9, lock]), 0, 1), own=np.maximum(hoof, eye), pale=pale, eye=eye, hoof=hoof)
 
 
 def attr(o, name, w): a = o.data.attributes.new(name, 'FLOAT', 'POINT'); a.data.foreach_set('value', np.asarray(w, np.float32))
@@ -124,11 +124,11 @@ def graph(name, make):
 def coat_materials():
     """Colour: over the coat a grey multiplier (0.5 = the coat's own colour), over hoof and eye the real colour. Mask: own, rough, points."""
     def color(g):
-        hair = g.noise(260, 3, (1, .12, .5)); big = g.noise(3.2, 4); mid = g.noise(16, 5); sh = g.op('ADD', g.op('MULTIPLY', g.op('SUBTRACT', hair, .5), .16), g.op('ADD', g.op('MULTIPLY', g.op('SUBTRACT', big, .5), .22), g.op('MULTIPLY', g.op('SUBTRACT', mid, .5), .10)))
+        hair = g.noise(260, 3, (1, .12, .5)); big = g.noise(3.2, 4); mid = g.noise(16, 5); sh = g.op('ADD', g.op('MULTIPLY', g.op('SUBTRACT', hair, .5), .24), g.op('ADD', g.op('MULTIPLY', g.op('SUBTRACT', big, .5), .22), g.op('MULTIPLY', g.op('SUBTRACT', mid, .5), .10)))
         ao = g.op('ADD', g.op('MULTIPLY', g.op('SUBTRACT', g.ao(.12), 1), .55), .5); sh = g.op('ADD', g.op('ADD', sh, ao), g.op('MULTIPLY', g.at('pale'), .16), True)
         horn = g.mix(g.noise(9, 6, (6, 6, .7)), (.028, .022, .018), (.105, .082, .062)); own = g.mix(g.at('eye'), horn, (.012, .007, .004)); g.emit(g.mix(g.at('own'), g.grey(sh), own))
     def mask(g):
-        r = g.op('ADD', g.op('MULTIPLY', g.noise(30, 5), .16), .50); r = g.op('ADD', r, g.op('MULTIPLY', g.at('hoof'), .12)); r = g.op('MULTIPLY', r, g.op('SUBTRACT', 1, g.op('MULTIPLY', g.at('eye'), .88))); g.emit(g.rgb(g.at('own'), r, g.at('points')))
+        r = g.op('ADD', g.op('MULTIPLY', g.noise(30, 5), .16), .64); r = g.op('ADD', r, g.op('MULTIPLY', g.at('hoof'), .12)); r = g.op('MULTIPLY', r, g.op('SUBTRACT', 1, g.op('MULTIPLY', g.at('eye'), .90))); g.emit(g.rgb(g.at('own'), r, g.at('points')))
     def normal(g):
         k = g.op('SUBTRACT', 1, g.at('own'), True); g.bump([(g.noise(230, 3, (1, .10, .45)), g.op('MULTIPLY', k, .34), .002), (g.noise(70, 4, (1, .3, .6)), g.op('MULTIPLY', k, .10), .004), (g.noise(26, 3, (1, 1, .12)), g.op('MULTIPLY', g.at('hoof'), .35), .003)])
     return graph('c', color), graph('m', mask), graph('n', normal)

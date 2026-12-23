@@ -146,10 +146,10 @@ def hair_picture(path, w=512, h=512, cols=4):
     m = (al > .3).astype(np.uint8); f = (col * 255).astype(np.uint8); f = cv2.inpaint(f, 1 - m, 5, cv2.INPAINT_TELEA) if (1 - m).any() else f; out = np.dstack([f, f, f, (al * 255).astype(np.uint8)]); from PIL import Image; Image.fromarray(out, 'RGBA').save(path)
 
 
-def card(bm, uvl, path, nor, w, col, taper=.55):
+def card(bm, uvl, path, nor, w, col, taper=.55, root=1.):
     n = len(path); R = []
     for i, p in enumerate(path):
-        T = (path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).normalized(); S = T.cross(nor[i]).normalized(); k = i / (n - 1); ww = w * (1 - (1 - taper) * k); R.append((bm.verts.new(p - S * ww / 2), bm.verts.new(p + S * ww / 2), k))
+        T = (path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).normalized(); S = T.cross(nor[i]).normalized(); k = i / (n - 1); ww = w * (1 - (1 - taper) * k) * (root + (1 - root) * min(1, k * 3)); R.append((bm.verts.new(p - S * ww / 2), bm.verts.new(p + S * ww / 2), k))
     for a, b in zip(R, R[1:]):
         f = bm.faces.new((a[0], a[1], b[1], b[0]))
         for l, (u, v) in zip(f.loops, ((0, a[2]), (1, a[2]), (1, b[2]), (0, b[2]))): l[uvl].uv = ((col + .04 + u * .92) / 4, 1 - v * .985 - .005)
@@ -162,20 +162,21 @@ def hair(S, share=1., seed=2):
     crest = catm([(0, .955, 1.875), (0, .90, 1.86), (0, .80, 1.80), (0, .70, 1.72), (0, .60, 1.64), (0, .50, 1.575), (0, .43, 1.545)], 10); crest = [S.ray((0, p.y, 2.2), (0, 0, -1))[0] for p in crest]
     for layer, (cnt, ln, lift) in enumerate(((52, .40, .008), (52, .46, .018), (34, .36, .028))):
         for i in range(int(cnt * share)):
-            t = (i + r.uniform(.1, .9)) / int(cnt * share) * (len(crest) - 1); j = int(t); p = crest[j].lerp(crest[min(j + 1, len(crest) - 1)], t - j); L = ln * (.8 + .4 * r.random()) * (.72 + .5 * math.sin(math.pi * min(1, t / (len(crest) - 1) + .12))); side = 1; path, nor = [p + Vector((-side * .008, 0, .004 + lift * .3))], [Vector((side * .5, .1, .85)).normalized()]; q = p.copy(); lean = r.normal(-.12, .10)
+            # each lock is rooted under the skin past the crest, and short beside the ears
+            t = (i + r.uniform(.1, .9)) / int(cnt * share) * (len(crest) - 1); j = int(t); p = crest[j].lerp(crest[min(j + 1, len(crest) - 1)], t - j); L = ln * (.8 + .4 * r.random()) * (.72 + .5 * math.sin(math.pi * min(1, t / (len(crest) - 1) + .12))); side = 1; tan = (crest[min(j + 2, len(crest) - 1)] - crest[max(0, j - 2)]).normalized(); tan = tan if tan.y > 0 else -tan; L *= .30 + .70 * min(1, t / (len(crest) - 1) / .22); path, nor = [p + Vector((-side * .020, 0, -.016)), p + Vector((side * .004, 0, .003 + lift * .45))], [Vector((side * .15, -tan.z, tan.y)).normalized()] * 2; q = p.copy(); lean = r.normal(-.12, .10)
             for s in range(1, 6):
                 q = q + (Vector((side * .55, lean, -.35)) if s == 1 else Vector((side * .05, lean, -1))).normalized() * L / 5; c, n = S.near(q); q = c + n * (lift + .004 * s) if (q - c).length < .07 or (q - c).dot(n) < 0 else q; path.append(q.copy()); nor.append(n)
             card(bm, uvl, path, nor, .058 * wide * r.uniform(.8, 1.2), r.integers(4), .7)
-    for i in range(max(3, int(11 * share))):  # forelock, between the ears and down the forehead
-        x = r.uniform(-.03, .03); q, n = S.near((x * .6, .99, 1.88), .006); path, nor = [q.copy()], [n]; L = r.uniform(.16, .25)
+    for i in range(max(4, int(24 * share))):  # forelock, between the ears and down the forehead
+        x = r.uniform(-.042, .042); q, n = S.near((x * .6, .975, 1.90), .006); path, nor = [q - n * .018 - Vector((0, .012, 0)), q.copy()], [n, n]; L = r.uniform(.15, .24)
         for s in range(1, 6): T = Vector((x * .8, .75, -.66)); T = (T - n * T.dot(n)).normalized(); c, n = S.near(q + T * L / 5); q = c + n * (.007 + .003 * s); path.append(q.copy()); nor.append(n)
         card(bm, uvl, path, nor, .046 * wide, r.integers(4), .6)
     dock = catm([(0, -.80, 1.40), (0, -.87, 1.345), (0, -.915, 1.24), (0, -.93, 1.10)], 8)
     for layer, (cnt, ln, rad) in enumerate(((22, .62, .016), (30, .74, .034), (30, .84, .050))):
         for i in range(int(cnt * share)):
-            t = r.uniform(0, .92) if layer < 2 else r.uniform(0, .5); p = dock[int(t * (len(dock) - 1))]; a = 2 * math.pi * (i + r.random()) / max(1, int(cnt * share)); d = Vector((math.sin(a), -math.cos(a) * .8, 0)); path, nor = [p + d * .008], [(d + Vector((0, 0, .5))).normalized()]; q = path[0].copy(); L = ln * r.uniform(.85, 1.1)
+            t = r.uniform(0, .92) if layer < 2 else r.uniform(0, .5); p = dock[int(t * (len(dock) - 1))]; a = 2 * math.pi * (i + r.random()) / max(1, int(cnt * share)); d = Vector((math.sin(a), -math.cos(a) * .8, 0)); path, nor = [p - Vector((0, 0, -.012)) - d * .004], [(d + Vector((0, 0, .1))).normalized()]; q = path[0].copy(); L = ln * r.uniform(.85, 1.1)
             for s in range(1, 8): k = s / 7; q = p + d * (rad * math.sin(math.pi * min(1, .25 + k * .75)) * 1.35 + .010) + Vector((0, -.045 * math.sin(k * 1.8), -L * k)); path.append(q.copy()); nor.append((d + Vector((0, 0, .15))).normalized())
-            card(bm, uvl, path, nor, .075 * wide, r.integers(4), .75)
+            card(bm, uvl, path, nor, .075 * wide, r.integers(4), .75, .35)
     me = bpy.data.meshes.new('hair'); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('hair', me); bpy.context.collection.objects.link(o)
     # light it as one soft body: normals lean out from the neck and the tail, not from each card
     N = []
