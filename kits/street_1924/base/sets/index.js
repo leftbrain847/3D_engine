@@ -11,6 +11,7 @@ import proof from './proof.js';
 import quarters from './quarters.js';
 import quarters_study from './quarters_study.js';
 import stable from './stable.js';
+import telegraph from './telegraph.js';
 import tribunal from './tribunal.js';
 
-export const SETS = { balcony, barracks, dining, dining_decor, jail, kitchen, kitchen_fittings, mess_hall, proof, quarters, quarters_study, stable, tribunal };
+export const SETS = { balcony, barracks, dining, dining_decor, jail, kitchen, kitchen_fittings, mess_hall, proof, quarters, quarters_study, stable, telegraph, tribunal };
