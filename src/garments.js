@@ -25,6 +25,8 @@ export const GARMENTS = {
   fit: { smooth: 8, clear: 0.003 },
   /** Loose hems and tails trail the body: how far (s of its speed), at most (m), spring rate (1/s2) and damping (1/s). */
   sway: { lag: 0.05, max: 0.07, k: 120, damp: 9, maxDt: 1 / 20 },
+  /** How deep the hanging folds and a bent joint's creases read. */
+  folds: { hang: 0.85, bent: 1.5 },
   shade: { ao: 0.85, inside: 0.45 },
 };
 
@@ -292,7 +294,7 @@ float sNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     int L = int(vSpart.x + 0.5), G = int(vSpart.y + 0.5); vec2 dx = dFdx(vSuv), dy = dFdy(vSuv); vec4 a = vec4(0.5, 0.5, 1.0, 1.0), b = vec4(0.5, 0.5, 0.0, 1.0); float side = 1.0;
     if (vSuv.x > -0.4) { ${Array.from({ length: MG }, (_, i) => `if (G == ${i}) { a = textureGrad(sMap[${i}], vSuv, dx, dy); b = textureGrad(sBent[${i}], vSuv, dx, dy); side = sSide[${i}]; }`).join(' else ')} }
     vec4 A = sA[L], B = sB[L], P = sP[L]; vec2 m = vSuv * side; // m: metres on the pattern, so weave, stripes and checks run with the cut
-    vec2 h = a.xy * 2.0 - 1.0, j = b.xy * 2.0 - 1.0; vec2 n = mix(h, j, vSbent) * P.w;
+    vec2 h = a.xy * 2.0 - 1.0, j = b.xy * 2.0 - 1.0; vec2 n = mix(h * ${GARMENTS.folds.hang.toFixed(2)}, j * ${GARMENTS.folds.bent.toFixed(2)}, vSbent) * P.w; // a bent joint's creases read deeper than the folds that only hang
     vec4 w = textureGrad(sWeave, vec3(m / A.y, A.x), dx * side / A.y, dy * side / A.y); vec2 wn = (w.xy * 2.0 - 1.0) * A.z;
     float z = sqrt(max(0.05, 1.0 - dot(n, n))); sN = normalize(vec3(n / z + wn, 1.0));
     vec3 c = sCol[L];

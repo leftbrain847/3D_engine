@@ -1,7 +1,8 @@
 // A gallery list of every outfit in sewn clothes (kits/1924/outfits.js) on a person who can stand, walk, run and sit, on
 // several bodies, and a close look at the cloth of each.
 import * as THREE from 'three';
-import { readFigureAssets, makeFigure, teamCache } from '../../../src/figures.js';
+import { loadFigureAssets, makeFigure, teamCache } from '../../../src/figures.js';
+import { crowdFace } from '../../../src/crowd_skin.js';
 import { readClothes } from '../../../src/garments.js';
 import { createMotion, readMotionLibrary, setAction } from '../../../src/motion.js';
 import { withMoves } from '../../../src/moves.js';
@@ -19,7 +20,7 @@ const CLOSE = { chest: [[0, 1.33, 0.02], 0.27], legs: [[0, 0.3, 0.03], 0.34] };
 
 let base = null;
 const ready = () => (base ??= (async () => {
-  const assets = await readFigureAssets({ body: footballKit.figures.body, read: readUrl, texture: textureUrl, skins: { medium: footballKit.figures.skins.medium }, normal: footballKit.figures.normal });
+  const assets = await loadFigureAssets(footballKit.figures);
   const meta = JSON.parse(new TextDecoder().decode(await readUrl(`${PLAYERS}motions.json`))), k = assets.skeleton;
   const lib = withGaitStyles(withGaits(withStandMoves(withMoves(await readMotionLibrary(`${PLAYERS}motions.gltf`, footballMotionTable(meta), { read: readUrl }), k), k), k), k);
   return { assets, lib, clothes: await readClothes(assets, { path: outfits.clothes, read: readUrl }) };
@@ -29,7 +30,7 @@ async function person(id, close) {
   const { assets, lib, clothes } = await ready(), set = outfits.sets[id]; await clothes.load(set.wear);
   const outfit = clothes.outfit({ key: id, ...set }), group = new THREE.Group(), draws = {}; let fig = null, motion = null, body = 0, move = close ? 0 : 1;
   const dress = () => {
-    motion?.dispose(); fig?.dispose(); group.clear(); fig = makeFigure(assets, { spec: { kind: 'character', values: BODIES[body][1] }, skin: 'medium', outfit, team: teamCache(), lazyLevels: true, level: 0 }); fig.setLevel(0); fig.root.position.y = fig.ground;
+    motion?.dispose(); fig?.dispose(); group.clear(); fig = makeFigure(assets, { spec: { kind: 'character', values: BODIES[body][1] }, face: crowdFace(`clothes ${id} ${body}`), outfit, team: teamCache(), lazyLevels: true, level: 0 }); fig.setLevel(0); fig.root.position.y = fig.ground;
     fig.root.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } }); group.add(fig.root); motion = createMotion(fig, lib, { facing: false, plant: false }); act(); Object.assign(draws, fig.cost());
   };
   const act = () => { const [, a, speed] = MOVES[move]; setAction(motion, a, speed ? { speed, heading: 0 } : { heading: 0 }); };
