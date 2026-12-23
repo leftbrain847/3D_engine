@@ -860,14 +860,16 @@ const far = createFarSwap({ near: 16, gone: 80 }); far.add(lamp, geo, material);
 Used by: uc. README: this entry. Limits: for upright, roughly round things (lamp posts, barrels, bins); one flat colour.
 
 ## Beasts and siege engines
-I need machines or animals with moving parts, many at once, any side's colour, in a draw per kind → `src/beast_rig.js` (packed sculpted shapes: `src/beast_pack.js`)
+I need machines or animals with moving parts, many at once, any side's colour, in a draw per kind → `src/beast_rig.js` + `kits/siege/` (packed sculpted shapes: `src/beast_pack.js`)
 ```js
-const herd = createBeasts([crane], { sides: ['#2f6fde', '#d8432f'] }); scene.add(herd.group);  // one material, one draw per kind and level
-const t = herd.add('crane', { side: 0 }); t.place(x, y, z, heading); t.act('lift');       // blends from what it was doing
+const herd = createBeasts(SIEGE_KINDS, { sides: ['#2f6fde', '#d8432f'] }); scene.add(herd.group);   // one material, one draw per kind and level
+const t = herd.add('trebuchet', { side: 0 }); t.place(x, y, z, heading); t.act('throw');       // blends from what it was doing
 herd.update(dt, camera);                                       // poses, detail levels, off-screen ones skipped
-herd.anchor(t, 'hook', out);                                   // a named point of it, now, in the world
+if (t.action === 'throw' && t.t >= trebuchetTrack().release.t) herd.anchor(t, 'stone', out);     // let your stone fly from here
 ```
-A kind: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
+`trebuchet`: `ready`, `throw`, `empty`, `load` (`{ seconds }`), `roll` (wheels follow the ground covered), `wreck`; anchors `stone`, `crew_left`, `crew_right`, `loader`. The throw is
+the real machine worked out once (`trebuchetThrow`), so `release` gives where, when and how fast the stone leaves.
+A kind of your own: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
 Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
 
 ## Fields, stadiums and the broadcast camera
