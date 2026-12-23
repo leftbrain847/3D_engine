@@ -118,3 +118,16 @@ test('climb, every baked height: the hands hold the top edge while he hangs and 
     assert.ok(Math.abs(end.hips.z - c.forward) < 0.08, `${H} m: hips end ${end.hips.z.toFixed(2)} m in, wallClimb says ${c.forward}`);
   }
 });
+
+test('climb: his head stays out of the wall and the knees bend forward (ahead of the hip-to-ankle line, as the pelvis faces) at every height and moment', () => {
+  const v = () => new THREE.Vector3();
+  for (const H of MOVES.climb.heights) {
+    const f = fig(), m = createMotion(f, L, { facing: false }); f.root.position.set(0, f.ground, 0); m.setAction(climbName(H));
+    for (let k = 0; k < Math.round(MOVES.climb.duration / dt); k++) {
+      m.update(dt); f.root.updateMatrixWorld(true);
+      const hd = wp(f, 'Head'); assert.ok(hd.y - f.ground > H || hd.z < MOVES.climb.face - 0.08, `${H} m: his head is in the wall at ${(k * dt).toFixed(2)} s`);
+      const up = wp(f, 'LeftUpLeg').sub(wp(f, 'RightUpLeg')), trunk = wp(f, 'Neck').sub(wp(f, 'Hips')), ahead = v().crossVectors(up, trunk).normalize();
+      for (const s of ['Left', 'Right']) { const h = wp(f, `${s}UpLeg`), a = wp(f, `${s}Foot`), knee = wp(f, `${s}Leg`).sub(v().addVectors(h, a).multiplyScalar(0.5)); assert.ok(knee.dot(ahead) > -0.05, `${H} m, ${s} knee ${(knee.dot(ahead) * 100).toFixed(0)} cm behind at ${(k * dt).toFixed(2)} s`); }
+    }
+  }
+});
