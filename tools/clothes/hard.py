@@ -103,7 +103,7 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
             for yy in np.arange(.066, min(height - .008, .156), .0145): h += .0013 * bump(np.hypot(x_ := g - .0148, (y - yy) * 1.15), .0026, .0011) - .0010 * bump(np.hypot(g - .0148, (y - yy) * 1.15), 0, .0014)
         return h
     wearf = lambda u, v: (lambda q: np.clip(.75 * sm(.17, .225, q[:, 2]) * (.4 + noise2(np.c_[u * 40, v * 40], 4)) + .5 * bump(q[:, 2], .12, .025) * sm(.3, .15, abs(u - .5)) + .35 * sm(.045, .02, q[:, 1]) * noise2(np.c_[u * 60, v * 30], 5) + .3 * bump(q[:, 2], -.075, .012), 0, 1))(local(u, v))
-    rows = lambda n: np.unique(np.r_[0, .035, .075, np.linspace(.12, 1, max(n - 2, 3))]); H.chart(per, L, lambda u, v: W2(local(u, v)), ((34, max(9, round(L * (29 if tall else 46)))), rows), wts, feat, wearf, lambda u, v: 1 - .35 * sm(.02, 0, v), close=True)
+    rows = lambda n: np.unique(np.r_[0, .035, .075, np.linspace(.12, 1, n - 2)]) if n > 5 else np.linspace(0, 1, 5); H.chart(per, L, lambda u, v: W2(local(u, v)), ((34, max(9, round(L * (29 if tall else 46)))), rows), wts, feat, wearf, lambda u, v: 1 - .35 * sm(.02, 0, v), close=True)
     # inside of the shaft's top: a short dark return
     H.chart(per, .03, lambda u, v: W2(local(u, np.full_like(u, 1.)) * (1 - np.array([.10, 0, 0]) * v[:, None]) - np.array([0, .03, 0]) * v[:, None] + np.c_[0 * v, 0 * v, -(local(u, np.full_like(u, 1.))[:, 2] - .0) * .06 * v]), (34, 1), wts, None, None, lambda u, v: .35 - .25 * v, close=True, only=0, inner=True)
     # welt, sole and heel: the outline at the sole, stepped out, down and under
