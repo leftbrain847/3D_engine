@@ -62,13 +62,13 @@ export const GAIT = {
   /** Trunk: forward lean (split over pelvis, back and chest), pelvis turn, drop and sway (m), chest turn against it. */
   lean: [[0.4, 1], [1.4, 2.5], [2.29, 5], [2.3, 8], [4.6, 13], [6, 17], [8, 21]],
   pelvisYaw: [[0.4, 2.5], [1.4, 4.5], [2.29, 7], [2.3, 5], [4.6, 7], [8, 9]], pelvisDrop: [[0.4, 2], [1.4, 4], [2.3, 4.5], [8, 4]], sway: [[0.4, 0.028], [1.4, 0.021], [2.3, 0.01], [8, 0.004]],
-  chestYaw: [[0.4, 3], [1.4, 6], [2.29, 9], [2.3, 10], [4.6, 15], [8, 17]],
+  chestYaw: [[0.4, 3], [1.4, 6], [2.29, 9], [2.3, 12], [4.6, 17], [8, 18]],
   /** The hips' small push and check along the way (m). */
   surge: [[0.4, 0.006], [1.4, 0.012], [2.29, 0.012], [2.3, 0.008], [8, 0.006]],
   /** Arms: furthest forward and back at the shoulder, out from the body, turned in; elbow bend at the back and at the front of the swing. */
-  armFwd: [[0.4, 10], [1.4, 15], [2.29, 24], [2.3, 18], [4.6, 30], [6, 38], [8, 50]], armBack: [[0.4, -17], [1.4, -29], [2.29, -40], [2.3, -42], [4.6, -56], [6, -62], [8, -68]],
-  armOut: [[0.4, 4], [1.4, 5], [2.3, 9], [8, 10]], armIn: [[0.4, 4], [2.29, 6], [2.3, 6], [4.6, 5], [8, 2]],
-  elbowBack: [[0.4, 9], [1.4, 11], [2.29, 24], [2.3, 76], [4.6, 74], [8, 68]], elbowFwd: [[0.4, 15], [1.4, 26], [2.29, 40], [2.3, 104], [4.6, 110], [8, 118]],
+  armFwd: [[0.4, 10], [1.4, 15], [2.29, 24], [2.3, 8], [4.6, 14], [6, 22], [8, 34]], armBack: [[0.4, -17], [1.4, -29], [2.29, -40], [2.3, -54], [4.6, -66], [6, -70], [8, -74]],
+  armOut: [[0.4, 4], [1.4, 5], [2.3, 7], [8, 5]], armIn: [[0.4, 4], [2.29, 6], [2.3, 6], [4.6, 5], [8, 2]],
+  elbowBack: [[0.4, 9], [1.4, 11], [2.29, 24], [2.3, 76], [4.6, 74], [8, 68]], elbowFwd: [[0.4, 15], [1.4, 26], [2.29, 40], [2.3, 108], [4.6, 118], [8, 124]],
   armLag: 0.03, grip: [[0.4, 0.28], [2.29, 0.34], [2.3, 0.78], [8, 0.72]], clav: [0, 3], clavSwing: [[0.4, 1], [1.4, 2], [4.6, 5], [8, 6]],
   head: [2, 0],
 };
@@ -212,8 +212,8 @@ const ankle = (x, z) => [x, 0.078, z];
 const STAND = { hips: [0, 1.0, 0], pelvis: [0, 0, 0], back: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [2, 0, 0], clavL: [0, 0], clavR: [0, 0], armL: [-2, 3, 8], armR: [-2, 3, 8], elbowL: [12, 6], elbowR: [12, 6], wristL: [6, 0], wristR: [6, 0], gripL: 0.3, gripR: 0.3,
   legL: [4, 0, 6], legR: [4, 0, 6], kneeL: 6, kneeR: 6, footL: ankle(0.13, 0.03), footR: ankle(-0.13, -0.02), soleL: [0, 13, 1], soleR: [0, -15, 1] };
 /** Weight on one leg (s: +1 left): the hip rides up and out over it, the other knee gives, the chest comes back level. */
-const onto = (s, o = {}) => ({ ...STAND, hips: [s * 0.088, 0.985, 0.004], pelvis: [0, -s * 8, s * 9], back: [0, s * 3, -s * 7], spine: [0, s * 2, -s * 3.5], chest: [0, s * 1.5, -s * 1], neck: [0, 0, s * 1.5], ...o });
-const breath = { chest: [-3.2, 0, 0], clavL: [3.4, 0], clavR: [3.4, 0], elbowL: [15, 6], elbowR: [15, 6] };
+const onto = (s, o = {}) => ({ ...STAND, hips: [s * 0.075, 0.99, 0], pelvis: [0, -s * 6, s * 7], back: [0, s * 2, -s * 6], spine: [0, s * 1.5, -s * 2.5], chest: [0, s * 1.5, -s * 1], neck: [0, 0, s * 1.5], ...o });
+const breath = { chest: [-2.4, 0, 0], clavL: [2.4, 0], clavR: [2.4, 0] };
 export const GAIT_STAND = { name: 'gait_stand', duration: 12, loop: true, keys: [
   { t: 0, ...onto(1) }, { t: 1.4, ...onto(1, breath) }, { t: 2.8, ...onto(1, { neck: [1, 12, 1], head: [2, 9, 0] }) }, { t: 4.2, ...onto(1, { ...breath, neck: [1, 12, 1], head: [3, 8, 0] }) },
   { t: 5.6, ...onto(-1, { neck: [2, 2, -1] }) }, { t: 7, ...onto(-1, { ...breath, head: [5, -3, 0] }) }, { t: 8.4, ...onto(-1, { neck: [0, -13, -1], head: [1, -10, 0] }) }, { t: 9.8, ...onto(-1, { ...breath, neck: [0, -11, -1], head: [2, -8, 0] }) }, { t: 11, ...onto(0.2, {}) }, { t: 12, ...onto(1) }] };

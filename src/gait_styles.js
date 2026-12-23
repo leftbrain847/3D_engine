@@ -28,7 +28,7 @@ export const GAIT_STYLES = {
     cadence: 1.45, duty: 0.67, lean: 11, bob: 1.5, kneeSwing: 48, thighLift: 21, kneeLoad: 25, landPitch: 7, offPitch: -40, clear: 0.006, toeOut: 13, sway: 0.028, width: 0.08, chestYaw: 2, armFwd: 16, armBack: -13, armIn: 10, armLag: 0.09, elbowBack: 9, elbowFwd: 17, head: [18, 0], crouch: -0.02,
     over: (ch, p) => { ch.clavL = [-5, 12]; ch.clavR = [-5, 12]; ch.chest = [ch.chest[0] + 6 + 1.5 * wave(2 * p, 0.2), ch.chest[1], ch.chest[2]]; ch.head = [ch.head[0] + 2 * wave(2 * p), ch.head[1], 2 * wave(p)]; } } },
   hurry: { speeds: [1.9], style: {
-    cadence: 2.45, duty: 0.56, lean: 8, thighLift: 33, armFwd: 26, armBack: -40, elbowBack: 42, elbowFwd: 74, armOut: 7, armIn: 6, sway: 0.012, pelvisYaw: 8, chestYaw: 12, armLag: 0.02, grip: 0.5, head: [2, 0],
+    cadence: 2.45, duty: 0.56, lean: 8, thighLift: 33, armFwd: 20, armBack: -50, elbowBack: 34, elbowFwd: 66, armOut: 6, armIn: 6, sway: 0.012, pelvisYaw: 8, chestYaw: 12, armLag: 0.02, grip: 0.5, head: [2, 0],
     over: (ch) => { ch.wristL = ch.wristR = [-6, 0]; ch.elbowL = [ch.elbowL[0], -14]; ch.elbowR = [ch.elbowR[0], -14]; } } },
   old: { speeds: [0.6], style: {
     cadence: 1.65, duty: 0.7, lean: 18, bob: 1.3, kneeSwing: 42, thighLift: 22, kneeLoad: 17, landPitch: 4, offPitch: -28, clear: 0.008, toeOut: 15, width: 0.09, sway: 0.034, crouch: -0.012, armFwd: 16, armBack: -10, elbowBack: 26, elbowFwd: 38, armOut: 9, head: [-2, 0],
