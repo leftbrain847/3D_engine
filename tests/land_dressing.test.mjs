@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { assertNoAlloc } from './no_alloc.mjs';
-import { createDressing, scatterDressing, patchDressingShader } from '../src/land_dressing.js';
+import { createDressing, scatterDressing, patchDressingShader, DRESSING } from '../src/land_dressing.js';
 import { sampleGround } from '../tools/land_lab/ground.js';
 
 const G = sampleGround();
@@ -138,4 +138,9 @@ test('boulders are flatter than they are wide, and tufts keep to their 27 triang
   }
   assert.equal(D.slotTriangles[2], 27);
   D.dispose();
+});
+
+test('no boulder sits on a cliff face, and contact patches shrink away on steep ground', () => {
+  const grade = (t) => Math.hypot(t.sx, t.sz), boulders = LIST.filter((t) => t.kind === 'boulder'); assert.ok(boulders.length > 20);
+  assert.ok(boulders.every((t) => grade(t) <= DRESSING.family.steep + 1e-6)); assert.ok(DRESSING.patch.steep[0] < DRESSING.patch.steep[1]);
 });
