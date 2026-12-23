@@ -5,18 +5,14 @@ Everything here is free to ship in a public repo.
 ## Poly Haven (CC0, https://polyhaven.com/license)
 Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets; the originals are not in the repo.
 - Models: vintage_grandfather_clock_01 (grandfather_clock), brass_pot_01 (copper_pot), bolt_action_rifle_7_62 (bolt_rifle, without its scope and wrap)
-- `barracks` set, Poly Haven models: bolt_action_rifle_7_62
 - `mess_hall` set: all modelled here
-- `stable` set: all modelled here
 - `dining` set, Poly Haven models: Chandelier_03
 - `quarters` set, Poly Haven models: ArmChair_01, GothicCommode_01, sofa_02
-- `quarters_study` set, Poly Haven models: ArmChair_01, GothicCommode_01
 - `balcony` set: all modelled here
 - `balcony_garden` set: all modelled here
 - `market` set: all modelled here
 - `kitchen_small` set, Poly Haven models: brass_pan_01, brass_pot_02, fish_knife, jug_01, vintage_oil_lamp, wicker_basket_01, wooden_bowl_02, wooden_cutting_board, wooden_spoon
 - `motor_pool` set, Poly Haven models: oil_tin, old_tyre, small_oil_can_01, wooden_ladder
-- `stable_yard` set, Poly Haven models: wine_barrel_01
 - `dining_small` set, Poly Haven models: brass_candleholders, marble_bust_01
 - `guns_field` set: all modelled here
 - `street` set: all modelled here
@@ -32,6 +28,10 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `dining_decor` set, Poly Haven models: ClassicConsole_01, fancy_picture_frame_02
 - `quarters_small` set, Poly Haven models: jug_01, vintage_suitcase
 - `quarters_desk` set: all modelled here
+- `barracks` set, Poly Haven models: bolt_action_rifle_7_62
+- `stable` set: all modelled here
+- `quarters_study` set, Poly Haven models: ArmChair_01, GothicCommode_01
+- `stable_yard` set, Poly Haven models: wine_barrel_01
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here
