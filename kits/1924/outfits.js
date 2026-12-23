@@ -61,6 +61,9 @@ const work = ({ shirt, trousers, dirt = 0.4 }) => ({
   work_belt: { leather: { color: '#4a3021', cloth: 'leather', worn: '#87613f' }, metal: brass, loop: { color: trousers, cloth: 'canvas', wear: 0.6 } }, field_cap: { cloth: { color: trousers, cloth: 'canvas', wear: 0.6, dirt }, metal: horn },
 });
 const prison = { color: '#a3946f', color2: '#3f434a', cloth: 'canvas', pattern: 'bands', patternScale: 0.09, patternWidth: 0.42, fade: 0.3, wear: 0.85, dirt: 0.95, folds: 1.25, worn: '#bcae8a' };
+const suit = (jacket, trousers, tie, cloth) => ({ ...table, jacket_shirt: { cloth: linen(C.white), button: pearl }, suit_jacket: { cloth: { color: jacket, cloth, wear: 0.25, dirt: 0.12 }, button: horn }, dress_trousers: { cloth: { color: trousers, cloth, wear: 0.3, dirt: 0.15 } }, necktie: { cloth: { color: tie, cloth: 'silk' } }, service_shoes: boots });
+const frock = (cloth, trim) => ({ day_dress: { cloth: { cloth: 'cotton', wear: 0.2, dirt: 0.08, ...cloth }, button: pearl, collar: linen(C.white), cuff: linen(C.white) }, dress_sash: { cloth: linen(trim) }, service_shoes: boots });
+const blanket = (color, color2) => ({ cloth: { color, color2, cloth: 'canvas', pattern: 'bands', patternScale: 0.16, patternWidth: 0.22, wear: 0.4, dirt: 0.3 } });
 const WORK = ['work_shirt', 'work_trousers', 'work_boots', 'work_belt'];
 const medals = [
   { garment: 'dress_tunic', piece: 'frontL', at: [0.105, -0.245], size: [0.034, 0.066], draw: medal(['#7a1f24', '#e6dcc0'], '#c9a250'), metal: 0.5, raise: 0.0014 },
@@ -101,6 +104,12 @@ export const outfits = {
     bus_boy: { label: 'Bus boy, black apron', group: 'Kitchen and table', variantOf: 'line_cook', wear: ['dress_shirt', 'dress_trousers', 'service_shoes', 'socks', 'apron', 'apron_tie', 'bow_tie'], looks: { ...table, apron: { cloth: linen('#23211f') }, apron_tie: { cloth: linen('#23211f') } } },
     // ---- the town ----
     priest: { label: 'Priest, cassock', group: 'Town', wear: ['cassock', 'fascia', 'service_shoes', 'socks'], looks: { fascia: { cloth: { color: '#17161a', cloth: 'silk' } }, cassock: { cloth: wool('#201f23', { dirt: 0.05 }), button: { color: '#141216', cloth: 'silk' }, collar: { color: '#e9e4d8', cloth: 'linen' }, cuff: wool('#201f23') }, service_shoes: blackBoots, socks: { cloth: { color: '#26242a', cloth: 'knit' } } } },
+    suit: { label: 'Townsman, linen suit', group: 'Town', wear: ['jacket_shirt', 'suit_jacket', 'dress_trousers', 'service_shoes', 'socks', 'necktie'], looks: suit('#b9ab8d', '#b0a284', '#5a2024', 'linen') },
+    suit_dark: { label: 'Businessman, dark wool suit', group: 'Town', variantOf: 'suit', wear: ['jacket_shirt', 'suit_jacket', 'dress_trousers', 'service_shoes', 'socks', 'bow_tie'], looks: { ...suit('#34343c', '#34343c', '#17151a', 'serge'), service_shoes: blackBoots } },
+    day_dress: { label: 'Townswoman, day dress', group: 'Town', body: 'woman', wear: ['day_dress', 'dress_sash', 'service_shoes'], looks: frock({ color: '#7d93a6' }, '#e9e5da') },
+    day_dress_striped: { label: 'Shopkeeper, striped dress', group: 'Town', body: 'woman', variantOf: 'day_dress', wear: ['day_dress', 'dress_sash', 'service_shoes'], looks: frock({ color: '#e2d8c4', color2: '#a8493c', pattern: 'stripes', patternScale: 0.022, patternWidth: 0.3 }, '#a8493c') },
+    poncho: { label: 'Farmhand, poncho', group: 'Town', wear: [...WORK, 'poncho'], looks: { ...work({ shirt: '#d8cfba', trousers: '#8b8068', dirt: 0.7 }), poncho: blanket('#7a2f28', '#c9a45c') } },
+    poncho_grey: { label: 'Muleteer, grey poncho', group: 'Town', variantOf: 'poncho', wear: [...WORK, 'poncho'], looks: { ...work({ shirt: '#b9ad95', trousers: '#5a4d3e', dirt: 0.9 }), poncho: blanket('#6d6a62', '#d3c8ae') } },
     clerk: { label: 'Clerk, waistcoat and tie', group: 'Town', variantOf: 'waiter', wear: ['vest_shirt', 'waistcoat', 'dress_trousers', 'service_shoes', 'socks', 'necktie'], looks: { ...table, waistcoat: { cloth: wool('#6a5a48'), button: horn }, dress_trousers: { cloth: wool('#54483a') }, service_shoes: boots } },
     mechanic: { label: 'Mechanic', group: 'Town', variantOf: 'hero', wear: WORK, looks: work({ shirt: '#5b6a78', trousers: '#44505c', dirt: 1.1 }) },
   },
