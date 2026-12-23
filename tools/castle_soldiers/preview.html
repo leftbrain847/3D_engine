@@ -1,0 +1,131 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Soldier contact sheets</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<body style="margin:0;background:#b9c2c0"><canvas id="c"></canvas>
+<script type="module">
+// Contact sheets of the baked soldiers, posed on the CPU. window.shot(name) -> a JPEG data URL (preview.mjs saves it).
+import * as THREE from 'three';
+import { SOLDIER_FILES } from '../../kits/castle/soldiers/index.js';
+import { readArmyData, ARMY } from '../../src/army_data.js';
+
+const P = { blue: '#2f6fde', red: '#d8432f', ground: '#97a274', sky: '#c3cac6' };
+const json = await (await fetch(SOLDIER_FILES.json)).json(), data = readArmyData(json, await (await fetch(SOLDIER_FILES.bin)).arrayBuffer()), U = json.unit, B = json.bones.length;
+const army = {
+  lod(kind, level) { const l = data.kinds[data.kindIndex[kind]].lods[level]; return { verts: new DataView(l.verts.buffer, l.verts.byteOffset, l.verts.byteLength), count: l.vertCount, index: l.index }; },
+  pose: (frame, b) => data.poses.subarray((frame * B + b) * 8, (frame * B + b) * 8 + 8),
+};
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const mats = {};
+// lit as src/army_shader.js lights them: occlusion darkens the colour a little and the sky's light more
+const material = (c) => (mats[c] ||= (() => {
+  const m = new THREE.MeshStandardMaterial({ color: c, roughness: ARMY.roughness, metalness: ARMY.metalness, vertexColors: true });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLight;\nvarying float vLight;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLight = aLight;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLight;').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vLight;\nreflectedLight.indirectSpecular *= vLight;');
+  };
+  return m;
+})());
+
+function man(kind, level, frame, colour) {
+  const { verts, count, index } = army.lod(kind, level), pos = new Float32Array(count * 3), nrm = new Float32Array(count * 3), col = new Float32Array(count * 3), light = new Float32Array(count);
+  const T = json.bones.map((_, b) => { const a = army.pose(frame, b); return { q: new THREE.Quaternion(a[0] / 32767, a[1] / 32767, a[2] / 32767, a[3] / 32767).normalize(), p: new THREE.Vector3(a[4] * U, a[5] * U, a[6] * U), s: a[7] / 32767 }; });
+  const v = new THREE.Vector3(), o = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    const at = i * 16, b0 = verts.getUint8(at + 6), b1 = verts.getUint8(at + 7), w = verts.getUint8(at + 11) / 255;
+    const p = [0, 2, 4].map((k) => verts.getInt16(at + k, true) * U), d = [8, 9, 10].map((k) => verts.getInt8(at + k) / 127);
+    o.set(0, 0, 0); m.set(0, 0, 0);
+    // the far level is drawn from one bone
+    for (const [b, k] of level === 2 ? [[b0, 1]] : [[b0, w], [b1, 1 - w]]) { if (k <= 0) continue; const t = T[b]; o.addScaledVector(v.fromArray(p).multiplyScalar(t.s).applyQuaternion(t.q).add(t.p), k); m.addScaledVector(n.fromArray(d).applyQuaternion(t.q), k); }
+    o.toArray(pos, i * 3); m.normalize().toArray(nrm, i * 3);
+    const ao = verts.getUint8(at + 12) / 255, s = (verts.getUint8(at + 13) / 255) * (1 - ARMY.aoColor * (1 - ao)); col.set([s, s, s], i * 3); light[i] = 1 - ARMY.aoIndirect * (1 - ao);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aLight', new THREE.BufferAttribute(light, 1)); g.setIndex(new THREE.BufferAttribute(index, 1));
+  const mesh = new THREE.Mesh(g, material(colour)); mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+
+function stage(span) {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(P.sky);
+  scene.add(new THREE.HemisphereLight('#e4edf5', '#7c7458', 1.5));
+  const sun = new THREE.DirectionalLight('#fff0d8', 2.4); sun.position.set(-6, 11, 8); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 80 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
+  sun.position.multiplyScalar(Math.max(1, span / 8)); scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: P.ground, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  return scene;
+}
+function put(scene, kind, level, frame, colour, x, z, turn = 0) {
+  const m = man(kind, level, frame, colour); m.position.set(x, 0, z); m.rotation.y = turn; scene.add(m);
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })); b.rotation.x = -Math.PI / 2; b.position.set(x, 0.004, z); scene.add(b);
+}
+const clipFrame = (name, k) => { const c = json.clips[name]; return c.start + Math.max(0, Math.min(c.frames - 1, Math.round(k))); };
+const mid = (kind, action, i = 0) => json.kinds[kind].actions[action][i];
+
+/** A camera at distance d, height angle `tilt`, looking at (x, y, z), framing `wide` metres across. */
+function cam(w, h, at, wide, tilt = 0.22, d = 30) {
+  const c = new THREE.PerspectiveCamera((2 * Math.atan((wide * h) / w / 2 / d) * 180) / Math.PI, w / h, 0.5, 400);
+  c.position.set(at[0], at[1] + Math.sin(tilt) * d, at[2] + Math.cos(tilt) * d); c.lookAt(...at); return c;
+}
+function sheet(W, H, cells) {
+  renderer.setSize(W, H, false); renderer.setScissorTest(true);
+  for (const { x, y, w, h, scene, camera } of cells) { renderer.setViewport(x, H - y - h, w, h); renderer.setScissor(x, H - y - h, w, h); renderer.render(scene, camera); }
+  return renderer.domElement.toDataURL('image/jpeg', 0.93);
+}
+const KINDS = ['spear', 'sword', 'archer'];
+
+window.shot = (name, arg) => {
+  if (name === 'near') {
+    return sheet(1600, 1500, KINDS.map((k, row) => {
+      const s = stage(8), f = clipFrame(mid(k, 'hold'), 0);
+      [0, Math.PI / 2, Math.PI, -Math.PI / 4].forEach((t, i) => put(s, k, 0, f, row === 1 ? P.red : P.blue, (i - 1.5) * 1.7, 0, t));
+      return { x: 0, y: row * 500, w: 1600, h: 500, scene: s, camera: cam(1600, 500, [0, 1.02, 0], 7.2) };
+    }));
+  }
+  if (name === 'face') {
+    return sheet(1500, 700, KINDS.map((k, i) => { const s = stage(4); put(s, k, 0, clipFrame(mid(k, 'hold'), 0), i === 1 ? P.red : P.blue, 0, 0, -0.5); return { x: i * 500, y: 0, w: 500, h: 700, scene: s, camera: cam(500, 700, [0, 1.42, 0], 1.05, 0.12) }; }));
+  }
+  if (name === 'body') { // arg: [turn]: the trunk close, each kind, to read the cloth
+    const turn = +(arg?.[0] ?? 0);
+    return sheet(1800, 800, KINDS.map((k, i) => { const s = stage(4); put(s, k, 0, clipFrame(mid(k, 'hold'), 0), i === 1 ? P.red : P.blue, 0, 0, turn); return { x: i * 600, y: 0, w: 600, h: 800, scene: s, camera: cam(600, 800, [0, 1.12, 0], 1.25, 0.12) }; }));
+  }
+  if (name === 'strip') { // arg: [kind, ...clip names]
+    const [kind, ...clips] = arg;
+    return sheet(1800, 330 * clips.length, clips.map((cl, row) => {
+      const s = stage(14), c = json.clips[cl], wide = /fall/.test(cl) ? 2.9 : 2.3;
+      for (let i = 0; i < 8; i++) put(s, kind, 0, clipFrame(cl, c.loop ? (i * c.frames) / 8 : (i * (c.frames - 1)) / 7), kind === 'sword' ? P.red : P.blue, (i - 3.5) * wide, 0, 0.95);
+      return { x: 0, y: row * 330, w: 1800, h: 330, scene: s, camera: cam(1800, 330, [0, 0.95, 0], wide * 8.2, 0.3, 60) };
+    }));
+  }
+  if (name === 'levels') { // each level at about the size it is used: near 8 m, middle 25 m, far 70 m from a 50 degree phone view
+    const cells = [], W = 1170;
+    [[0, 8], [1, 25], [2, 70]].forEach(([level, d], row) => {
+      const s = stage(12);
+      KINDS.forEach((k, i) => [0, 1].forEach((j) => put(s, k, level, clipFrame(mid(k, j ? 'attack' : 'hold'), j ? 15 : 0), i === 1 ? P.red : P.blue, (i * 2 + j - 2.5) * (level === 0 ? 0.95 : 1.7), 0, 0.6)));
+      const h = [1100, 420, 220][row];
+      const c = new THREE.PerspectiveCamera((2 * Math.atan(Math.tan((25 * Math.PI) / 180) * (h / 1688)) * 180) / Math.PI, W / h, 0.5, 400);
+      c.position.set(0, 1 + d * 0.3, d); c.lookAt(0, 1, 0);
+      cells.push({ x: 0, y: [0, 1100, 1520][row], w: W, h, scene: s, camera: c });
+    });
+    return sheet(W, 1740, cells);
+  }
+  if (name === 'army') { // 60 men, camera 45 m away, 50 degrees, a 390x844 phone at 2x; level by arg
+    const s = stage(16), level = arg ?? 1;
+    const rnd = (i) => ((Math.sin(i * 91.7) * 43758.5453) % 1 + 1) % 1;
+    for (let i = 0; i < 60; i++) {
+      const side = i < 30 ? 0 : 1, n = i % 30, col = n % 6, row = Math.floor(n / 6), k = row < 2 ? 'sword' : row < 4 ? 'spear' : 'archer';
+      const act = row === 0 ? 'attack' : row < 2 ? (col % 2 ? 'attack' : 'hold') : row < 4 ? (side ? 'run' : 'march') : 'shoot';
+      const list = json.kinds[k].actions[act] || json.kinds[k].actions.hold, cl = list[i % list.length], fallen = i % 17 === 5;
+      const name2 = fallen ? json.kinds[k].actions.fall[i % 3] : cl, c = json.clips[name2];
+      put(s, k, level, clipFrame(name2, fallen ? c.frames - 1 : rnd(i) * c.frames), side ? P.red : P.blue, (col - 2.5) * 1.5 + rnd(i + 3) * 0.5, side ? -1.3 - row * 1.7 : 1.3 + row * 1.7, side ? 0 : Math.PI);
+    }
+    const c = new THREE.PerspectiveCamera(50, 390 / 844, 1, 400), dir = new THREE.Vector3(0.55, 0.66, 0.55).normalize();
+    c.position.copy(dir.multiplyScalar(45)); c.lookAt(0, 0, 0);
+    return sheet(780, 1688, [{ x: 0, y: 0, w: 780, h: 1688, scene: s, camera: c }]);
+  }
+  return null;
+};
+window.ready = true;
+</script>
