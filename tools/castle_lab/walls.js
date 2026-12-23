@@ -28,6 +28,7 @@ for (const k of KINDS) {
   scenes_[`${k}_back`] = (ctx) => { sample(ctx, k); return { from: [-12, h + 6, -11 - h], to: [-1, h * 0.4, 0], fov: 46 }; };
   scenes_[`${k}_far`] = (ctx) => { sample(ctx, k); sample({ ...ctx, add: (g, x, y, z, ry) => ctx.add(g, x + 30, y, z - 6, ry, 'red'), person: (x, y, z) => ctx.person(x + 30, y, z - 6) }, k, 'red'); return { from: [16, 36, 56], to: [12, 0, -2], fov: 40 }; };
   scenes_[`${k}_damage`] = (ctx) => { [0, 1, 2].forEach((d, i) => wall(ctx, { kind: k, length: 16, damage: d, seed: 4 + i }, (i - 1) * 18, 0, 0, 0, i === 1 ? 'red' : 'blue')); return { from: [6, 24, 40], to: [0, 1.5, 0], fov: 44 }; };
+  scenes_[`${k}_wrecked`] = (ctx) => { [1, 2].forEach((d, i) => sample({ ...ctx, add: (g, x, y, z, ry, side) => ctx.add(g, x + i * 30 - 16, y, z, ry, side), person: (x, y, z) => ctx.person(x + i * 30 - 16, y, z) }, k, 'blue', d)); return { from: [8, h + 17, 38], to: [3, h * 0.3, 0], fov: 46, span: 40 }; };
   scenes_[`${k}_breach`] = (ctx) => { wall(ctx, { kind: k, length: 20, damage: 2, seed: 6 }, 0, 0, 0); ctx.person(-1, 0, 4); return { from: [-7, h + 4, 14 + h], to: [0, h * 0.35, 0], fov: 46 }; };
   scenes_[`${k}_build`] = (ctx) => {
     const n = castleWall(ctx.THREE, ctx, { kind: k, length: 10, level: ctx.level }).userData.steps.length;
