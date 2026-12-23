@@ -10,6 +10,7 @@
 // or swells), planted feet sliding over the ground, soles under the floor, knees and elbows past their hinge, joints
 // that spike in speed, and the step across a loop's seam.
 import * as THREE from 'three';
+import { JOINT_SKIN, centreJoints, jointPoint } from './joint_skin.js';
 
 export const MOTION_CHECK = {
   /** Samples per second. */
@@ -18,6 +19,8 @@ export const MOTION_CHECK = {
   bone: 0.001,
   /** A joint's skin may be this fraction thinner or thicker than at rest (mean radius of the skin round it). */
   thin: 0.12, thick: 0.15,
+  /** A bent joint folds the skin on its inside, which reads as thinner: this much more is allowed at a 150 degree bend, less in proportion. */
+  fold: 0.16,
   /** A planted toe may move over the ground this fast (m/s; the clip's own speed taken out), measured inside its window by `edge` s. */
   slide: 0.25, edge: 0.04,
   /** The lowest a toe or heel point may go under its rest height (m). */
@@ -56,7 +59,8 @@ function copyRig(skeleton) {
 
 /**
  * A checker for one rig. skeleton: a THREE.Skeleton in its bind pose. o: { geometry (skinned, metres in bind space:
- * position, skinIndex, skinWeight), inverses (bone inverses; default the skeleton's), cfg }.
+ * position, skinIndex, skinWeight), jointSkin (default JOINT_SKIN.on: measured as src/joint_skin.js skins it; false: as
+ * three does), inverses (bone inverses; default the skeleton's), cfg }.
  */
 export function createMotionChecker(skeleton, o = {}) {
   const C = { ...MOTION_CHECK, ...o.cfg }, { top, by, order } = copyRig(skeleton), v = new THREE.Vector3(), w = new THREE.Vector3();
@@ -73,17 +77,21 @@ export function createMotionChecker(skeleton, o = {}) {
   const elbow = (S) => { const H = at(`${S}Arm`), K = at(`${S}ForeArm`), A = at(`${S}Hand`); return K.clone().sub(H).angleTo(A.sub(K)) * DEG; };
 
   // the skin round each joint: vertices within `reach` of it along the limb that are weighted to the joint's bones
+  if (o.geometry && (o.jointSkin ?? JOINT_SKIN.on)) centreJoints(o.geometry, order, Object.fromEntries(order.map((b) => [b.name, at(b.name)])));
   const skin = o.geometry ? skinRings(o.geometry, order.map((b) => b.name), at) : null;
   const M = order.map(() => new THREE.Matrix4());
-  const skinned = (ring, k) => { const p = ring.pos, out = v.set(0, 0, 0); w.set(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); const q = new THREE.Vector3(); for (let j = 0; j < 4; j++) { const wt = ring.wt[k * 4 + j]; if (wt > 0) out.addScaledVector(q.copy(w).applyMatrix4(M[ring.ix[k * 4 + j]]), wt); } return out; };
+  const geo = o.geometry, skinned = (ring, k) => jointPoint(geo, ring.at[k], v.fromBufferAttribute(geo.attributes.position, ring.at[k]), (b) => M[b]);
   // mean distance of a ring's skin from the limb's axis on the side it belongs to: a collapsing joint pulls it in
   const widthOf = (ring) => {
     const [jn, kid, pre] = ring.bones, J = at(jn), B = at(kid), P = at(pre); let s = 0;
-    for (let k = 0; k < ring.n; k++) { const p = skinned(ring, k).clone(); s += Math.min(segDist(p, J, B), segDist(p, P, J)); }
+    for (let k = 0; k < ring.n; k++) { const p = skinned(ring, k); s += Math.min(segDist(p, J, B), segDist(p, P, J)); }
     return s / ring.n;
   };
+  /** How far each measured joint is bent from its rest angle (degrees). */
+  const bendOf = ([jn, kid, pre]) => { const J = at(jn); return at(kid).sub(J).angleTo(J.clone().sub(at(pre))) * DEG; };
   const setMats = () => { for (let i = 0; i < order.length; i++) if (inv[i]) M[i].multiplyMatrices(order[i].matrixWorld, inv[i]); };
   const rest = {}; if (skin) { setMats(); for (const [n, r] of Object.entries(skin)) rest[n] = widthOf(r); }
+  const restBend = {}; if (skin) for (const [n, r] of Object.entries(skin)) restBend[n] = bendOf(r.bones);
 
   const mixerRoot = top;
   function check(clip, info = {}) {
@@ -93,9 +101,9 @@ export function createMotionChecker(skeleton, o = {}) {
     const F = [];
     for (let k = 0; k < count; k++) {
       action.time = Math.min(k * dt, D - 1e-6); mixer.update(0); top.updateMatrixWorld(true);
-      const f = { q: {}, len: 0, toe: { left: at('LeftToeBase'), right: at('RightToeBase') }, ankle: { left: at('LeftFoot'), right: at('RightFoot') }, knee: [knee('Left'), knee('Right')], elbow: [elbow('Left'), elbow('Right')], hips: at('Hips'), skin: {} };
+      const f = { q: {}, len: 0, toe: { left: at('LeftToeBase'), right: at('RightToeBase') }, ankle: { left: at('LeftFoot'), right: at('RightFoot') }, knee: [knee('Left'), knee('Right')], elbow: [elbow('Left'), elbow('Right')], hips: at('Hips'), skin: {}, bend: {} };
       for (const b of order) { f.q[b.name] = b.quaternion.clone(); if (restLen[b.name] > 1e-4) f.len = Math.max(f.len, Math.abs(at(b.name).distanceTo(at(b.parent.name)) / restLen[b.name] - 1)); }
-      if (skin) { setMats(); for (const [s, r] of Object.entries(skin)) f.skin[s] = widthOf(r) / rest[s]; }
+      if (skin) { setMats(); for (const [s, r] of Object.entries(skin)) { f.skin[s] = widthOf(r) / rest[s]; f.bend[s] = Math.abs(bendOf(r.bones) - restBend[s]); } }
       F.push(f);
     }
     mixer.stopAllAction(); mixer.uncacheRoot(mixerRoot);
@@ -113,7 +121,7 @@ export function createMotionChecker(skeleton, o = {}) {
       m.skin = {};
       for (const s of Object.keys(skin)) {
         const r = F.map((f) => f.skin[s]), lo = Math.min(...r), hi = Math.max(...r); m.skin[s] = [lo, hi];
-        if (lo < 1 - C.thin) fails.push(`${s} skin ${((1 - lo) * 100).toFixed(0)}% thinner (frame ${r.indexOf(lo)})`);
+        const [ov, at_] = worst(F.map((f) => 1 - f.skin[s] - (C.fold * f.bend[s]) / 150)); if (ov > C.thin) fails.push(`${s} skin ${((1 - r[at_]) * 100).toFixed(0)}% thinner (frame ${at_})`);
         if (hi > 1 + C.thick) fails.push(`${s} skin ${((hi - 1) * 100).toFixed(0)}% thicker (frame ${r.indexOf(hi)})`);
       }
     }
@@ -161,14 +169,14 @@ const segDist = (p, a, b) => { const ab = b.clone().sub(a), t = Math.min(1, Math
 function skinRings(geo, names, at) {
   const P = geo.attributes.position, I = geo.attributes.skinIndex, W = geo.attributes.skinWeight, get = ['getX', 'getY', 'getZ', 'getW'], out = {};
   for (const [name, [jn, kid, pre]] of Object.entries(SKIN_JOINTS)) {
-    const J = at(jn), a = names.indexOf(jn), b = names.indexOf(pre), pos = [], ix = [], wt = [], p = new THREE.Vector3(), reach = Math.min(0.09, at(kid).distanceTo(J) * 0.3);
+    const J = at(jn), a = names.indexOf(jn), b = names.indexOf(pre), p = new THREE.Vector3(), verts = [], reach = Math.min(0.09, at(kid).distanceTo(J) * 0.3);
     for (let i = 0; i < P.count; i++) {
       p.fromBufferAttribute(P, i); if (p.distanceTo(J) > reach * 1.8) continue;
-      let wa = 0, wb = 0; const xi = [], xw = []; for (let k = 0; k < 4; k++) { const n = I[get[k]](i), w = W[get[k]](i); xi.push(n); xw.push(w); if (n === a) wa += w; if (n === b) wb += w; }
+      let wa = 0, wb = 0; for (let k = 0; k < 4; k++) { const n = I[get[k]](i), w = W[get[k]](i); if (n === a) wa += w; if (n === b) wb += w; }
       if (wa + wb < 0.6 || Math.min(wa, wb) < 0.1) continue;
-      pos.push(p.x, p.y, p.z); ix.push(...xi); wt.push(...xw);
+      verts.push(i);
     }
-    if (pos.length >= 12) out[name] = { n: pos.length / 3, pos, ix, wt, bones: [jn, kid, pre] };
+    if (verts.length >= 4) out[name] = { n: verts.length, at: verts, bones: [jn, kid, pre] };
   }
   return out;
 }
