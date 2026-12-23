@@ -1,0 +1,13 @@
+:root { color-scheme: dark; font: 15px/1.35 system-ui, -apple-system, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #b79b78; color: #f6efe2; overflow: hidden; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#bar { position: fixed; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; display: flex; gap: 10px; align-items: baseline; background: linear-gradient(#0009, #0000); pointer-events: none; }
+#facts { opacity: .85; font-size: 13px; font-variant-numeric: tabular-nums; }
+#panel { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px); display: grid; gap: 8px; background: #201812e6; max-width: 560px; margin: auto; border-radius: 14px 14px 0 0; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row > select, .row > input { flex: 1; min-width: 0; }
+button, select { min-height: 44px; padding: 0 14px; border: 1px solid #6d5a45; border-radius: 10px; background: #3a2d21; color: inherit; font: inherit; }
+input[type=range] { accent-color: #e0a95a; height: 32px; }
+output { width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; }
+body.strip #bar, body.strip #panel { display: none; }
