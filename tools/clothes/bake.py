@@ -69,7 +69,7 @@ class Baker:
         w = np.stack([np.bincount(W, w[:, k], n) for k in range(w.shape[1])], 1) / np.maximum(np.bincount(W, minlength=n), 1)[:, None]; w = w[W]
         sm = spec.get('weight_smooth', .035); self.w = smooth(w, self.L, int((sm / G.h) ** 2 * 2) + 1, W); self.w[self.w < .004] = 0; self.w /= self.w.sum(1, keepdims=True)
         if spec.get('skirt'): # a skirt spans the legs: each side follows its own leg, the middle hangs between them
-            ix = rig.index; X = stand; y0 = spec['skirt']; ramp = lambda a, b_, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b_ - a), 0, 1)); t = ramp(y0, y0 - .28, X[:, 1]); sg = np.sign(rig.J['LeftUpLeg'][0]); l = ramp(-.15, .15, X[:, 0] * sg); a_ = .45 + .55 * ramp(y0 - .1, y0 - .45, X[:, 1]); kn = .6 * ramp(.56, .38, X[:, 1])
+            ix = rig.index; X = stand; y0 = spec['skirt']; ramp = lambda a, b_, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b_ - a), 0, 1)); t = ramp(y0, y0 - .28, X[:, 1]); sg = np.sign(rig.J['LeftUpLeg'][0]); l = ramp(-.2, .2, X[:, 0] * sg); a_ = spec.get('skirt_legs', .12) * ramp(y0, y0 - .3, X[:, 1]); kn = 0 # mostly the hips: the raised knee's own shape carries the front forward, and nothing drags it back between the legs
             v = np.zeros_like(self.w); v[:, ix['Hips']] = 1 - a_
             for s_, q in (('Left', l), ('Right', 1 - l)): v[:, ix[s_ + 'UpLeg']] = a_ * q * (1 - kn); v[:, ix[s_ + 'Leg']] = a_ * q * kn
             self.w = self.w * (1 - t[:, None]) + v * t[:, None]
@@ -137,6 +137,7 @@ class Baker:
         hang = av(s(self.hang)) if getattr(self, 'hang', None) is not None else np.zeros(Gl.n)
         cy = self.spec.get('cut_low'); cut = None if cy is None else (lambda X: (X[:, 1] < cy))
         if cut is not None: X = self.rig.skin(P, w, self.M["stand"]); arm = w[:, [i for i, b in enumerate(self.rig.bones) if "Arm" in b or "Hand" in b]].sum(1); keep = ~(cut(X[T].mean(1)) & (arm[T].mean(1) < .5)); T = T[keep]
+        if self.spec.get('cut_band'): X = self.rig.skin(P, w, self.M['stand']); lo, hi = self.spec['cut_band']; arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); T = T[~((X[T][:, :, 1].min(1) > lo) & (X[T][:, :, 1].max(1) < np.where(np.abs(X[T][:, :, 0]).min(1) > .095, hi + .09, hi)) & (arm[T].max(1) < .5) & (np.abs(X[T][:, :, 0]).max(1) < .24))] # what a waistcoat covers completely isn't there
         if self.spec.get('cut_leg'): X = self.rig.skin(P, w, self.M['stand']); T = T[X[T][:, :, 1].max(1) > self.spec['cut_leg']]
         used = np.unique(T); remap = np.full(Gl.n, -1); remap[used] = np.arange(len(used))
         D2 = D * 1.; self.low = dict(tri_all=Gl.tri, G=Gl, P=P, N=N, W=w, D=D, M=M, imp=imp, uv=uv, hang=hang)
@@ -182,7 +183,7 @@ class Baker:
         B_ = self.rig.meshes['body']; bx = self.rig.skin(B_['P'], B_['W'], self.M['stand']); nk = bx[np.abs(bx[:, 1] - P[:, 1].mean()) < .14] # it clears the neck inside it
         push = np.zeros(n)
         for x in rows:
-            for j in range(n): v_ = nk[np.abs(nk[:, 1] - x[j, 1]) < .014] - x[j]; side = np.abs(v_ @ np.cross(o[j], [0, 1., 0])) < .010; e_ = (v_[side] @ o[j]).max(initial=-1); push[j] = max(push[j], min(e_ + .003, .010) if e_ < .025 else 0)
+            for j in range(n): v_ = nk[np.abs(nk[:, 1] - x[j, 1]) < .014] - x[j]; side = np.abs(v_ @ np.cross(o[j], [0, 1., 0])) < .010; e_ = (v_[side] @ o[j]).max(initial=-1); push[j] = max(push[j], min(e_ + .003, .016) if e_ < .025 else 0)
         push = np.array([push[max(0, j - 2):j + 3].max() for j in range(n)])
         for _ in range(3): push[1:-1] = (push[:-2] + 2 * push[1:-1] + push[2:]) / 4
         rows = [x + o * (push * f_)[:, None] for x, f_ in zip(rows, (.5, 1, 1))]

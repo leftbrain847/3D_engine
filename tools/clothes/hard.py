@@ -121,9 +121,9 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
                 Pw = W2(P); T = np.array(T); nn = np.cross(Pw[T[:, 1]] - Pw[T[:, 0]], Pw[T[:, 2]] - Pw[T[:, 0]]).sum(0); T = T if nn @ d > 0 else T[:, ::-1]; H.solid(Pw, T, wts(Pw, None, None), 2, mirror=True)
     H.layout(); H.parts = ['leather', 'sole', 'lace']; return H
 
-def belt(rig, under, y=1.068, width=.042, buckle='frame', off=.0025, tail=True, **k):
+def belt(rig, under, y=1.068, width=.042, buckle='frame', off=.0025, tail=True, plain=False, **k):
     """A leather belt round the waist, over what is worn there (under: [(points, weights)] standing)."""
-    H = Hard(rig); M = under['M']; P = np.vstack([p for p in under['P']]); q = P[np.abs(P[:, 1] - y) < width * .55]; c = np.array([0, (q[:, 2].min() + q[:, 2].max()) / 2]); th = np.arctan2(q[:, 0], q[:, 2] - c[1]); r = np.hypot(q[:, 0], q[:, 2] - c[1]); K = 72; R = np.zeros(K)
+    H = Hard(rig); M = under['M']; armb = [k for k, b in enumerate(rig.bones) if 'Arm' in b or 'Hand' in b]; P = np.vstack([p[w[:, armb].sum(1) < .4] for p, w in zip(under['P'], under['W'])]); q = P[np.abs(P[:, 1] - y) < width * .55]; c = np.array([0, (q[:, 2].min() + q[:, 2].max()) / 2]); th = np.arctan2(q[:, 0], q[:, 2] - c[1]); r = np.hypot(q[:, 0], q[:, 2] - c[1]); K = 72; R = np.zeros(K)
     for i in range(K): a = (i + .5) / K * 2 * np.pi - np.pi; m = np.abs((th - a + np.pi) % (2 * np.pi) - np.pi) < .09; R[i] = np.quantile(r[m], .97) if m.any() else 0
     for _ in range(4): R = np.maximum(R, (np.roll(R, 1) + np.roll(R, -1)) / 2 * .998)
     for _ in range(3): R = (np.roll(R, 1) + 2 * R + np.roll(R, -1)) / 4
@@ -137,6 +137,7 @@ def belt(rig, under, y=1.068, width=.042, buckle='frame', off=.0025, tail=True, 
     hf = lambda L: lambda u, v: (lambda e: stitch(np.abs(e), u * L, width / 2 - .0045) + .0006 * noise2(np.c_[u * L / .03, v * 3], 4) - .0004 * bump(np.abs(e), width / 2 - .008, .0012))(np.interp(v, pl, pr[:, 0])); wf = lambda L: lambda u, v: .25 + .5 * noise2(np.c_[u * L / .05, v * 5], 7)
     ws = lambda P_, u, v: W_at(rig.skin(P_, W_at(P_), M0)); H.chart(per, HH, rest(lambda u, v: at(u, v)), ((52, 6), lambda n: pl if n > 4 else np.array([0, .12, .88, 1.])), ws, hf(per), wf(per), mirror=False, close=True)
     if tail: a1 = .115 / rad(0.); H.chart(.16, HH, rest(lambda u, v: at(u, v, .0036, -.02, -.02 + .16 / float(rad(0.))) * 1.), ((7, 6), lambda n: pl if n > 4 else np.array([0, .12, .88, 1.])), ws, lambda u, v: hf(.16)(u, v) - .0014 * sum(bump(np.hypot((u - q_) * .16, np.interp(v, pl, pr[:, 0])), 0, .0024) for q_ in (.35, .5, .65, .8)), wf(.16), mirror=False, only=1)
+    if plain: H.layout(); H.parts = ['cloth']; return H # an apron's tape
     # the buckle: a rounded frame, its bar and prong
     def box(cx, cy, w, h, d, z): x = np.array([-1, 1]) * w / 2 + cx; yy = np.array([-1, 1]) * h / 2 + cy; b = min(w, h, d) * .3; P = []; [P.append((x[i], yy[j], z)) for j in (0, 1) for i in (0, 1)]; [P.append((x[i] + (b if i == 0 else -b), yy[j] + (b if j == 0 else -b), z + d)) for j in (0, 1) for i in (0, 1)]; T = [[4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4], [1, 3, 7], [1, 7, 5], [3, 2, 6], [3, 6, 7], [2, 0, 4], [2, 4, 6]]; return np.array(P), np.array(T)
     bh, bw, t = width + .012, .046 if buckle == 'frame' else .05, .0055; z = off + .0042; parts = [box(0, bh / 2 - t / 2, bw, t, .0045, z), box(0, -bh / 2 + t / 2, bw, t, .0045, z), box(bw / 2 - t / 2, 0, t, bh - 2 * t, .0045, z), box(-bw / 2 + t / 2, 0, t, bh - 2 * t, .0045, z), box(.002, 0, bw - .004, .0035, .003, z + .0035)] if buckle == 'frame' else [box(0, 0, bw, bh, .004, z), box(0, 0, bw * .72, bh * .72, .003, z + .003)]
@@ -220,8 +221,8 @@ def necktie(rig, under, kind='tie', y=1.495, **k):
     """Something tied at the throat: 'bow' (a bow tie), 'tie' (a long tie down the shirt front) or 'scarf' (a cook's kerchief, knotted)."""
     H = Hard(rig); U = Under(under, rig=rig); c = np.array([0, 0, 0.]); 
     def front(y, x=0., out=.002): X, ok = U.cast(np.array([[x, y, .5]]), np.array([[0, 0, -1.]]), .6); return X[0] + [0, 0, out]
-    def cloth(P, T): W, D, _ = U.at(P); H.solid(rig.unskin(P, W, U.M['stand']), T, W, 0, only=9, D=D * .5)
-    def pillow(c, a, b, n, w0, w1, hh0, hh1, t, m=8, r=10): # a soft tapering tube from c along a, across b, bulging along n
+    def cloth(P, T, only=9): W, D, _ = U.at(P); H.solid(rig.unskin(P, W, U.M['stand']), T, W, 0, only=only, D=D * .5)
+    def pillow(c, a, b, n, w0, w1, hh0, hh1, t, m=6, r=8): # a soft tapering tube from c along a, across b, bulging along n
         s = np.linspace(0, 1, m)[:, None, None]; th = np.arange(r) / r * 2 * np.pi; x = np.cos(th)[None, :, None]; z = np.sin(th)[None, :, None]; L = np.linalg.norm(a); hh = hh0 + (hh1 - hh0) * s; pinch = 1 - .12 * np.sin(s * np.pi)
         P = (c + a * s + b * np.sign(x) * np.abs(x) ** .8 * hh * pinch + n * (z * t * (1 - .35 * s) + .0009 * np.sin(x * 9 + 2) * (z > 0))).reshape(-1, 3); T = []
         for i in range(m - 1):
@@ -232,20 +233,20 @@ def necktie(rig, under, kind='tie', y=1.495, **k):
     f = front(y, out=.004); up = np.array([0, 1., 0]); n = norm(np.array([0, .25, 1.])); bi = norm(np.cross(np.array([1., 0, 0]), n)) * -1
     if kind == 'bow':
         for sg in (1, -1): P, T = pillow(f + n * .004, np.array([.056 * sg, -.002, -.010]), bi, n, 0, 0, .0075, .021, .0065); cloth(P, T if sg > 0 else T[:, ::-1])
-        P, T = pillow(f + n * .005 + [-.008, 0, 0], np.array([.016, 0, 0]), bi, n, 0, 0, .0095, .0095, .008, m=4); cloth(P, T)
+        P, T = pillow(f + n * .005 + [-.008, 0, 0], np.array([.016, 0, 0]), bi, n, 0, 0, .0095, .0095, .008, m=4); cloth(P, T, 1)
     elif kind == 'tie':
         P, T = pillow(f + n * .004 + [0, .014, 0], np.array([0, -.034, .004]), np.array([1., 0, 0]), n, 0, 0, .0165, .0095, .008, m=6); cloth(P, T[:, ::-1])
-        ys = np.linspace(y - .018, y - k.get('len', .38), 26); X = np.array([front(q, out=.0025) for q in ys]); X[:, 2] = np.maximum.accumulate(X[::-1, 2] - np.arange(26)[::-1] * .0) [::-1] if False else np.convolve(np.pad(X[:, 2], 3, 'edge'), np.ones(7) / 7, 'valid'); w = np.interp(np.arange(26), [0, 20, 23, 25], [.010, .032, .034, .001]); e = np.linspace(-1, 1, 7); G_ = X[:, None] + np.stack([e[None] * w[:, None], 0 * e[None] * w[:, None], .0035 * (1 - e[None] ** 2) + 0 * w[:, None]], -1); B_ = G_ - [0, 0, .003]; P = np.vstack([G_.reshape(-1, 3), B_.reshape(-1, 3)]); T = []
-        for i in range(25):
-            for j in range(6): a = i * 7 + j; T += [[a, a + 7, a + 8], [a, a + 8, a + 1]]
-            for j in (0, 6): a = i * 7 + j; o = 26 * 7; q = [[a, o + a, o + a + 7], [a, o + a + 7, a + 7]]; T += q if j == 0 else [t[::-1] for t in q]
+        ys = np.linspace(y - .018, y - k.get('len', .38), 14); X = np.array([front(q, out=.0025) for q in ys]); X[:, 2] = np.convolve(np.pad(X[:, 2], 2, 'edge'), np.ones(5) / 5, 'valid'); w = np.interp(np.arange(14), [0, 10, 12, 13], [.010, .032, .034, .001]); e = np.linspace(-1, 1, 5); G_ = X[:, None] + np.stack([e[None] * w[:, None], 0 * e[None] * w[:, None], .0035 * (1 - e[None] ** 2) + 0 * w[:, None]], -1); B_ = G_ - [0, 0, .003]; P = np.vstack([G_.reshape(-1, 3), B_.reshape(-1, 3)]); T = []
+        for i in range(13):
+            for j in range(4): a = i * 5 + j; T += [[a, a + 5, a + 6], [a, a + 6, a + 1]]
+            for j in (0, 4): a = i * 5 + j; o = 14 * 5; q = [[a, o + a, o + a + 5], [a, o + a + 5, a + 5]]; T += q if j == 0 else [t[::-1] for t in q]
         cloth(P, np.array(T))
     else:
-        th = np.linspace(-np.pi, np.pi, 33)[:-1]; J = rig.J['Neck']; O = np.c_[np.sin(th) * .4, y + .012 + .030 * (1 - np.cos(th)) / 2 + 0 * th, np.cos(th) * .4 + .005]; X, ok = U.cast(O, np.c_[-np.sin(th), 0 * th, -np.cos(th)], .5); rr = np.linalg.norm(X[:, [0, 2]] - [0, .005], axis=1); rr = np.convolve(np.r_[rr[-3:], rr, rr[:3]], np.ones(7) / 7, 'valid') + .003; d = np.c_[np.sin(th), 0 * th, np.cos(th)]; X = np.c_[d[:, 0] * rr, O[:, 1], d[:, 2] * rr + .005]; r = 10; ph = np.arange(r) / r * 2 * np.pi; P = (X[:, None] + d[:, None] * np.cos(ph)[None, :, None] * .008 + up * (np.sin(ph)[None, :, None] * .014) + d[:, None] * (.0015 * np.sin(3 * ph + np.sin(th * 5)[:, None]))[..., None]).reshape(-1, 3); T = []
-        for i in range(32):
-            for q in range(r): u, v, u2, v2 = i * r + q, i * r + (q + 1) % r, (i + 1) % 32 * r + q, (i + 1) % 32 * r + (q + 1) % r; T += [[u, v, v2], [u, v2, u2]]
-        cloth(P, np.array(T)); f = front(y + .004, out=.010); P, T = pillow(f + [-.011, 0, 0], np.array([.022, -.004, 0]), bi, n, 0, 0, .013, .012, .010, m=5); cloth(P, T)
-        for sg in (1, -1): P, T = pillow(f + [.004 * sg, -.006, 0], np.array([.030 * sg, -.062, -.004]), np.array([.9, .35 * sg, 0]), n, 0, 0, .008, .021, .004); cloth(P, T[:, ::-1])
+        th = np.linspace(-np.pi, np.pi, 21)[:-1]; J = rig.J['Neck']; O = np.c_[np.sin(th) * .4, y + .012 + .030 * (1 - np.cos(th)) / 2 + 0 * th, np.cos(th) * .4 + .005]; X, ok = U.cast(O, np.c_[-np.sin(th), 0 * th, -np.cos(th)], .5); rr = np.linalg.norm(X[:, [0, 2]] - [0, .005], axis=1); rr = np.convolve(np.r_[rr[-3:], rr, rr[:3]], np.ones(7) / 7, 'valid') + .003; rr = np.minimum(rr, .083 + .010 * np.abs(np.sin(th))); d = np.c_[np.sin(th), 0 * th, np.cos(th)]; X = np.c_[d[:, 0] * rr, O[:, 1], d[:, 2] * rr + .005]; r = 6; ph = np.arange(r) / r * 2 * np.pi; P = (X[:, None] + d[:, None] * np.cos(ph)[None, :, None] * .008 + up * (np.sin(ph)[None, :, None] * .014) + d[:, None] * (.0015 * np.sin(3 * ph + np.sin(th * 5)[:, None]))[..., None]).reshape(-1, 3); T = []
+        for i in range(20):
+            for q in range(r): u, v, u2, v2 = i * r + q, i * r + (q + 1) % r, (i + 1) % 20 * r + q, (i + 1) % 20 * r + (q + 1) % r; T += [[u, v, v2], [u, v2, u2]]
+        cloth(P, np.array(T)); f = front(y + .004, out=.010); P, T = pillow(f + [-.011, 0, 0], np.array([.022, -.004, 0]), bi, n, 0, 0, .013, .012, .010, m=5); cloth(P, T, 1)
+        for sg in (1, -1): P, T = pillow(f + [.004 * sg, -.006, 0], np.array([.030 * sg, -.062, -.004]), np.array([.9, .35 * sg, 0]), n, 0, 0, .008, .021, .004, m=5); cloth(P, T[:, ::-1], 1)
     H.layout(); H.parts = ['cloth']; return H
 
 def armband(rig, under, side='Left', at=.42, width=.10, **k):
