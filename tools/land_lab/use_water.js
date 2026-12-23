@@ -8,7 +8,9 @@ export const RIVER = [
   { x: -58, z: -46, level: -0.85, w: 10 }, { x: -78, z: -24, level: -1.05, w: 11 }, { x: -86, z: -4, level: -1.2, w: 13 },
 ];
 
-function carve(G, points, bed = 1.7, bank = 5) {
+/** A smooth, wide river bed: a shallow bowl `deep` under the level that meets it a metre outside the river's half
+ *  width and keeps rising, so the banks are gentle enough for the 2 m grid to draw a clean shore. */
+export function carve(G, points, deep = 1.5, past = 7) {
   const half = G.size / 2;
   for (let j = 0; j < G.n; j++) for (let i = 0; i < G.n; i++) {
     const x = i * G.cell - half, z = j * G.cell - half, k = j * G.n + i;
@@ -16,10 +18,9 @@ function carve(G, points, bed = 1.7, bank = 5) {
       const a = points[s], b = points[s + 1], dx = b.x - a.x, dz = b.z - a.z;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
       const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t), w = (a.w + (b.w - a.w) * t) / 2;
-      const u = Math.max(0, Math.min(1, (d - w * 0.4) / (w * 0.6 + bank)));
-      if (u >= 1) continue;
-      const floor = a.level + (b.level - a.level) * t - bed, e = u * u * (3 - 2 * u);
-      G.h[k] = Math.min(G.h[k], floor + (G.h[k] - floor) * e);
+      if (d >= w + past) continue;
+      const bed = a.level + (b.level - a.level) * t - deep + deep * (d / (w + 1)) ** 2;
+      G.h[k] = Math.min(G.h[k], bed);
     }
   }
 }

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { assertNoAlloc } from './no_alloc.mjs';
 import { createShoreWater, SHORE_WATER } from '../src/shore_water.js';
 import { sampleGround, SAMPLE } from '../tools/land_lab/ground.js';
+import { carve, RIVER as SAMPLE_RIVER } from '../tools/land_lab/use_water.js';
 
 // a 160 m map, flat at 5 m, with a square pit (lake), a ring ditch and a sloping trench (river)
 function map() {
@@ -56,9 +57,12 @@ test('a lake only floods what is joined to its seed, and r limits it', () => {
 test('a closed outline makes a moat round any shape', () => {
   const G = map(); G.h.fill(1);
   const pts = [{ x: -20, z: -20 }, { x: 20, z: -20 }, { x: 0, z: 24 }];
-  const w = createShoreWater(G, [{ kind: 'ring', points: pts, w: 8, level: 2 }]);
+  const w = createShoreWater(G, [{ kind: 'ring', points: pts, w: 8, level: 2 }], { config: { spill: 0 } });
   assert.ok(w.isWater(0, -20)); assert.ok(w.isWater(-10, 2), 'the closing side'); assert.equal(w.isWater(0, -2), false);
   w.dispose();
+  // here all the ground is under the level, so with the usual spill the water runs on past the outline's width
+  const spilt = createShoreWater(G, [{ kind: 'ring', points: pts, w: 8, level: 2 }]);
+  assert.ok(spilt.isWater(0, -2)); spilt.dispose();
 });
 
 test('every triangle faces up, and the mesh covers every wet cell exactly once, ring and merged lake alike', () => {
@@ -87,6 +91,16 @@ test('a river only falls and runs downstream', () => {
   w.dispose();
 });
 
+test('a river or moat dug wider than its shape fills the whole bed, so no open edge shows', () => {
+  const G = map(); // the trench is 12 m wide and the river says 4
+  const w = createShoreWater(G, [{ kind: 'river', points: [{ x: -60, z: 40, level: 3, w: 4 }, { x: -10, z: 40, level: 3, w: 4 }] }]);
+  assert.ok(w.isWater(-30, 45) && w.isWater(-30, 35), 'the bed beyond the width');
+  assert.equal(w.isWater(-30, 52), false);
+  w.setBodies([{ ...RING, r0: 22, r1: 24 }]);
+  assert.ok(w.isWater(30, 49) && w.isWater(30, 57), 'the ditch either side of the ring');
+  w.dispose();
+});
+
 test('where a river runs into a lake at the lake\'s level, the water there is the still lake', () => {
   const G = map(); G.h.fill(1);
   const mouth = { kind: 'river', points: [{ x: 40, z: -40, level: -0.3 + 3, w: 8 }, { x: -30, z: -40, level: 1.8 + 0.6, w: 8 }] };
@@ -98,8 +112,9 @@ test('where a river runs into a lake at the lake\'s level, the water there is th
   w.dispose();
 });
 
-test('on the sample map the lake, pond and moat are wet and the edge of the mesh is under the banks', () => {
-  const G = sampleGround(), w = createShoreWater(G, [{ kind: 'lake', level: SAMPLE.level, x: -92, z: 8 }, { kind: 'lake', level: SAMPLE.level, x: 70, z: 86 }, { kind: 'ring', ...SAMPLE.moat }]);
+test('on the sample map the lake, pond, river and moat are wet and the edge of the mesh is under the banks', () => {
+  const G = sampleGround(); carve(G, SAMPLE_RIVER);
+  const w = createShoreWater(G, [{ kind: 'river', points: SAMPLE_RIVER }, { kind: 'lake', level: SAMPLE.level, x: -92, z: 8 }, { kind: 'lake', level: SAMPLE.level, x: 70, z: 86 }, { kind: 'ring', ...SAMPLE.moat }]);
   assert.ok(w.isWater(-92, 8) && w.isWater(70, 86));
   for (let a = 0; a < 6.28; a += 0.05) assert.ok(w.isWater(Math.cos(a) * 37, Math.sin(a) * 37), `moat dry at ${a}`);
   const edges = new Map();
@@ -141,7 +156,8 @@ test('one mesh, one transparent material, and the shader patch lands in three\'s
   // a phone budget: the reads in the source, counting shLayer's once for each time it is called
   const reads = sh.fragmentShader.split('texture2D(').length - 1, layers = sh.fragmentShader.split('shLayer(').length - 2;
   assert.ok(reads - 1 + layers <= 8, `${reads - 1 + layers} texture reads a pixel`);
-  assert.ok(!sh.fragmentShader.includes('#include <lights_fragment_maps>') && !sh.fragmentShader.includes('getIBLRadiance'));
+  // ambient light stays three's own (so it is the same as the ground's); only its reflection reads are switched off
+  assert.match(sh.fragmentShader, /#undef RE_IndirectSpecular\s+#include <lights_fragment_maps>\s+#define RE_IndirectSpecular RE_IndirectSpecular_Physical/);
   const other = createShoreWater(map(), [LAKE], { config: { foam: { amount: 0 } } });
   assert.equal(other.material.userData.uniforms.uFoam.value.w, 0); assert.equal(SHORE_WATER.foam.amount > 0, true);
   w.dispose(); other.dispose();
