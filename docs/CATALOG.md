@@ -456,10 +456,9 @@ S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', r
 ```
 The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets`), each set loaded only when asked for; see them all with
 `tools/gallery/lists/base_pieces.js`. Set `tribunal`: judge_bench judge_chair witness_stand courtroom_bench gavel_block flag_on_stand
-law_books brass_scales office_typewriter filing_cabinet clerk_desk. Set `telegraph`: telegraph_key
-telegraph_sounder wet_cells switchboard candlestick_phone pigeonhole_cabinet wall_clock operator_desk tape_reel desk_lamp.
-law_books brass_scales office_typewriter filing_cabinet clerk_desk.  Set `jail`: cell_bunk enamel_bucket cell_door (leaf swings) key_rack
-warden_desk swivel_chair wall_shackles oil_lantern warden_ledger wooden_stool tin_plate_cup. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+law_books brass_scales office_typewriter filing_cabinet clerk_desk. Set `jail`: cell_bunk enamel_bucket cell_door (leaf swings) key_rack
+warden_desk swivel_chair wall_shackles oil_lantern warden_ledger wooden_stool tin_plate_cup. Set `telegraph`: telegraph_key telegraph_sounder
+wet_cells switchboard candlestick_phone pigeonhole_cabinet wall_clock operator_desk tape_reel desk_lamp. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
 an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
 
 ## A gallery to look at what was built
