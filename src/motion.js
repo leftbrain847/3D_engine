@@ -185,6 +185,7 @@ export function createMotion(figure, lib, o = {}) {
       if (doPlant) plantFeet(dt, jump, doLean, plan.samples); else for (const f of Object.values(feet)) Object.assign(f, createFoot());
       lastRoot = rootAt.clone();
       if (plan.ik && plan.ik.at && plan.ik.weight > 0) reach(plan.ik);
+      figure.hands?.update(dt); // real fingers, where the figure has them (src/hands.js)
       return { events: plan.events, plan };
     },
     dispose() { mixer.stopAllAction(); mixer.uncacheRoot(root); },

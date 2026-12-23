@@ -18,6 +18,7 @@ export const GALLERY = {
   cams: {
     three: { yaw: 0.65, pitch: 0.1, dist: 5.2 }, side: { yaw: Math.PI / 2, pitch: 0.03, dist: 5.2 }, front: { yaw: 0, pitch: 0.03, dist: 5.2 }, back: { yaw: Math.PI, pitch: 0.12, dist: 5.2 },
     game: { yaw: Math.PI, pitch: 0.35, dist: 11 }, shoulders: { yaw: 0.5, pitch: 0.1, dist: 2.2, ty: 1.35 }, back_shoulders: { yaw: 2.6, pitch: 0.15, dist: 2.2, ty: 1.35 }, legs: { yaw: 1.2, pitch: 0.05, dist: 2.6, ty: 0.55 },
+    hand_r: { yaw: -1.2, pitch: 0.1, dist: 0.62, ty: 0.87, tx: -0.25 }, palm_r: { yaw: 1.0, pitch: 0.15, dist: 0.62, ty: 0.87, tx: -0.25 }, hand_f: { yaw: -0.1, pitch: 0.2, dist: 0.62, ty: 0.87, tx: -0.25 },
     hands: { yaw: 0.35, pitch: 0.25, dist: 1.8, ty: 1.15 }, feet: { yaw: Math.PI / 2, pitch: 0.05, dist: 1.6, ty: 0.25 },
   },
   bodies: { average: {}, heavy: { weight: 0.85 }, muscular: { muscle: 0.8 }, slim: { weight: -0.6 }, short: { height: -0.7 }, tall: { height: 0.7 }, big: { weight: 0.3, muscle: 1, height: 0.25, shoulders: 0.6, neck_girth: 0.9 } },
