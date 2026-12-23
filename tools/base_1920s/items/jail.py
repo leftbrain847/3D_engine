@@ -242,7 +242,7 @@ def stool():
     feet = []
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2; c, s = math.cos(a), math.sin(a); top, bot = Vector((.1 * c, .1 * s, .445)), Vector((.175 * c, .175 * s, 0))
-        q = lathe(w, [(0, 0), (.017, 0), (.022, .05), (.018, .09), (.026, .14), (.025, .28), (.019, .34), (.024, .36), (.02, .45), (0, .45)], 12)
+        q = lathe(w, [(0, 0), (.015, 0), (.017, .02), (.02, .1), (.0235, .2), (.0245, .28), (.023, .35), (.02, .4), (.019, .45), (0, .45)], 14)
         d = top - bot; q.data.transform(Matrix.Translation(bot) @ Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4() @ Matrix.Scale(d.length / .45, 4, (0, 0, 1))); o.append(q)
         feet.append(bot.lerp(top, .3))
     for i in range(4):
