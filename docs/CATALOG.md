@@ -18,7 +18,7 @@ People: [people and bodies](#people-and-bodies) · [faces](#faces) · [sewn clot
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
-[ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
+[ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [land and woods](#land-and-woods) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
 [picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
 [wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) ·
@@ -592,6 +592,19 @@ updateLiquids(t);                                                             //
 disposeLiquids();
 ```
 Used by: tr (built for it). Limits: flat rectangles; no rivers or waterfalls.
+
+## Land and woods
+I need open country from a height grid (hills, cliffs, dunes), and woods that turn see-through round units →
+`src/land.js` (its material is `src/land_ground.js`), `src/toy_trees.js`
+```js
+const grid = { n, cell, size, h };                                    // Float32Array(n*n) heights, rows from -z to +z, each -x to +x, centred on 0,0
+const land = createLand(grid, { sand, path, config: { waterLevel: -1.2 } });  scene.add(land.group);   // land.height(x, z), land.slope(x, z)
+const trees = createToyTrees(plantForest(grid, forest, { seed: 3, keepOut: [{ x: 0, z: 0, r: 60 }] }), { seed: 3 });  scene.add(trees.group);
+land.update(camera); trees.update(camera, { x, z, r: 12 }, near, dt);   // each frame; near: Float32Array [x, z, radius, ...]
+land.setHeights(rect); land.setKinds(rect);   // after digging or painting the grid in place
+```
+See it: `node tools/land_lab/shot.mjs game,cliff,woods --out <folder>`. Used by: castle_wars (built for it). Limits: one height per spot (no
+overhangs or caves); `height()` is for walkable ground, cliff faces are pushed in and out a little when drawn; first versions, looks still being worked on.
 
 ## Game pickups and set pieces
 I need gems, dust or embers, a boomerang, a whip anchor and rope, a stepping stone that matches its collision slab →
