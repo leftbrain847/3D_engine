@@ -14,7 +14,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 
 ## Contents
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [sewn clothes](#sewn-clothes) · [uniforms and staff](#uniforms-and-staff) ·
-[casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
+[casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [armies](#armies) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
@@ -183,6 +183,24 @@ const face = crowdFace(person.seed);                           // a close-up fac
 ```
 Limits: the range is one population (`CROWD_SKIN`: light to deep tan); one material per shade (same shader program);
 `crowdFace` keeps faces.js's own skin colour for the face.
+
+## Armies
+I need hundreds of animated soldiers on a phone in a few draws → `src/army.js`, `src/army_data.js`, `src/army_shader.js`
+```js
+const data = readArmyData(json, arrayBuffer);                       // army.json + army.bin: typed views, validated
+const army = createArmy(data, { max: 700, sides: ['#2f6fde', '#d8432f'], scale: 1.25 }); scene.add(army.group);
+army.begin(dt);                                                     // each frame
+army.put(slot, data.kindIndex.spear, side, x, y, z, heading, ARMY_ACTIONS.indexOf('march'), speed, -1); // each man
+army.end(camera, viewportHeight);                                   // levels by screen size, culling, uploads
+army.setSide(0, '#2f6fde'); army.stats(); army.prime(); army.dispose();
+```
+One instanced mesh per kind and level (both sides in it) plus one draw of soft contact blobs; three shader programs
+(men, their shadows, blobs). Poses are read from a float texture; a change of action blends over `ARMY.fade`; `march`
+keeps step within a kind; `attack` picks another variant each swing. `actT` >= 0 drives a clip by the game's clock, -1
+uses the army's own. `checkArmyBudget(data)` asserts the triangle caps (`ARMY.triCaps`); `ARMY.trisBudget` (150k)
+demotes the farthest men first. Lab: `tools/army_lab.html?units=600&data=synthetic`. Also in `src/army_data.js`
+without three: `poseMatrices`, `armyRestCentres`, `createArmyClips`, `armyLevel`, `fitArmyBudget`. Used by: castle_wars. Limits: keep
+`army.group` at the origin (positions are the scene's own); at most 65,535 slots; far men blend no bones.
 
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
@@ -875,6 +893,17 @@ and dust); anchors `driver`, `archer_1..4`, `tusks`, `trunk`, `flag`, `foot_1..4
 A creature of your own: a recipe of soft-blended shapes in `tools/beast/`, sculpted, thinned, weighted, shaded and packed by `node tools/beast/build.mjs`.
 A kind of your own: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
 Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
+
+Battle effects for them (`src/beast_fx.js`): lit dust and smoke puffs, stone chips and splinters that land and rest, water splashes, arrows and stones in flight and arrows left standing, in at most 5 draws.
+Particles are written once at birth and moved by the shader; `update` writes one number.
+```js
+const fx = createBeastFx({ sides: ['#2f6fde', '#d8432f'] }); scene.add(fx.group);   // fx.update(dt) each frame
+fx.dust(x, y, z, { size: 1, dx: -0.5 }); fx.impact(x, y, z, { kind: 'wood', power: 1, nx, ny, nz, groundY });   // also smoke, splash, trail
+const s = lob(from, to, { speed: 30 }); if (s) lobAt(s, t, out);             // a path that really lands on `to`
+fx.shots.begin(); fx.shots.arrow(x, y, z, dx, dy, dz, side); fx.shots.stone(x, y, z, side, size, spin); fx.shots.end();
+fx.shots.stuck(x, y, z, dx, dy, dz, side);                                   // it stays in the ground
+```
+Numbers in `BEAST_FX`; puffs carry their own light (`BEAST_FX.light`), so set it to your sun. Look: `node tools/beast_shot.mjs views.json out/ tools/beast_fx_lab.html`.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
