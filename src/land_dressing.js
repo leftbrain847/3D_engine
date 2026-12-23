@@ -221,7 +221,7 @@ function tuftShape(seed, far, speck) {
     blade(out, R, { x: Math.cos(a) * d, z: Math.sin(a) * d, a: a + (R() - 0.5), lean: 0.3 + 0.55 * R(), high: (0.3 + 0.3 * R()) * (far ? 0.92 : 1), wide: far ? 0.21 : 0.11, segs: far ? 1 : 2, shade: 0.9 + 0.2 * R() });
   }
   if (speck) for (let i = 0; i < 5; i++) {
-    const a = i * 2.39996 + R() * 2, d = 0.12 + 0.3 * R(), x = Math.cos(a) * d, z = Math.sin(a) * d, y = 0.2 + 0.18 * R(), r = 0.055;
+    const a = i * 2.39996 + R() * 2, d = 0.12 + 0.3 * R(), x = Math.cos(a) * d, z = Math.sin(a) * d, y = 0.2 + 0.18 * R(), r = 0.032;
     for (const [px, pz] of [[r, 0], [-r * 0.5, -r * 0.87], [-r * 0.5, r * 0.87]]) out.push([x + px, y, z + pz, 0.4, 0, 1, 0, 1, SPECK, 0]);
   }
   return out;
