@@ -131,3 +131,15 @@ test('climb: his head stays out of the wall and the knees bend forward (ahead of
     }
   }
 });
+
+test('climb: no knee goes through the wall at any height, and the 1.4 m wall is a press (his hips never drop once his hands are on top)', () => {
+  const K = MOVES.climb;
+  for (const H of K.heights) {
+    const f = fig(), m = createMotion(f, L, { facing: false }); f.root.position.set(0, f.ground, 0); m.setAction(climbName(H)); let low = 0;
+    for (let k = 0; k * dt < K.duration; k++) {
+      m.update(dt); f.root.updateMatrixWorld(true); const t = k * dt, y = wp(f, 'Hips').y;
+      for (const n of ['LeftLeg', 'RightLeg']) { const p = wp(f, n); assert.ok(p.y - f.ground > H - 0.02 || p.z < K.face + 0.02, `${H} m: ${n} is ${(p.z - K.face).toFixed(2)} m into the wall at ${t.toFixed(2)} s`); }
+      if (H < 1.6 && t > 0.7 && t < 1.4) { assert.ok(y > low - 0.01, `${H} m: his hips drop at ${t.toFixed(2)} s`); low = Math.max(low, y); }
+    }
+  }
+});

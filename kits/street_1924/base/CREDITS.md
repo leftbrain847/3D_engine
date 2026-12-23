@@ -5,7 +5,6 @@ Everything here is free to ship in a public repo.
 ## Poly Haven (CC0, https://polyhaven.com/license)
 Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets; the originals are not in the repo.
 - Models: vintage_grandfather_clock_01 (grandfather_clock), brass_pot_01 (copper_pot), bolt_action_rifle_7_62 (bolt_rifle, without its scope and wrap)
-- `kitchen` set: all modelled here
 - `kitchen_fittings` set: all modelled here
 - `barracks` set, Poly Haven models: bolt_action_rifle_7_62
 - `mess_hall` set: all modelled here
@@ -25,6 +24,8 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `dining_small` set, Poly Haven models: brass_candleholders, marble_bust_01
 - `guns_field` set: all modelled here
 - `street` set: all modelled here
+- `kitchen` set: all modelled here
+- `workshop` set, Poly Haven models: bench_vice_01, cross_pein_hammer, hand_plane_no4, handsaw_wood, pipe_wrench, wooden_hammer_01
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here
