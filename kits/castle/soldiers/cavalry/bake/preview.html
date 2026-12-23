@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Lancer contact sheets</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<body style="margin:0;background:#b9c2c0"><canvas id="c"></canvas>
+<script type="module">
+// Contact sheets of the baked lancer (the foot soldiers' sheet, sized for a horse), posed on the CPU. window.shot(name) -> a JPEG data URL (preview.mjs saves it).
+import * as THREE from 'three';
+import { CAVALRY_FILES as SOLDIER_FILES } from '../index.js';
+import { readArmyData } from '../../../../../src/army_data.js';
+
+const P = { blue: '#2f6fde', red: '#d8432f', ground: '#97a274', sky: '#c3cac6' };
+const json = await (await fetch(SOLDIER_FILES.json)).json(), data = readArmyData(json, await (await fetch(SOLDIER_FILES.bin)).arrayBuffer()), U = json.unit, B = json.bones.length;
+const army = {
+  lod(kind, level) { const l = data.kinds[data.kindIndex[kind]].lods[level]; return { verts: new DataView(l.verts.buffer, l.verts.byteOffset, l.verts.byteLength), count: l.vertCount, index: l.index }; },
+  pose: (frame, b) => data.poses.subarray((frame * B + b) * 8, (frame * B + b) * 8 + 8),
+};
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const mats = {};
+const material = (c) => (mats[c] ||= new THREE.MeshStandardMaterial({ color: c, roughness: 0.42, metalness: 0.02, vertexColors: true }));
+
+function man(kind, level, frame, colour) {
+  const { verts, count, index } = army.lod(kind, level), pos = new Float32Array(count * 3), nrm = new Float32Array(count * 3), col = new Float32Array(count * 3);
+  const T = json.bones.map((_, b) => { const a = army.pose(frame, b); return { q: new THREE.Quaternion(a[0] / 32767, a[1] / 32767, a[2] / 32767, a[3] / 32767).normalize(), p: new THREE.Vector3(a[4] * U, a[5] * U, a[6] * U), s: a[7] / 32767 }; });
+  const v = new THREE.Vector3(), o = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    const at = i * 16, b0 = verts.getUint8(at + 6), b1 = verts.getUint8(at + 7), w = verts.getUint8(at + 11) / 255;
+    const p = [0, 2, 4].map((k) => verts.getInt16(at + k, true) * U), d = [8, 9, 10].map((k) => verts.getInt8(at + k) / 127);
+    o.set(0, 0, 0); m.set(0, 0, 0);
+    for (const [b, k] of [[b0, w], [b1, 1 - w]]) { if (k <= 0) continue; const t = T[b]; o.addScaledVector(v.fromArray(p).multiplyScalar(t.s).applyQuaternion(t.q).add(t.p), k); m.addScaledVector(n.fromArray(d).applyQuaternion(t.q), k); }
+    o.toArray(pos, i * 3); m.normalize().toArray(nrm, i * 3);
+    const s = (verts.getUint8(at + 13) / 255) * (verts.getUint8(at + 12) / 255); col.set([s, s, s], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));
+  const mesh = new THREE.Mesh(g, material(colour)); mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+
+function stage(span) {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(P.sky);
+  scene.add(new THREE.HemisphereLight('#e4edf5', '#7c7458', 1.5));
+  const sun = new THREE.DirectionalLight('#fff0d8', 2.4); sun.position.set(-6, 11, 8); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 80 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
+  sun.position.multiplyScalar(Math.max(1, span / 8)); scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: P.ground, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  return scene;
+}
+function put(scene, kind, level, frame, colour, x, z, turn = 0) {
+  const m = man(kind, level, frame, colour); m.position.set(x, 0, z); m.rotation.y = turn; scene.add(m);
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.8), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })); b.rotation.x = -Math.PI / 2; b.position.set(x, 0.004, z); scene.add(b);
+}
+const clipFrame = (name, k) => { const c = json.clips[name]; return c.start + Math.max(0, Math.min(c.frames - 1, Math.round(k))); };
+const mid = (kind, action, i = 0) => json.kinds[kind].actions[action][i];
+
+/** A camera at distance d, height angle `tilt`, looking at (x, y, z), framing `wide` metres across. */
+function cam(w, h, at, wide, tilt = 0.22, d = 30) {
+  const c = new THREE.PerspectiveCamera((2 * Math.atan((wide * h) / w / 2 / d) * 180) / Math.PI, w / h, 0.5, 400);
+  c.position.set(at[0], at[1] + Math.sin(tilt) * d, at[2] + Math.cos(tilt) * d); c.lookAt(...at); return c;
+}
+function sheet(W, H, cells) {
+  renderer.setSize(W, H, false); renderer.setScissorTest(true);
+  for (const { x, y, w, h, scene, camera } of cells) { renderer.setViewport(x, H - y - h, w, h); renderer.setScissor(x, H - y - h, w, h); renderer.render(scene, camera); }
+  return renderer.domElement.toDataURL('image/jpeg', 0.93);
+}
+const K = 'cavalry';
+
+window.shot = (name, arg) => {
+  if (name === 'near') { // four sides, standing
+    const f = clipFrame('hold', 0), views = [['front', 0], ['left', -Math.PI / 2], ['back', Math.PI], ['quarter', -Math.PI / 4]];
+    return sheet(1600, 1400, views.map(([, t], i) => { const s = stage(5); put(s, K, 0, f, i === 2 ? P.red : P.blue, 0, 0, t); return { x: (i % 2) * 800, y: Math.floor(i / 2) * 700, w: 800, h: 700, scene: s, camera: cam(800, 700, [0, 1.5, 0], 3.9, 0.14) }; }));
+  }
+  if (name === 'close') {
+    return sheet(1600, 900, [-0.8, -1.5].map((t, i) => { const s = stage(5); put(s, K, 0, clipFrame('hold', 0), i ? P.red : P.blue, 0, 0, t); return { x: i * 800, y: 0, w: 800, h: 900, scene: s, camera: cam(800, 900, [0, 1.8, 0.1], 2.1, 0.22) }; }));
+  }
+  if (name === 'strip') { // arg: clip names; side on, and three quarters for the falls
+    return sheet(1800, 340 * arg.length, arg.map((cl, row) => {
+      const s = stage(20), c = json.clips[cl], fall = /fall/.test(cl), wide = fall ? 4.6 : 3.6, n = fall ? 6 : 7;
+      for (let i = 0; i < n; i++) put(s, K, 0, clipFrame(cl, c.loop ? (i * c.frames) / n : (i * (c.frames - 1)) / (n - 1)), row % 2 ? P.red : P.blue, (i - (n - 1) / 2) * wide, 0, fall ? -0.75 : -Math.PI / 2);
+      return { x: 0, y: row * 340, w: 1800, h: 340, scene: s, camera: cam(1800, 340, [0, fall ? 1.0 : 1.45, 0], wide * n * 1.02, fall ? 0.45 : 0.08, 70) };
+    }));
+  }
+  if (name === 'levels') {
+    const W = 1170, cells = [[0, 9, 800], [1, 28, 420], [2, 75, 260]].map(([level, d, h], row) => {
+      const s = stage(14);
+      [['hold', 0, P.blue], ['march', 10, P.red], ['run', 5, P.blue]].forEach(([cl, f, col], i) => put(s, K, level, clipFrame(cl, f), col, (i - 1) * (level ? 3.2 : 2.3), 0, -0.9));
+      const c = new THREE.PerspectiveCamera((2 * Math.atan(Math.tan((25 * Math.PI) / 180) * (h / 1688)) * 180) / Math.PI, W / h, 0.5, 400);
+      c.position.set(0, 1.5 + d * 0.3, d); c.lookAt(0, 1.4, 0);
+      return { x: 0, y: [0, 800, 1220][row], w: W, h, scene: s, camera: c };
+    });
+    return sheet(W, 1480, cells);
+  }
+  if (name === 'army') { // 40 riders, camera 55 m away, 50 degrees, a 390x844 phone at 2x
+    const s = stage(24), level = arg ?? 1, rnd = (i) => ((Math.sin(i * 91.7) * 43758.5453) % 1 + 1) % 1;
+    for (let i = 0; i < 40; i++) {
+      const side = i < 20 ? 0 : 1, n = i % 20, col = n % 5, row = Math.floor(n / 5), fallen = i % 13 === 5;
+      const cl = fallen ? json.kinds[K].actions.fall[i % 2] : row === 0 ? json.kinds[K].actions.attack[i % 2] : row === 1 ? 'run' : row === 2 ? 'march' : 'hold', c = json.clips[cl];
+      put(s, K, level, clipFrame(cl, fallen ? c.frames - 1 : rnd(i) * c.frames), side ? P.red : P.blue, (col - 2) * 2.1 + rnd(i + 3) * 0.5, side ? -1.8 - row * 3.2 : 1.8 + row * 3.2, side ? 0 : Math.PI);
+    }
+    const c = new THREE.PerspectiveCamera(50, 390 / 844, 1, 400), dir = new THREE.Vector3(0.55, 0.66, 0.55).normalize();
+    c.position.copy(dir.multiplyScalar(52)); c.lookAt(0, 0, 0);
+    return sheet(780, 1688, [{ x: 0, y: 0, w: 780, h: 1688, scene: s, camera: c }]);
+  }
+  return null;
+};
+window.ready = true;
+</script>
