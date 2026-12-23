@@ -61,8 +61,8 @@ export const GAIT = {
   clear: [[0.4, 0.014], [2.3, 0.02], [8, 0.04]],
   /** Trunk: forward lean (split over pelvis, back and chest), pelvis turn, drop and sway (m), chest turn against it. */
   lean: [[0.4, 1], [1.4, 2.5], [2.29, 5], [2.3, 8], [4.6, 13], [6, 17], [8, 21]],
-  pelvisYaw: [[0.4, 2.5], [1.4, 4.5], [2.29, 7], [2.3, 5], [4.6, 7], [8, 9]], pelvisDrop: [[0.4, 2], [1.4, 4], [2.3, 4.5], [8, 4]], sway: [[0.4, 0.028], [1.4, 0.021], [2.3, 0.01], [8, 0.004]],
-  chestYaw: [[0.4, 3], [1.4, 6], [2.29, 9], [2.3, 12], [4.6, 17], [8, 18]],
+  pelvisYaw: [[0.4, 2.5], [1.4, 4.5], [2.29, 7], [2.3, 8], [4.6, 11], [8, 13]], pelvisDrop: [[0.4, 2], [1.4, 4], [2.3, 6], [8, 6]], sway: [[0.4, 0.028], [1.4, 0.021], [2.3, 0.01], [8, 0.004]],
+  chestYaw: [[0.4, 3], [1.4, 6], [2.29, 9], [2.3, 17], [4.6, 23], [8, 24]],
   /** The hips' small push and check along the way (m). */
   surge: [[0.4, 0.006], [1.4, 0.012], [2.29, 0.012], [2.3, 0.008], [8, 0.006]],
   /** Arms: furthest forward and back at the shoulder, out from the body, turned in; elbow bend at the back and at the front of the swing. */
@@ -216,9 +216,14 @@ const STAND = { hips: [0, 1.0, 0], pelvis: [0, 0, 0], back: [0, 0, 0], spine: [0
 /** Weight on one leg (s: +1 left): the hip rides up and out over it, the other knee gives, the chest comes back level. */
 const onto = (s, o = {}) => ({ ...STAND, hips: [s * 0.075, 0.99, 0], pelvis: [0, -s * 6, s * 7], back: [0, s * 2, -s * 6], spine: [0, s * 1.5, -s * 2.5], chest: [0, s * 1.5, -s * 1], neck: [0, 0, s * 1.5], ...o });
 const breath = { chest: [-2.4, 0, 0], clavL: [2.4, 0], clavR: [2.4, 0] };
+/** The other leg's turn: the hip well out over the right foot, where it stepped to, the left leg easy. */
+const LEFT = { ...onto(-1.25), hips: [-0.115, 0.985, 0.01], footR: ankle(-0.185, 0.04), soleR: [0, -23, 1], kneeL: 14, armL: [2, 4, 8], armR: [-5, 5, 8], elbowL: [17, 6] };
 export const GAIT_STAND = { name: 'gait_stand', duration: 12, loop: true, keys: [
-  { t: 0, ...onto(1) }, { t: 1.4, ...onto(1, breath) }, { t: 2.8, ...onto(1, { neck: [1, 12, 1], head: [2, 9, 0] }) }, { t: 4.2, ...onto(1, { ...breath, neck: [1, 12, 1], head: [3, 8, 0] }) },
-  { t: 5.6, ...onto(-1, { neck: [2, 2, -1] }) }, { t: 7, ...onto(-1, { ...breath, head: [5, -3, 0] }) }, { t: 8.4, ...onto(-1, { neck: [0, -13, -1], head: [1, -10, 0] }) }, { t: 9.8, ...onto(-1, { ...breath, neck: [0, -11, -1], head: [2, -8, 0] }) }, { t: 11, ...onto(0.2, {}) }, { t: 12, ...onto(1) }] };
+  { t: 0, ...onto(1) }, { t: 1.4, ...onto(1, breath) }, { t: 2.8, ...onto(1, { neck: [1, 18, 1], head: [2, 16, 2], chest: [0, 7, 0] }) }, { t: 4.2, ...onto(1, { ...breath, neck: [1, 18, 1], head: [4, 15, 2], chest: [-2.4, 7, 0] }) },
+  // the right foot steps out a little and takes the weight, the left knee gives; later it steps back in
+  { t: 5.0, ...onto(1.05, { footR: [-0.155, 0.115, 0.02], soleR: [-10, -19, 1], neck: [3, 4, 0] }) }, { t: 5.3, ...onto(0.5, { footR: ankle(-0.185, 0.04), soleR: [0, -23, 1], neck: [3, 2, 0] }) },
+  { t: 6, ...LEFT, neck: [2, -2, -1] }, { t: 7.2, ...LEFT, ...breath, head: [5, -4, 0] }, { t: 8.4, ...LEFT, neck: [0, -18, -1], head: [1, -15, 0], chest: [0, -7, 0] }, { t: 9.6, ...LEFT, ...breath, neck: [0, -17, -1], head: [3, -14, 0], chest: [-2.4, -7, 0] },
+  { t: 10.6, ...onto(0.7, { footR: ankle(-0.185, 0.04), soleR: [0, -23, 1] }) }, { t: 10.95, ...onto(1.1, { footR: [-0.15, 0.11, 0.0], soleR: [-10, -19, 1] }) }, { t: 11.3, ...onto(1.05) }, { t: 12, ...onto(1) }] };
 
 /** A motion library with the gaits added: stand, walk, jog, run, sprint and move (idle plays the stand), replacing its own of those names. */
 export function withGaits(lib, skeleton, C = GAITS) {
