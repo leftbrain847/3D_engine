@@ -62,6 +62,8 @@ export { TABLE_ACTS, SEAT } from './acts_table.js';
 export { DUTY_ACTS, ATTENTION } from './acts_duty.js';
 export { CLIMB_ACTS, STAIR, RUNG } from './acts_climb.js';
 export { EVERYDAY_ACTS, DOOR } from './acts_everyday.js';
+export { RIDE_ACTS, RIDE } from './acts_ride.js';
+export { STEP_ACTS } from './acts_step.js';
 export * from './moves.js';
 export * from './faces.js';
 export * from './face_render.js';
