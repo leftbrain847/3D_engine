@@ -111,3 +111,4 @@ export * from './cloth_weave.js';
 export * from './prop_sets.js';
 export * from './land.js';
 export * from './toy_trees.js';
+export * from './shore_water.js';
