@@ -9,8 +9,8 @@
 
 /** Everything's colours, by what it is. The cloth decides the weave and the shine (CLOTHS in src/cloth_weave.js). */
 const C = {
-  olive: '#6b6e4e', oliveDark: '#626548', tan: '#a8916a', tanDark: '#977f59', navy: '#2b3346', navyDark: '#242b3b', cream: '#ece6d6',
-  red: '#8f1f1c', gold: '#b38f45', brass: '#b79a5c', horn: '#4a3526',
+  olive: '#6b6e4e', oliveDark: '#626548', tan: '#a8916a', tanDark: '#977f59', navy: '#2b3346', navyDark: '#242b3b', cream: '#ece6d6', white: '#e9e5da', black: '#1b1a1d',
+  red: '#8f1f1c', gold: '#b38f45', brass: '#b79a5c', horn: '#4a3526', pearl: '#dcd6c6',
 };
 const brown = { color: '#6b4a33', cloth: 'leather', wear: 0.7, dirt: 0.35, worn: '#a58460' }, blackLeather = { color: '#2c2622', cloth: 'leather', wear: 0.5, dirt: 0.2, worn: '#6b5c4e' };
 const sole = { color: '#33281f', cloth: 'leather', rough: 0.8, wear: 0.4, dirt: 0.5, worn: '#5b4a39' }, lace = { color: '#1f1812', cloth: 'cotton' };
@@ -47,6 +47,9 @@ const dress = ({ cloth, trousers = cloth, facing, board = C.gold, metal = brass 
 });
 const RANKER = ['field_tunic', 'breeches', 'service_boots', 'puttees', 'field_belt', 'boards'], OFFICER = ['field_tunic', 'breeches', 'riding_boots', 'officer_belt', 'boards'], DRESS = ['dress_tunic', 'dress_trousers', 'service_shoes', 'socks', 'boards'];
 const linen = (color, o = {}) => ({ color, cloth: 'cotton', wear: 0.15, dirt: 0.08, ...o });
+const checks = { color: C.white, color2: '#4a5262', cloth: 'cotton', pattern: 'check', patternScale: 0.016 }, pearl = { color: C.pearl, cloth: 'horn' };
+const table = { dress_shirt: { cloth: linen(C.white), button: pearl }, vest_shirt: { cloth: linen(C.white), button: pearl }, dress_trousers: { cloth: wool(C.black, { dirt: 0.05 }) }, service_shoes: blackBoots, socks: { cloth: { color: '#26242a', cloth: 'knit' } }, waistcoat: { cloth: wool(C.black, { dirt: 0 }), button: { color: '#15130f', cloth: 'horn' } }, apron: { cloth: linen(C.white), tie: linen(C.white) }, bow_tie: { cloth: { color: '#17151a', cloth: 'silk' } }, necktie: { cloth: { color: '#5a2024', cloth: 'silk' } } };
+const cook = { chef_jacket: { cloth: linen(C.white), collar: linen(C.white), cuff: linen(C.white), button: pearl }, dress_trousers: { cloth: checks }, service_shoes: blackBoots, socks: { cloth: { color: '#26242a', cloth: 'knit' } }, kerchief: { cloth: { color: '#a63a2e', cloth: 'cotton' } } };
 const work = ({ shirt, trousers, dirt = 0.4 }) => ({
   work_shirt: { cloth: { color: shirt, cloth: 'cotton', wear: 0.5, dirt, folds: 1.25 }, button: horn }, work_trousers: { cloth: { color: trousers, cloth: 'canvas', wear: 0.6, dirt: dirt * 1.1, folds: 1.25 } }, work_boots: boots,
   work_belt: { leather: { color: '#4a3021', cloth: 'leather', worn: '#87613f' }, metal: brass, loop: { color: trousers, cloth: 'canvas', wear: 0.6 } }, field_cap: { cloth: { color: trousers, cloth: 'canvas', wear: 0.6, dirt }, metal: horn },
@@ -82,7 +85,13 @@ export const outfits = {
     telegraph_operator: { label: 'Telegraph operator', group: 'Army', variantOf: 'private', wear: ['field_tunic', 'breeches', 'service_boots', 'puttees', 'officer_belt', 'boards'], looks: field({ cloth: '#5c6470', dark: '#4e5560', metal: brass, dirt: 0.08 }), marks: sleeves(bolt('#c9a250'), [0, -0.17], [0.06, 0.08]) },
     cavalry_officer: { label: 'Cavalry officer', group: 'Army', variantOf: 'lieutenant', wear: OFFICER, looks: { ...field({ cloth: '#3f4a3c', dark: '#b7a37c', metal: brass, board: C.gold, band: '#c0a052', dirt: 0.15 }), breeches: { cloth: { color: '#b7a37c', cloth: 'gabardine', wear: 0.3, dirt: 0.3 } } } },
     bandsman: { label: 'Bandsman', group: 'Army', variantOf: 'general', wear: DRESS, looks: dress({ cloth: '#7d1f22', trousers: C.navy, facing: C.navy }), marks: ['frontL', 'frontR'].flatMap((piece) => [-0.16, -0.24, -0.32, -0.4].map((y) => ({ garment: 'dress_tunic', piece, at: [piece === 'frontL' ? 0.075 : -0.075, y], size: [0.125, 0.03], draw: braid('#c9a250'), metal: 0.3, raise: 0.0024 }))) },
+    // ---- the kitchen and the table ----
+    chef: { label: 'Chef, double-breasted jacket', group: 'Kitchen and table', wear: ['chef_jacket', 'dress_trousers', 'service_shoes', 'socks', 'kerchief'], looks: cook },
+    line_cook: { label: 'Line cook, shirt sleeves and apron', group: 'Kitchen and table', wear: ['dress_shirt', 'dress_trousers', 'service_shoes', 'socks', 'apron', 'kerchief'], looks: { ...table, dress_trousers: { cloth: checks }, kerchief: { cloth: { color: '#3d5a78', cloth: 'cotton' } } } },
+    waiter: { label: 'Waiter, waistcoat and bow tie', group: 'Kitchen and table', wear: ['vest_shirt', 'waistcoat', 'dress_trousers', 'service_shoes', 'socks', 'bow_tie'], looks: table },
+    bus_boy: { label: 'Bus boy, black apron', group: 'Kitchen and table', variantOf: 'line_cook', wear: ['dress_shirt', 'dress_trousers', 'service_shoes', 'socks', 'apron', 'bow_tie'], looks: { ...table, apron: { cloth: linen('#23211f'), tie: linen('#23211f') } } },
     // ---- the town ----
+    clerk: { label: 'Clerk, waistcoat and tie', group: 'Town', variantOf: 'waiter', wear: ['vest_shirt', 'waistcoat', 'dress_trousers', 'service_shoes', 'socks', 'necktie'], looks: { ...table, waistcoat: { cloth: wool('#6a5a48'), button: horn }, dress_trousers: { cloth: wool('#54483a') }, service_shoes: boots } },
     mechanic: { label: 'Mechanic', group: 'Town', variantOf: 'hero', wear: WORK, looks: work({ shirt: '#5b6a78', trousers: '#44505c', dirt: 1.1 }) },
   },
 };
