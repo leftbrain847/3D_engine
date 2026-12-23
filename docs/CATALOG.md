@@ -28,6 +28,7 @@ Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stic
 [rooms you walk into](#rooms-you-walk-into) ·
 [townspeople in period clothes](#townspeople-in-period-clothes) ·
 [far stand-ins](#far-stand-ins) · [beasts and siege engines](#beasts-and-siege-engines)
+Castle: [castles](#castles)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -1035,6 +1036,53 @@ const s = withDefaults(migrate(spec)); const { ok, errors } = validate(s);   // 
 // http://localhost:8000/tools/studio.html?kind=town&preset=boomtown
 ```
 README: Specs, Studio, Town designer.
+
+## Castles
+I need castle walls, houses, towers and a keep in one team's muted colours, cheap enough for a phone → `kits/castle/` (`--kits=castle`)
+```js
+const tex = castleTexture(THREE), blue = castleMaterial(THREE, tex, '#2f6fde');   // one texture array, one shader for every side; blue.userData.setTeam(colour)
+const pen = castlePen(shapePen, { seed: 3, level: 1 }).step(0).block('stone', 0, 0, 0, 4, 5, 1.6);   // draw your own piece: level 0 near, 1 game distance, 2 far
+const mesh = new THREE.Mesh(builtTo(pen.geometry(THREE), 0.5), blue);   // half built: steps appear in order
+```
+A whole castle from its plain state (rings, buildings, work going on), kept in step for a few draws (`kits/castle/castle.js`, `kits/castle/plan.js`):
+```js
+const lib = castleLibrary(THREE, { shapePen });   // once, shared by every castle
+const view = castleView(THREE, lib, { material: blue, height: (x, z) => 0, full: { tower: 900 } }); scene.add(view.group);   // full: hit points of a whole building, by kind
+view.sync(castle); view.work(3); view.look(60); view.update(1 / 60); view.gate = 1;   // sync when the state changes; the rest every frame; blue.userData.time.value waves the flags
+```
+`castle`: `{ x, z, rings: [{ r, wall, gates, hp, hpMax, segs }], buildings: [{ kind, x, z, ry, done, hp }], town: { work, great } }`. Finished pieces are one mesh; what is being built, and gates, are their own.
+Works on three 0.160 and 0.187 (there, set `scene.environmentIntensity`; the material's own is ignored). A wall part at 0 is a breach in that place. `view.posts`: where archers stand. `castleView(..., { towers: 2 })` puts a round tower on every second corner of a stone ring by itself. A stone castle with keep, gatehouse and eight towers: 26,000 triangles at game distance.
+Walls round any ring or path, on sloping ground, as stakes, palisade or stone (`kits/castle/walls.js`):
+```js
+for (const p of ringLayout({ r: 28, gates: [0], kind: 'stone', height: (x, z) => 0 })) {}   // { piece: 'wall' | 'corner' | 'gate', x, y, z, ry, length, rise }
+const wall = castleWall(THREE, { shapePen }, { kind: 'stone', length: 20, rise: 0, level: 1, damage: 0, seed: 3 });   // userData.posts: where soldiers stand; damage 1 battered, 2 breached
+const { frame, leaves } = castleGate(THREE, { shapePen }, { kind: 'palisade', level: 1 });   // each leaf turns about y to leaf.open
+```
+A 20 m stone wall is under 3,500 / 900 / 140 triangles near, at game distance, far. `castleCorner` with `plain: true` is a join without a turret, for beside a tower.
+Towers, a gatehouse and a keep (`kits/castle/towers.js`, `kits/castle/gatehouse.js`, `kits/castle/keep.js`), all with `level`, `damage` and `seed`:
+```js
+const tower = castleTower(THREE, { shapePen }, { kind: 'round', level: 1 });   // 'watch' | 'round' | 'square'; userData.posts for archers, userData.marks.flag
+const g = castleGatehouse(THREE, { shapePen }, { level: 1 });   // { frame, bridge: { geometry, y, z, down, up }, portcullis: { geometry, x, y, z, lift }, chains }
+const keep = castleKeep(THREE, { shapePen }, { size: 1, level: 1 });   // size 2 is the great castle: about 24 x 20 m and over 40 m tall
+const { pole, cloth } = castleBanner(THREE, { shapePen }, { kind: 'pole', h: 3 });
+```
+At most, near / game distance / far: round tower 5,000 / 1,450 / 220 triangles; gatehouse 11,700 / 3,700 / 570; keep 7,600 / 2,600 / 420; great castle 24,000 / 8,000 / 1,200.
+The town inside: yurt, tent, pavilion, house, well, granary, market, barracks, range, stables, workshop, elephant_yard (`kits/castle/buildings.js`):
+```js
+const house = castleBuilding(THREE, { shapePen }, { kind: 'house', level: 1, damage: 0, seed: 2 });   // each inside a circle of BUILDINGS[kind].r; userData.marks: door, smoke, flag
+```
+900 to 3,400 triangles near, 400 to 1,300 at game distance, 62 to 200 far. `buildingSite` (`kits/castle/site.js`) is the scaffolding round one; `castleView` shows it by itself.
+A town on the move (`kits/castle/carts.js`): loads `yurt`, `tent`, `granary`, `goods`, `siege`, `empty`:
+```js
+const c = castleCart(THREE, { shapePen }, { load: 'yurt', level: 1 });   // { body, wheel, wheels: [{ x, y, z }], radius, hitch }: draw the wheel at each of wheels and roll it by distance / radius
+```
+2,200 / 600 / 110 triangles with wheels. Damage 2 is tipped over, wheels and all. A whole caravan in a few draws (`kits/castle/caravan.js`): rolling wheels, slopes, wrecks where carts are lost:
+```js
+const road = caravanView(THREE, { shapePen }, { material: blue, height: (x, z) => 0, full: { cart: 160, heart: 700 } }); scene.add(road.group);
+road.look(60); road.update([{ kind: 'yurt', x: 0, z: 0, h: 0, hp: 700, heart: true }], 1 / 60);   // every frame, with the carts as they are now
+```
+Every piece from `castleLibrary` gets contact shading baked in (`kits/castle/shade.js`); drawing one yourself, call `bakeShade(geometry)` once.
+Colours: `castleTones(team)`. Numbers: `CASTLE` (kits/castle/config.js). Look at pieces: `node tools/castle_lab/shot.mjs pieces all --level 0,1,2`.
 
 ## Kits
 I need my game's own content (vehicle kinds, interior kinds, verbs, colours, presets) → `src/content.js`
