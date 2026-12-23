@@ -11,5 +11,7 @@ export { BUILDINGS, castleBuilding } from './buildings.js';
 export { PLAN, planCastle, ringSides } from './plan.js';
 export { VIEW, castleLibrary, castleView } from './castle.js';
 export { MAKE, CASTLE_MAKERS, joined } from './makers.js';
+export { CARTS, castleCart } from './carts.js';
 export { SHADE, bakeShade } from './shade.js';
+export { CARAVAN, caravanView } from './caravan.js';
 export { buildingSite } from './site.js';
