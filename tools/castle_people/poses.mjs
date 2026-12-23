@@ -84,7 +84,7 @@ function work(M) {
   const h = S.cheer / 2;
   const cheer = keyed('cheer', { ...V, ...crouch }, S.cheer, [[h * 0.4, hop], [h * 0.8, {}], [h, {}], [h * 1.4, { ...hop, chest: [-8, 10, 0], head: [-14, 10, 0] }], [h * 1.8, {}]], { loop: true, speed: 0 });
   // fleeing: leaning into it, arms flung high and wide as they pump, a look back over the shoulder
-  const run = travel('flee', M, P.flee, { lean: 13, thighLift: 34, kneeSwing: 48, ahead: 0.56 }, (c, c2) => ({ gripL: 0.2, gripR: 0.2, handL: [0.33, 1.17 + 0.14 * c + 0.02 * c2, 0.16 - 0.27 * c], handR: [-0.33, 1.17 - 0.14 * c + 0.02 * c2, 0.16 + 0.27 * c], poleL: [0.8, -0.6, -0.2], poleR: [-0.8, -0.6, -0.2] }));
+  const run = travel('flee', M, P.flee, { lean: 13, thighLift: 30, kneeSwing: 46, ahead: 0.56 }, (c, c2) => ({ gripL: 0.2, gripR: 0.2, handL: [0.33, 1.17 + 0.14 * c + 0.02 * c2, 0.16 - 0.27 * c], handR: [-0.33, 1.17 - 0.14 * c + 0.02 * c2, 0.16 + 0.27 * c], poleL: [0.8, -0.6, -0.2], poleR: [-0.8, -0.6, -0.2] }));
   return [carry, hammer, cheer, run];
 }
 

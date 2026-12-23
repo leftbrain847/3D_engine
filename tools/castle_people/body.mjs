@@ -57,7 +57,7 @@ export function townBody(m, J, b, level, kind) {
       : [sk(hem + 0.05, 0.15, 0.11, T.belt), sk(hem, wide - 0.018, deep - 0.012), sk(hem + 0.015, wide, deep), sk(0.82, 0.21, 0.158), sk(0.95, 0.188, 0.14), sk(1.07, 0.158, 0.114)];
     const first = m.tris.length;
     loft(m, rows, 10, { cap: [true, false], points: fold, tone: (r, k) => (k % 2 && r.tone === under && r.c[1] < 0.9 ? Math.round(r.tone * 0.86) : r.tone) });
-    apron(m, first, woman ? 0.3 : 0.7, woman ? 1.1 : 1.45);
+    apron(m, first, woman ? 0.3 : 0.66, woman ? 1.1 : 1.45);
   }
   // ---- legs: hose and boots (a long dress shows only the boots)
   for (const [S, sx] of [['Left', 1], ['Right', -1]]) {
@@ -123,7 +123,7 @@ function apron(m, first, lo, hi) {
   };
   for (let t = first; t < last; t++) {
     const ids = m.tris[t];
-    if (ids.every((i) => P(i)[2] > 0.05 && P(i)[1] >= lo && P(i)[1] <= hi && Math.abs(P(i)[0]) < 0.21)) m.tris.push(ids.map(copy));
+    if (ids.every((i) => P(i)[2] > 0.04 && P(i)[2] > 0.55 * Math.abs(P(i)[0]) && P(i)[1] >= lo && P(i)[1] <= hi)) m.tris.push(ids.map(copy));
   }
 }
 

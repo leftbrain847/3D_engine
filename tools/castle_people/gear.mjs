@@ -94,8 +94,8 @@ export function cloak(m, b, level) {
 export function knife(m, level, bone) {
   if (level) return;
   const s = at(bone), o = { side: [1, 0, 0] };
-  rod(m, [-0.19, 1.07, 0.07], [-0.235, 0.82, 0.075], 0.032, 0.012, level ? 3 : 4, T.scabbard, s, o);
-  rod(m, [-0.185, 1.075, 0.07], [-0.165, 1.19, 0.068], 0.022, 0.026, level ? 3 : 4, T.finial, s, o);
+  rod(m, [-0.19, 1.07, 0.07], [-0.232, 0.86, 0.075], 0.05, 0.02, level ? 3 : 4, T.scabbard, s, o);
+  rod(m, [-0.185, 1.075, 0.07], [-0.165, 1.19, 0.068], 0.03, 0.036, level ? 3 : 4, T.finial, s, o);
 }
 
 /** A short sword in its scabbard, hung at the left hip. */

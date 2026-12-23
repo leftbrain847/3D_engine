@@ -62,7 +62,7 @@ function soften(m, J, nrm) {
   return out;
 }
 /** How far a flag's normals lean up, so that the cloth is bright from either side and not only toward the sun. */
-const FLAG_UP = 1.3;
+const FLAG_UP = 2.6;
 
 const basis = (y, z) => { const Y = v3(y).normalize(), Z = v3(z).addScaledVector(Y, -v3(z).dot(Y)).normalize(), X = Y.clone().cross(Z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); };
 
