@@ -452,6 +452,18 @@ const m = marketStalls(THREE, { mergeGeometries }, townDressing(plan).flatMap((d
 Plank counters, sagging striped awnings, crates and baskets of fruit, sacks, a scale. Same footprint as `buildTown`'s plain stalls: hide those (materials `stall`, `stall_roof`).
 About 14,000 triangles a stall; the wood takes any plank surface (`m.wood`).
 
+## Furnished 1920s rooms
+I need the rooms `buildInterior` lays out to look lived in: real wood, bedding, silver, books, bottles → `kits/street_1924/rooms/furniture.js`
+```js
+const pen = shapePen(7); furnishRoom(pen, 'tribunal', room); hangPictures(pen, room.size, { pictures, rugs }); const geometry = pen.shapes(THREE);   // one per material, about 8 draws
+```
+36 kinds of furniture on the layout's own footprints (walking and hiding don't change), 15,000 to 95,000 triangles a room, plus painted portraits, landscapes, a map,
+notices and a woven rug. `FURNITURE_SLOTS` names each slot's surface. `furnishSteps` does it a piece at a time for a streamer; `skip` leaves a kind out where a baked piece stands.
+
+## Drawing things in code
+I need a detailed object without a model file → `src/shape_pen.js`: `shapePen()` draws boards with rounded edges, turned legs, rods, cushions and cloth, with texture
+coordinates in metres and the grain along each board. Merged per material.
+
 ## Furniture
 I need modern furniture with states (on, dirty, broken, fire, water) → `src/furniture.js` + `kits/modern/`
 ```js
