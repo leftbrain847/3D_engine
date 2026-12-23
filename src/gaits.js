@@ -66,9 +66,9 @@ export const GAIT = {
   /** The hips' small push and check along the way (m). */
   surge: [[0.4, 0.006], [1.4, 0.012], [2.29, 0.012], [2.3, 0.008], [8, 0.006]],
   /** Arms: furthest forward and back at the shoulder, out from the body, turned in; elbow bend at the back and at the front of the swing. */
-  armFwd: [[0.4, 10], [1.4, 15], [2.29, 24], [2.3, 8], [4.6, 14], [6, 22], [8, 34]], armBack: [[0.4, -17], [1.4, -29], [2.29, -40], [2.3, -54], [4.6, -66], [6, -70], [8, -74]],
-  armOut: [[0.4, 4], [1.4, 5], [2.3, 7], [8, 5]], armIn: [[0.4, 4], [2.29, 6], [2.3, 6], [4.6, 5], [8, 2]],
-  elbowBack: [[0.4, 9], [1.4, 11], [2.29, 24], [2.3, 76], [4.6, 74], [8, 68]], elbowFwd: [[0.4, 15], [1.4, 26], [2.29, 40], [2.3, 108], [4.6, 118], [8, 124]],
+  armFwd: [[0.4, 10], [1.4, 15], [2.29, 24], [2.3, 8], [4.6, 14], [6, 22], [8, 34]], armBack: [[0.4, -17], [1.4, -29], [2.29, -40], [2.3, -50], [4.6, -60], [6, -68], [8, -74]],
+  armOut: [[0.4, 4], [1.4, 5], [2.3, 5], [8, 4]], armIn: [[0.4, 4], [2.29, 6], [2.3, 6], [4.6, 5], [8, 2]],
+  elbowBack: [[0.4, 9], [1.4, 11], [2.29, 24], [2.3, 88], [4.6, 90], [8, 78]], elbowFwd: [[0.4, 15], [1.4, 26], [2.29, 40], [2.3, 108], [4.6, 118], [8, 124]],
   /** When the arms are furthest apart, after a foot lands (share of the cycle). A walker's legs are widest as the heel lands; a runner's as
    *  he pushes off, a quarter of a cycle on, and his arms, chest and pelvis go with them. */
   armLag: [[0.4, 0.03], [2.29, 0.03], [2.3, -0.21], [4.6, -0.24], [8, -0.26]], grip: [[0.4, 0.28], [2.29, 0.34], [2.3, 0.78], [8, 0.72]], clav: [0, 3], clavSwing: [[0.4, 1], [1.4, 2], [4.6, 5], [8, 6]],
