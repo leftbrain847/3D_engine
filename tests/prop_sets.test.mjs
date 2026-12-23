@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { PROP_SETS, createPropSets, propItems, propSetUrls, propSetObjectKinds, propLodDistances } from '../src/prop_sets.js';
+import { PROP_SETS, grainTile, createPropSets, propItems, propSetUrls, propSetObjectKinds, propLodDistances } from '../src/prop_sets.js';
 
 const SETS = { den: { name: 'den', bytes: { mesh: 1, sheet: 9, phone: 3 }, items: {
   chest: { label: 'Chest', size: [1, 0.6, 0.5], tris: [12, 12, 12], spots: [{ verb: 'open', at: [0, 0, 0.6], face: 180 }], parts: { lid: { item: 'chest_lid', at: [0, 0.6, -0.25] } } },
@@ -58,4 +58,10 @@ test('unloading while it loads throws away what arrives; a missing texture frees
 test('a full-size sheet that half fails keeps none of it; unloading frees the one being worn', async () => {
   let freed = 0, bad = true; const { props } = world({ texture: async (u) => { if (bad && u === '/a/den/den_orm.webp') throw new Error('missing'); const t = new THREE.Texture(); t.addEventListener('dispose', () => freed++); return t; } }); await props.load('den');
   await assert.rejects(props.fineSheet('den', {}).load(), /missing/); assert.equal(freed, 2); bad = false; const L = props.fineSheet('den', { initTexture() {} }), tex = await L.load(); L.show(tex); props.unload('den'); assert.equal(freed, 2 + 3 + 3); assert.throws(() => props.many('cup', []), /load/);
+});
+
+test('the grain tile is mid grey on average, so it changes no colour from afar, and one tile serves every set', async () => {
+  const t = grainTile(), d = t.image.data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; assert.ok(Math.abs(s / (d.length / 4) - 128) < 2); assert.deepEqual([...grainTile().image.data.slice(0, 40)], [...d.slice(0, 40)]);
+  const { props } = world(); await props.load('den'); const m = meshes(props.make('cup'))[0].material, c = meshes(props.make('cup', { tint: '#884422' }))[0].material; const S = (q) => { const s = { uniforms: {}, fragmentShader: '#include <common>\n#include <map_fragment>\n#include <roughnessmap_fragment>' }; q.onBeforeCompile(s); return s; };
+  assert.match(S(m).fragmentShader, /grainMap/); assert.equal(S(m).uniforms.grainMap.value, S(c).uniforms.grainMap.value); assert.equal(m.customProgramCacheKey(), c.customProgramCacheKey());
 });
