@@ -289,6 +289,13 @@ export const layouts = {
     const cz = bz + 1.0 + 0.3;
     if (T.fits(kit, r, T.footprint(bx, cz, 0, 0.9, 0.45))) { kit.add('wood', T.box(0.9, 0.5, 0.45, bx, 0.25, cz)); kit.solid('chest', bx, cz, 0, 0.9, 0.45, 0.5); }
     if (room.windowX != null) kit.spot('window', 'stand', { x: room.windowX, y: 0, z: room.iz - 0.55 }, 0);
+    if (spec.variant === 'full') { // lived in: a wardrobe to hide in, a dresser, a washstand by the bed, an armchair with its lamp, a bookshelf
+      const along = (kind, w, d, h, places, slot = 'wood') => { for (const [x, z, a] of [...places, ...wallTries(r, w, d)]) if (T.fits(kit, r, T.footprint(x, z, a, w, d), 0.12)) { kit.add(slot, T.box(w, h, d, 0, h / 2, 0).rotateY(a).translate(x, 0, z)); return kit.solid(kind, x, z, a, w, d, h); } return null; };
+      const e = -s, wall = (side, dd) => (side < 0 ? r.x0 + dd / 2 + 0.02 : r.x1 - dd / 2 - 0.02), face = (side) => (side < 0 ? PI / 2 : -PI / 2), back = r.z0 + 0.25, mid = (r.x0 + r.x1) / 2;
+      wardrobe(kit, r, T, 'clothes', [[wall(s, 0.6), bz + 2.2, face(s)], [mid - s * 0.2, r.z0 + 0.32, 0]]); along('washstand', 0.7, 0.42, 0.82, [[bx - s * 0.98, back, 0], [wall(e, 0.42), tz + 1.5, face(e)]]);
+      along('dresser', 1.15, 0.45, 0.95, [[mid + s * 0.1, back, 0], [mid - s * 0.45, back, 0], [wall(e, 0.45), tz + 1.9, face(e)]]); along('bookshelf', 0.9, 0.3, 1.9, [[wall(e, 0.3), r.z1 + 0.45, face(e)], [wall(e, 0.3), r.z1 - 0.3, face(e)], [wall(s, 0.3), r.z1 + 0.3, face(s)]]);
+      const c = along('armchair', 0.78, 0.8, 0.95, [[mid + s * 1.15, r.z1 - 0.42, PI], [mid - s * 0.6, r.z1 - 0.42, PI]], 'fabric'); if (c) { c.seat = { x: c.x, y: 0.45, z: c.z }; kit.spot('armchair', 'sit', c.seat, c.heading, { furniture: c }); }
+    }
   },
 
   church(kit, r, room, spec, T) {

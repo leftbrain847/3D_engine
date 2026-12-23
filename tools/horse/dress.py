@@ -135,9 +135,9 @@ def hair_picture(path, w=512, h=512, cols=4):
     import cairocffi as cairo
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h); c = cairo.Context(s); r = np.random.default_rng(4); cw = w / cols
     for k in range(cols):
-        x0 = k * cw; n = 150
+        x0 = k * cw; n = 190
         for i in range(n):
-            u = r.uniform(.12, .88); a = x0 + u * cw; ln = h * (1 - .50 * abs(u - .5) * 2 * r.uniform(.4, 1) - r.uniform(0, .30)); g = r.uniform(.30, .95) * (.55 + .45 * i / n); pull = (x0 + cw * (.5 + (u - .5) * r.uniform(.15, .8)) - a); b = r.normal(0, cw * .05)
+            u = r.uniform(.12, .88); a = x0 + u * cw; ln = h * (1 - .50 * abs(u - .5) * 2 * r.uniform(.4, 1) - r.uniform(0, .30)); g = r.uniform(.16, 1.) ** 1.3 * (.40 + .60 * i / n); pull = (x0 + cw * (.5 + (u - .5) * r.uniform(.15, .8)) - a); b = r.normal(0, cw * .05)
             for seg in range(12):
                 t0, t1 = seg / 12, (seg + 1.25) / 12; f = lambda t: (a + pull * t ** 1.6 + b * math.sin(t * math.pi * 1.3), ln * t); c.move_to(*f(t0)); c.line_to(*f(t1)); c.set_line_width(max(.5, 3.4 * (1 - t0) ** .7)); q = g * (1 - .15 * t0); c.set_source_rgba(q, q, q, 1); c.set_line_cap(cairo.LINE_CAP_ROUND); c.stroke()
     a = np.frombuffer(s.get_data(), np.uint8).reshape(h, w, 4).astype(np.float32) / 255; al = a[..., 3]; col = np.where(al > .02, a[..., 0] / np.maximum(al, .02), 0)
@@ -171,10 +171,10 @@ def hair(S, share=1., seed=2):
         x = r.uniform(-.042, .042); q, n = S.near((x * .6, .975, 1.90), .006); path, nor = [q - n * .018 - Vector((0, .012, 0)), q.copy()], [n, n]; L = r.uniform(.15, .24)
         for s in range(1, 6): T = Vector((x * .8, .75, -.66)); T = (T - n * T.dot(n)).normalized(); c, n = S.near(q + T * L / 5); q = c + n * (.007 + .003 * s); path.append(q.copy()); nor.append(n)
         card(bm, uvl, path, nor, .046 * wide, r.integers(4), .6)
-    dock = catm([(0, -.80, 1.40), (0, -.87, 1.345), (0, -.915, 1.24), (0, -.93, 1.10)], 8)
+    dock = catm([(0, -.775, 1.408), (0, -.87, 1.345), (0, -.915, 1.24), (0, -.93, 1.10)], 8)
     for layer, (cnt, ln, rad) in enumerate(((22, .62, .016), (30, .74, .034), (30, .84, .050))):
         for i in range(int(cnt * share)):
-            t = r.uniform(0, .92) if layer < 2 else r.uniform(0, .5); p = dock[int(t * (len(dock) - 1))]; a = 2 * math.pi * (i + r.random()) / max(1, int(cnt * share)); d = Vector((math.sin(a), -math.cos(a) * .8, 0)); path, nor = [p - Vector((0, 0, -.012)) - d * .004], [(d + Vector((0, 0, .1))).normalized()]; q = path[0].copy(); L = ln * r.uniform(.85, 1.1)
+            t = (r.uniform(0, .92) if layer < 2 else r.uniform(0, .5)) if i % 4 else r.uniform(0, .08); p = dock[int(t * (len(dock) - 1))]; a = 2 * math.pi * (i + r.random()) / max(1, int(cnt * share)); d = Vector((math.sin(a), -math.cos(a) * .8, 0)); path, nor = [p - Vector((0, 0, -.012)) - d * .004], [(d + Vector((0, 0, .1))).normalized()]; q = path[0].copy(); L = ln * r.uniform(.85, 1.1)
             for s in range(1, 8): k = s / 7; q = p + d * (rad * math.sin(math.pi * min(1, .25 + k * .75)) * 1.35 + .010) + Vector((0, -.045 * math.sin(k * 1.8), -L * k)); path.append(q.copy()); nor.append((d + Vector((0, 0, .15))).normalized())
             card(bm, uvl, path, nor, .075 * wide, r.integers(4), .75, .35)
     me = bpy.data.meshes.new('hair'); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('hair', me); bpy.context.collection.objects.link(o)
