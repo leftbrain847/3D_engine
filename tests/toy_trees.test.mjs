@@ -151,3 +151,8 @@ test('middle and far crowns are broader than tall, and every trunk and limb corn
   }
   T.dispose();
 });
+
+test('contact patches shrink to nothing where the ground is too rough or steep for a flat one', () => {
+  const T = createToyTrees([]), l = THREE.ShaderLib.standard, s = patchToyTreeShader({ uniforms: {}, vertexShader: l.vertexShader, fragmentShader: l.fragmentShader }, T.uniforms);
+  assert.match(s.vertexShader, /transformed \*= 1\.0 - ttRough/); const e = s.uniforms.uPatchEnd.value; assert.ok(e.x < e.y && e.z < e.w); assert.ok(s.uniforms.uPatchFade.value > 0); T.dispose();
+});
