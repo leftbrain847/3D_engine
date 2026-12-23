@@ -13,7 +13,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
-export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, maxBytesPerCall: 6, boxedFloat: 18, maxRetainedBytes: 256 * 1024 };
+export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, maxBytesPerCall: 6, boxedFloat: 18, maxRetainedBytes: 256 * 1024, retainedPasses: 3 };
 
 v8.setFlagsFromString('--expose-gc');
 const gc = vm.runInNewContext('gc');
@@ -36,11 +36,18 @@ export async function measureAlloc(fn, o = NO_ALLOC) {
   for (let i = 0; i < o.warmup; i++) empty(i);
   // retained: a plain run with no profiler session open (the profiler's own result tree, held while a session is open,
   // read as hundreds of KB "retained" on CI once)
-  gc(); const before = v8.getHeapStatistics().used_heap_size, spaces0 = heapSpaces();
-  for (let i = 0; i < o.iters; i++) fn(i);
-  await new Promise((res) => setTimeout(res, 0)); gc();
-  const retained = v8.getHeapStatistics().used_heap_size - before;
-  const spaces = heapSpaces(), bySpace = Object.fromEntries(Object.keys(spaces).map((k) => [k, spaces[k] - (spaces0[k] ?? 0)]).filter(([, v]) => v !== 0));
+  // Up to retainedPasses passes, stopping at the first one under the limit: V8 compiling fn part-way through a pass keeps
+  // a few hundred KB once (code_space, trusted_space), while a leak grows by the same amount in every pass.
+  let retained = 0, bySpace = {};
+  for (let pass = 0; pass < o.retainedPasses; pass++) {
+    gc(); const before = v8.getHeapStatistics().used_heap_size, spaces0 = heapSpaces();
+    for (let i = 0; i < o.iters; i++) fn(i);
+    await new Promise((res) => setTimeout(res, 0)); gc();
+    retained = v8.getHeapStatistics().used_heap_size - before;
+    const spaces = heapSpaces();
+    bySpace = Object.fromEntries(Object.keys(spaces).map((k) => [k, spaces[k] - (spaces0[k] ?? 0)]).filter(([, v]) => v !== 0));
+    if (retained < o.maxRetainedBytes) break;
+  }
   const session = new Session(); session.connect();
   try {
     await session.post('HeapProfiler.enable');
