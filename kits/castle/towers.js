@@ -22,14 +22,14 @@ export const flat = (pen, a, r, seg = pen.round) => { const d = TAU / seg, q = (
 
 /** A window, slit or doorway in a wall whose face is at local z 0, its sill at y 0: a dark inside set back behind a proud stone surround. o: { arch, sill, trim: slot, mullion } */
 export function opening(pen, w, h, o = {}) {
-  const t = o.t ?? Math.max(0.14, w * 0.18), trim = o.trim ?? 'plaster', p = TOWERS.opening.reveal, k = 0.86, rise = o.arch ? w * 0.42 : 0;
+  const t = o.t ?? Math.max(0.14, w * 0.18), trim = o.trim ?? 'plaster', p = TOWERS.opening.reveal, k = 0.86, rise = o.arch ? w * 0.42 : 0, edge = (b) => (o.plain ? 0 : b); // plain: a wall with many windows
   pen.block('void', 0, 0, -0.1, w, h, 0.24, { b: 0 });
   if (o.arch && pen.mid) pen.block('void', 0, h - w * 0.354, -0.1, w * 0.707, w * 0.707, 0.22, { b: 0, rz: Math.PI / 4 });
   if (!pen.mid) return;
   if (pen.near) for (const s of [-1, 1]) pen.block(trim, s * (w + t) / 2, 0, p / 2 - 0.08, t, h, p + 0.16, { k, b: 0 });
-  if (o.arch) for (const s of [-1, 1]) pen.block(trim, s * (w + t) * 0.27, h + rise / 2 - t / 3, p / 2 - 0.08, w * 0.72 + t, t, p + 0.18 + s * 0.012, { k, rz: -s * 0.68, b: 0.03 });
-  else pen.block(trim, 0, h, p / 2 - 0.08, w + t * 2.6, t * 1.1, p + 0.2, { k, b: 0.04 });
-  if (o.sill !== false) pen.block(trim, 0, -t * 0.9, p / 2 - 0.02, w + t * 2.8, t * 0.9, p + 0.2, { k: 0.8, b: 0.04 });
+  if (o.arch) for (const s of [-1, 1]) pen.block(trim, s * (w + t) * 0.27, h + rise / 2 - t / 3, p / 2 - 0.08, w * 0.72 + t, t, p + 0.18 + s * 0.012, { k, rz: -s * 0.68, b: edge(0.03) });
+  else pen.block(trim, 0, h, p / 2 - 0.08, w + t * 2.6, t * 1.1, p + 0.2, { k, b: edge(0.04) });
+  if (o.sill !== false) pen.block(trim, 0, -t * 0.9, p / 2 - 0.02, w + t * 2.8, t * 0.9, p + 0.2, { k: 0.8, b: edge(0.04) });
   if (o.mullion && pen.near) pen.block(trim, 0, 0, 0.03, 0.1, h + rise * 0.6, 0.1, { k, b: 0 }).block(trim, 0, h * 0.58, 0.035, w, 0.09, 0.09, { k, b: 0 });
 }
 
@@ -105,7 +105,7 @@ export function roundTower(pen, x, z, o = {}) {
   pen.step(2);
   if (pen.mid) pen.drum('stone', x, mid, z, broken ? [[at(mid), 0], [at(top), top - mid]] : [[at(mid), 0], [at(h - 2), h - 2 - mid], [at(top), top - mid]], { k: broken ? [0.97, 1] : [0.97, 1, 0.66] });
   else pen.drum('stone', x, ph, z, [[r, 0], [at(top), top - ph]], { k: [0.75, 1] });
-  if ((pen.near || pen.mid && !o.lean) && (!broken || top > mid + 0.5)) pen.drum('dark', x, mid - 0.18, z, [[at(mid) - 0.02, 0], [at(mid) + 0.14, 0.1], [at(mid) + 0.14, 0.26], [at(mid) - 0.02, 0.38]], { k: [0.75, 0.9, 1.05, 1.05] });
+  if ((pen.near && !o.few || pen.mid && !o.lean) && (!broken || top > mid + 0.5)) pen.drum('dark', x, mid - 0.18, z, [[at(mid) - 0.02, 0], [at(mid) + 0.14, 0.1], [at(mid) + 0.14, 0.26], [at(mid) - 0.02, 0.38]], { k: [0.75, 0.9, 1.05, 1.05] });
   if (!broken) lid(top, at(top));
   // arrow slits, on the sides that are seen and fought from
   if (pen.mid) for (const [t, da] of C.slits.slice(0, o.slits ?? (pen.near ? 6 : 4))) { const y = ph + (h - ph) * t; if (y + 1.4 > top || damage === 1 && da === 0.5) continue; /* the shell took that one */ const [q, rf] = flat(pen, front + da + (pen.R() - 0.5) * 0.25, at(y + 0.6)); onWall(pen, x, z, q, y, rf, () => opening(pen, 0.22, 1.15, { t: 0.17 })); }
@@ -132,7 +132,7 @@ export function roundTower(pen, x, z, o = {}) {
   const rd = r * C.drum, wr = (rd + rp - 0.4) / 2, dh = C.drumH;
   for (let i = 0; i < 6; i++) { const a = front + i / 6 * TAU; posts.push({ x: x + Math.cos(a) * wr, y: h, z: z + Math.sin(a) * wr, ry: Math.PI / 2 - a }); }
   pen.step(5); pen.drum('plaster', x, h, z, pen.near ? [[rd, 0], [rd, dh - 0.5], [rd, dh]] : [[rd, 0], [rd, dh]], { k: pen.near ? [0.72, 1, 0.66] : [0.75, 0.9] });
-  if (pen.mid) { for (const da of o.lean ? (pen.near ? [0.25, 1.8] : [0.25]) : pen.near ? [0.25, 1.8, -1.3] : [0.25, -1.3]) { const [q, rf] = flat(pen, front + da, rd); onWall(pen, x, z, q, h + 0.95, rf, () => opening(pen, 0.42, 0.75, { trim: 'wood', arch: true, t: 0.1 })); }
+  if (pen.mid) { for (const da of o.lean ? (pen.near && !o.few ? [0.25, 1.8] : [0.25]) : pen.near ? [0.25, 1.8, -1.3] : [0.25, -1.3]) { const [q, rf] = flat(pen, front + da, rd); onWall(pen, x, z, q, h + 0.95, rf, () => opening(pen, 0.42, 0.75, { trim: 'wood', arch: true, t: 0.1 })); }
     if (pen.near) { pen.drum('wood', x, h + dh - 0.22, z, [[rd - 0.02, 0], [rd + 0.12, 0.08], [rd + 0.12, 0.22]], { k: 0.8 }); for (let i = 0; i < (o.lean ? 0 : 10); i++) { const [q, rf] = flat(pen, i / 10 * TAU + 0.6, rd); onWall(pen, x, z, q, h, rf, () => pen.block('wood', 0, 0, 0, 0.14, dh - 0.2, 0.08, { b: 0, k: 0.85 })); } } }
   const eave = rd * C.eave + 0.05, ch = r * C.cone * (o.tall ?? 1);
   pen.step(6); coneRoof(pen, x, h + dh - 0.02, z, eave, ch, { hole: damage && pen.mid ? front - 0.3 : null });

@@ -1,6 +1,7 @@
 // The towers, gatehouse and keep: each near, at game distance, battered and broken, and half built.
 import { castleTower, castleBanner } from '../../kits/castle/towers.js';
 import { builtTo, castlePen } from '../../kits/castle/index.js';
+import { castleKeep } from '../../kits/castle/keep.js';
 import { castleGatehouse } from '../../kits/castle/gatehouse.js';
 
 const DEG = Math.PI / 180;
@@ -48,5 +49,19 @@ export const scenes = {
   gatefar(ctx) { gate(ctx, { seed: 2 }, 0, 0, { walls: 9 }); return far([0, 6, 3], 62); },
   gatedamage(ctx) { [0, 1, 2].forEach((damage) => gate(ctx, { seed: 2, damage }, (damage - 1) * 24, 0, { walls: 4, side: damage === 1 ? 'red' : 'blue' })); return { from: [8, 32, 74], to: [0, 5, 3], fov: 46 }; },
   gatesteps(ctx) { [0.13, 0.3, 0.42, 0.55, 0.68, 0.8, 1].forEach((done, i) => gate(ctx, { seed: 2 }, (i % 4 - 1.5) * 18 + (i > 3 ? 9 : 0), i > 3 ? 18 : -6, { done })); return { from: [6, 46, 62], to: [0, 3, 4], fov: 46 }; },
+  keep1(ctx) { const g = place(ctx, castleKeep, { size: 1, seed: 4 }, 0, 0); people(ctx, g.userData.posts); const [x, y, z] = g.userData.marks.door; ctx.person(x, y, z + 0.6); ctx.person(7, 0, 9); return { from: [15, 17, 32], to: [0, 9, 0], fov: 46 }; },
+  keep2(ctx) { const g = place(ctx, castleKeep, { size: 2, seed: 4 }, 0, 0); people(ctx, g.userData.posts); ctx.person(10, 0, 13); return { from: [24, 28, 58], to: [0, 16, 0], fov: 46 }; },
+  keepfar(ctx) { place(ctx, castleKeep, { size: 1, seed: 4 }, -15, 0); place(ctx, castleKeep, { size: 2, seed: 4 }, 11, 0, 0, 'red'); return far([0, 12, 0], 85); },
+  keepdamage(ctx) { [1, 2].forEach((size) => [0, 1, 2].forEach((damage) => place(ctx, castleKeep, { size, damage, seed: 4 }, (damage - 1) * 30, size === 1 ? 24 : -12))); return { from: [10, 56, 92], to: [0, 6, 4], fov: 48 }; },
+  keepbroken(ctx) { place(ctx, castleKeep, { size: 1, damage: 2, seed: 4 }, -14, 0); place(ctx, castleKeep, { size: 2, damage: 2, seed: 4 }, 12, 0); return { from: [8, 30, 60], to: [0, 8, 0], fov: 46 }; },
+  keepsteps(ctx) { [0.13, 0.3, 0.42, 0.55, 0.68, 0.8, 1].forEach((done, i) => { const size = 2, g = castleKeep(ctx.THREE, ctx, { size, level: ctx.level, seed: 4 }); ctx.add(builtTo(g, done), (i % 4 - 1.5) * 34 + (i > 3 ? 17 : 0), 0, i > 3 ? 30 : -34, 0); }); return { from: [4, 120, 120], to: [0, 0, 0], fov: 48 }; },
+  // the reference picture: eight towers on a ring, the gatehouse in front, the great keep in the middle
+  castle(ctx) {
+    const R = 28, P = [...Array(8)].map((_, i) => { const a = (i + 0.5) / 8 * Math.PI * 2 + Math.PI / 2; return [Math.cos(a) * R, Math.sin(a) * R]; }), gz = P[0][1];
+    P.forEach(([x, z], i) => { const g = place(ctx, castleTower, { kind: 'round', seed: i + 2, h: 11 + (i % 2) * 1.6 }, x, z, Math.atan2(x, z), 'blue'); if (ctx.level === 0) people(ctx, g.userData.posts.slice(0, 1), x, z); const q = P[(i + 1) % 8]; if (i < 7) wall(ctx, x, z, q[0], q[1]); });
+    const G = gate(ctx, { seed: 2 }, 0, gz, { open: 0.4 }), j = G.frame.userData.joinX; wall(ctx, P[0][0], gz, -j, gz); wall(ctx, j, gz, P[7][0], gz);
+    place(ctx, castleKeep, { size: 2, seed: 4 }, 0, -6);
+    return { from: [42, 40, 92], to: [2, 6, 12], fov: 38 };
+  },
   red(ctx) { KINDS.forEach((kind, i) => place(ctx, castleTower, { kind, seed: 3 + i }, X[i], 0, 0, 'red')); return far([0, 6, 0], 48); },
 };
