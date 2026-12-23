@@ -4,4 +4,7 @@ export { castleTones, linearColor } from './tones.js';
 export { castlePixels, castleTexture, castleMaterial } from './surfaces.js';
 export { castlePen, builtTo } from './pen.js';
 export { WALLS, ringLayout, pathLayout, castleWall, castleCorner, castleGate } from './walls.js';
+export { TOWERS, castleTower, castleBanner } from './towers.js';
+export { GATEHOUSE, castleGatehouse } from './gatehouse.js';
+export { KEEP, castleKeep } from './keep.js';
 export { SHADE, bakeShade } from './shade.js';
