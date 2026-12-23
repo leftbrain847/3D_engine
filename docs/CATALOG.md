@@ -1044,6 +1044,13 @@ const tex = castleTexture(THREE), blue = castleMaterial(THREE, tex, '#2f6fde'); 
 const pen = castlePen(shapePen, { seed: 3, level: 1 }).step(0).block('stone', 0, 0, 0, 4, 5, 1.6);   // draw your own piece: level 0 near, 1 game distance, 2 far
 const mesh = new THREE.Mesh(builtTo(pen.geometry(THREE), 0.5), blue);   // half built: steps appear in order
 ```
+Walls round any ring or path, on sloping ground, as stakes, palisade or stone (`kits/castle/walls.js`):
+```js
+for (const p of ringLayout({ r: 28, gates: [0], kind: 'stone', height: (x, z) => 0 })) {}   // { piece: 'wall' | 'corner' | 'gate', x, y, z, ry, length, rise }
+const wall = castleWall(THREE, { shapePen }, { kind: 'stone', length: 20, rise: 0, level: 1, damage: 0, seed: 3 });   // userData.posts: where soldiers stand; damage 1 battered, 2 breached
+const { frame, leaves } = castleGate(THREE, { shapePen }, { kind: 'palisade', level: 1 });   // each leaf turns about y to leaf.open
+```
+A 20 m stone wall is under 3,500 / 900 / 140 triangles near, at game distance, far. `castleCorner` with `plain: true` is a join without a turret, for beside a tower.
 Colours: `castleTones(team)`. Numbers: `CASTLE` (kits/castle/config.js). Look at pieces: `node tools/castle_lab/shot.mjs pieces all --level 0,1,2`.
 
 ## Kits
