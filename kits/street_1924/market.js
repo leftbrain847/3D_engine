@@ -16,7 +16,8 @@ export const MARKET = {
 };
 
 export function marketStalls(THREE, { mergeGeometries }, stalls, o = {}) {
-  const C = { ...MARKET, ...o.config }, y0 = o.y ?? 0, wood = [], rest = [], col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  const C = { ...MARKET, ...o.config }, y0 = o.y ?? 0, wood = [], rest = [], col = new THREE.Color(), axes = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+  const turn = (rx, ry, rz) => { const q = new THREE.Quaternion().setFromAxisAngle(axes[0], rx); return q.multiply(new THREE.Quaternion().setFromAxisAngle(axes[1], ry)).multiply(new THREE.Quaternion().setFromAxisAngle(axes[2], rz)); }; // about x, then y, then z
   const paint = (g, c, shade = null) => { g = g.index ? g.toNonIndexed() : g; col.set(c); const P = g.attributes.position, a = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const k = shade ? shade(P.getX(i), P.getY(i), P.getZ(i)) : 1; a[i * 3] = col.r * k; a[i * 3 + 1] = col.g * k; a[i * 3 + 2] = col.b * k; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   stalls.forEach((st, n) => {
     let s = (Math.round(st.x * 971 + st.z * 577) ^ 0x51f3) >>> 0; const R = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296), pick = (a) => a[Math.floor(R() * a.length) % a.length];
@@ -25,10 +26,10 @@ export function marketStalls(THREE, { mergeGeometries }, stalls, o = {}) {
     const board = (x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) => {
       const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(), P = g.attributes.position, N = g.attributes.normal, uv = g.attributes.uv, k = 1 / C.tile, ox = R(), oz = R(), long = w >= h && w >= d ? 0 : h >= d ? 1 : 2;
       for (let i = 0; i < P.count; i++) { const p = [P.getX(i), P.getY(i), P.getZ(i)], b = [N.getX(i), N.getY(i), N.getZ(i)].map(Math.abs), f = b.indexOf(Math.max(...b)), ax = [0, 1, 2].filter((q) => q !== f), l = ax.includes(long) ? long : ax[0]; uv.setXY(i, p[l] * k + ox, p[ax.find((q) => q !== l)] * k + oz); }
-      paint(g, c); g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z)).applyMatrix4(at); wood.push(g);
+      paint(g, c); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(turn(rx, ry, rz)).setPosition(x, y, z)).applyMatrix4(at); wood.push(g);
     };
     const add = (g, c, m, shade) => { g = paint(g, c, shade); g.deleteAttribute('uv'); g.applyMatrix4(m).applyMatrix4(at); rest.push(g); };
-    const M = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+    const M = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn(rx, ry, rz), new THREE.Vector3(sx, sy, sz));
     // the counter: top boards along its length, a slatted front and ends, a plinth, a shelf behind
     for (let i = 0; i < 6; i++) board(0, C.h - 0.02 + R() * 0.004, -D + 0.125 + i * 0.25, C.w + (R() - 0.5) * 0.03, 0.04, 0.242, pick(C.wood));
     for (let i = 0; i < 14; i++) board(-W + 0.115 + i * (C.w - 0.23) / 13, C.h / 2 - 0.02 + (R() - 0.5) * 0.012, D - 0.06, 0.152, C.h - 0.09, 0.022, pick(C.wood));
@@ -61,7 +62,7 @@ export function marketStalls(THREE, { mergeGeometries }, stalls, o = {}) {
     // a hanging scale
     { const x = W - 0.42, z = zf - 0.12, y = C.front - 0.05; add(new THREE.CylinderGeometry(0.003, 0.003, 0.5, 4), '#4a4038', M(x, y - 0.25, z)); add(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 18), '#d8cfba', M(x, y - 0.5, z, Math.PI / 2)); add(new THREE.TorusGeometry(0.072, 0.009, 6, 20), '#8a6a35', M(x, y - 0.5, z + 0.012)); for (let k = 0; k < 3; k++) { const a = k * 2.094; add(new THREE.CylinderGeometry(0.002, 0.002, 0.32, 3), '#4a4038', M(x + Math.cos(a) * 0.06, y - 0.72, z + Math.sin(a) * 0.06, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35)); } add(new THREE.SphereGeometry(0.15, 16, 5, 0, Math.PI * 2, Math.PI * 0.72, Math.PI * 0.28), '#a37c3f', M(x, y - 0.75, z)); }
   });
-  void up; const group = new THREE.Group(); group.name = 'market_stalls'; if (!stalls.length) return { group, wood: null, goods: null, triangles: 0 };
+  const group = new THREE.Group(); group.name = 'market_stalls'; if (!stalls.length) return { group, wood: null, goods: null, triangles: 0 };
   const woodMat = o.wood ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }), goodsMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
   let triangles = 0; for (const [parts, mat, name] of [[wood, woodMat, 'market_wood'], [rest, goodsMat, 'market_goods']]) { const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; triangles += mesh.geometry.attributes.position.count / 3; group.add(mesh); }
   return { group, wood: woodMat, goods: goodsMat, triangles };
