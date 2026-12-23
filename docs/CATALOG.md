@@ -793,6 +793,15 @@ canvas.addEventListener('webglcontextrestored', () => whiteByDefault(renderer));
 ```
 Used by: uc. README: this entry. Limits: WebGL only; hand-written shaders are left alone unless `also(material)` says yes. A mesh without
 colours is drawn white, so call `whiteByDefault` before the first `foldLooks`.
+## Pictures a quarter the size in memory
+I need textures to stop filling a phone's memory → `src/pack_textures.js`
+```js
+const packer = createPacker(renderer); PRIME.pack = packer.pack;        // what streams in is packed into ASTC on the GPU as it arrives
+await packer.packAll(scene);                                           // what is there at the start, before the first frame
+```
+Used by: uc. README: this entry. Limits: phones and tablets with ASTC (iPhone 6 and later, nearly all Androids); elsewhere it does nothing.
+Pictures from 128 px, not canvases or data textures. After a lost context call `packer.unpack(t)`, give it its picture and pack again.
+`scripts/fake_astc.js` stands in for the chip in tests.
 
 ## A real opening in something solid
 I need a doorway or window you can see through in a finished building → `src/cut_opening.js`
