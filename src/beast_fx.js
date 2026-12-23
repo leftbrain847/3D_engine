@@ -36,7 +36,7 @@ export const BEAST_FX = {
     burst: { color: '#c3a87c', count: 22, size: 0.95, life: [1.1, 2.1], alpha: 0.8, spread: 7.2, up: 0.3, drag: 3.4, rise: 0.55, grow: 0.3, squash: 0.62 },
     foam: { color: '#e9f2f4', count: 9, size: 0.62, life: [0.6, 1.3], alpha: 0.55, spread: 3.2, up: 0.9, drag: 2.6, rise: -0.3, grow: 0.4, squash: 0.55 },
   },
-  trail: { color: '#d9d2c3', width: 0.34, life: 0.75, alpha: 0.78, join: 4, wait: 0.25 }, // join: m, wait: s, to carry on from the last point
+  trail: { color: '#e8e2d4', width: 0.46, life: 0.85, alpha: 0.95, join: 4, wait: 0.25 }, // join: m, wait: s, to carry on from the last point
   flame: { count: 4, size: 0.55, life: [0.45, 0.8], rise: 1.1, embers: 3, emberSize: 0.05, emberLife: [0.9, 1.9] },
   flash: { color: '#fff1c4', size: 1.5, life: 0.07 },
   shock: { color: '#efe4cc', size: 3.4, life: 0.24, alpha: 0.75 },
@@ -52,8 +52,8 @@ export const BEAST_FX = {
     earth: { chips: 22, size: [0.17, 0.32, 0.55], speed: [3, 7], planks: 0, color: '#75593a', shade: '#4c3a26', dust: '#a88c62' },
   },
   chip: { life: [2.2, 3.4], shrink: 0.45, bounce: 0.4, roll: 0.4, spin: [6, 14], rough: 0.72, lift: 3.2 },
-  // real arrows are thinner still: these are about twice life, so they can be seen
-  arrow: { length: 0.95, shaft: 0.017, head: [0.038, 0.13], fletch: [0.098, 0.26], band: [0.033, 0.15], streak: 1.1, streakAlpha: 0.24, bury: [0.2, 0.38], tilt: 0.3, wood: '#b3966d', iron: '#34373c' },
+  // real arrows are far thinner: these are thick enough to read at 45 m. Stuck: bury is how deep, sink and tilt how much each one differs
+  arrow: { length: 0.95, shaft: 0.026, head: [0.055, 0.15], fletch: [0.145, 0.3], band: [0.05, 0.17], streak: 1.2, streakAlpha: 0.45, bury: 0.27, sink: 0.14, tilt: 0.3, glow: 0.3, wood: '#b3966d', iron: '#34373c' },
   stone: { size: 0.45, mute: 0.28, grey: '#9d978b' },     // mute: how far a boulder is from the side colour towards grey
 };
 const G = BEAST_FX.gravity;
@@ -89,6 +89,27 @@ export function lobAt(shot, t, out = [0, 0, 0]) {
   out[0] = shot.x + shot.vx * t; out[1] = shot.y + shot.vy * t - 0.5 * shot.g * t * t; out[2] = shot.z + shot.vz * t; return out;
 }
 
+// ---------------------------------------------------------------- arrows in the ground
+const BITS = new Float32Array(3), WORDS = new Uint32Array(BITS.buffer);
+function jot(h, k) {
+  let m = (h + Math.imul(k, 0x9e3779b9)) >>> 0; m = Math.imul(m ^ (m >>> 16), 0x7feb352d) >>> 0; m = Math.imul(m ^ (m >>> 15), 0x846ca68b) >>> 0;
+  return ((m ^ (m >>> 16)) >>> 8) / 16777216;
+}
+/**
+ * How the shader draws a stuck arrow, from what the buffer holds: place (its middle, [x, y, z]) and dir (its flight).
+ * Returns { at (the middle as drawn), dir, roll, entry (where it went in), depth (of the tip along it) }.
+ */
+export function beastStuckPose(place, dir, A = BEAST_FX.arrow) {
+  BITS[0] = place[0]; BITS[1] = place[1]; BITS[2] = place[2];
+  const h = (Math.imul(WORDS[0], 73856093) ^ Math.imul(WORDS[1], 19349663) ^ Math.imul(WORDS[2], 83492791)) >>> 0;
+  const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const half = A.length / 2, straight = unit(dir), entry = straight.map((d, i) => BITS[i] + d * (half - A.bury));
+  let u = unit([straight[0] + (jot(h, 0) - 0.5) * 2 * A.tilt, straight[1] + (jot(h, 1) - 0.5) * A.tilt, straight[2] + (jot(h, 2) - 0.5) * 2 * A.tilt]);
+  if (u[1] > -0.5) u = unit([u[0], -0.5 - jot(h, 3) * 0.4, u[2]]);
+  const depth = A.bury + jot(h, 4) * A.sink;
+  return { at: entry.map((e, i) => e - u[i] * (half - depth)), dir: u, roll: jot(h, 5) * Math.PI * 2, entry, depth };
+}
+
 // ---------------------------------------------------------------- buffers
 /** One instanced, interleaved buffer: fields are [name, size]. Only what was written since the last draw is uploaded. */
 function instances(geometry, cap, fields) {
@@ -115,8 +136,8 @@ const KINDS = ['dust', 'smoke', 'burst', 'foam'];
 const SOFT_VERT = /* glsl */`
 attribute vec4 aPos;   // xyz, birth
 attribute vec4 aVel;   // xyz, life
-attribute vec4 aLook;  // size (radius), seed, kind, ground height (a wisp: the birth of its far end)
-attribute vec4 aTint;  // linear rgb, alpha
+attribute vec4 aLook;  // size (radius), seed, kind, ground height (a wisp: its colour packed, and the birth of its far end)
+attribute vec4 aTint;  // linear rgb, alpha (a wisp: the run of the piece before, alpha)
 uniform float uTime; uniform vec3 uSunDir; uniform float uGravity; uniform vec3 uWind;
 uniform vec4 uMove[4]; // per puff kind: drag, rise, size at birth, height over width
 varying vec2 vUv; varying vec4 vTint; varying vec3 vSun; varying vec3 vUp; varying vec3 vInfo; varying vec2 vHeight;
@@ -132,9 +153,11 @@ void main() {
   if (ribbon) { // one piece of a wisp, from p to p + aVel, widest and thickest where newest
     float u = q.x * 0.5 + 0.5;
     mvPosition = modelViewMatrix * vec4(p + aVel.xyz * u, 1.0);
-    vec3 along = mat3(modelViewMatrix) * aVel.xyz; vec2 across = normalize(vec2(-along.y, along.x) + vec2(1e-5, 0.0));
+    // each end squares off to the piece that arrives there, so neighbours share an edge: no gaps, no doubled wedges
+    vec3 along = mat3(modelViewMatrix) * (q.x < 0.0 ? aTint.xyz : aVel.xyz); vec2 across = normalize(vec2(-along.y, along.x) + vec2(1e-5, 0.0));
     float t = age / aVel.w;
     mvPosition.xy += across * q.y * size * (1.0 - 0.75 * k) * (1.0 + 0.5 * sin((uTime - age) * 23.0) * k);
+    vTint.rgb = vec3(mod(aLook.y, 256.0), mod(floor(aLook.y / 256.0), 256.0), floor(aLook.y / 65536.0)) / 255.0; vInfo.x = 0.5;
     vTint.a *= pow(1.0 - k, 1.2);
     vUv = vec2((uTime - age) * 14.0, q.y);
   } else if (abs(kind - 5.0) < 0.5 || abs(kind - 10.0) < 0.5) { // lying flat on water or ground: a ring, a foam patch
@@ -319,12 +342,13 @@ float turn = aLook.y * (max(down - age, 0.0) + uRoll * 0.3 * (1.0 - left) * (1.0
 float yaw = seed * 6.2831853;
 vec3 axis = normalize(vec3(aVel.z, 0.0, -aVel.x) + vec3(sin(seed * 91.7), sin(seed * 47.3 + 2.0), cos(seed * 91.7)) * 1.6 + vec3(0.001));
 `;
-function chipPatch(shader, U, depth) {
+const CHIP_PLACE = /* glsl */`
+vec3 oblong = vec3(1.0, 0.7 + 0.55 * fract(seed * 13.7), 0.65 + 0.7 * fract(seed * 7.3)); // no two pieces alike
+transformed = about(about(position * oblong * size, vec3(0.0, 1.0, 0.0), yaw), axis, -turn) + at;`;
+function chipPatch(shader, U) {
   Object.assign(shader.uniforms, U);
   shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${CHIP_HEAD}`)
-    .replace('#include <begin_vertex>', `${CHIP_MOVE}\nvec3 oblong = vec3(1.0, 0.7 + 0.55 * fract(seed * 13.7), 0.65 + 0.7 * fract(seed * 7.3)); // no two pieces alike
-vec3 transformed = about(about(position * oblong * size, vec3(0.0, 1.0, 0.0), yaw), axis, -turn) + at;\nvTint = aTint.rgb;`);
-  if (depth) return;
+    .replace('#include <begin_vertex>', `${CHIP_MOVE}\nvec3 transformed;${CHIP_PLACE}\nvTint = aTint.rgb;`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
     .replace('#include <color_fragment>', 'diffuseColor.rgb = vTint;');
 }
@@ -374,32 +398,61 @@ function stoneGeometry() {
   ico.dispose();
   return shotGeometry(position, shade.map(() => ROCK), shade, shade.map(() => 1), index);
 }
+const STONE_SPIN = '#define STONE_AXIS vec3(1.0, 0.3, 0.45)\n'; // what a boulder turns about
 const SHOT_HEAD = /* glsl */`
-const float roughness0 = ${BEAST_FX.roughness.toFixed(3)};
+${STONE_SPIN}const float roughness0 = ${BEAST_FX.roughness.toFixed(3)};
 attribute float aPart; attribute float aShade; attribute float aAlpha; attribute vec4 aAt; attribute vec4 aDir;   // xyz + side; direction + roll (a stone: spin angle, size)
-uniform vec3 uSides[2]; uniform vec3 uWood; uniform vec3 uIron; uniform vec3 uGrey; uniform float uMute;
-varying vec3 vPaint; varying float vAlpha; varying float vRough;
+uniform vec3 uSides[2]; uniform vec3 uWood; uniform vec3 uIron; uniform vec3 uGrey; uniform float uMute; uniform float uGlow;
+uniform vec4 uStuck; // half the length, bury, tilt, sink
+varying vec3 vPaint; varying vec3 vGlow; varying float vAlpha; varying float vRough;
+vec3 shotAt; // where this instance is drawn
+float jot(uint h, uint k) { uint m = h + k * 0x9e3779b9u; m ^= m >> 16; m *= 0x7feb352du; m ^= m >> 15; m *= 0x846ca68bu; m ^= m >> 16; return float(m >> 8) / 16777216.0; }
 vec3 aboutAxis(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }
 mat3 shotTurn() {
-  if (aPart > 3.5) { vec3 k = normalize(vec3(1.0, 0.3, 0.45)); float a = aDir.x; return mat3(aboutAxis(vec3(1.0, 0.0, 0.0), k, a), aboutAxis(vec3(0.0, 1.0, 0.0), k, a), aboutAxis(vec3(0.0, 0.0, 1.0), k, a)); }
-  vec3 fwd = normalize(aDir.xyz), across = normalize(cross(abs(fwd.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), fwd)), over = cross(fwd, across);
-  float c = cos(aDir.w), s = sin(aDir.w);
+  shotAt = aAt.xyz;
+  if (aPart > 3.5) { vec3 k = normalize(STONE_AXIS); float a = aDir.x; return mat3(aboutAxis(vec3(1.0, 0.0, 0.0), k, a), aboutAxis(vec3(0.0, 1.0, 0.0), k, a), aboutAxis(vec3(0.0, 0.0, 1.0), k, a)); }
+  vec3 fwd = normalize(aDir.xyz); float roll = 0.0;
+  if (aDir.w > 0.5) { // left in the ground: lean, turn and depth of its own, about where it went in (beastStuckPose is the same sums)
+    uvec3 b = floatBitsToUint(aAt.xyz); uint h = (b.x * 73856093u) ^ (b.y * 19349663u) ^ (b.z * 83492791u);
+    vec3 entry = aAt.xyz + fwd * (uStuck.x - uStuck.y);
+    fwd = normalize(fwd + vec3((jot(h, 0u) - 0.5) * 2.0 * uStuck.z, (jot(h, 1u) - 0.5) * uStuck.z, (jot(h, 2u) - 0.5) * 2.0 * uStuck.z));
+    if (fwd.y > -0.5) { fwd.y = -0.5 - jot(h, 3u) * 0.4; fwd = normalize(fwd); }
+    shotAt = entry - fwd * (uStuck.x - uStuck.y - jot(h, 4u) * uStuck.w);
+    roll = jot(h, 5u) * 6.2831853;
+  }
+  vec3 across = normalize(cross(abs(fwd.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), fwd)), over = cross(fwd, across);
+  float c = cos(roll), s = sin(roll);
   return mat3(across * c + over * s, over * c - across * s, fwd);
 }
 `;
-function shotPatch(shader, U, depth) {
+function shotPatch(shader, U) {
   Object.assign(shader.uniforms, U);
   shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${SHOT_HEAD}`)
-    .replace('#include <begin_vertex>', `${depth ? 'mat3 turn = shotTurn();' : ''}
-vec3 transformed = turn * (position * (aPart > 3.5 ? aDir.w : 1.0)) + aAt.xyz;`);
-  if (depth) return;
-  shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', `mat3 turn = shotTurn();
+    .replace('#include <begin_vertex>', 'vec3 transformed = turn * (position * (aPart > 3.5 ? aDir.w : 1.0)) + shotAt;')
+    .replace('#include <beginnormal_vertex>', `mat3 turn = shotTurn();
 vec3 objectNormal = turn * normal;
 vec3 side = aAt.w > 0.5 ? uSides[1] : uSides[0];
-vPaint = (aPart < 0.5 ? uWood : aPart < 1.5 ? uIron : aPart < 2.5 ? side : aPart < 3.5 ? mix(side, vec3(1.0), 0.6) : mix(side, uGrey, uMute) * 0.7) * aShade; vAlpha = aAlpha; vRough = aPart > 3.5 ? 0.78 : aPart < 0.5 ? 0.65 : roughness0;`);
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPaint; varying float vAlpha; varying float vRough;')
+bool team = aPart > 1.5 && aPart < 2.5, streak = aPart > 2.5 && aPart < 3.5;
+vPaint = (aPart < 0.5 ? uWood : aPart < 1.5 ? uIron : team ? side * 1.15 : streak ? mix(side, vec3(1.0), 0.12) : mix(side, uGrey, uMute) * 0.7) * aShade;
+vGlow = team || streak ? side * uGlow : vec3(0.0); // the side's colour holds up in shade and at a distance
+vAlpha = aAlpha; vRough = aPart > 3.5 ? 0.78 : aPart < 0.5 ? 0.65 : roughness0;`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPaint; varying vec3 vGlow; varying float vAlpha; varying float vRough;')
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRough;')
+    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vGlow;')
     .replace('#include <color_fragment>', 'diffuseColor.rgb = vPaint; diffuseColor.a *= vAlpha;');
+}
+
+// ---------------------------------------------------------------- one shadow shader for chips and stones
+// uStone says which it is drawing; a shape only feeds the attributes of its own kind, and the other branch never reads them.
+function depthPatch(shader, U) {
+  Object.assign(shader.uniforms, U);
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${STONE_SPIN}${CHIP_HEAD}attribute vec4 aAt; attribute vec4 aDir; uniform float uStone;`)
+    .replace('#include <begin_vertex>', `vec3 transformed;
+if (uStone > 0.5) transformed = about(position * aDir.w, normalize(STONE_AXIS), aDir.x) + aAt.xyz;
+else {
+${CHIP_MOVE}
+${CHIP_PLACE}
+}`);
 }
 
 // ---------------------------------------------------------------- the effects
@@ -410,7 +463,7 @@ export function createBeastFx(o = {}) {
   const TIME = { value: 0 };
   const mesh = (name, geometry, material, order = 0) => { const m = new THREE.Mesh(geometry, material); m.name = name; m.frustumCulled = false; m.renderOrder = order; m.visible = false; group.add(m); return m; };
 
-  // soft: everything see-through, in one shader; scars are a second draw of it, pressed onto what they lie on
+  // soft: everything see-through, in one material; scars are a second draw of it, from their own long-lived ring
   const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
   const FIELDS = [['aPos', 4], ['aVel', 4], ['aLook', 4], ['aTint', 4]];
   const softGeometry = quad(), soft = instances(softGeometry, cap.puffs, FIELDS), scarGeometry = quad(), scars = instances(scarGeometry, cap.scars, FIELDS);
@@ -425,48 +478,47 @@ export function createBeastFx(o = {}) {
     name: 'beast_fx_soft', vertexShader: SOFT_VERT, fragmentShader: SOFT_FRAG, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, premultipliedAlpha: true,
   });
   softMaterial.uniforms = softUniforms;
-  const scarMaterial = softMaterial.clone(); scarMaterial.uniforms = softUniforms; scarMaterial.polygonOffset = true; scarMaterial.polygonOffsetFactor = -2; scarMaterial.polygonOffsetUnits = -4;
-  const softMesh = mesh('puffs', softGeometry, softMaterial, 2), scarMesh = mesh('scars', scarGeometry, scarMaterial, 1);
+  softMaterial.polygonOffset = true; softMaterial.polygonOffsetFactor = -2; softMaterial.polygonOffsetUnits = -4; // for scars; nothing to a puff
+  const softMesh = mesh('puffs', softGeometry, softMaterial, 2), scarMesh = mesh('scars', scarGeometry, softMaterial, 1);
 
   // chips
   const chipGeo = chipGeometry(), chips = instances(chipGeo, cap.chips, [['aPos', 4], ['aVel', 4], ['aLook', 4], ['aTint', 4]]);
   const chipU = { uTime: TIME, uGravity: { value: C.gravity }, uBounce: { value: C.chip.bounce }, uRoll: { value: C.chip.roll }, uShrink: { value: C.chip.shrink } };
   const chipMaterial = new THREE.MeshStandardMaterial({ roughness: C.chip.rough, metalness: 0, flatShading: true, side: THREE.DoubleSide });
-  chipMaterial.onBeforeCompile = (s) => chipPatch(s, chipU, false); chipMaterial.customProgramCacheKey = () => 'beast_fx_chip';
+  chipMaterial.onBeforeCompile = (s) => chipPatch(s, chipU); chipMaterial.customProgramCacheKey = () => 'beast_fx_chip';
   const chipMesh = mesh('chips', chipGeo, chipMaterial);
   chipMesh.receiveShadow = true;
   const shadows = o.shadows ?? C.shadows;
-  if (shadows) {
+  // one shadow program for both: the same source, each with its own uStone
+  const shade = (m, stone) => {
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-    depth.onBeforeCompile = (s) => chipPatch(s, chipU, true); depth.customProgramCacheKey = () => 'beast_fx_chip_depth';
-    chipMesh.customDepthMaterial = depth; chipMesh.castShadow = true;
-  }
+    depth.onBeforeCompile = (s) => depthPatch(s, { ...chipU, uStone: { value: stone } }); depth.customProgramCacheKey = () => 'beast_fx_depth';
+    m.customDepthMaterial = depth; m.castShadow = true;
+  };
+  if (shadows) shade(chipMesh, 0);
 
   // arrows and stones: one look, three buffers
   const shotU = {
     uSides: { value: [new THREE.Color(sides[0]), new THREE.Color(sides[1] ?? sides[0])] }, uWood: { value: new THREE.Color(C.arrow.wood) }, uIron: { value: new THREE.Color(C.arrow.iron) },
-    uGrey: { value: new THREE.Color(C.stone.grey) }, uMute: { value: C.stone.mute },
+    uGrey: { value: new THREE.Color(C.stone.grey) }, uMute: { value: C.stone.mute }, uGlow: { value: C.arrow.glow },
+    uStuck: { value: new THREE.Vector4(C.arrow.length / 2, C.arrow.bury, C.arrow.tilt, C.arrow.sink) },
   };
   const shotMaterial = (blend) => {
     const m = new THREE.MeshStandardMaterial({ roughness: C.roughness, metalness: C.metalness, side: THREE.DoubleSide, transparent: blend, forceSinglePass: true });
-    m.onBeforeCompile = (s) => shotPatch(s, shotU, false); m.customProgramCacheKey = () => 'beast_fx_shot'; return m;
+    m.onBeforeCompile = (s) => shotPatch(s, shotU); m.customProgramCacheKey = () => 'beast_fx_shot'; return m;
   };
   const solid = shotMaterial(false), streaked = shotMaterial(true);
   const shotPool = (name, geometry, n, material) => { const p = instances(geometry, n, [['aAt', 4], ['aDir', 4]]); p.mesh = mesh(name, geometry, material); p.mesh.receiveShadow = true; p.n = 0; return p; };
   const arrows = shotPool('arrows', beastArrowGeometry(true), cap.arrows, streaked);
   const stones = shotPool('stones', stoneGeometry(), cap.stones, solid);
   const stuck = shotPool('stuck', beastArrowGeometry(false), cap.stuck, solid);
-  if (shadows) {
-    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-    depth.onBeforeCompile = (s) => shotPatch(s, shotU, true); depth.customProgramCacheKey = () => 'beast_fx_stone_depth';
-    stones.mesh.customDepthMaterial = depth; stones.mesh.castShadow = true;
-  }
+  if (shadows) shade(stones.mesh, 1);
 
   // ---- spawning. Numbers go through typed arrays, so nothing is boxed or made.
   const R = new Float32Array(4096); // our own dice: the same battle looks the same
   for (let i = 0, a = (o.seed ?? 1) >>> 0; i < R.length; i++) { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); R[i] = ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   let dice = 0, puffNext = 0, chipNext = 0, scarNext = 0, stuckNext = 0, puffEnd = 0, chipEnd = 0, scarEnd = 0, wispNext = 0;
-  const wisps = new Float64Array(8 * 4).fill(-1e9); // where the last few trail points were: x, y, z, time
+  const wisps = new Float64Array(8 * 7).fill(-1e9); // the last few trail points: x, y, z, time, and the run that led there
   const rnd = () => R[dice = (dice + 1) & 4095];
   const S = new Float64Array(16), T = new Float64Array(3), Q = new Float64Array(8); // one particle; one colour; a cluster's place, size and drift
   const tints = new Map(), scratch = new THREE.Color();
@@ -527,14 +579,9 @@ export function createBeastFx(o = {}) {
       for (let i = 0; i < 2; i++) { const p = i === 0 ? arrows : stones; p.geometry.instanceCount = p.n; p.mesh.visible = p.n > 0; if (p.n > 0) p.mark(0, p.n); }
     },
     stuck(x, y, z, dx, dy, dz, side = 0) {
-      // every arrow goes in its own way: a lean, a turn about its shaft and a depth, all from where it is
-      let h = (Math.imul((x * 977) | 0, 73856093) ^ Math.imul((z * 983) | 0, 19349663) ^ Math.imul(stuckNext + 1, 83492791)) >>> 7 & 4095;
-      const A = C.arrow, l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
-      let ux = dx / l + (R[h] - 0.5) * 2 * A.tilt, uy = dy / l + (R[h = (h + 1) & 4095] - 0.5) * A.tilt, uz = dz / l + (R[h = (h + 1) & 4095] - 0.5) * 2 * A.tilt;
-      if (uy > -0.5) uy = -0.5 - R[(h + 1) & 4095] * 0.4; // always down into the ground
-      const m = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= m; uy /= m; uz /= m;
-      const back = A.length / 2 - (A.bury[0] + (A.bury[1] - A.bury[0]) * R[(h + 2) & 4095]), a = stuck.array, q = stuckNext * 8;
-      a[q] = x - ux * back; a[q + 1] = y - uy * back; a[q + 2] = z - uz * back; a[q + 3] = side; a[q + 4] = ux; a[q + 5] = uy; a[q + 6] = uz; a[q + 7] = R[(h + 3) & 4095] * Math.PI * 2;
+      // the plain place and flight; the shader gives each its own lean, turn and depth (w: 1 says it is in the ground)
+      const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, back = (C.arrow.length / 2 - C.arrow.bury) / l, a = stuck.array, q = stuckNext * 8;
+      a[q] = x - dx * back; a[q + 1] = y - dy * back; a[q + 2] = z - dz * back; a[q + 3] = side; a[q + 4] = dx; a[q + 5] = dy; a[q + 6] = dz; a[q + 7] = 1;
       if (stuckNext + 1 > stuck.geometry.instanceCount) stuck.geometry.instanceCount = stuckNext + 1;
       stuck.mark(stuckNext, 1); stuck.mesh.visible = true; stuckNext = (stuckNext + 1) % cap.stuck;
     },
@@ -578,17 +625,21 @@ export function createBeastFx(o = {}) {
       // carry on from the nearest point left a moment ago: that is the same stone
       let best = -1, near = P.join * P.join;
       for (let i = 0; i < 8; i++) {
-        const q = i * 4, age = now - wisps[q + 3]; if (!(age > 0 && age <= P.wait)) continue;
+        const q = i * 7, age = now - wisps[q + 3]; if (!(age > 0 && age <= P.wait)) continue;
         const dx = x - wisps[q], dy = y - wisps[q + 1], dz = z - wisps[q + 2], d = dx * dx + dy * dy + dz * dz;
         if (d < near) { near = d; best = i; }
       }
-      const q = (best < 0 ? wispNext : best) * 4; if (best < 0) wispNext = (wispNext + 1) % 8;
+      const q = (best < 0 ? wispNext : best) * 7; if (best < 0) wispNext = (wispNext + 1) % 8;
+      let dx = 0, dy = 0, dz = 0;
       if (best >= 0) {
-        S[0] = wisps[q]; S[1] = wisps[q + 1]; S[2] = wisps[q + 2]; S[3] = wisps[q + 3]; S[4] = x - S[0]; S[5] = y - S[1]; S[6] = z - S[2]; S[7] = P.life;
-        S[8] = P.width * (p.size ?? 1); S[9] = 0.5; S[10] = RIBBON; S[11] = now; S[15] = P.alpha;
+        dx = x - wisps[q]; dy = y - wisps[q + 1]; dz = z - wisps[q + 2];
+        const first = wisps[q + 4] === 0 && wisps[q + 5] === 0 && wisps[q + 6] === 0;
+        S[0] = wisps[q]; S[1] = wisps[q + 1]; S[2] = wisps[q + 2]; S[3] = wisps[q + 3]; S[4] = dx; S[5] = dy; S[6] = dz; S[7] = P.life;
+        S[8] = P.width * (p.size ?? 1); S[9] = Math.round(T[0] * 255) + Math.round(T[1] * 255) * 256 + Math.round(T[2] * 255) * 65536; S[10] = RIBBON; S[11] = now;
+        T[0] = first ? dx : wisps[q + 4]; T[1] = first ? dy : wisps[q + 5]; T[2] = first ? dz : wisps[q + 6]; S[15] = P.alpha;
         soft1();
       }
-      wisps[q] = x; wisps[q + 1] = y; wisps[q + 2] = z; wisps[q + 3] = now;
+      wisps[q] = x; wisps[q + 1] = y; wisps[q + 2] = z; wisps[q + 3] = now; wisps[q + 4] = dx; wisps[q + 5] = dy; wisps[q + 6] = dz;
     },
     scar(x, y, z, p = NONE) {
       const K = C.scar; tint(p.color ?? K.color);
@@ -667,7 +718,7 @@ export function createBeastFx(o = {}) {
     dispose() {
       group.removeFromParent();
       for (const m of group.children) { m.geometry.dispose(); m.customDepthMaterial?.dispose(); }
-      for (const m of [softMaterial, scarMaterial, chipMaterial, solid, streaked]) m.dispose();
+      for (const m of [softMaterial, chipMaterial, solid, streaked]) m.dispose();
     },
   };
 }
