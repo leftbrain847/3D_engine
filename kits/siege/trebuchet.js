@@ -30,10 +30,10 @@ export function trebuchetThrow(T = TREBUCHET) {
     const [a, w, g, da, dw, dg] = s, ca = Math.cos(a), sa = Math.sin(a), cw = Math.cos(w), sw = Math.sin(w), cg = Math.cos(g), sg = Math.sin(g), W = m.weight, S = held;
     // the weight hangs from the short end: position -L2*arm + L3*w; the stone from the long end: L1*arm + L4*g
     const A = [[I + W * L2 * L2 + S * L1 * L1, -W * L2 * L3 * Math.cos(a - w), S * L1 * L4 * Math.cos(a - g)], [0, W * L3 * L3, 0], [0, 0, S * L4 * L4]]; A[1][0] = A[0][1]; A[2][0] = A[0][2];
-    let push = 0; const y = T.axle + L1 * sa + L4 * sg, vy = L1 * ca * da + L4 * cg * dg; if (y < floor && Math.cos(g) > -0.2) push = Math.max(0, (floor - y) * 9e4 - vy * 900); // the trough holds the stone up until the arm lifts it
+    const brake = rel ? min(16, 1 + 5 * Math.max(0, when - rel.t - 1)) : 1; let push = 0; const y = T.axle + L1 * sa + L4 * sg, vy = L1 * ca * da + L4 * cg * dg; if (y < floor && Math.cos(g) > -0.2) push = Math.max(0, (floor - y) * 9e4 - vy * 900); // the trough holds the stone up until the arm lifts it
     const b = [
-      W * L2 * L3 * Math.sin(a - w) * dw * dw - S * L1 * L4 * Math.sin(a - g) * dg * dg - G * ca * (m.arm * (L1 - L2) / 2 - W * L2 + S * L1) - F.arm * (rel ? min(16, 1 + 5 * Math.max(0, when - rel.t - 1)) : 1) * da + push * L1 * ca,
-      -W * L2 * L3 * Math.sin(a - w) * da * da - W * G * L3 * cw - F.weight * L3 * L3 * (dw - da * 0.2),
+      W * L2 * L3 * Math.sin(a - w) * dw * dw - S * L1 * L4 * Math.sin(a - g) * dg * dg - G * ca * (m.arm * (L1 - L2) / 2 - W * L2 + S * L1) - F.arm * brake * da + push * L1 * ca,
+      -W * L2 * L3 * Math.sin(a - w) * da * da - W * G * L3 * cw - F.weight * brake * L3 * L3 * (dw - da * 0.2),
       S * L1 * L4 * Math.sin(a - g) * da * da - S * G * L4 * cg - F.sling * L4 * (rel ? 1 : 0) * dg + push * L4 * cg,
     ];
     // the weight and the sling only meet through the arm, so the 3 by 3 solves by hand
