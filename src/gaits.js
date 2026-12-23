@@ -54,7 +54,7 @@ export const GAIT = {
   kneeSwing: [[0.4, 52], [1.4, 60], [2.29, 66], [2.3, 80], [3.2, 94], [4.6, 110], [6, 119], [8, 126]], kneeAt: [[0.4, 0.3], [2.29, 0.3], [2.3, 0.4], [4.6, 0.42], [8, 0.43]],
   thighLift: [[0.4, 20], [1.4, 27], [2.29, 33], [2.3, 36], [3.2, 44], [4.6, 58], [6, 68], [8, 78]], thighAt: [[0.4, 0.8], [2.29, 0.78], [2.3, 0.72], [4.6, 0.71], [8, 0.74]],
   /** A runner's shin stays folded as the knee comes through: this share of the bend is left late in the swing. */
-  kneeHold: [[2.3, 0.3], [5, 0.4], [8, 0.38]],
+  kneeHold: [[2.3, 0.3], [5, 0.4], [8, 0.32]],
   /** How hard the free leg draws back to meet the ground: the most its thigh and knee turn at the landing (degrees a swing). */
   meetThigh: [[2, 60], [2.8, 140], [4.5, 330], [7, 330]], meetKnee: [[2, 40], [2.8, 150], [4.5, 260], [7, 340]],
   /** Toes clear the ground by this much (m) at the least. */
