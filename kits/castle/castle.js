@@ -27,8 +27,9 @@ export function castleLibrary(THREE, deps, makers = {}) {
   };
 }
 
-/** Packs placed pieces into one geometry, reusing its arrays when they are big enough. */
-function pack(THREE, mesh, items) {
+/** Packs placed pieces into one geometry, reusing its arrays when they are big enough. rising: in build order across all of them, so a whole wall goes up together. */
+const RISE = 8;
+function pack(THREE, mesh, items, rising = false) {
   let nv = 0, ni = 0; for (const { g } of items) { nv += g.attributes.position.count; ni += g.index.count; }
   let G = mesh.geometry; const small = !G.index || G.attributes.position.count < nv || G.index.count < ni;
   if (small) {
@@ -43,16 +44,19 @@ function pack(THREE, mesh, items) {
       P[q] = X; P[q + 1] = Y; P[q + 2] = Z; N[m] = nx * c + nz * s; N[m + 1] = n0[k * 4 + 1]; N[m + 2] = nz * c - nx * s;
       if (X < lo[0]) lo[0] = X; if (Y < lo[1]) lo[1] = Y; if (Z < lo[2]) lo[2] = Z; if (X > hi[0]) hi[0] = X; if (Y > hi[1]) hi[1] = Y; if (Z > hi[2]) hi[2] = Z;
     }
-    U.set(a.uv.array, v * 2); C.set(a.paint.array, v * 4); const J = g.index.array; for (let k = 0; k < J.length; k++) I[i + k] = J[k] + v; v += count; i += J.length;
+    U.set(a.uv.array, v * 2); C.set(a.paint.array, v * 4); const J = g.index.array; if (!rising) { for (let k = 0; k < J.length; k++) I[i + k] = J[k] + v; i += J.length; } v += count;
   }
+  if (rising) { const steps = []; for (let r = 0; r < RISE; r++) { let first = 0; for (const { g } of items) { const S = g.userData.steps, J = g.index.array, n = S.length; for (let q = 0; q < n; q++) if (Math.floor((q * RISE) / n) === r) for (let k = q ? S[q - 1] : 0; k < S[q]; k++) I[i++] = J[k] + first; first += g.attributes.position.count; } steps.push(i); } G.userData.steps = steps; }
   for (const k of ['position', 'normal', 'uv', 'paint']) G.attributes[k].needsUpdate = true; G.index.needsUpdate = true; G.setDrawRange(0, ni);
   if (nv) { G.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); G.boundingSphere = G.boundingBox.getBoundingSphere(new THREE.Sphere()); } else G.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
   mesh.visible = nv > 0;
 }
 
+const WALLED = new Set(['wall', 'corner', 'gate']);
+
 export function castleView(THREE, lib, { material, height = () => 0, full = {} } = {}) {
   const group = new THREE.Group(), solid = CASTLE.levels.map(() => { const m = new THREE.Mesh(new THREE.BufferGeometry(), material); m.castShadow = m.receiveShadow = true; m.visible = false; group.add(m); return m; });
-  let plan = [], sign = '', level = VIEW.start, want = VIEW.start, version = 0, x0 = 0, y0 = 0, z0 = 0; const packed = CASTLE.levels.map(() => -1), growing = new Map(), moving = new Map(), idle = [], up = new THREE.Vector3(0, 1, 0), to = new THREE.Vector3();
+  let plan = [], sign = '', level = VIEW.start, want = VIEW.start, version = 0, x0 = 0, y0 = 0, z0 = 0; const packed = CASTLE.levels.map(() => -1), growing = new Map(), rise = { mesh: null, key: '', level: -1, items: [], over: false }, moving = new Map(), idle = [], up = new THREE.Vector3(0, 1, 0), to = new THREE.Vector3();
   const name = (p) => `${p.make}|${p.x.toFixed(2)}|${p.z.toFixed(2)}|${p.ry.toFixed(3)}|${Object.values(p.o).join('|')}`;
   const spare = () => { const m = idle.pop() ?? new THREE.Mesh(new THREE.BufferGeometry(), material); m.castShadow = m.receiveShadow = m.visible = true; group.add(m); return m; }, retire = (m) => { m.removeFromParent(); m.geometry.dispose(); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); idle.push(m); };
   /** the same vertices with a draw range of its own */
@@ -63,7 +67,7 @@ export function castleView(THREE, lib, { material, height = () => 0, full = {} }
     sync(castle) {
       const next = planCastle(castle, { height, full }).filter((p) => lib.knows(p.make)), done = next.filter((p) => p.done >= 1), s = `${castle.x}|${castle.z}|${done.map(name).join()}`;
       x0 = castle.x; z0 = castle.z; y0 = height(x0, z0); group.position.set(x0, y0, z0); plan = next;
-      const now = new Set(); for (const p of next) if (p.done < 1) { const k = name(p); now.add(k); const e = growing.get(k); if (e) e.p = p; else growing.set(k, { p, mesh: null, level: -1 }); }
+      const now = new Set(); rise.items = next.filter((p) => p.done < 1 && WALLED.has(p.make)); rise.over = !rise.items.length && !!rise.mesh; for (const p of next) if (p.done < 1 && !WALLED.has(p.make)) { const k = name(p); now.add(k); const e = growing.get(k); if (e) e.p = p; else growing.set(k, { p, mesh: null, level: -1 }); }
       for (const [k, e] of growing) if (!now.has(k)) { if (e.mesh) e.over = true; else growing.delete(k); } // it stays in sight until the packed mesh has it
       if (s === sign) return false; sign = s; version++; return true;
     },
@@ -72,6 +76,10 @@ export function castleView(THREE, lib, { material, height = () => 0, full = {} }
       const end = now() + ms;
       for (const e of growing.values()) if (e.level !== want && !e.over) { const v = lib.get(e.p, want); if (!e.mesh) e.mesh = spare(); else e.mesh.geometry.dispose(); e.mesh.geometry = share(v.geometry); e.level = want; if (now() > end) return false; }
       for (const e of growing.values()) if (e.mesh && !e.over) { builtTo(e.mesh.geometry, e.p.done); e.mesh.position.set(e.p.x - x0, e.p.y - y0, e.p.z - z0); e.mesh.rotation.y = e.p.ry; }
+      if (rise.items.length) { // a wall going up is one mesh, however many pieces it has
+        const key = rise.items.map(name).join(); if (key !== rise.key || rise.level !== want) { const items = []; for (const p of rise.items) { const had = lib.peek(p, want), v = lib.get(p, want); items.push({ g: v.geometry, p, x0, y0, z0 }); if (!had && now() > end) return false; } rise.mesh ??= spare(); pack(THREE, rise.mesh, items, true); rise.key = key; rise.level = want; }
+        builtTo(rise.mesh.geometry, rise.items[0].done);
+      }
       if (packed[want] !== version) {
         const items = []; for (const p of plan) { if (p.done < 1) continue; const had = lib.peek(p, want), v = lib.get(p, want); items.push({ g: v.geometry, p, x0, y0, z0, v }); if (!had && now() > end) return false; } // carries on next time: pieces already drawn are kept
         pack(THREE, solid[want], items); packed[want] = version; settle(items);
@@ -83,9 +91,9 @@ export function castleView(THREE, lib, { material, height = () => 0, full = {} }
     look(distance) { const S = VIEW.slack, a = VIEW.near + (want === 0 ? S : -S), b = VIEW.far + (want === 2 ? -S : S); want = distance < a ? 0 : distance > b ? 2 : 1; return want; },
     /** Gates and bridges move towards `gate`. Allocates nothing. */
     update(dt) { for (const e of moving.values()) { const d = view.gate - e.at; if (!d) continue; e.at += Math.sign(d) * Math.min(Math.abs(d), VIEW.gateSpeed * dt); for (const q of e.parts) { q.at = e.at; place(q); } } },
-    get triangles() { let t = solid[level].geometry.drawRange.count / 3; for (const e of growing.values()) if (e.mesh) t += Math.min(e.mesh.geometry.drawRange.count, e.mesh.geometry.index.count) / 3; for (const e of moving.values()) for (const q of e.parts) t += q.mesh.geometry.index.count / 3; return Math.round(t); },
+    get triangles() { let t = solid[level].geometry.drawRange.count / 3; for (const e of growing.values()) if (e.mesh) t += Math.min(e.mesh.geometry.drawRange.count, e.mesh.geometry.index.count) / 3; if (rise.mesh) t += rise.mesh.geometry.drawRange.count / 3; for (const e of moving.values()) for (const q of e.parts) t += q.mesh.geometry.index.count / 3; return Math.round(t); },
     get level() { return level; },
-    dispose() { for (const m of [...solid, ...idle]) m.geometry.dispose(); for (const e of [...growing.values(), ...[...moving.values()].flatMap((q) => q.parts)]) e.mesh?.geometry.dispose(); growing.clear(); moving.clear(); group.removeFromParent(); },
+    dispose() { for (const m of [...solid, ...idle]) m.geometry.dispose(); for (const e of [...growing.values(), ...[...moving.values()].flatMap((q) => q.parts)]) e.mesh?.geometry.dispose(); rise.mesh?.geometry.dispose(); growing.clear(); moving.clear(); group.removeFromParent(); },
   };
   function place(e) {
     const m = e.mesh, q = e.q, v = q.from + (q.to - q.from) * e.at * e.at * (3 - 2 * e.at);
@@ -94,6 +102,7 @@ export function castleView(THREE, lib, { material, height = () => 0, full = {} }
   }
   function settle(items) { // after packing: drop finished scaffolds, renew moving parts, note where soldiers stand
     for (const [k, e] of growing) if (e.over) { retire(e.mesh); growing.delete(k); }
+    if (rise.over) { retire(rise.mesh); rise.mesh = null; rise.key = ''; rise.over = false; }
     const seen = new Set(); view.posts = [];
     for (const { p, v } of items) {
       const c = Math.cos(p.ry), s = Math.sin(p.ry); for (const q of v.geometry.userData.posts ?? []) view.posts.push({ x: p.x + q.x * c + q.z * s, y: p.y + q.y, z: p.z + q.z * c - q.x * s, ry: p.ry + (q.ry ?? 0) });

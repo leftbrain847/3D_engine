@@ -63,3 +63,8 @@ test('shade: under a roof and in a corner it is darker than out in the open, and
   const at = (f) => { let s = 0, n = 0; for (let i = 0; i < P.count; i++) if (f(P.getX(i), P.getY(i), P.getZ(i))) { s += C.array[i * 4] / before[i * 4]; n++; } assert.ok(n); return s / n; };
   const under = at((x, y) => Math.abs(x) < 2.1 && y > 2.9 && y < 3.1), open = at((x, y) => x > 12 && y > 2.9), foot = at((x, y) => x > 12 && y < 0.1); assert.ok(under < open - 0.15, `${under} ${open}`); assert.ok(foot < open - 0.05, `${foot} ${open}`); assert.ok(open > 0.9); assert.ok(C.array.every((v, i) => (i % 4 === 3 ? v === before[i] : v <= before[i])));
 });
+test('view: a wall going up is one mesh that rises as a whole, then gives way to the packed one', () => {
+  const v = view(), job = { kind: 'wall', ring: 0, to: 'stone', done: 0.4 }, c = castle({ rings: [ring('none')], town: { work: [job] } }), shown = () => v.group.children.filter((m) => m.visible && (m.geometry?.drawRange.count ?? 1) > 0); v.sync(c); while (!v.work(9));
+  assert.equal(shown().length, 1); const P = shown()[0].geometry, top = () => { let y = -9; for (let i = 0; i < P.drawRange.count; i++) y = Math.max(y, P.attributes.position.getY(P.index.array[i])); return y; }, low = top(), n = v.triangles; assert.ok(P.index.array.slice(0, P.drawRange.count).every((i) => i < P.attributes.position.count));
+  job.done = 0.8; v.sync(c); v.work(9); assert.ok(v.triangles > n && top() > low, `${top()} ${low}`); c.rings[0] = ring(); c.town.work = []; v.sync(c); while (!v.work(9)); assert.equal(shown().length, 2, 'packed wall and its gate'); assert.ok(v.posts.length > 8);
+});

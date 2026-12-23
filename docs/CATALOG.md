@@ -882,7 +882,7 @@ const view = castleView(THREE, lib, { material: blue, height: (x, z) => 0, full:
 view.sync(castle); view.work(3); view.look(60); view.update(1 / 60); view.gate = 1;   // sync when the state changes; the rest every frame; blue.userData.time.value waves the flags
 ```
 `castle`: `{ x, z, rings: [{ r, wall, gates, hp, hpMax, segs }], buildings: [{ kind, x, z, ry, done, hp }], town: { work, great } }`. Finished pieces are one mesh; what is being built, and gates, are their own.
-A wall part at 0 is a breach in that place. `view.posts`: where archers stand. A stone castle with keep, gatehouse and eight towers: 26,000 triangles at game distance.
+Works on three 0.160 and 0.187 (there, set `scene.environmentIntensity`; the material's own is ignored). A wall part at 0 is a breach in that place. `view.posts`: where archers stand. A stone castle with keep, gatehouse and eight towers: 26,000 triangles at game distance.
 
 Walls round any ring or path, on sloping ground, as stakes, palisade or stone (`kits/castle/walls.js`):
 ```js
@@ -908,7 +908,11 @@ A town on the move (`kits/castle/carts.js`): loads `yurt`, `tent`, `granary`, `g
 ```js
 const c = castleCart(THREE, { shapePen }, { load: 'yurt', level: 1 });   // { body, wheel, wheels: [{ x, y, z }], radius, hitch }: draw the wheel at each of wheels and roll it by distance / radius
 ```
-2,200 / 600 / 110 triangles with wheels. Damage 2 is tipped over, wheels and all.
+2,200 / 600 / 110 triangles with wheels. Damage 2 is tipped over, wheels and all. A whole caravan in a few draws (`kits/castle/caravan.js`): rolling wheels, slopes, wrecks where carts are lost:
+```js
+const road = caravanView(THREE, { shapePen }, { material: blue, height: (x, z) => 0, full: { cart: 160, heart: 700 } }); scene.add(road.group);
+road.look(60); road.update([{ kind: 'yurt', x: 0, z: 0, h: 0, hp: 700, heart: true }], 1 / 60);   // every frame, with the carts as they are now
+```
 Colours: `castleTones(team)`. Numbers: `CASTLE` (kits/castle/config.js). Look at pieces: `node tools/castle_lab/shot.mjs pieces all --level 0,1,2`.
 
 ## Kits
