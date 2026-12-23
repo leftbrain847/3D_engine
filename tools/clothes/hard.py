@@ -102,7 +102,7 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
             for yy in np.arange(.066, min(height - .008, .156), .0145): h += .0013 * bump(np.hypot(x_ := g - .0148, (y - yy) * 1.15), .0026, .0011) - .0010 * bump(np.hypot(g - .0148, (y - yy) * 1.15), 0, .0014)
         return h
     wearf = lambda u, v: (lambda q: np.clip(.75 * sm(.17, .225, q[:, 2]) * (.4 + noise2(np.c_[u * 40, v * 40], 4)) + .5 * bump(q[:, 2], .12, .025) * sm(.3, .15, abs(u - .5)) + .35 * sm(.045, .02, q[:, 1]) * noise2(np.c_[u * 60, v * 30], 5) + .3 * bump(q[:, 2], -.075, .012), 0, 1))(local(u, v))
-    rows = lambda n: np.unique(np.r_[0, .035, .075, np.linspace(.12, 1, n - 2)]); H.chart(per, L, lambda u, v: W2(local(u, v)), ((34, max(9, round(L * 46))), rows), wts, feat, wearf, lambda u, v: 1 - .35 * sm(.02, 0, v), close=True)
+    rows = lambda n: np.unique(np.r_[0, .035, .075, np.linspace(.12, 1, n - 2)]); H.chart(per, L, lambda u, v: W2(local(u, v)), ((34, max(9, round(L * (29 if tall else 46)))), rows), wts, feat, wearf, lambda u, v: 1 - .35 * sm(.02, 0, v), close=True)
     # inside of the shaft's top: a short dark return
     H.chart(per, .03, lambda u, v: W2(local(u, np.full_like(u, 1.)) * (1 - np.array([.10, 0, 0]) * v[:, None]) - np.array([0, .03, 0]) * v[:, None] + np.c_[0 * v, 0 * v, -(local(u, np.full_like(u, 1.))[:, 2] - .0) * .06 * v]), (34, 1), wts, None, None, lambda u, v: .35 - .25 * v, close=True, only=0, inner=True)
     # welt, sole and heel: the outline at the sole, stepped out, down and under
@@ -155,6 +155,12 @@ def limb(rig, a, b, lo, hi, off, nu=28, body='body'):
     from scipy.interpolate import RegularGridInterpolator; g = RegularGridInterpolator((np.arange(nu + 1) / nu, np.linspace(0, 1, 24)), np.vstack([R, R[:1]]))
     def at(u, v, lift=0): r = g(np.c_[np.mod(u, 1.0), np.clip(v, 0, 1)]) + off + lift; y = hi + (lo - hi) * v; th = u * 2 * np.pi; return A + ax * ((y - A[1]) / ax[1])[:, None] + (-np.cos(th)[:, None] * f + np.sin(th)[:, None] * s) * np.asarray(r)[:, None]
     at.per = float(2 * np.pi * R.mean() + 2 * np.pi * off); return at
+
+def sock(rig, lo=.072, hi=.27, **k):
+    """A knitted sock over the ankle, for low shoes."""
+    H = Hard(rig); at = limb(rig, 'LeftLeg', 'LeftFoot', lo, hi, .0028); L = hi - lo; per = at.per
+    H.chart(per, L, lambda u, v: at(u, v, .0006 * np.sin(v * 21) * sm(.4, .8, v)), ((16, 8), 5), lambda P, u, v: weights(rig, len(P), LeftLeg=sm(1, .8, v) * .6 + .4, LeftFoot=.6 - sm(1, .8, v) * .6), lambda u, v: .0005 * np.sin(u * per / .0032 * 2 * np.pi), lambda u, v: .2 + 0 * u, None, close=True)
+    H.layout(); H.parts = ['cloth']; return H
 
 def puttee(rig, lo=.115, hi=.455, pitch=.043, **k):
     """A wool strip wound up the shin, each turn lying over the last, tied off under the knee."""
@@ -273,7 +279,7 @@ def sam_browne(rig, under, y=1.055, width=.05, cross=True, holster=True, pouches
     if holster: # on the right hip, flap and all
         at = ring[np.argmin(np.linalg.norm(ring - [-.19, y, .03], axis=1))]; [put(P_, T, 0, at - [0, .055, 0]) for P_, T in (block(.075, .115, .036, .014, 0), block(.082, .055, .041, .014, .042), block(.05, .075, .030, .012, -.085))]; put(*dome([0, .022, .048], [0, 0, 1], .006, .004), 1, at - [0, .055, 0])
     if pouches:
-        for a in (.62, 1.02, -.62, -1.02): at = ring[24 + round(a / (2 * np.pi) * 48)]; [put(P_, T, 0, at - [0, .012, 0]) for P_, T in (block(.062, .072, .032, .008, 0), block(.066, .034, .036, .008, .021))]; put(*dome([0, .008, .041], [0, 0, 1], .005, .003), 1, at - [0, .012, 0])
+        for a in (.62, 1.02, -.62, -1.02): at = ring[24 + round(a / (2 * np.pi) * 48)]; [put(P_, T, 0, at - [0, .012, 0], only=l) for l, (P_, T) in ((1, block(.062, .072, .032, .008, 0)), (0, block(.066, .034, .036, .008, .021)))]; put(*dome([0, .008, .041], [0, 0, 1], .005, .003), 1, at - [0, .012, 0], only=0)
     H.parts = ['leather', 'metal']; return H
 
 def block(w, h, d, r, cy):
