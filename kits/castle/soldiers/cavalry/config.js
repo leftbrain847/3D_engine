@@ -32,6 +32,10 @@ export const CASTLE_CAVALRY = {
   stirrup: [0.385, 0.69, 0.08],
   /** Seconds of each made clip (walk and canter keep the horse's own). */
   seconds: { hold: 3, attack: 1.1, hit: 0.45, fall: 1.6 },
+  /** The made gallop. speed m/s; duty: share of the stride a hoof is down; start: when each lands (0..1); under: where a
+   *  stance is centred (z) for fore and hind; lift: how high a swinging hoof comes; drive, float: phases of the push and
+   *  of the gathered float; pitch, fold, neck, tail in degrees; bob, crouch in metres. */
+  gallop: { speed: 6.8, seconds: 0.5, duty: 0.23, start: { hhoof_R: 0, hhoof_L: 0.11, fhoof_R: 0.32, fhoof_L: 0.45 }, under: [0.56, -0.56], lift: [0.5, 0.4], drive: 0.13, float: 0.84, pitch: 8, fold: 13, neck: [-14, 32], tail: 62, bob: 0.09, crouch: 0.06 },
   /** Lying dead: how far above the ground the lowest point rests (m). */
   rest: 0.004,
 };

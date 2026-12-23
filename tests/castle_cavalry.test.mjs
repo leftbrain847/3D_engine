@@ -72,7 +72,7 @@ test('castle cavalry: unit quaternions in one hemisphere, real clips, strikes in
     const list = frames(name), usual = Math.max(...list.slice(1).map((f) => moved(f - 1, f)));
     assert.ok(moved(list[list.length - 1], list[0]) <= usual * LIMITS.step + 0.005, `${name} jumps at its seam`);
   }
-  assert.ok(Math.abs(json.clips.march.speed - 1.6) < 0.1 && Math.abs(json.clips.run.speed - 5.25) < 0.2);
+  assert.ok(Math.abs(json.clips.march.speed - 1.6) < 0.1 && Math.abs(json.clips.run.speed - C.gallop.speed) < 0.3);
 });
 
 test('castle cavalry: hooves on the ground where planted, never through it', () => {
@@ -87,6 +87,14 @@ test('castle cavalry: hooves on the ground where planted, never through it', () 
     if (json.planted[name][k][i]) assert.ok(Math.abs(lowest(h, f)) <= LIMITS.hoof, `${name} frame ${k} hoof ${i}: planted but at ${lowest(h, f).toFixed(3)}`);
   }));
   assert.ok(json.planted.march.every((p) => p.some(Boolean)));
+  // a gallop has all four off the ground for a moment, and a hoof that stays down goes back at the clip's speed
+  assert.ok(json.planted.run.some((p) => !p.some(Boolean)), 'no suspension');
+  const run = frames('run');
+  hooves.forEach((h, i) => run.forEach((f, k) => {
+    if (!k || !json.planted.run[k][i] || !json.planted.run[k - 1][i]) return;
+    const v = (carry(h[0].p, f - 1, h[0].b[0])[2] - carry(h[0].p, f, h[0].b[0])[2]) * json.fps;
+    assert.ok(Math.abs(v - json.clips.run.speed) < 0.8, `run frame ${k} hoof ${i} slides: ${v.toFixed(2)} m/s`);
+  }));
 });
 
 test('castle cavalry: the rider keeps his seat', () => {

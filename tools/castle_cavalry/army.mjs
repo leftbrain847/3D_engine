@@ -10,6 +10,7 @@ import { occlusion } from '../castle_soldiers/ao.mjs';
 import { normals } from '../castle_soldiers/army.mjs';
 import { CASTLE_CAVALRY as C } from '../../kits/castle/soldiers/cavalry/config.js';
 import { ACTIONS, clips as makeClips, fallHorse, fallRider } from './poses.js';
+import { gallopFrame, step } from './gallop.mjs';
 import { readHorse, weld, decimate, addHide, addTack, farHorse, stouten } from './horse.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
@@ -96,6 +97,7 @@ export async function bakeCavalry() {
   lancerMesh(horse, J, 0); // leaves riderFrom / gearFrom at the near level's
   const horseVerts = near.verts.slice(0, horse.riderFrom), riderVerts = near.verts.slice(horse.riderFrom, horse.gearFrom);
 
+  const joints = Object.fromEntries(Object.entries(horse.rest).map(([n, m]) => [n, new THREE.Vector3().setFromMatrixPosition(m)]));
   const inv = Object.fromEntries(Object.entries(horse.rest).map(([n, m]) => [n, m.clone().invert()]));
   const pelvisRest = new THREE.Vector3().setFromMatrixPosition(horse.rest.pelvis);
   const seatBind = new THREE.Vector3().setFromMatrixPosition(horse.rest.back).add(v3(C.seat.at));
@@ -165,10 +167,11 @@ export async function bakeCavalry() {
   /** One frame of a ridden clip. */
   function ridden(d, t) {
     // standing is made here from the stand clip's first pose (its own 8 s does not loop in ours)
-    const hf = horseFrame(d.gait, d.gait === 'stand' ? 0 : t, d.horse(t), { shift: d.shift?.(t) });
+    const run = d.gait === 'gallop';
+    const hf = run ? gallopFrame(joints, t / d.duration) : horseFrame(d.gait, d.gait === 'stand' ? 0 : t, d.horse(t), { shift: d.shift?.(t), pitch: d.pitch?.(t) });
     // the hooves set the height: the engine's clips plant them, folding bones must not sink them
     const low = Math.min(...hoofVerts.map((h) => lowest(h, hf)));
-    const dy = d.gait === 'canter' ? Math.max(0, -low) : -low;
+    const dy = run ? 0 : -low; // the gallop is made standing on the ground, and floats
     for (const x of hf) x.p.y += dy;
     const r = d.rider(t), hip = seatOf(hf).add(new THREE.Vector3(0, C.seat.hips, 0));
     const f = riderFrame(saddle(r, hip));
@@ -218,7 +221,8 @@ export async function bakeCavalry() {
     const speed = d?.speed ? +((d.speed * d.duration) / (n / C.fps)).toFixed(3) : 0;
     table[name] = { start, frames: n, loop, speed, events: d?.strike != null ? { strike: d.strike } : {} };
     // which hooves the engine's own horse has on the ground, frame by frame (from its joints, before any folding)
-    if (d && d.gait !== 'stand') planted[name] = Array.from({ length: n }, (_, k) => {
+    if (d?.gait === 'gallop') planted[name] = Array.from({ length: n }, (_, k) => HOOVES.map((h) => (step(k / n, C.gallop.start[h]).down ? 1 : 0)));
+    else if (d && d.gait !== 'stand') planted[name] = Array.from({ length: n }, (_, k) => {
       const w = horse.pose(d.gait, (k * duration) / n);
       return HOOVES.map((h) => (new THREE.Vector3().setFromMatrixPosition(w[h]).y - new THREE.Vector3().setFromMatrixPosition(horse.rest[h]).y < 0.012 ? 1 : 0));
     });

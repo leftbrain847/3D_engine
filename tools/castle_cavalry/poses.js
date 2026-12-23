@@ -36,15 +36,16 @@ export function clips(horse) {
     const a = (TAU * t) / S.hold, up = 0.5 - 0.5 * Math.cos(2 * a), s = Math.sin(a);
     return { ...UPRIGHT, hips: [0.012 * s, 0.004 * up, 0], lean: [0, 2 - 2 * up, -1 - 2 * up], twist: 5 * s, look: [1.5 * up, 22 * Math.sin(a + 2)], handR: [-0.34, 0.14 + 0.012 * up, 0.2], handL: [0.14, 0.24 + 0.01 * up, 0.33] };
   } };
-  const walk = horse.clips.walk.seconds, canter = horse.clips.canter.seconds;
+  const walk = horse.clips.walk.seconds;
   D.march = { duration: walk, loop: true, gait: 'walk', speed: 1.6, horse: () => ({}), rider: (t) => {
     const p = t / walk, s = Math.sin(TAU * p), f = Math.sin(2 * TAU * p), g = Math.cos(2 * TAU * p);
     return { ...UPRIGHT, hips: [0.014 * s, 0.004 * g, 0.012 * f], lean: [-3 * f, 2 + 3 * f, -1], twist: 4 * s, handR: [-0.34, 0.15 + 0.008 * g, 0.2 + 0.012 * f], handL: [0.14, 0.24 + 0.006 * g, 0.33 + 0.02 * f], look: [1 + f, 0] };
   } };
-  // the engine's canter, with more nod of the neck and a streaming tail: a charge, not a rocking horse
-  D.run = { duration: canter, loop: true, gait: 'canter', speed: 5.25, horse: (t) => { const a = (TAU * t) / canter, s = Math.sin(a), c = Math.cos(a); return { neck1: [6 + 7 * s, 0, 0], neck3: [3 * s, 0, 0], head: [-4 - 5 * c, 0, 0], ear_L: [-14, 0, 0], ear_R: [-14, 0, 0], tail1: [-24 - 8 * s, 0, 0], tail3: [-12 - 8 * c, 0, 0] }; }, rider: (t) => {
-    const a = (TAU * t) / canter, s = Math.sin(a), c = Math.cos(a);
-    return { ...COUCHED, hips: [0, 0.012 * (1 - c), 0.014 * s], lean: [9 + 5 * s, 9 + 3 * c, 2], handR: [-0.24, 0.245 + 0.012 * c, 0.17 + 0.015 * s], wpn: [0.07, 0.01 + 0.035 * s, 1], handL: [0.13, 0.25 + 0.02 * c, 0.33 + 0.05 * s], look: [-10 - 4 * s, 0] };
+  // the made gallop (gallop.mjs): the man crouches forward off his seat, lance level and still, against the horse's pitch
+  const g = C.gallop;
+  D.run = { duration: g.seconds, loop: true, gait: 'gallop', speed: g.speed, horse: () => ({}), rider: (t) => {
+    const p = t / g.seconds, drive = Math.cos(TAU * (p - g.drive)), float = Math.cos(TAU * (p - g.float));
+    return { ...COUCHED, hips: [0, 0.022, 0.01 * float], lean: [24 + 5 * drive, 14 + 3 * drive, 4], handR: [-0.3, 0.27 - 0.015 * float, 0.2], wpn: [-0.04, 0.035, 1], handL: [0.26, 0.2 - 0.02 * float, 0.36 + 0.04 * float], look: [-20, 0] };
   } };
   // ---- couched thrust: gather back, then horse and man drive forward together
   const A = S.attack;
