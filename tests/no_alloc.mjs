@@ -13,7 +13,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
-export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, maxBytesPerCall: 6, boxedFloat: 18, maxRetainedBytes: 256 * 1024, retainedPasses: 3 };
+export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, maxBytesPerCall: 6, boxedFloat: 18, maxRetainedBytes: 256 * 1024, confirmPasses: 2 };
 
 v8.setFlagsFromString('--expose-gc');
 const gc = vm.runInNewContext('gc');
@@ -29,25 +29,28 @@ async function sampledBytes(session, fn, iters) {
   return profile.samples.reduce((a, s) => a + s.size, 0);
 }
 
+/** Heap growth left after a forced GC when fn runs iters times, in total and per heap space. */
+async function retainedBytes(fn, iters) {
+  gc(); const before = v8.getHeapStatistics().used_heap_size, spaces0 = heapSpaces();
+  for (let i = 0; i < iters; i++) fn(i);
+  await new Promise((res) => setTimeout(res, 0)); gc();
+  const retained = v8.getHeapStatistics().used_heap_size - before, spaces = heapSpaces();
+  return { retained, bySpace: Object.fromEntries(Object.keys(spaces).map((k) => [k, spaces[k] - (spaces0[k] ?? 0)]).filter(([, v]) => v !== 0)) };
+}
+
 /** Bytes allocated per call by fn(i), net of an empty loop, and bytes retained after a forced GC. */
-export async function measureAlloc(fn, o = NO_ALLOC) {
+export async function measureAlloc(fn, opts = NO_ALLOC) {
+  const o = { ...NO_ALLOC, ...opts };
   for (let i = 0; i < o.warmup; i++) fn(i);
   const empty = (i) => i;
   for (let i = 0; i < o.warmup; i++) empty(i);
   // retained: a plain run with no profiler session open (the profiler's own result tree, held while a session is open,
   // read as hundreds of KB "retained" on CI once)
-  // Up to retainedPasses passes, stopping at the first one under the limit: V8 compiling fn part-way through a pass keeps
-  // a few hundred KB once (code_space, trusted_space), while a leak grows by the same amount in every pass.
-  let retained = 0, bySpace = {};
-  for (let pass = 0; pass < o.retainedPasses; pass++) {
-    gc(); const before = v8.getHeapStatistics().used_heap_size, spaces0 = heapSpaces();
-    for (let i = 0; i < o.iters; i++) fn(i);
-    await new Promise((res) => setTimeout(res, 0)); gc();
-    retained = v8.getHeapStatistics().used_heap_size - before;
-    const spaces = heapSpaces();
-    bySpace = Object.fromEntries(Object.keys(spaces).map((k) => [k, spaces[k] - (spaces0[k] ?? 0)]).filter(([, v]) => v !== 0));
-    if (retained < o.maxRetainedBytes) break;
-  }
+  // A pass over the limit is confirmed before it counts: V8 compiling fn part-way through a pass keeps a few hundred KB
+  // once (code_space, trusted_space), so confirmPasses more runs follow and their growth, added up, is what's judged.
+  // A steady leak, or one that comes in bursts, keeps growing there; something kept once doesn't.
+  let { retained, bySpace } = await retainedBytes(fn, o.iters);
+  if (retained >= o.maxRetainedBytes) ({ retained, bySpace } = await retainedBytes(fn, o.iters * o.confirmPasses));
   const session = new Session(); session.connect();
   try {
     await session.post('HeapProfiler.enable');
@@ -57,7 +60,8 @@ export async function measureAlloc(fn, o = NO_ALLOC) {
 }
 
 /** Assert fn(i) allocates (next to) nothing per call and retains nothing. floatWrites: float uniform writes per call. */
-export async function assertNoAlloc(fn, label = 'update', { floatWrites = 0 } = {}, o = NO_ALLOC) {
+export async function assertNoAlloc(fn, label = 'update', { floatWrites = 0 } = {}, opts = NO_ALLOC) {
+  const o = { ...NO_ALLOC, ...opts };
   const { perCall, retained, bySpace } = await measureAlloc(fn, o), limit = o.maxBytesPerCall + floatWrites * o.boxedFloat;
   assert.ok(perCall < limit, `${label}: allocates ${perCall.toFixed(2)} bytes per call (limit ${limit})`);
   // the growth per heap space is only in the message (diagnosis of the CI flakes, 2026-12-21); pass/fail is unchanged

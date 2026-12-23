@@ -1,19 +1,25 @@
-// The no-allocation check itself: it must catch a leak in every pass and ignore a one-time cost (tests/no_alloc.mjs).
+// The no-allocation check itself: leaks fail its retained part, a one-time cost doesn't (tests/no_alloc.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assertNoAlloc, measureAlloc, NO_ALLOC } from './no_alloc.mjs';
 
-test('a slow leak still fails the retained check', async () => {
-  const held = []; // about 1 KB on the JS heap every 400 calls: under the per-call limit, but about 500 KB in every pass
-  const leak = (i) => { if (i % 400 === 0) held.push(Array.from({ length: 128 }, (_, k) => k + 0.5)); };
-  await assert.rejects(assertNoAlloc(leak, 'leak'), /retained heap grew|allocates/);
-  const { retained } = await measureAlloc(leak);
-  assert.ok(retained >= NO_ALLOC.maxRetainedBytes, `leak retained only ${retained}`);
+const doubles = (n) => Array.from({ length: n }, (_, k) => k + 0.5); // 8 bytes each, on the JS heap
+// The per-call part is switched off for the leaks, so only the retained part can fail them.
+const retainedOnly = { ...NO_ALLOC, maxBytesPerCall: Infinity };
+
+test('a steady leak fails the retained check', async () => {
+  const held = [];
+  await assert.rejects(assertNoAlloc((i) => { if (i % 400 === 0) held.push(doubles(128)); }, 'leak', {}, retainedOnly), /retained heap grew/);
+});
+
+test('a leak that comes in bursts, less than one a pass, fails too', async () => {
+  const held = []; let calls = 0;
+  const burst = () => { if (++calls % 300000 === NO_ALLOC.warmup + 1000) held.push(doubles(60000)); };
+  await assert.rejects(assertNoAlloc(burst, 'burst', {}, retainedOnly), /retained heap grew/);
 });
 
 test('something kept once, part-way through a pass, is not a leak', async () => {
   let calls = 0, kept = null;
-  const once = () => { if (++calls === NO_ALLOC.warmup + 1000) kept = Array.from({ length: 60000 }, (_, k) => k + 0.5); };
-  const { retained } = await measureAlloc(once);
+  const { retained } = await measureAlloc(() => { if (++calls === NO_ALLOC.warmup + 1000) kept = doubles(60000); });
   assert.ok(kept && retained < NO_ALLOC.maxRetainedBytes, `retained ${retained}`);
 });
