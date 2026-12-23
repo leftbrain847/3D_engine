@@ -42,7 +42,7 @@ export const GAIT = {
   width: [[0.4, 0.09], [1.4, 0.078], [2.3, 0.055], [4.6, 0.045], [8, 0.035]],
   toeOut: [[0.4, 8], [1.4, 7], [3, 5], [8, 2]],
   /** The sole's pitch when it lands and as it leaves (degrees, toes up +), and the parts of the contact it is flat between. */
-  landPitch: [[0.4, 11], [1.4, 19], [2.29, 21], [2.3, 7], [3.2, 6], [4.6, 1], [6, -4], [8, -5.5]],
+  landPitch: [[0.4, 11], [1.4, 19], [2.29, 21], [2.3, 13], [3.2, 11], [4.6, 3], [6, -4], [8, -5.5]],
   offPitch: [[0.4, -42], [1.4, -58], [2.29, -62], [2.3, -50], [4.6, -60], [8, -50]],
   /** Its pitch through mid-contact: flat, until a sprinter stays up off the heel. */
   level: [[4.5, 0], [8, -4.5]],
@@ -51,24 +51,24 @@ export const GAIT = {
   kneeStance: [[0, 7], [0.2, 1], [0.5, 0.45], [0.7, 0.4]], kneeLoad: [[0.4, 12], [1.4, 19], [2.29, 27]], kneeOff: [[0.4, 34], [1.4, 40], [2.29, 44]],
   kneeLand: [[2.3, 12], [3.8, 13], [5.2, 16], [8, 22]],
   /** The free leg: most knee bend and when (share of the swing), furthest thigh lift and when. */
-  kneeSwing: [[0.4, 52], [1.4, 60], [2.29, 66], [2.3, 88], [2.7, 96], [3.8, 114], [5.2, 124], [8, 138]], kneeAt: [[0.4, 0.3], [2.29, 0.3], [2.3, 0.44], [4.6, 0.47], [8, 0.5]],
-  thighLift: [[0.4, 20], [1.4, 27], [2.29, 33], [2.3, 36], [3.2, 44], [4.6, 58], [6, 68], [8, 78]], thighAt: [[0.4, 0.8], [2.29, 0.78], [2.3, 0.72], [4.6, 0.71], [8, 0.74]],
+  kneeSwing: [[0.4, 52], [1.4, 60], [2.29, 66], [2.3, 88], [2.7, 96], [3.8, 114], [5.2, 124], [8, 138]], kneeAt: [[0.4, 0.3], [2.29, 0.3], [2.3, 0.42], [4.6, 0.43], [8, 0.43]],
+  thighLift: [[0.4, 20], [1.4, 27], [2.29, 33], [2.3, 40], [3.2, 48], [4.6, 60], [6, 70], [8, 80]], thighAt: [[0.4, 0.8], [2.29, 0.78], [2.3, 0.7], [4.6, 0.68], [8, 0.67]],
   /** A runner's shin stays folded as the knee comes through: this share of the bend is left late in the swing. */
-  kneeHold: [[2.3, 0.3], [5, 0.4], [8, 0.32]],
+  kneeHold: [[2.3, 0.34], [5, 0.46], [8, 0.5]],
   /** How hard the free leg draws back to meet the ground: the most its thigh and knee turn at the landing (degrees a swing). */
   meetThigh: [[2, 60], [2.8, 140], [4.5, 330], [7, 330]], meetKnee: [[2, 40], [2.8, 150], [4.5, 260], [7, 340]],
   /** Toes clear the ground by this much (m) at the least. */
   clear: [[0.4, 0.014], [2.3, 0.02], [8, 0.04]],
   /** Trunk: forward lean (split over pelvis, back and chest), pelvis turn, drop and sway (m), chest turn against it. */
-  lean: [[0.4, 1], [1.4, 2.5], [2.29, 5], [2.3, 8], [4.6, 12], [6, 14], [8, 17]],
+  lean: [[0.4, 1], [1.4, 2.5], [2.29, 5], [2.3, 8], [4.6, 13], [6, 17], [8, 21]],
   pelvisYaw: [[0.4, 2.5], [1.4, 4.5], [2.29, 7], [2.3, 5], [4.6, 7], [8, 9]], pelvisDrop: [[0.4, 2], [1.4, 4], [2.3, 4.5], [8, 4]], sway: [[0.4, 0.028], [1.4, 0.021], [2.3, 0.01], [8, 0.004]],
   chestYaw: [[0.4, 3], [1.4, 6], [2.29, 9], [2.3, 10], [4.6, 15], [8, 17]],
   /** The hips' small push and check along the way (m). */
   surge: [[0.4, 0.006], [1.4, 0.012], [2.29, 0.012], [2.3, 0.008], [8, 0.006]],
   /** Arms: furthest forward and back at the shoulder, out from the body, turned in; elbow bend at the back and at the front of the swing. */
-  armFwd: [[0.4, 10], [1.4, 15], [2.29, 24], [2.3, 12], [4.6, 22], [6, 32], [8, 46]], armBack: [[0.4, -17], [1.4, -29], [2.29, -40], [2.3, -42], [4.6, -56], [6, -62], [8, -68]],
+  armFwd: [[0.4, 10], [1.4, 15], [2.29, 24], [2.3, 18], [4.6, 30], [6, 38], [8, 50]], armBack: [[0.4, -17], [1.4, -29], [2.29, -40], [2.3, -42], [4.6, -56], [6, -62], [8, -68]],
   armOut: [[0.4, 4], [1.4, 5], [2.3, 9], [8, 10]], armIn: [[0.4, 4], [2.29, 6], [2.3, 6], [4.6, 5], [8, 2]],
-  elbowBack: [[0.4, 9], [1.4, 11], [2.29, 24], [2.3, 82], [4.6, 82], [8, 74]], elbowFwd: [[0.4, 15], [1.4, 26], [2.29, 40], [2.3, 96], [4.6, 102], [8, 112]],
+  elbowBack: [[0.4, 9], [1.4, 11], [2.29, 24], [2.3, 76], [4.6, 74], [8, 68]], elbowFwd: [[0.4, 15], [1.4, 26], [2.29, 40], [2.3, 104], [4.6, 110], [8, 118]],
   armLag: 0.03, grip: [[0.4, 0.28], [2.29, 0.34], [2.3, 0.78], [8, 0.72]], clav: [0, 3], clavSwing: [[0.4, 1], [1.4, 2], [4.6, 5], [8, 6]],
   head: [2, 0],
 };
@@ -153,7 +153,7 @@ export function gait(M, v, style = {}) {
     if (q < d) { const c = q / d; return { foot: stanceFoot(i, c), pitch: pitchAt(c), stance: c, toes: 1 }; }
     const u = (q - d) / (1 - d), W = swing[i];
     const th = hermite([[0, W.off[0]], [P.thighAt, own(i, 'thighLift')], [1, W.on[0]]], W.v0[0], clamp(W.v1[0], -P.meetThigh, 60), u);
-    const kn = hermite([[0, W.off[1]], [P.kneeAt, own(i, 'kneeSwing')], ...(P.walk ? [] : [[0.76, lerp(W.on[1], own(i, 'kneeSwing'), P.kneeHold)]]), [1, W.on[1]]], Math.max(20, W.v0[1]), clamp(W.v1[1], -50, P.meetKnee), u);
+    const kn = hermite([[0, W.off[1]], [P.kneeAt, own(i, 'kneeSwing')], ...(P.walk ? [] : [[0.72, lerp(W.on[1], own(i, 'kneeSwing'), P.kneeHold)]]), [1, W.on[1]]], Math.max(20, W.v0[1]), clamp(W.v1[1], -50, P.meetKnee), u);
     const [z, y] = legEnd(M, [h[2], h[1]], th, kn);
     // the ankle: pointed as the toes leave, back to square with the shin, set for the landing
     const shin = th - kn, rel0 = W.off[2] - (W.off[0] - W.off[1]), rel1 = W.on[2] - (W.on[0] - W.on[1]), mid = P.walk ? 1 : -6;
@@ -212,8 +212,8 @@ const ankle = (x, z) => [x, 0.078, z];
 const STAND = { hips: [0, 1.0, 0], pelvis: [0, 0, 0], back: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [2, 0, 0], clavL: [0, 0], clavR: [0, 0], armL: [-2, 3, 8], armR: [-2, 3, 8], elbowL: [12, 6], elbowR: [12, 6], wristL: [6, 0], wristR: [6, 0], gripL: 0.3, gripR: 0.3,
   legL: [4, 0, 6], legR: [4, 0, 6], kneeL: 6, kneeR: 6, footL: ankle(0.13, 0.03), footR: ankle(-0.13, -0.02), soleL: [0, 13, 1], soleR: [0, -15, 1] };
 /** Weight on one leg (s: +1 left): the hip rides up and out over it, the other knee gives, the chest comes back level. */
-const onto = (s, o = {}) => ({ ...STAND, hips: [s * 0.075, 0.99, 0], pelvis: [0, -s * 6, s * 7], back: [0, s * 2, -s * 6], spine: [0, s * 1.5, -s * 2.5], chest: [0, s * 1.5, -s * 1], neck: [0, 0, s * 1.5], ...o });
-const breath = { chest: [-2.4, 0, 0], clavL: [2.4, 0], clavR: [2.4, 0] };
+const onto = (s, o = {}) => ({ ...STAND, hips: [s * 0.088, 0.985, 0.004], pelvis: [0, -s * 8, s * 9], back: [0, s * 3, -s * 7], spine: [0, s * 2, -s * 3.5], chest: [0, s * 1.5, -s * 1], neck: [0, 0, s * 1.5], ...o });
+const breath = { chest: [-3.2, 0, 0], clavL: [3.4, 0], clavR: [3.4, 0], elbowL: [15, 6], elbowR: [15, 6] };
 export const GAIT_STAND = { name: 'gait_stand', duration: 12, loop: true, keys: [
   { t: 0, ...onto(1) }, { t: 1.4, ...onto(1, breath) }, { t: 2.8, ...onto(1, { neck: [1, 12, 1], head: [2, 9, 0] }) }, { t: 4.2, ...onto(1, { ...breath, neck: [1, 12, 1], head: [3, 8, 0] }) },
   { t: 5.6, ...onto(-1, { neck: [2, 2, -1] }) }, { t: 7, ...onto(-1, { ...breath, head: [5, -3, 0] }) }, { t: 8.4, ...onto(-1, { neck: [0, -13, -1], head: [1, -10, 0] }) }, { t: 9.8, ...onto(-1, { ...breath, neck: [0, -11, -1], head: [2, -8, 0] }) }, { t: 11, ...onto(0.2, {}) }, { t: 12, ...onto(1) }] };
