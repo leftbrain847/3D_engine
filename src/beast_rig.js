@@ -27,12 +27,13 @@ export const BEAST = {
   fade: 0.25,                                // s: from one act to the next, unless the act says otherwise
   roughness: 0.42, metalness: 0.02,          // the plastic
   shade: 0.55,                               // how much of the baked shade also dims direct light (0: only the sky's)
-  // tones: colours a part can have. mix: how far from the side's own colour towards `to`. 'team' is the pure colour.
+  grain: { fine: 64, depth: 0.2, rough: 0.12 }, // wood: lines a metre across it, how dark they go, how much duller they are
+  // tones: colours a part can have. mix: how far from the side's own colour towards `to`. grain: drawn as wood. 'team' is the pure colour.
   tones: {
     team: { mix: 0, to: '#ffffff', rough: 0.42 },
-    wood: { mix: 0.8, to: '#7d6550', rough: 0.62 },
-    wood_pale: { mix: 0.8, to: '#a88c69', rough: 0.62 },
-    wood_dark: { mix: 0.82, to: '#4d3d31', rough: 0.66 },
+    wood: { mix: 0.8, to: '#7d6550', rough: 0.62, grain: true },
+    wood_pale: { mix: 0.8, to: '#a88c69', rough: 0.62, grain: true },
+    wood_dark: { mix: 0.82, to: '#4d3d31', rough: 0.66, grain: true },
     iron: { mix: 0.86, to: '#3f4247', rough: 0.38 },
     rope: { mix: 0.8, to: '#b7a37c', rough: 0.8 },
     stone: { mix: 0.74, to: '#c3beb2', rough: 0.7 },
@@ -141,14 +142,18 @@ function patch(shader, U, depth) {
     .replace('#include <begin_vertex>', `${depth ? 'mat4 beast = beastAt();' : ''} vec3 transformed = (beast * vec4(position, 1.0)).xyz;`);
   if (depth) return;
   shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', 'mat4 beast = beastAt(); vec3 objectNormal = mat3(beast) * normal;\nvPaint = texelFetch(uTones, ivec2(int(aTone + 0.5), int(aWho.y + 0.5)), 0); vShade = aShade; vGrain = uv;');
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPaint; varying float vShade; varying vec2 vGrain; uniform float uShade;')
-    .replace('#include <color_fragment>', 'diffuseColor.rgb = vPaint.rgb * mix(1.0, vShade, uShade);')
-    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPaint.a;')
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPaint; varying float vShade; varying vec2 vGrain; uniform float uShade; uniform vec3 uGrain;\nfloat woodLine;')
+    .replace('#include <color_fragment>', `diffuseColor.rgb = vPaint.rgb * mix(1.0, vShade, uShade); woodLine = 0.0;
+if (vPaint.a > 1.0) { // long lines that wander, two widths of them, gone before they are finer than a pixel
+  vec2 q = vGrain; float w = q.y * uGrain.x + 1.7 * sin(q.x * 1.9 + q.y * 7.0) + 0.8 * sin(q.x * 5.3 - q.y * 23.0), f = fwidth(q.y * uGrain.x);
+  woodLine = (0.5 + 0.5 * sin(w)) * (1.0 - smoothstep(0.7, 2.6, f)) * 0.62 + (0.5 + 0.5 * sin(w * 0.27 + 2.0)) * (1.0 - smoothstep(2.6, 9.0, f)) * 0.38; diffuseColor.rgb *= 1.0 + uGrain.y * (0.42 - woodLine);
+}`)
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = (vPaint.a > 1.0 ? vPaint.a - 1.0 : vPaint.a) + woodLine * uGrain.z;')
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vShade; reflectedLight.indirectSpecular *= vShade * vShade;');
 }
 function materials(U) {
   const m = new THREE.MeshStandardMaterial({ roughness: BEAST.roughness, metalness: BEAST.metalness });
-  m.onBeforeCompile = (s) => patch(s, U, false); m.customProgramCacheKey = () => 'beast_1';
+  m.onBeforeCompile = (s) => patch(s, U, false); m.customProgramCacheKey = () => 'beast_2';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   d.onBeforeCompile = (s) => patch(s, U, true); d.customProgramCacheKey = () => 'beast_depth_1';
   return [m, d];
@@ -169,9 +174,9 @@ export function createBeasts(kinds, o = {}) {
   const cap = o.cap ?? BEAST.cap, sides = o.sides ?? ['#2f6fde', '#d8432f'], T = { ...BEAST.tones, ...o.tones }, W = BEAST.joints * 3;
   const joints = new Float32Array(W * cap * 4), jointTex = new THREE.DataTexture(joints, W, cap, THREE.RGBAFormat, THREE.FloatType); jointTex.needsUpdate = true;
   const paint = new Float32Array(BEAST_TONES.length * sides.length * 4), toneTex = new THREE.DataTexture(paint, BEAST_TONES.length, sides.length, THREE.RGBAFormat, THREE.FloatType);
-  const paintSide = (s, color) => { BEAST_TONES.forEach((n, i) => { const c = beastTone(color, n, T), q = (s * BEAST_TONES.length + i) * 4; paint[q] = c.r; paint[q + 1] = c.g; paint[q + 2] = c.b; paint[q + 3] = T[n].rough; }); toneTex.needsUpdate = true; };
+  const paintSide = (s, color) => { BEAST_TONES.forEach((n, i) => { const c = beastTone(color, n, T), q = (s * BEAST_TONES.length + i) * 4; paint[q] = c.r; paint[q + 1] = c.g; paint[q + 2] = c.b; paint[q + 3] = T[n].rough + (T[n].grain ? 1 : 0); /* over 1: wood */ }); toneTex.needsUpdate = true; };
   sides.forEach((c, s) => paintSide(s, c));
-  const U = { uJoints: { value: jointTex }, uTones: { value: toneTex }, uShade: { value: BEAST.shade } }, [material, depth] = materials(U);
+  const U = { uJoints: { value: jointTex }, uTones: { value: toneTex }, uShade: { value: BEAST.shade }, uGrain: { value: new THREE.Vector3(BEAST.grain.fine, BEAST.grain.depth, BEAST.grain.rough) } }, [material, depth] = materials(U);
   const group = new THREE.Group(); group.name = 'beasts';
   const K = {};
   for (const kind of kinds) {
