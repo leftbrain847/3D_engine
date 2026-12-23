@@ -926,7 +926,7 @@ Played from a battle sim (`src/beast_drive.js`): give it each unit's place, act 
 const drive = driveBeasts(herd, moves); drive.begin(dt);       // moves: { ox: { idle: 'graze', attack: { act: 'butt', hit: 0.6 }, fall: 'drop' } }
 drive.put(i, 'ox', side, x, y, z, heading, 'attack', actT, period, blowAt, speed); drive.end(); herd.update(dt, camera);
 ```
-The siege kinds' table is `SIEGE_MOVES` (kits/siege/moves.js): acts `idle`, `walk`, `run`, `attack`, `shoot`, `fall`.
+The siege kinds' table is `SIEGE_MOVES` (kits/siege/moves.js): acts `idle`, `walk`, `run`, `attack`, `shoot`, `fall`. `SIEGE_SIZE` is how large to draw each so it reads on a phone.
 
 Battle effects for them (`src/beast_fx.js`): lit dust and smoke puffs, stone chips and splinters that land and rest, water splashes, arrows and stones in flight and arrows left standing, in at most 5 draws.
 Particles are written once at birth and moved by the shader; `update` writes one number.

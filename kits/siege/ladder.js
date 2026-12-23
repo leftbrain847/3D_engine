@@ -7,8 +7,8 @@ import { siegeTimber } from './ram.js';
 
 const LENGTH = 7.5, LEAN = 70, RAD = Math.PI / 180;
 export const LADDER = {
-  length: LENGTH, half: 0.47, rung: 0.4,                                       // m: half the width, rung spacing
-  rail: { w: 0.23, d: 0.3 }, round: 0.082,                                     // rail section, rung radius
+  length: LENGTH, half: 0.62, rung: 0.52,                                       // m: half the width, rung spacing
+  rail: { w: 0.23, d: 0.3 }, round: 0.1,                                     // rail section, rung radius
   lean: LEAN,                                                                  // degrees up from the ground when it stands on a wall
   height: LENGTH * Math.sin(LEAN * RAD), reach: LENGTH * Math.cos(LEAN * RAD),  // where its top is then: up, and in front of the foot
   carry: { y: 1.1, bounce: 0.035, stride: 1.4, at: [1.4, 5.4] },               // height it is carried at, m of bounce per stride, hands along it
@@ -16,7 +16,7 @@ export const LADDER = {
   flex: { joints: 5, sag: 0.02, lag: 0.026 },                                  // lengths it bends in; rad per joint: under its weight, trailing as it swings
   landed: 1.8,                                                                 // s into `fall`: it hits the ground
   break: { at: 3.75, out: 0.7 },                                              // where one rail snaps (m along), rad its ends kick out
-  wraps: [2.55, 4.95, 6.6],                                                    // where the side's colour is bound round the rails
+  wraps: [6.6],                                                    // where the side's colour is bound round the rails
   acts: { carry: { seconds: 1, loop: true, fade: 0.3 }, raise: { seconds: 2.4, fade: 0.15 }, up: { seconds: 1, loop: true, fade: 0.2 }, fall: { seconds: 2.8, fade: 0 } },
 };
 const L = LADDER, ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)), part = (k, a, b) => ease((k - a) / (b - a)), lerp = (a, b, k) => a + (b - a) * k;

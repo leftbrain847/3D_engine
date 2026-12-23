@@ -9,7 +9,7 @@ export const RAM = {
   log: { y: 1.3, r: 0.4, back: -2.0, front: 3.05 },
   hang: { z: 1.45, top: 3.36, rope: 0.055 },                                        // the two ropes: where they hang from the ridge beam
   wheel: { r: 0.54, x: 1.57, z: 1.85 },
-  shields: { z: [-1.8, -0.6, 0.6, 1.8], r: 0.36, y: 1.98 },
+  shields: { z: [-1.75, 1.75], r: 0.34, y: 1.98 },
   hides: { rows: 3, cols: 5, thick: 0.055 },
   swing: { back: 0.56, forward: 0.56, drawn: 1.65, loose: 1.95 },                 // rad, rad, s: fully drawn back, s: let go
   hit: 2.34,                                                                    // s into `swing`: the head is furthest forward
@@ -185,7 +185,7 @@ function draw(pen, level) {
     }
     // shields hung along the eave, in the side's own colour
     const S = T.shields;
-    if (far) board(`${n}:team`, s * (E.x + 0.13), S.y, 0, 0.1, S.r * 1.8, S.z[3] - S.z[0] + S.r * 2);
+    if (far) for (const z of S.z.slice(-1)) board(`${n}:team`, s * (E.x + 0.13), S.y, z, 0.1, S.r * 1.8, S.r * 1.8);
     for (const z of far ? [] : S.z) {
       const x = s * (E.x + 0.13);
       pen.turned(`${n}:team`, '#fff', x - s * 0.04, S.y, z, near ? [[0, 0], [S.r, 0], [S.r, 0.05], [S.r * 0.6, 0.11], [0, 0.135]] : [[0, 0], [S.r, 0.04], [0, 0.135]], { seg: near ? 10 : 8, rz: -s * Math.PI / 2 });

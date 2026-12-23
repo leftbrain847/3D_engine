@@ -8,10 +8,10 @@ import { siegeTimber } from './ram.js';
 export const BALLISTA = {
   pivot: { y: 1.2 },                                                            // the head turns and tips about this
   spring: { x: 0.7, z: 0.8, r: 0.15 }, string: { y: 1.4 },                      // the two skeins; the height of arms, string and bolt
-  arm: { length: 1.25, rest: 18, drawn: 50, butt: 0.095, tip: 0.062, snap: 0.55 },  // snap: share of its length from the skein where it breaks                                   // m from the skein; degrees back from straight out
-  cord: 0.045,                                                                  // radius of the string
-  bolt: { length: 2.5, r: 0.085, lift: 0.045 },                                 // lift: its axis above the string
-  mantlet: { x: 0.82, y: 0.86, z: 1.17, w: 0.72, h: 0.72, lean: 0.38 },         // the two shield boards, low on the front of the frame
+  arm: { length: 1.25, rest: 18, drawn: 50, butt: 0.13, tip: 0.09, snap: 0.55 },  // snap: share of its length from the skein where it breaks                                   // m from the skein; degrees back from straight out
+  cord: 0.06,                                                                  // radius of the string
+  bolt: { length: 2.5, r: 0.065, lift: 0.045 },                                 // lift: its axis above the string
+  mantlet: { x: 0.82, y: 0.86, z: 1.17, w: 0.54, h: 0.54, lean: 0.38 },         // the two shield boards, low on the front of the frame
   winch: { z: -1.82, drum: 0.11, turns: 2 },
   wheel: { r: 0.52, x: 1.08, z: 0.08 },
   aim: { pitch: [-0.2, 0.45], yaw: [-0.5, 0.5] },
