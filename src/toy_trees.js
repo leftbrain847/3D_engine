@@ -250,7 +250,7 @@ function leafTexture(px, seed) {
 const VERT_HEAD = /* glsl */`
 uniform highp sampler2D uShape; uniform float uTime; uniform vec2 uSway;
 attribute vec4 aTree; // row (+ how far the ground bulges, as the fraction), faded share, ground slope x, z
-varying vec4 vTree; varying float vFade; varying vec2 vPatch; varying vec4 vGhost; // view-space normal; w: a wood corner's height above the crown's underside
+varying vec4 vTree; varying float vFade; varying vec2 vPatch; varying vec3 vGhost; // view-space normal
 `;
 
 // transformed = this vertex of this instance's shape, swaying by where it stands
@@ -295,9 +295,9 @@ if ( ttC.w > 0.5 ) ttTint = ( 1.0 + uDrift * ( ttSeed * 2.0 - 1.0 ) ) * vec3( 1.
 vTree = vec4( ttC.rgb * ttTint, ttC.w );
 float ttClump = sin( ttAt.x * 0.23 + 2.0 * sin( ttAt.z * 0.11 ) ) * sin( ttAt.z * 0.19 + 2.0 * sin( ttAt.x * 0.07 ) );
 if ( ttC.w > 0.5 ) vTree.rgb *= ( 1.0 + uClump * ttClump ) * vec3( 1.0 + uClump * 0.6 * ttClump, 1.0, 1.0 - uClump * 0.6 * ttClump );
-vFade = ttC.w > -0.5 ? aTree.y : 0.0;
 vec4 ttN = texelFetch( uShape, ivec2( gl_VertexID, ttRow + 1 ), 0 );
-vGhost = vec4( normalize( normalMatrix * ( mat3( instanceMatrix ) * ttN.xyz ) ), ttC.w > 0.5 ? 10.0 : ttP.y - ttN.w );
+vFade = ttC.w > 0.5 ? aTree.y : ttC.w > -0.5 ? aTree.y * smoothstep( -0.9, -0.2, ttP.y - ttN.w ) : 0.0; // wood fades with the crown round it; the trunk below stays
+vGhost = normalize( normalMatrix * ( mat3( instanceMatrix ) * ttN.xyz ) );
 vLeaf = ttP.xyz * uLeafScale + ttSeed; vLeafN = objectNormal * objectNormal; // laid on the still shape, so it never crawls
 if ( ttC.w < -0.5 ) { // the contact patch lies along the ground
   vPatch = transformed.xz / max( length( transformed.xz ), 0.001 ) * ttP.w;
@@ -311,7 +311,7 @@ if ( ttC.w < -0.5 ) { // nearer in depth only, so small rises in the ground don'
   gl_Position = projectionMatrix * mvPosition;
 }`).replace('#include <common>', '#include <common>\nuniform float uBias; uniform float uDrift; uniform float uClump; uniform float uLeafScale; varying vec3 vLeaf; varying vec3 vLeafN;');
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nuniform vec4 uPatch; uniform sampler2D uLeaf; uniform float uLeafDepth; varying vec3 vLeaf; varying vec3 vLeafN;\nuniform float uRim; varying vec4 vTree; varying float vFade; varying vec2 vPatch; varying vec4 vGhost;`)
+    .replace('#include <common>', `#include <common>\nuniform vec4 uPatch; uniform sampler2D uLeaf; uniform float uLeafDepth; varying vec3 vLeaf; varying vec3 vLeafN;\nuniform float uRim; varying vec4 vTree; varying float vFade; varying vec2 vPatch; varying vec3 vGhost;`)
     .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= vTree.rgb;
 if ( vTree.w > 0.5 ) { // leaf clumps laid from three sides
@@ -320,13 +320,11 @@ if ( vTree.w > 0.5 ) { // leaf clumps laid from three sides
 }`)
     .replace('#include <opaque_fragment>', `#include <opaque_fragment>
 gl_FragColor.a = 1.0 - vFade;
-float ttGone = vFade * smoothstep( -0.9, -0.2, vGhost.w ); // wood fades with the crown round it; the trunk below stays
-gl_FragColor.a += vFade - ttGone;
 if ( vTree.w > 0.5 && vFade > 0.0 ) { // a crown faded for a unit keeps a darker rim; one faded for the camera does not
-  float ttEdge = 1.0 - abs( dot( normalize( vGhost.xyz ), normalize( vViewPosition ) ) );
+  float ttEdge = 1.0 - abs( dot( normalize( vGhost ), normalize( vViewPosition ) ) );
   float ttRim = uRim * ttEdge * ttEdge * ( 1.0 - smoothstep( 0.65, 0.85, vFade ) ) * min( 1.0, vFade * 3.0 );
   gl_FragColor.rgb *= 1.0 - 0.6 * ttRim;
-  gl_FragColor.a += ttGone * ttRim;
+  gl_FragColor.a += vFade * ttRim;
 }
 if ( vTree.w < -0.5 ) gl_FragColor = vec4( uPatch.rgb, uPatch.a * vTree.r * ( 1.0 - smoothstep( 0.15, 1.0, length( vPatch ) ) ) );`);
   return shader;
