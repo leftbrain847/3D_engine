@@ -403,6 +403,19 @@ each; street props are in the street kit (below); barbed wire is a 2 m run: repe
 top at the wall's height; the flag is a flat two-band board (no cloth); flat-shaded materials. Preview:
 `tools/asset_lab.html?item=occupied_town`.
 
+## The detailed horse, a carriage and a cart
+I need a horse that holds up close (standing, walking, trotting, cantering), ridden or driven, or a horse-drawn carriage or cart → `kits/street_1924/fine_horse.js`, `fine_carriage.js`
+```js
+const model = await loadFineHorse(T, { gltf: gltfMeshopt, texture: textureBitmap, phone: PHONE });   // T = { THREE, SkeletonUtils }; once
+const h = makeFineHorse(T, model, { coat: 'chestnut', tack: 'saddle' }); scene.add(h.root);          // coats: Object.keys(FINE_HORSE.coats)
+h.update(dt, speed, distance); h.seat;                                    // m/s, metres to the camera; the rider's hips (and h.pin('saddle_stirrup_L'))
+const c = makeFineCarriage(T, props, model, { kind: 'victoria', coat: 'black' });   // or 'farm_cart'; props: baked prop sets with 'carriage' loaded
+c.update(dt, { speed, steer, distance, hands: { l, r } }); c.seats;       // wheels, steering, reins; the driver's seat first
+```
+Same interface as the low-poly `horse.js` (`root`, `bit`, `seat`, `gait`, `update`, `dispose`), so a game can swap it in. About 18,000
+triangles near, 5,000 middle, 2,000 far, three draws, 0.9 MB on a phone. Used by: nobody yet (uc next). Limits: riders and
+drivers need MO's seated poses; one horse to a carriage; manes and tails move with the bones, not the wind.
+
 ## Baked prop sets
 I need detailed furniture, tools or clutter that hold up close and stay cheap: many items on one texture sheet, three detail levels each → `src/prop_sets.js` (the loader), with a kit's items as data; make more with `tools/base_1920s/README.md`
 ```js

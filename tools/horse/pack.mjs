@@ -7,7 +7,7 @@ import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const arg = (k) => process.argv[process.argv.indexOf(`--${k}`) + 1], work = resolve(arg('work')), node = resolve(arg('node')), kit = resolve(dirname(fileURLToPath(import.meta.url)), '../../kits/street_1924'), out = join(kit, 'assets/animals/fine_horse'), sharp = createRequire(join(node, 'x.js'))('sharp'); mkdirSync(out, { recursive: true });
-execFileSync('node', [join(node, 'node_modules/gltfpack/cli.js'), '-i', join(work, 'horse.glb'), '-o', join(out, 'horse.glb'), '-cc', '-kn', '-kv', '-vp', '14', '-vtf', '-af', '30', '-ar', '12', '-at', '14'], { stdio: 'inherit' });
+execFileSync('node', [join(node, 'node_modules/gltfpack/cli.js'), '-i', join(work, 'horse.glb'), '-o', join(out, 'horse.glb'), '-cc', '-kn', '-kv', '-vp', '14', '-vtf', '-af', '60', '-ar', '12', '-at', '14'], { stdio: 'inherit' });
 const files = { mesh: statSync(join(out, 'horse.glb')).size };
 for (const [from, to, q, share] of [['horse_color', 'horse_color', 84, 0.5], ['horse_normal', 'horse_normal', 86, 0.5], ['horse_mask', 'horse_mask', 84, 0.5], ['horse_tack_color', 'tack_color', 82, 0.5], ['horse_tack_normal', 'tack_normal', 84, 0.5], ['horse_tack_orm', 'tack_orm', 78, 0.5]])
   for (const [tail, k] of [['', 1], ['.s', share]]) { const im = sharp(join(work, `${from}.png`)), { width } = await im.metadata(), f = join(out, `${to}${tail}.webp`); await im.resize(Math.round(width * k)).webp({ quality: q, effort: 5, smartSubsample: true }).toFile(f); files[to + tail] = statSync(f).size; }

@@ -4,11 +4,12 @@ clips(B) -> { name: { fps, frames: [ { bone: (rotation 3x3 in body axes, offset)
 import numpy as np
 from sculpt import J
 
-FPS = 30
+FPS = 60  # the timeline's rate (keys must land on whole frames); RATE is how often each clip is keyed: a canter's toe-off lasts under one frame at 30
+RATE = dict(stand=15, walk=60, trot=60, canter=60)
 #        cycle s, stride m, share of the cycle on the ground, hoof lift m, when each hoof lands (LH, LF, RH, RF), bob m, pitch deg
 GAITS = {'walk': dict(T=1.1, S=1.76, duty=.62, lift=(.075, .055), land=dict(HL=0, FL=.25, HR=.5, FR=.75), bob=.012, nod=5.0, sway=.022, roll=2.2, yaw=2.6),
          'trot': dict(T=.70, S=2.45, duty=.40, lift=(.15, .12), land=dict(HL=.5, FL=0, HR=0, FR=.5), bob=.034, nod=1.2, sway=.008, roll=1.0, yaw=1.6),
-         'canter': dict(T=.60, S=3.3, duty=.34, lift=(.17, .14), land=dict(HR=0, HL=.24, FR=.28, FL=.50), bob=.05, nod=7.0, sway=.006, roll=1.0, yaw=1.0, pitch=5.5)}
+         'canter': dict(T=.60, S=3.15, duty=.34, lift=(.17, .14), land=dict(HR=0, HL=.24, FR=.28, FL=.50), bob=.05, nod=7.0, sway=.006, roll=1.0, yaw=1.0, pitch=5.5)}
 
 
 def rot(a): c, s = np.cos(a), np.sin(a); return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])  # about x: + turns forward (+y) up toward +z

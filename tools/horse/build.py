@@ -218,7 +218,7 @@ def animate(rig, B):
     import gaits; rest = {n: rig.data.bones[n].matrix_local.copy() for n in B}; rig.animation_data_create(); stats = {}
     for pb in rig.pose.bones: pb.rotation_mode = 'QUATERNION'
     for name, C in gaits.clips().items():
-        fps = 15 if name == 'stand' else gaits.FPS; n = int(round(C['T'] * fps)); act = bpy.data.actions.new(name); rig.animation_data.action = act; last = {}
+        fps = gaits.RATE[name]; n = int(round(C['T'] * fps)); act = bpy.data.actions.new(name); rig.animation_data.action = act; last = {}
         for i in range(n + 1):
             out, off, _, (zc, zp) = C['f']((i % n) / n if i < n else 0.); M = {}
             for b, (h, t, p) in B.items():
@@ -236,6 +236,10 @@ def animate(rig, B):
         tr = rig.animation_data.nla_tracks.new(); tr.name = name; tr.strips.new(name, 0, act); tr.mute = True; stats[name] = dict(seconds=round(C['T'], 3), speed=round(C['speed'], 3), stride=C['stride']); rig.animation_data.action = None
         for pb in rig.pose.bones: pb.matrix_basis = Matrix.Identity(4)
     return stats
+
+
+def gaits_fps():
+    import gaits; return gaits.FPS
 
 
 def main(npz, work):
@@ -282,7 +286,7 @@ def main(npz, work):
         for k, q in d.items():
             for side, p in (q.items() if isinstance(q, dict) else [('', q)]): b = 'head' if k == 'bit' else 'back'; pin[f'{kit_}_{k}{"_" + side if side else ""}'] = dict(bone=b, at=j(Vector(p) - Vector(B[b][0])))
     json.dump(dict(clips=stats, tris={o.name: tris(o) for o in lods + tack + hairs}, pins=pin, bones={n: j(h) for n, (h, t, p) in B.items()}), open(f'{work}/horse.json', 'w'), indent=1)
-    bpy.context.scene.render.fps = 30; only(*(lods + tack + hairs + [rig])); bpy.ops.export_scene.gltf(filepath=f'{work}/horse.glb', use_selection=True, export_format='GLB', export_yup=True, export_image_format='NONE', export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=False, export_optimize_animation_size=False, export_attributes=False, export_tangents=False, export_skins=True, export_def_bones=False)
+    bpy.context.scene.render.fps = gaits_fps(); only(*(lods + tack + hairs + [rig])); bpy.ops.export_scene.gltf(filepath=f'{work}/horse.glb', use_selection=True, export_format='GLB', export_yup=True, export_image_format='NONE', export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=False, export_optimize_animation_size=False, export_attributes=False, export_tangents=False, export_skins=True, export_def_bones=False)
     bpy.ops.wm.save_as_mainfile(filepath=f'{work}/horse.blend'); say('done')
 
 

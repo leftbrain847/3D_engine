@@ -16,14 +16,14 @@ export const FINE_HORSE = {
   height: 1.55, // m at the withers
   /** Coat, points (mane, tail, legs, muzzle) and how rough the hair is. */
   coats: {
-    bay: { coat: '#6b3a1e', points: '#15100d' }, dark_bay: { coat: '#3b2216', points: '#0f0c0a' }, chestnut: { coat: '#8a4522', points: '#7a3c1e' }, liver: { coat: '#4a281a', points: '#3c2016' },
+    bay: { coat: '#683c22', points: '#15100d' }, dark_bay: { coat: '#3b2216', points: '#0f0c0a' }, chestnut: { coat: '#7d4426', points: '#6b3a20' }, liver: { coat: '#4a281a', points: '#3c2016' },
     black: { coat: '#1d1816', points: '#0d0b0a' }, grey: { coat: '#a9a59d', points: '#6d6a66' }, dun: { coat: '#a8834f', points: '#241a13' },
   },
   /** Above `from` m/s the gait starts; it drops back `hold` below. rate: how far a clip may be sped or slowed. */
   gaits: { stand: { from: 0 }, walk: { from: 0.12, rate: [0.55, 1.45] }, trot: { from: 2.3, rate: [0.72, 1.3] }, canter: { from: 4.6, rate: [0.8, 1.5] } },
   hold: 0.25, fade: 0.3,
   lod: [9, 26, 90], // m: middle from, far from, gone from
-  hair: { alphaTest: 0.42, roughness: 0.58 },
+  hair: { alphaTest: 0.42, roughness: 0.72 },
   shoulder: 1.95, // m: radius of a sphere that always holds the whole horse, for culling
 };
 
@@ -51,11 +51,11 @@ function coatOf(T, model, coat, H) {
   const body = new THREE.MeshStandardMaterial({ map: X.color, normalMap: X.normal, roughness: 1, metalness: 0 }); body.name = `horse_${key}`;
   body.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 coatColor, pointColor; uniform sampler2D maskMap; vec3 horseMask;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n horseMask = texture2D(maskMap, vMapUv).rgb; { vec3 own = diffuseColor.rgb; float shade = dot(own, vec3(0.3333)) * 4.67; diffuseColor.rgb = mix(mix(coatColor, pointColor, horseMask.b) * shade, own, horseMask.r); }') // 4.67: mid grey (0.5 in the file) means the colour as given
+      .replace('#include <map_fragment>', '#include <map_fragment>\n horseMask = texture2D(maskMap, vMapUv).rgb; { vec3 own = diffuseColor.rgb; float shade = dot(own, vec3(0.3333)) * 4.0; diffuseColor.rgb = mix(mix(coatColor, pointColor, horseMask.b) * shade, own, horseMask.r); }') // 4: mid grey (0.5 in the file) means the colour as given
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = horseMask.g;');
   };
   body.customProgramCacheKey = () => 'fine_horse';
-  const hair = new THREE.MeshStandardMaterial({ map: X.hair, alphaTest: H.hair.alphaTest, side: THREE.DoubleSide, roughness: H.hair.roughness, metalness: 0, color: new THREE.Color(C.points).multiplyScalar(2.1) }); hair.name = `horse_hair_${key}`; // the strands are drawn mid grey
+  const hair = new THREE.MeshStandardMaterial({ map: X.hair, alphaTest: H.hair.alphaTest, side: THREE.DoubleSide, roughness: H.hair.roughness, metalness: 0, color: new THREE.Color(C.points).multiplyScalar(1.35) }); hair.name = `horse_hair_${key}`; // the strands are drawn mid grey
   hair.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal); nonPerturbedNormal = normal;'); }; hair.customProgramCacheKey = () => 'fine_horse_hair'; // a lock is lit by the way the neck faces, from either side
   const out = { body, hair, uniforms }; model.coats.set(key, out); return out;
 }
