@@ -53,7 +53,6 @@ export function lancerMesh(horse, J, level) {
     const at = Object.fromEntries(Object.keys(horse.rest).map((n) => [n, new THREE.Vector3().setFromMatrixPosition(horse.rest[n]).toArray()]));
     farHorse(m, at, B);
   } else {
-    addHide(m, horse.hides[level], B);
     addTack(m, full, B, level);
   }
   horse.riderFrom = m.verts.length;
@@ -65,7 +64,14 @@ export function lancerMesh(horse, J, level) {
   spear(m, level, B.prop_r);
   pennon(m, level);
   const from = m.verts.length; shield(m, level, B.prop_l); for (let i = from; i < m.verts.length; i++) m.verts[i].p[2] += SHIELD_OUT;
-  return m;
+  if (level === 2) return m;
+  // the hide takes what the cap leaves (never more than asked), so a richer soldier body cannot push a level over; it
+  // goes in first, ahead of the rider, so the ranges above stay true
+  const hide = createMesh();
+  addHide(hide, horse.hide(level, Math.min(C.hide[level], C.triCaps[level] - m.tris.length)), B);
+  const n = hide.verts.length;
+  horse.riderFrom += n; horse.gearFrom += n;
+  return { verts: [...hide.verts, ...m.verts], tris: [...hide.tris, ...m.tris.map((t) => t.map((i) => i + n))] };
 }
 
 export function place(v, frame, out = new THREE.Vector3()) {
@@ -84,7 +90,7 @@ export async function bakeCavalry() {
   horse.full = stouten(horse.mesh(C.horse.mesh), horse.rest);
   const welded = weld(horse.full);
   const cost = (v) => C.protect[v.w.reduce((a, b) => (b[1] > a[1] ? b : a))[0]] ?? 1;
-  horse.hides = C.hide.map((n) => decimate(welded, n, cost));
+  horse.hide = (level, target) => decimate(welded, target, cost);
   const meshes = [0, 1, 2].map((l) => lancerMesh(horse, J, l));
   const near = meshes[0];
   lancerMesh(horse, J, 0); // leaves riderFrom / gearFrom at the near level's
