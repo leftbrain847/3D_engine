@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { CASTLE_SOLDIERS } from '../kits/castle/soldiers/index.js';
 import { readArmyData, checkArmyBudget } from '../src/army_data.js';
 
-const LIMITS = { bytes: 500 * 1024, foot: 0.03, sink: 0.03, lying: 0.65, step: 1.25 };
+const LIMITS = { bytes: 420 * 1024, foot: 0.03, sink: 0.03, lying: 0.65, limb: 0.35, step: 1.25 };
 const dir = new URL('../kits/castle/soldiers/assets/', import.meta.url);
 const file = readFileSync(new URL('army.bin', dir)), bin = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
 const json = JSON.parse(readFileSync(new URL('army.json', dir), 'utf8'));
@@ -106,6 +106,8 @@ test('castle soldiers: feet on the ground, the dead lie on it, a loosed arrow is
       for (const f of all) assert.ok(Math.min(...body.map((v) => height(v, f))) > -LIMITS.sink, `${kind} ${name} frame ${f}: sinks`);
       const top = Math.max(...body.map((v) => height(v, last)));
       assert.ok(top < LIMITS.lying, `${kind} ${name}: ends ${top.toFixed(2)} m high`);
+      const limbs = body.filter((v) => /Hand|Foot/.test(json.bones[v.b[0]])), up = Math.max(...limbs.map((v) => height(v, last)));
+      assert.ok(up < LIMITS.limb, `${kind} ${name}: a hand or foot ends ${up.toFixed(2)} m up`);
       const gear = list.filter((v) => GEAR.has(v.b[0]) && army.pose(last, v.b[0])[7] > 0);
       const lie = gear.map((v) => height(v, last));
       assert.ok(Math.min(...lie) > -LIMITS.sink * 2 && Math.max(...lie) < LIMITS.lying, `${kind} ${name}: gear ${Math.min(...lie).toFixed(2)} to ${Math.max(...lie).toFixed(2)}`);

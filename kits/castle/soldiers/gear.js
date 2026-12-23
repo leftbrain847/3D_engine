@@ -36,8 +36,8 @@ export function outline(r, n) {
  */
 export function loft(mesh, rings, n, o = {}) {
   const base = mesh.verts.length, first = mesh.tris.length, cap = o.cap ?? [true, true];
-  const vert = (p, r) => mesh.verts.push({ p, ...skin(typeof r.skin === 'function' ? r.skin(p) : r.skin), tone: r.tone }) - 1;
-  const ids = rings.map((r) => outline(r, n).map((p, k) => vert(o.points ? o.points(r, k, p) : p, r)));
+  const vert = (p, r, k) => mesh.verts.push({ p, ...skin(typeof r.skin === 'function' ? r.skin(p) : r.skin), tone: o.tone ? o.tone(r, k) : r.tone }) - 1;
+  const ids = rings.map((r) => outline(r, n).map((p, k) => vert(o.points ? o.points(r, k, p) : p, r, k)));
   for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < n; k++) {
     const a = ids[i][k], b = ids[i][(k + 1) % n], c = ids[i + 1][(k + 1) % n], d = ids[i + 1][k];
     mesh.tris.push([a, b, c], [a, c, d]);
@@ -91,30 +91,41 @@ export function sword(m, level, bone) {
   loft(m, [flat(-0.14, 0.014, 0.014, T.hilt), flat(-0.11, 0.036, 0.026, T.hilt), flat(-0.08, 0.018, 0.018, T.hilt)], 6);
 }
 
-/** A heater shield: centre at the origin, face toward +z, top +y, curved round the body; a rim and a boss. */
-export function shield(m, level, bone) {
+/** A heater shield: centre at the origin, face toward +z, top +y, curved round the body; a rim, a boss and a raised device
+ *  ('cross' or 'chevron'), so no shield is blank. */
+export function shield(m, level, bone, device = 'cross') {
   const s = at(bone), k = G * 0.98;
   // the outline, clockwise from the top left as seen from the front
-  const full = [[-0.26, 0.31], [0, 0.345], [0.26, 0.31], [0.262, 0.1], [0.22, -0.12], [0.13, -0.29], [0, -0.41], [-0.13, -0.29], [-0.22, -0.12], [-0.262, 0.1]];
-  const pts = (level ? [[-0.26, 0.32], [0.26, 0.32], [0.23, -0.08], [0, -0.41], [-0.23, -0.08]] : full).map(([x, y]) => [x * k, y * k]);
-  const bulge = (x) => -0.95 * x * x;
+  const full = [[-0.26, 0.31], [-0.13, 0.34], [0, 0.35], [0.13, 0.34], [0.26, 0.31], [0.255, 0.04], [0.16, -0.25], [0, -0.41], [-0.16, -0.25], [-0.255, 0.04]];
+  const pts = (level ? [[-0.26, 0.32], [0, 0.345], [0.26, 0.32], [0.23, -0.08], [0, -0.41], [-0.23, -0.08]] : full).map(([x, y]) => [x * k, y * k]);
+  const bulge = (x) => -1.3 * x * x;
   const v = (x, y, z, tone) => m.verts.push({ p: [x, y, z + bulge(x)], ...skin(s), tone }) - 1;
   const n = pts.length, fan = (ids, c, front) => { for (let i = 0; i < n; i++) m.tris.push(front ? [c, ids[(i + 1) % n], ids[i]] : [c, ids[i], ids[(i + 1) % n]]); };
-  // far: one triangle each way, each with its own corners so both sides are lit
-  if (level === 2) { const tri = () => [[-0.27, 0.33], [0.27, 0.33], [0, -0.42]].map(([x, y]) => v(x * k, y * k, 0, T.shield)), f = tri(), r = tri(); m.tris.push([f[0], f[2], f[1]], [r[0], r[1], r[2]]); return; }
+  // far: one triangle each way, a hand's breadth apart so neither shades the other
+  if (level === 2) { const tri = (z) => [[-0.24, 0.3], [0.24, 0.3], [0, -0.39]].map(([x, y]) => m.verts.push({ p: [x * k, y * k, z], ...skin(s), tone: T.shield + 20 }) - 1), f = tri(0.028), r = tri(-0.028); m.tris.push([f[0], f[2], f[1]], [r[0], r[1], r[2]]); return; }
+  // the device: flat strips laid just proud of the face, in the full team colour
+  const strip = (line) => { const ids = line.map(([a, b]) => [v(a[0] * k, a[1] * k, 0.042, T.device), v(b[0] * k, b[1] * k, 0.042, T.device)]); for (let i = 0; i + 1 < ids.length; i++) m.tris.push([ids[i][0], ids[i][1], ids[i + 1][1]], [ids[i][0], ids[i + 1][1], ids[i + 1][0]]); };
+  // each strip is pairs of [first edge, second edge], run so that its face looks out
+  const upright = () => strip([[[-0.035, 0.3], [0.035, 0.3]], [[-0.035, -0.31], [0.035, -0.31]]].map(([a, b]) => [b, a]));
+  const across = () => strip((level ? [-0.2, 0, 0.2] : [-0.215, -0.11, 0, 0.11, 0.215]).map((x) => [[x, 0.045], [x, 0.115]]));
+  const chevron = () => strip([[[-0.21, -0.09], [-0.21, 0.01]], [[-0.1, -0.02], [-0.1, 0.08]], [[0, 0.05], [0, 0.15]], [[0.1, -0.02], [0.1, 0.08]], [[0.21, -0.09], [0.21, 0.01]]].map(([a, b]) => [a, b]));
+  const from = m.tris.length;
+  if (device === 'cross') { upright(); across(); } else chevron();
+  // every strip faces the front
+  for (let i = from; i < m.tris.length; i++) { const [a, b, c] = m.tris[i].map((j) => m.verts[j].p); if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0) m.tris[i].reverse(); }
   if (level === 1) {
-    const front = pts.map(([x, y]) => v(x, y, 0.02, T.shield)), back = pts.map(([x, y]) => v(x, y, -0.02, T.rim));
+    const front = pts.map(([x, y]) => v(x, y, 0.022, T.shield)), back = pts.map(([x, y]) => v(x, y, -0.022, T.rim));
     for (let i = 1; i + 1 < n; i++) m.tris.push([front[0], front[i + 1], front[i]], [back[0], back[i], back[i + 1]]);
     return;
   }
-  const inner = pts.map(([x, y]) => [x * 0.84, (y - 0.01) * 0.86 + 0.01]);
-  // rim: a raised band; face: a shallow dome inside it; back: flat
-  const out0 = pts.map(([x, y]) => v(x, y, -0.014, T.rim)), rimA = pts.map(([x, y]) => v(x, y, 0.026, T.rim)), rimB = inner.map(([x, y]) => v(x, y, 0.026, T.rim));
-  const face = inner.map(([x, y]) => v(x, y, 0.014, T.shield)), mid = v(0, 0.02, 0.05, T.shield), back = pts.map(([x, y]) => v(x, y, -0.014, T.belt)), bc = v(0, 0, -0.014, T.belt);
+  const inner = pts.map(([x, y]) => [x * 0.86, (y - 0.01) * 0.87 + 0.01]);
+  // rim: a raised band; face: flat across its curve; back: flat
+  const out0 = pts.map(([x, y]) => v(x, y, -0.016, T.rim)), rimA = pts.map(([x, y]) => v(x, y, 0.038, T.rim)), rimB = inner.map(([x, y]) => v(x, y, 0.038, T.rim));
+  const face = inner.map(([x, y]) => v(x, y, 0.022, T.shield)), mid = v(0, 0.02, 0.026, T.shield), back = pts.map(([x, y]) => v(x, y, -0.016, T.rim)), bc = v(0, 0, -0.016, T.rim);
   const band = (a, b) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; m.tris.push([a[i], b[i], b[j]], [a[i], b[j], a[j]]); } };
   band(out0, rimA); band(rimA, rimB); band(rimB, face); fan(face, mid, true); fan(back, bc, false);
-  const boss = (z, r) => ring([0, 0.05, z], [0, 0, 1], r, r, { tone: T.boss, skin: s, side: [1, 0, 0] });
-  loft(m, [boss(0.03, 0.085), boss(0.066, 0.064), boss(0.09, 0.012)], 6, { cap: [false, true] });
+  const boss = (z, r) => ring([0, 0.08 * k, z], [0, 0, 1], r, r, { tone: T.boss, skin: s, side: [1, 0, 0] });
+  loft(m, [boss(0.036, 0.082), boss(0.072, 0.063), boss(0.096, 0.014)], 8, { cap: [false, true] });
 }
 
 /** A bow: grip at the origin, limbs along y, the target toward +z. String from the tips to the nocking point (bone `nock`). */
@@ -128,8 +139,13 @@ export function bow(m, level, bone, nock) {
     // a D section: flat on the back, round toward the archer
     return ring([0, t * h, zAt(t)], [0, 1, 0], r * G, r * G * 0.85, { tone: grip ? T.belt : T.wood, skin: s, side: [1, 0, 0], e: 2.6, turn: 0 });
   }), level ? 3 : 5, { cap: [!level, !level] });
-  if (level === 2) return;
-  const tipZ = zAt(1), rs = 0.006;
+  const tipZ = zAt(1), rs = level ? 0.012 : 0.007;
+  if (level === 2) {
+    // far: the string is one ribbon, seen from the bow hand's side
+    const p = (y, z) => m.verts.push({ p: [0, y, z], ...skin(s), tone: T.string }) - 1, a = p(h, tipZ - 0.012), b = p(h, tipZ + 0.012), c = p(-h, tipZ + 0.012), d = p(-h, tipZ - 0.012);
+    m.tris.push([a, b, c], [a, c, d]);
+    return;
+  }
   for (const y of [-h, h]) {
     const tri = (c, b) => { const out = []; for (let k = 0; k < 3; k++) { const a = (2 * Math.PI * k) / 3; out.push(m.verts.push({ p: add(c, [rs * Math.cos(a), 0, rs * Math.sin(a)]), ...skin(at(b)), tone: T.string }) - 1); } return out; };
     const A = tri([0, y, tipZ], bone), B = tri([0, 0, BOW.nock], nock);
@@ -153,17 +169,16 @@ export function hat(m, level, kind, bone, top, z) {
   const r = (dy, rx, rz, tone = T.helm, dz = 0) => ring([0, top + dy * k, z + dz * k], [0, 1, 0], rx * k, rz * k, { tone, skin: s, side: [1, 0, 0] });
   if (level === 2) return;
   if (kind === 'kettle') {
-    const rings = level ? [r(-0.085, 0.19, 0.2, T.brim), r(-0.055, 0.115, 0.125), r(0.045, 0.02, 0.02)] : [r(-0.07, 0.112, 0.124, T.brim), r(-0.092, 0.19, 0.2, T.brim), r(-0.074, 0.188, 0.198, T.brim), r(-0.05, 0.12, 0.132), r(-0.05, 0.12, 0.132), r(0.012, 0.098, 0.108), r(0.048, 0.05, 0.056), r(0.056, 0.004, 0.004)];
-    loft(m, rings, level ? 6 : 8, { cap: [true, false] });
+    const rings = level ? [r(-0.085, 0.19, 0.2, T.brim), r(-0.055, 0.115, 0.125), r(0.045, 0.02, 0.02)] : [r(-0.092, 0.192, 0.202, T.brim), r(-0.074, 0.188, 0.198, T.brim), r(-0.05, 0.122, 0.132), r(-0.05, 0.122, 0.132), r(0.012, 0.1, 0.108), r(0.048, 0.056, 0.06), r(0.058, 0.004, 0.004)];
+    loft(m, rings, level ? 6 : 14, { cap: [true, false] });
     return;
   }
-  const rings = level ? [r(-0.085, 0.118, 0.132, T.brim), r(0, 0.092, 0.1), r(0.12, 0.004, 0.004)] : [r(-0.09, 0.114, 0.128, T.brim), r(-0.092, 0.122, 0.137, T.brim), r(-0.058, 0.12, 0.134, T.brim), r(-0.058, 0.114, 0.128), r(-0.005, 0.099, 0.111), r(0.05, 0.068, 0.075), r(0.1, 0.028, 0.03), r(0.135, 0.004, 0.004)];
-  loft(m, rings, level ? 6 : 8, { cap: [true, false] });
+  const rings = level ? [r(-0.085, 0.118, 0.126, T.brim), r(0, 0.092, 0.096), r(0.12, 0.004, 0.004)] : [r(-0.092, 0.121, 0.129, T.brim), r(-0.056, 0.119, 0.127, T.brim), r(-0.056, 0.112, 0.119), r(0.012, 0.092, 0.098), r(0.082, 0.047, 0.05), r(0.14, 0.004, 0.004)];
+  loft(m, rings, level ? 6 : 12, { cap: [true, false] });
   if (level) return;
-  // the nasal, down over the nose from the band
-  const nz = z + 0.139 * k;
-  const n = (y, zz, w, d) => ({ c: [0, y, zz], u: [w, 0, 0], v: [0, 0, d], e: 3, turn: Math.PI / 4, tone: T.helm, skin: s });
-  loft(m, [n(top - 0.066 * k, nz, 0.021, 0.012), n(top - 0.175 * k, nz + 0.006, 0.016, 0.01)], 4);
+  // the nasal: out of the band, down over the brow and along the nose
+  const n = (y, dz, w) => ({ c: [0, top + y * k, z + dz * k], u: [w * k, 0, 0], v: [0, 0, 0.011 * k], e: 3, turn: Math.PI / 4, tone: T.helm, skin: s });
+  loft(m, [n(-0.07, 0.122, 0.024), n(-0.115, 0.112, 0.019), n(-0.178, 0.122, 0.014)], 4);
 }
 
 /** A quiver slung across the back, its arrows' feathers showing over the right shoulder. */
