@@ -48,7 +48,7 @@ export function openGallery({ items, thumb = () => null, phone = matchMedia('(ma
     const { camera, sun, floor, scene } = V, d = base / zoom, A = rad(az), E = rad(el), c = centre;
     camera.position.set(c.x + Math.sin(A) * Math.cos(E) * d, Math.max(0.02, c.y + Math.sin(E) * d), c.z + Math.cos(A) * Math.cos(E) * d).add(pan); camera.lookAt(c.x + pan.x, c.y + pan.y, c.z + pan.z); camera.near = Math.max(0.002, (d - radius * 2) * 0.4); camera.far = d + radius * 60; camera.updateProjectionMatrix();
     const L = VIEWER.sun.from, k = radius * 2.2; sun.position.set(c.x + L[0] * k, c.y + L[1] * k, c.z + L[2] * k); sun.target.position.copy(c); const s = radius * 1.5; Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: radius * 0.1, far: radius * 24 }); sun.shadow.camera.updateProjectionMatrix();
-    floor.scale.setScalar(radius * 24); floor.position.set(c.x, -0.001, c.z); scene.fog.near = base + radius * 4; scene.fog.far = base + radius * 20;
+    floor.scale.setScalar(radius * 24); floor.position.set(c.x, -0.001, c.z); scene.fog.near = d + radius * 4; scene.fog.far = d + radius * 20;
   }
   function closeLive() { if (!live) return; V.scene.remove(live.object); live.dispose?.(); live = null; V.renderer.renderLists.dispose(); }
   async function open(id, still = false) {
