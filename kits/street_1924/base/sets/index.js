@@ -1,6 +1,7 @@
 // Every set in the base kit (written by tools/base_1920s/pack.mjs).
 import balcony from './balcony.js';
 import balcony_garden from './balcony_garden.js';
+import bank from './bank.js';
 import barracks from './barracks.js';
 import barracks_small from './barracks_small.js';
 import card_room from './card_room.js';
@@ -25,4 +26,4 @@ import telegraph from './telegraph.js';
 import tribunal from './tribunal.js';
 import vehicles from './vehicles.js';
 
-export const SETS = { balcony, balcony_garden, barracks, barracks_small, card_room, church, dining, dining_decor, dining_small, jail, kitchen, kitchen_fittings, kitchen_small, market, mess_hall, motor_pool, proof, quarters, quarters_small, quarters_study, stable, stable_yard, telegraph, tribunal, vehicles };
+export const SETS = { balcony, balcony_garden, bank, barracks, barracks_small, card_room, church, dining, dining_decor, dining_small, jail, kitchen, kitchen_fittings, kitchen_small, market, mess_hall, motor_pool, proof, quarters, quarters_small, quarters_study, stable, stable_yard, telegraph, tribunal, vehicles };
