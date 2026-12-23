@@ -25,6 +25,7 @@ Baked down by `tools/base_1920s` to the kit's own small meshes and shared sheets
 - `guns_field` set: all modelled here
 - `street` set: all modelled here
 - `kitchen` set: all modelled here
+- `workshop` set, Poly Haven models: bench_vice_01, cross_pein_hammer, hand_plane_no4, handsaw_wood, pipe_wrench, wooden_hammer_01
 - Surfaces used inside the baked sheets: the list at the top of `tools/base_1920s/fetch.py`
 
 ## Made here
