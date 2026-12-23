@@ -58,9 +58,10 @@ export async function measureAlloc(fn, opts = NO_ALLOC) {
   for (let i = 0; i < o.warmup; i++) empty(i);
   // retained: a plain run with no profiler session open (the profiler's own result tree, held while a session is open,
   // read as hundreds of KB "retained" on CI once)
-  // One pass runs first and is not judged; the growth of the next confirmPasses passes, added up, is. What happens once
-  // lands in the first pass or is small against the rest: V8 compiling fn part-way keeps a few hundred KB, and something
-  // from start-up let go part-way frees as much, which hid a real leak from a single pass (CI, 2026-12-23, twice).
+  // One pass runs first and is not judged; the growth of the next confirmPasses passes, added up, is. V8 compiling fn
+  // usually falls in the first pass. Over two passes a leak also outgrows what may be let go part-way: about 300 KB freed
+  // in one pass can hide a 530 KB leak under the limit (likely the CI flakes of 2026-12-23). Something of
+  // maxRetainedBytes or more kept once, but later than the first pass, does fail.
   await retainedBytes(fn, o.iters, o);
   const { retained, bySpace } = await retainedBytes(fn, o.iters * o.confirmPasses, o);
   const session = new Session(); session.connect();
