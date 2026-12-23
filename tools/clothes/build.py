@@ -128,10 +128,13 @@ class Shop:
             # skin this cloth hides: whichever way you look out from it (straight, and four ways aslant) there is cloth close by
             from bake import vnormals, norm; hid = np.zeros(len(bd['P']), np.uint8)
             if S.get('cover', True):
-                bn = norm(vnormals(body.astype(float), bd['T'])); u = norm(np.cross(bn, [.3, .2, .9])); v = np.cross(bn, u); a = S.get('cover_slant', .8); ok = np.ones(len(body), bool)
+                bn = norm(vnormals(body.astype(float), bd['T'])); u = norm(np.cross(bn, [.3, .2, .9])); v = np.cross(bn, u); a = S.get('cover_slant', (.8, .5, .35)[k]); ok = np.ones(len(body), bool)
                 for dx, dy in ((0, 0), (a, 0), (-a, 0), (0, a), (0, -a)): q = np.where(ok)[0]; ok[q] &= rays(body[q] - bn[q] * .001, norm(bn + u * dx + v * dy)[q], X, m['tri'], S.get('cover_reach', .12)) < S.get('cover_reach', .12) - 1e-4
                 if S.get('hands', True): ok &= ~np.isin(groups(self.r, bd['W']), (1, 2)) | np.isin(groups(self.r, bd['W']), np.unique(g)) # an arm hanging by the trousers isn't in them
-                if S.get('hides'): ok |= bd['W'][:, [i for i, b in enumerate(self.r.bones) if any(q in b for q in S['hides'])]].sum(1) > .5
+                if S.get('hides'): ok |= (bd['W'][:, [i for i, b in enumerate(self.r.bones) if any(q in b for q in S['hides'])]].sum(1) > .5) & (bd['P'][:, 1] < S['opts']['height'] - .014)
+                if S.get('sleeve'): # the arm in its sleeve, down to a little short of the end
+                    for sd in ('Left', 'Right'):
+                        a, e, h = (self.r.J[sd + q] for q in ('Arm', 'ForeArm', 'Hand')); l1, l2 = np.linalg.norm(e - a), np.linalg.norm(h - e); fw = bd['W'][:, [self.r.index[sd + 'ForeArm'], self.r.index[sd + 'Hand']]].sum(1); t = np.where(fw > .5, l1 + (bd['P'] - e) @ (h - e) / l2, (bd['P'] - a) @ (e - a) / l1); ok |= (groups(self.r, bd['W']) == (1 if sd == 'Left' else 2)) & (t < S['sleeve'])
                 for kind, lo, hi in S.get('hide', ()): gr = groups(self.r, bd['W']); y = bd['P'][:, 1]; ok |= np.isin(gr, {'torso': (0,), 'arm': (1, 2), 'leg': (3, 4)}[kind]) & (y > lo) & (y < hi)
                 if S.get('cap'): hd = bd['W'][:, self.r.index['Head']] > .5; ok |= hd & (bd['P'][:, 1] > bd['P'][hd][:, 1].max() - .068)
                 hid = ok.astype(np.uint8)

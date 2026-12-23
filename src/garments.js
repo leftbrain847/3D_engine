@@ -97,7 +97,7 @@ class Clothes {
     if (looks.length > GARMENTS.maxLooks) throw new Error(`${d.key}: ${looks.length} looks; an outfit holds ${GARMENTS.maxLooks}`);
     const marks = (d.marks || []).map((m) => {
       const k = d.wear.indexOf(m.garment), H = wear[k]?.g.head, p = H?.pieces[m.piece]; if (!p) throw new Error(`${d.key}: no piece ${m.piece} on ${m.garment}`);
-      return { ...m, tex: wear[k].tex, center: [m.at[0] + p[0], m.at[1] + p[1]], flip: p[2] ? -1 : 1, px: m.px || m.size.map((v) => Math.max(8, Math.round(v * 1400))) };
+      return { ...m, tex: wear[k].tex, center: [m.at[0] + p[0], m.at[1] + p[1]], flip: p[2] ? -1 : 1, px: m.px || m.size.map((v) => Math.max(8, Math.round(v * 3000))) };
     });
     if (marks.length > GARMENTS.maxMarks) throw new Error(`${d.key}: ${marks.length} marks; an outfit holds ${GARMENTS.maxMarks}`);
     return {
@@ -241,7 +241,7 @@ export function sewnMaterial({ sheets, sides, looks, marks = [], atlas = null })
     sA: { value: v4((l, c) => [clothLayer(l.cloth || 'cotton'), l.weave ?? c.weave, l.relief ?? c.relief, l.rough ?? c.rough]) },          // weave: its layer, cell (m), relief, roughness
     sB: { value: v4((l, c) => [l.sheen ?? c.sheen, l.metal ?? c.metal ?? 0, l.wear ?? c.wear ?? 0.4, l.dirt ?? 0]) },                       // sheen, metalness, how much it shows wear, dirt
     sP: { value: v4((l) => [PATTERNS[l.pattern] || 0, l.patternScale ?? 0.05, l.patternWidth ?? 0.5, l.folds ?? 1]) },                      // pattern, its size (m), its share, how deep the folds read
-    sIn: { value: Array.from({ length: ML }, (_, i) => looks[i]?.inside ?? GARMENTS.shade.inside) }, // how light its other side is (a turned collar shows both)
+    sIn: { value: Array.from({ length: ML }, (_, i) => new THREE.Vector2(looks[i]?.inside ?? GARMENTS.shade.inside, looks[i]?.fade ?? 0)) }, // how light its other side is (a turned collar shows both)
     sSide: { value: Array.from({ length: MG }, (_, i) => sides[i] || 1) },
     sMk: { value: Array.from({ length: MK }, (_, i) => { const m = marks[i]; return m ? new THREE.Vector4(...m.center, m.size[0] * m.flip, m.size[1]) : new THREE.Vector4(1e3, 1e3, 1, 1); }) },
     sMkC: { value: Array.from({ length: MK }, () => new THREE.Vector4()) }, sMkM: { value: Array.from({ length: MK }, (_, i) => new THREE.Vector4(marks[i]?.tex ?? -1, marks[i]?.metal ?? 0, marks[i]?.rough ?? 0.8, marks[i]?.fade ?? 0)) },
@@ -282,7 +282,7 @@ vec3 sShape(vec4 s, inout float bent) { float q = s.w * 16.0; int k = int(q); fl
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed += sSway * (gpart.z / 255.0);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D sMap[${MG}]; uniform sampler2D sBent[${MG}]; uniform highp sampler2DArray sWeave; uniform float sSide[${MG}];
-uniform vec3 sCol[${ML}]; uniform vec3 sCol2[${ML}]; uniform vec3 sWorn[${ML}]; uniform vec4 sA[${ML}]; uniform vec4 sB[${ML}]; uniform vec4 sP[${ML}]; uniform float sIn[${ML}]; uniform sampler2D sMarks; uniform vec4 sMk[${MK}]; uniform vec4 sMkC[${MK}]; uniform vec4 sMkM[${MK}]; uniform int sMkN;
+uniform vec3 sCol[${ML}]; uniform vec3 sCol2[${ML}]; uniform vec3 sWorn[${ML}]; uniform vec4 sA[${ML}]; uniform vec4 sB[${ML}]; uniform vec4 sP[${ML}]; uniform vec2 sIn[${ML}]; uniform sampler2D sMarks; uniform vec4 sMk[${MK}]; uniform vec4 sMkC[${MK}]; uniform vec4 sMkM[${MK}]; uniform int sMkN;
 varying vec2 vSuv; flat varying vec2 vSpart; varying vec4 vStan; varying float vSbent;
 vec3 sN; float sRough; float sMetal; float sAo; float sSheen;
 float sHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -299,13 +299,13 @@ float sNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     if (P.x > 3.5) { vec2 q = m / P.y; float k1 = sNoise(q) * 0.65 + sNoise(q * 2.3) * 0.35, k2 = sNoise(q + 17.3) * 0.65 + sNoise(q * 2.3 + 9.7) * 0.35; c = mix(c, sCol2[L], smoothstep(0.55, 0.6, k1)); c = mix(c, vec3(0.03), smoothstep(0.63, 0.68, k2)); }
     else if (P.x > 0.5) { // stripes down the cloth, bands across it, or a check: edges as wide as a pixel, evened out far away
       vec2 q = m / P.y, fw = max(fwidth(q), 1e-4), t = abs(fract(q) - 0.5), k = 1.0 - smoothstep(-0.5 * fw, 0.5 * fw, t - 0.5 * P.z); k = mix(k, vec2(P.z), smoothstep(0.4, 1.0, fw));
-      float s = P.x < 1.5 ? k.x : P.x < 2.5 ? k.y : (k.x + k.y) * 0.5; c = mix(c, sCol2[L], s); }
+      float s = P.x < 1.5 ? k.x : P.x < 2.5 ? k.y : (k.x + k.y) * 0.5; s *= 1.0 - sIn[L].y * (0.35 + 0.9 * smoothstep(0.3, 0.75, sNoise(m * 9.0) * 0.6 + sNoise(m * 31.0) * 0.4)); c = mix(c, sCol2[L], s); }
     float mMetal = B.y, mRough = A.w;
     for (int i = 0; i < ${MK}; i++) { if (i >= sMkN) break; vec4 k = sMk[i], q = sMkM[i]; if (int(q.x + 0.5) != G || vSuv.x < -0.4) continue; vec2 t = (m - k.xy) / k.zw + 0.5; if (t.x < 0.0 || t.x > 1.0 || t.y < 0.0 || t.y > 1.0) continue;
-      vec4 r = sMkC[i]; vec4 tx = textureGrad(sMarks, mix(r.xy, r.zw, t), dx * side / k.zw * (r.zw - r.xy), dy * side / k.zw * (r.zw - r.xy)); float o = tx.a * (1.0 - q.w * smoothstep(0.25, 0.7, sNoise(m * 160.0) * 0.6 + sNoise(m * 40.0) * 0.4)); c = mix(c, tx.rgb, o); mMetal = mix(mMetal, q.y, o); mRough = mix(mRough, q.z, o); }
+      vec4 r = sMkC[i]; vec4 tx = textureGrad(sMarks, mix(r.xy, r.zw, t), dx * side / k.zw * (r.zw - r.xy), dy * side / k.zw * (r.zw - r.xy)); float o = tx.a * (1.0 - q.w * smoothstep(0.3, 0.85, sNoise(m * 420.0) * 0.35 + sNoise(m * 45.0) * 0.65)); c = mix(c, tx.rgb, o); mMetal = mix(mMetal, q.y, o); mRough = mix(mRough, q.z, o); }
     float worn = b.z; c = mix(c, sWorn[L], clamp(worn * B.z, 0.0, 0.9)); c *= 1.0 + (w.z - 0.5) * 0.7;
     if (B.w > 0.0) { float d = smoothstep(0.35, 0.8, sNoise(m * 7.0) * 0.6 + sNoise(m * 23.0) * 0.4) * 0.55 + (1.0 - a.z) * 0.5; c = mix(c, c * vec3(0.55, 0.46, 0.36), clamp(d * B.w, 0.0, 0.85)); }
-    sAo = mix(1.0, a.z, ${GARMENTS.shade.ao.toFixed(2)}); c *= mix(1.0, sAo, 0.45); if (!gl_FrontFacing) c *= sIn[L];
+    sAo = mix(1.0, a.z, ${GARMENTS.shade.ao.toFixed(2)}); c *= mix(1.0, sAo, 0.45); if (!gl_FrontFacing) c *= sIn[L].x;
     diffuseColor.rgb *= c; sRough = clamp(mRough + (w.w - 0.5) * 0.35 - worn * B.z * 0.06, 0.08, 1.0); sMetal = mMetal; sSheen = B.x;
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sRough;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = sMetal;')

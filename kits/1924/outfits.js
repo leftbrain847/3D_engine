@@ -11,7 +11,7 @@ const brass = { color: '#b79a5c', cloth: 'brass' }, horn = { color: '#4a3526', c
 
 /** A number stencilled on in worn black paint. */
 const stencil = (text) => (c, w, h) => { c.fillStyle = '#26221d'; c.font = `700 ${h * 0.95}px "Courier New", monospace`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2, w); };
-const prison = { color: '#b5a98b', color2: '#6d7484', cloth: 'canvas', pattern: 'bands', patternScale: 0.13, patternWidth: 0.5, wear: 0.7, dirt: 0.75, worn: '#c9bfa6' };
+const prison = { color: '#b5a98b', color2: '#6d7484', cloth: 'canvas', pattern: 'bands', patternScale: 0.13, patternWidth: 0.5, fade: 0.45, wear: 0.8, dirt: 0.8, worn: '#c9bfa6' };
 
 export const outfits = {
   /** The folder of the garments, for readClothes. */
@@ -23,7 +23,7 @@ export const outfits = {
         work_shirt: { cloth: { color: '#8fa3ad', cloth: 'cotton', wear: 0.5, dirt: 0.35 }, button: horn },
         work_trousers: { cloth: { color: '#7d6a4c', cloth: 'canvas', wear: 0.6, dirt: 0.4 } },
         work_boots: { leather: brown, sole, lace },
-        work_belt: { leather: { color: '#4a3021', cloth: 'leather', worn: '#87613f' }, metal: brass },
+        work_belt: { leather: { color: '#4a3021', cloth: 'leather', worn: '#87613f' }, metal: brass, loop: { color: '#7d6a4c', cloth: 'canvas', wear: 0.6 } },
       },
     },
     prisoner: {

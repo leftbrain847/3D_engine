@@ -83,7 +83,7 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
         th = u * 2 * np.pi; c, s_ = np.cos(th), np.sin(th) # u = 0 behind (the back seam), 1/2 at the front
         zf, yf = fz(v), fy(v); yb = by(v); zb = bz(yb); k = .5 - .5 * c; e = np.sign(-c) * np.abs(c) ** .9 * .5 + .5; z = zb + (zf - zb) * e; y = yb + (yf - yb) * sm(0, 1, e) if height > .1 else yb + (yf - yb) * e
         w = np.where(s_ >= 0, lat(z), med(z)); hz = np.where(z < .06, .2, np.maximum(y0 + .004, topy(np.clip(z, .06, .226)))); r = np.clip((y - y0) / (hz - y0), 0, 1); foot = w * np.maximum(0, 1 - r ** 3) ** (1 / 2.2); foot = np.where(z < .06, w, foot)
-        zc, hl = (zf + zb) / 2, (zf - zb) / 2; ell = calf(np.maximum(y, .06)) * np.sqrt(np.maximum(0, 1 - ((z - zc) / hl) ** 2)); t = sm(.055, .115, y) * sm(.09, .055, z); endr = np.sqrt(np.maximum(0, 1 - np.abs(2 * e - 1) ** 6)); x = foot * (1 - t) * endr + ell * t; return np.c_[x * np.sign(s_ + 1e-9) + (shift(y) if tall else 0), y, z]
+        zc, hl = (zf + zb) / 2, (zf - zb) / 2; ell = calf(np.maximum(y, .06)) * np.sqrt(np.maximum(0, 1 - ((z - zc) / hl) ** 2)); t = sm(.055, .115, y) * sm(.09, .055, z); endr = np.maximum(0, 1 - np.abs(2 * e - 1) ** 5) ** .5; endr = endr + (1 - endr) * sm(.040, .056, yf) * (e > .5); x = foot * (1 - t) * endr + ell * t; return np.c_[x * np.sign(s_ + 1e-9) + (shift(y) if tall else 0), y, z]
     W2 = lambda q: A * [1, 0, 1] + q[:, :1] * a + q[:, 1:2] * [0, 1, 0] + q[:, 2:3] * d
     def wts(P, u, v): q = P - A * [1, 0, 1]; z = q @ d; y = P[:, 1]; toe_ = sm(.085, .165, z) * sm(.10, .07, y); leg = sm(.085, .165, y); return weights(rig, len(P), LeftToeBase=toe_ * (1 - leg), LeftFoot=(1 - toe_) * (1 - leg), LeftLeg=leg)
     per = .52
@@ -98,7 +98,8 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
         if height > .06: e = z - (.082 - .055 * sm(.05, .11, np.abs(x) / .05 * .05 + (.09 - y)) + .0 * y); on = (z < .13) & (y < .115); h += on * (.0011 * sm(.0006, -.0006, e) + stitch(-e, y + al, .003) + stitch(-e, y + al, .0058))
         h += .0008 * sm(.022, .019, np.minimum(u, 1 - u) * per) + stitch(np.minimum(u, 1 - u) * per, v * L, .0165); d1 = (1 - v) * L; h += .0012 * sm(.007, .004, d1) + stitch(d1, al, .0095)
         if lace: # the eyelet stays, their eyelets, and the tongue between them
-            lo = .078; g = np.abs(x); on = sm(lo - .006, lo, y) * sm(.02, .035, z); h += on * (.0014 * sm(.0085, .0105, g) * sm(.034, .031, g) + stitch(g, y * 1.2, .0125) - .0018 * sm(.0095, .008, g))
+            lo = .064; g = np.abs(x); on = sm(lo - .006, lo, y) * sm(.02, .035, z); h += on * (.0014 * sm(.0085, .0105, g) * sm(.034, .031, g) + stitch(g, y * 1.2, .0125) - .0018 * sm(.0095, .008, g))
+            for yy in np.arange(.066, min(height - .008, .156), .0145): h += .0013 * bump(np.hypot(x_ := g - .0148, (y - yy) * 1.15), .0026, .0011) - .0010 * bump(np.hypot(g - .0148, (y - yy) * 1.15), 0, .0014)
         return h
     wearf = lambda u, v: (lambda q: np.clip(.75 * sm(.17, .225, q[:, 2]) * (.4 + noise2(np.c_[u * 40, v * 40], 4)) + .5 * bump(q[:, 2], .12, .025) * sm(.3, .15, abs(u - .5)) + .35 * sm(.045, .02, q[:, 1]) * noise2(np.c_[u * 60, v * 30], 5) + .3 * bump(q[:, 2], -.075, .012), 0, 1))(local(u, v))
     rows = lambda n: np.unique(np.r_[0, .035, .075, np.linspace(.12, 1, n - 2)]); H.chart(per, L, lambda u, v: W2(local(u, v)), ((34, max(9, round(L * 46))), rows), wts, feat, wearf, lambda u, v: 1 - .35 * sm(.02, 0, v), close=True)
@@ -112,7 +113,7 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
     H.chart(per, .03, soleat, ((34, 6), lambda n: pl if n >= 5 else np.array([0, .15, .9, 1.])), wts, lambda u, v: stitch(v * .03, u * per, .0024, .004) - .0006 * bump(v * .03, .0172, .0008), lambda u, v: .3 + .5 * noise2(np.c_[u * 50, v * 4], 2), lambda u, v: np.interp(v, [0, .1, .2, 1], [.5, .9, 1, .75]), part=1, close=True)
     H.chart(.3, .1, lambda u, v: (lambda P0, m: P0 + (m - P0) * v[:, None])(soleat(u, np.ones_like(u)), W2(np.c_[0 * u, yb_(base(u)[:, 2] * (1 - .0 * v)) + .0002, base(u)[:, 2]])), (34, 1), wts, None, None, lambda u, v: .6 + 0 * u, part=1, close=True, only=1)
     if lace: # laces crossing over the tongue, and a bow
-        n = 5 if height > .12 else 3; ys = np.linspace(.083, min(height - .012, .150), n); ft = lambda y: np.interp(y, F[4:, 1], F[4:, 0]); 
+        n = 6 if height > .12 else 3; ys = np.linspace(.0665, min(height - .012, .150), n); ft = lambda y: np.interp(y, F[4:, 1], F[4:, 0]); 
         for i in range(n):
             for m in ((-1, 1) if i < n - 1 else (1,)):
                 y1 = ys[i]; y2 = ys[i + 1] if i < n - 1 else ys[i]; r = 5; X = np.linspace(-.014, .014, r); yy = y1 + (y2 - y1) * (X * m / .028 + .5); zz = ft(yy) + .0035 + (.0008 if m > 0 else 0) - (X / .014) ** 2 * .0045; c = np.c_[X, yy, zz]; w_ = .0021; up = np.array([0, .75, -.65]) if y1 < .11 else np.array([0, 1., 0]); nr = np.array([0, .65, .75]) if y1 < .11 else np.array([0, 0, 1.]); P = np.vstack([c - up * w_, c + nr * .0013, c + up * w_]); T = []
@@ -120,7 +121,7 @@ def boot(rig, height=.17, toe='cap', lace=True, sole=.022, dress=False, crease=1
                 Pw = W2(P); T = np.array(T); nn = np.cross(Pw[T[:, 1]] - Pw[T[:, 0]], Pw[T[:, 2]] - Pw[T[:, 0]]).sum(0); T = T if nn @ d > 0 else T[:, ::-1]; H.solid(Pw, T, wts(Pw, None, None), 2, mirror=True)
     H.layout(); H.parts = ['leather', 'sole', 'lace']; return H
 
-def belt(rig, under, y=1.068, width=.042, buckle='frame', off=.0045, tail=True, **k):
+def belt(rig, under, y=1.068, width=.042, buckle='frame', off=.0025, tail=True, **k):
     """A leather belt round the waist, over what is worn there (under: [(points, weights)] standing)."""
     H = Hard(rig); M = under['M']; P = np.vstack([p for p in under['P']]); q = P[np.abs(P[:, 1] - y) < width * .55]; c = np.array([0, (q[:, 2].min() + q[:, 2].max()) / 2]); th = np.arctan2(q[:, 0], q[:, 2] - c[1]); r = np.hypot(q[:, 0], q[:, 2] - c[1]); K = 72; R = np.zeros(K)
     for i in range(K): a = (i + .5) / K * 2 * np.pi - np.pi; m = np.abs((th - a + np.pi) % (2 * np.pi) - np.pi) < .09; R[i] = np.quantile(r[m], .97) if m.any() else 0
@@ -140,7 +141,9 @@ def belt(rig, under, y=1.068, width=.042, buckle='frame', off=.0045, tail=True, 
     def box(cx, cy, w, h, d, z): x = np.array([-1, 1]) * w / 2 + cx; yy = np.array([-1, 1]) * h / 2 + cy; b = min(w, h, d) * .3; P = []; [P.append((x[i], yy[j], z)) for j in (0, 1) for i in (0, 1)]; [P.append((x[i] + (b if i == 0 else -b), yy[j] + (b if j == 0 else -b), z + d)) for j in (0, 1) for i in (0, 1)]; T = [[4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4], [1, 3, 7], [1, 7, 5], [3, 2, 6], [3, 6, 7], [2, 0, 4], [2, 4, 6]]; return np.array(P), np.array(T)
     bh, bw, t = width + .012, .046 if buckle == 'frame' else .05, .0055; z = off + .0042; parts = [box(0, bh / 2 - t / 2, bw, t, .0045, z), box(0, -bh / 2 + t / 2, bw, t, .0045, z), box(bw / 2 - t / 2, 0, t, bh - 2 * t, .0045, z), box(-bw / 2 + t / 2, 0, t, bh - 2 * t, .0045, z), box(.002, 0, bw - .004, .0035, .003, z + .0035)] if buckle == 'frame' else [box(0, 0, bw, bh, .004, z), box(0, 0, bw * .72, bh * .72, .003, z + .003)]
     for P_, T in parts: a = P_[:, 0] / float(rad(0.)); rr = rad(a) + P_[:, 2]; X = np.c_[np.sin(a) * rr, tilt(a) + P_[:, 1], np.cos(a) * rr + c[1]]; Wq = W_at(X); H.solid(rig.unskin(X, Wq, M0), T, Wq, 1, only=1)
-    H.layout(); H.parts = ['leather', 'metal']; return H
+    for a in (.55, 1.55, np.pi, -1.55, -.55): # the trousers' loops over it
+        P_, T = _box(0, 0, .012, width + .016, .0022, off + .0034); q = a + P_[:, 0] / float(rad(np.array(a))); rr = rad(q) + P_[:, 2]; X = np.c_[np.sin(q) * rr, tilt(q) + P_[:, 1], np.cos(q) * rr + c[1]]; Wq = W_at(X); H.solid(rig.unskin(X, Wq, M0), T, Wq, 2, only=1)
+    H.layout(); H.parts = ['leather', 'metal', 'loop']; return H
 
 def limb(rig, a, b, lo, hi, off, nu=28, body='body'):
     """The skin round a bone between heights lo and hi (rest pose), smoothed: radius by angle and height -> at(u, v, lift)."""

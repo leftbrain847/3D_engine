@@ -94,7 +94,7 @@ class Baker:
         G = self.G; sizes = []; self.box = []
         for p in G.pieces: lo, hi = p.poly.min(0), p.poly.max(0); self.box.append(lo); sizes.append(tuple(hi - lo))
         self.bandsz = []
-        for b in self.spec.get('bands', []): L = b['len'] = self.loop_len(b); h = sum(np.hypot(*np.subtract(q, p)) for p, q in zip(b['profile'][:-1], b['profile'][1:])); b['h'] = h; sizes.append((L, h))
+        for b in self.spec.get('bands', []): L = b['len'] = self.loop_len(b); h = 2.2 * (b['st'] + b.get('lf', 0)) + .01 if b.get('kind') == 'collar' else sum(np.hypot(*np.subtract(q, p)) for p, q in zip(b['profile'][:-1], b['profile'][1:])); b['h'] = h; sizes.append((L, h))
         self.at, self.side = pack(sizes, .008)
     def atlas(self, i, uv): return (uv - self.box[i] + self.at[i]) / self.side
     def loop(self, G, b):
@@ -132,12 +132,13 @@ class Baker:
         if cut is not None: X = self.rig.skin(P, w, self.M["stand"]); arm = w[:, [i for i, b in enumerate(self.rig.bones) if "Arm" in b or "Hand" in b]].sum(1); keep = ~(cut(X[T].mean(1)) & (arm[T].mean(1) < .5)); T = T[keep]
         if self.spec.get('cut_leg'): X = self.rig.skin(P, w, self.M['stand']); T = T[X[T][:, :, 1].max(1) > self.spec['cut_leg']]
         used = np.unique(T); remap = np.full(Gl.n, -1); remap[used] = np.arange(len(used))
-        D2 = D * 1.; self.low = dict(G=Gl, P=P, N=N, W=w, D=D, M=M, imp=imp, uv=uv, hang=hang)
+        D2 = D * 1.; self.low = dict(tri_all=Gl.tri, G=Gl, P=P, N=N, W=w, D=D, M=M, imp=imp, uv=uv, hang=hang)
         m.add(remap[T], P=P[used], N=N[used], Tn=Tn[used], uv=uv[used], part=part[used], hang=hang[used], W=w[used], D=D[used], M=np.stack([M, imp], 2)[used]); return Gl
     def bands(self, m, lod):
         Lw = self.low; G = Lw['G']
         for bi, b in enumerate(self.spec.get('bands', [])):
             if b.get('lod', 9) < lod: continue
+            if b.get('kind') == 'collar': self.collar(m, lod, bi, b); continue
             q = self.loop(G, b); q = q[::b['step']] if False else q; P, N = Lw['P'][q], Lw['N'][q]; closed = G.weld[q[0]] == G.weld[q[-1]]; n = len(q)
             d = np.roll(P, -1, 0) - np.roll(P, 1, 0)
             if closed: d[0] = d[-1] = P[1] - P[-2]
@@ -162,6 +163,38 @@ class Baker:
             if b.get('invert'): NN = -NN; t = t[:, ::-1]
             q2 = np.repeat(q, r); B_ = norm(np.repeat(d, r, 0)); sg = np.sign((np.cross(NN, B_) * (U[:, None] * norm(pd)[None, :, :1] + N[:, None] * norm(pd)[None, :, 1:]).reshape(-1, 3)).sum(1)); 
             m.add(t, P=X, N=NN, Tn=np.c_[B_, sg], uv=uv, part=np.full(n * r, b['part']), hang=Lw['hang'][q2], W=Lw['W'][q2], D=Lw['D'][q2], M=np.stack([Lw['M'], Lw['imp']], 2)[q2])
+    def collar(self, m, lod, bi, b):
+        """A collar built along the draped neckline: a stand rising from it and, turned down, a leaf that comes to rest just over the
+        cloth, its points drawn forward. Stiffened collars don't fall like cloth: they are shaped, so this one is too."""
+        from pattern import rays
+        Lw = self.low; G = Lw['G']; q = self.loop(G, b); X0 = self.rig.skin(Lw['P'], Lw['W'], self.M['stand']); P = X0[q]; n = len(q); st, lf = b['st'], b.get('lf', 0)
+        for _ in range(3): P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
+        along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s = along / along[-1]; e = np.minimum(s, 1 - s) * along[-1] # metres from the nearer end (the throat)
+        c = np.array([0, 0, P[:, 2].mean() - .004]); o = (P - c) * [1, 0, 1]; o = norm(o); d = norm(np.gradient(P, axis=0)); up = np.array([0, 1., 0]) + o * b.get('lean', -.12); up = norm(up)
+        h = st * (1 - .30 * np.exp(-(e / .03) ** 2) * bool(lf)); base = P - up * .004; top = base + up * (h + .004)[:, None]; t = .0026; rows = [base - o * .001, base + up * (h * .55)[:, None] - o * .001, top - up * .002 - o * .0008]
+        T = Lw['tri_all']; torso = np.isin(G.pid[T[:, 0]], [i for i, p in enumerate(G.pieces) if p.part == 'body']); T = T[torso]
+        if lf:
+            pt = np.exp(-(e / .030) ** 2); W = lf * (1 + b.get('point', .18) * pt); fwd = d * np.where(s < .5, -1, 1)[:, None]; crest = top + o * .0022 + up * .0012
+            def leaf(phi, k): f = k[..., None] if np.ndim(k) else k; r = (W * k if np.ndim(k) == 0 else W * k); return crest + o * (np.cos(phi) * r + .0018 * np.sin(np.pi * min(1, float(np.max(k)))))[:, None] - np.array([0, 1., 0]) * (np.sin(phi) * r)[:, None] + fwd * (b.get('flare', .02) * pt * float(np.max(k)) ** 1.5)[:, None]
+            lo, hi = np.zeros(n) - .2, np.full(n, 1.45)
+            for _ in range(18): # how far it can fall before it rests on the shirt
+                mid = (lo + hi) / 2; ok = np.ones(n, bool)
+                for k in (.35, .7, 1.): Q = leaf(mid, k); g = rays(Q + [0, .25, 0], np.tile([0, -1., 0], (n, 1)), X0, T, .6); ok &= (g > .25 + .0035) | (g > .59)
+                lo = np.where(ok, mid, lo); hi = np.where(ok, hi, mid)
+            phi = lo
+            for _ in range(4): phi[1:-1] = np.minimum(phi[1:-1], (phi[:-2] + phi[2:]) / 2)
+            for _ in range(2): phi[1:-1] = (phi[:-2] + 2 * phi[1:-1] + phi[2:]) / 4
+            K = (.12, .4, .7, .96, 1.) if lod == 0 else (.2, .65, 1.) if lod == 1 else (.5, 1.); L = [leaf(phi, k) for k in K]; nr = norm(np.cross(d, L[-1] - L[0])); nr *= np.sign((nr * (o + [0, .6, 0])).sum(1))[:, None]
+            rows += [top + up * .0012 + o * .0006] + [x + nr * t * .3 for x in L[:-1]] + [L[-1] + nr * .0002, L[-1] - nr * t + (L[-2] - L[-1]) * .03, L[0] * .45 + L[-1] * .55 - nr * t]
+        else: rows += [top + o * .0008, top - up * .0015 + o * t, base + up * (h * .5)[:, None] + o * t, base + o * t + up * .003]
+        if lod == 2 and not lf: rows = [rows[0], rows[3], rows[-1]]
+        R = np.stack(rows, 1); r = R.shape[1]; sr = np.r_[0, np.cumsum(np.linalg.norm(np.diff(R, axis=1), axis=2).mean(0))]; sr *= b['h'] / sr[-1]; al = along * b['len'] / along[-1]
+        from pattern import nearest; w0 = Lw['W'][q]; Z = R.reshape(-1, 3); W_ = np.repeat(w0, r, 0); I = np.arange(n * r).reshape(n, r); tr = np.concatenate([np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:]], -1).reshape(-1, 3), np.stack([I[:-1, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 3)])
+        N = norm(vnormals(Z, tr)); mid = I[:, min(r - 1, 5 if lf and lod == 0 else r - 2)] # which way is out
+        if (N[mid] * (o + [0, .6, 0])).sum() < 0: N = -N; tr = tr[:, ::-1]
+        rest = self.rig.unskin(Z, W_, self.M['stand']); Nr = norm(self.rig.turn_back(N, W_, self.M['stand'])); along_ = norm(self.rig.turn_back(np.repeat(d, r, 0), W_, self.M['stand'])); Tn = norm(along_ - Nr * (along_ * Nr).sum(1, keepdims=True)); dv = norm(np.gradient(R, axis=1).reshape(-1, 3)); dv = self.rig.turn_back(dv, W_, self.M['stand']); sg = np.sign((np.cross(Nr, Tn) * dv).sum(1)); sg[sg == 0] = 1
+        org = np.array(self.at[len(self.G.pieces) + bi]); uv = (np.stack(np.broadcast_arrays(al[:, None], sr[None]), 2).reshape(-1, 2) + org) / self.side; q2 = np.repeat(q, r); b['edge'] = float(sr[-3]) if lf else float(sr[min(3, r - 1)])
+        m.add(tr, P=rest, N=Nr, Tn=np.c_[Tn, sg], uv=uv, part=np.full(n * r, b['part']), hang=np.zeros(n * r), W=W_, D=Lw['D'][q2], M=np.stack([Lw['M'], Lw['imp']], 2)[q2])
     def frame(self, piece, uv):
         """The surface at a pattern point: rest place, normal, across, down the cloth, and a function that samples point data there."""
         i = [p.name for p in self.G.pieces].index(piece); a, b = self.G.start[piece]; j = a + np.linalg.norm(self.G.uv[a:b] - uv, axis=1).argmin(); return j
@@ -201,7 +234,7 @@ class Baker:
         out[0][I] = tan(self.nr['stand']); out[1][I] = tan(fx); out[2][I] = ao; out[3][I] = np.clip(W_[I] + crest * .25, 0, 1); used = on.copy()
         for bi, bd in enumerate(self.spec.get('bands', [])): # the bands' own strips: stitches along them
             o = np.array(self.at[len(G.pieces) + bi]) / px; x0, y0 = o.astype(int) - 3; x1, y1 = (o + np.array([bd['len'], bd['h']]) / px).astype(int) + 4; yy, xx = np.mgrid[y0:y1, x0:x1]; s = (yy + .5) * px - self.at[len(G.pieces) + bi][1]; a = (xx + .5) * px - self.at[len(G.pieces) + bi][0]; h = np.zeros(s.shape)
-            for st in bd.get('stitch', []): h += .0005 * np.exp(-((s - st) / .0009) ** 2) * (np.mod(a, .0034) < .0024) - .0004 * np.exp(-((s - st) / .0022) ** 2)
+            for st in (list(bd.get('stitch', [])) + ([bd['edge'] - .0055] if bd.get('edge') and bd.get('kind') == 'collar' and bd.get('lf') else [])): h += .0005 * np.exp(-((s - st) / .0009) ** 2) * (np.mod(a, .0034) < .0024) - .0004 * np.exp(-((s - st) / .0022) ** 2)
             c = noise2(np.c_[a.ravel() / .021, s.ravel() / .03], 5).reshape(s.shape); h += bd.get('crumple', .0006) * c; gy_, gx_ = np.gradient(h, px); J = (yy * size + xx).ravel(); v = norm(np.stack([-gx_, -gy_, np.ones_like(h)], -1).reshape(-1, 3)); out[0][J] = v; out[1][J] = v; sh = np.interp(s.ravel(), *bd.get('shade', ([0, 1], [1, 1]))); out[2][J] = sh; out[3][J] = np.clip(bd.get('wear', .35) * (.5 + c.ravel()), 0, 1); used[J] = True
         # fill round the islands so mips don't bleed
         from scipy.ndimage import distance_transform_edt; j = distance_transform_edt(~used.reshape(size, size), return_distances=False, return_indices=True); j = (j[0] * size + j[1]).ravel(); return [o[j].reshape((size, size) + o.shape[1:]) for o in out]
