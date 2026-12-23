@@ -16,7 +16,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
-World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [interiors](#interiors) ·
+World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
@@ -322,6 +322,20 @@ litByMap(wallMaterial, light); litByAir(tableMaterial, light); // the shell's fl
 light.place(group);                                            // when the room is moved; light.lamps and light.sky turn the evening on
 ```
 Limits: baked by hand when the furniture moves (needs gcc and Python); people are not lit by it.
+
+## Stairs and more than one floor
+I need stairs people really climb, and rooms above rooms → `src/floors.js`
+```js
+const H = createFloors({ bounds, floors: [{ y: 0, open }, { y: 5, open }], ramps: S.ramps });   // open: (x, z) => can you stand there
+H.walk(me, dx, dz);                                            // me: { x, y, z }; slides along walls, goes up and down with the steps
+const way = H.path(from, to);                                  // corners { x, y, z }, over the stairs when it has to
+```
+I need the staircase itself → `src/staircase.js`
+```js
+const S = staircase({ rise: 5, width: 1.3, turn: 'left' });    // { geometry: { tread riser string rail baluster newel carpet rod under }, ramps, plan, size }
+```
+A dog-leg with a half landing, or `straight: true`; banisters on the sides you name, level ones for a gallery. About 15,000 triangles.
+Limits: right angles only; `floors.js` paths are worked out in about 20 ms across a big house, so ask once, not every frame.
 
 ## Interiors
 I need a furnished room of a kind (shop, diner, bar, office, home, church, workshop, tribunal, jail_cell, kitchen, dining, balcony) → `src/interiors.js` + `kits/1924/interiors.js`
