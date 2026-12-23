@@ -28,6 +28,7 @@ Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stic
 [rooms you walk into](#rooms-you-walk-into) ·
 [townspeople in period clothes](#townspeople-in-period-clothes) ·
 [far stand-ins](#far-stand-ins) · [beasts and siege engines](#beasts-and-siege-engines)
+Castle: [castles](#castles)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -1035,6 +1036,15 @@ const s = withDefaults(migrate(spec)); const { ok, errors } = validate(s);   // 
 // http://localhost:8000/tools/studio.html?kind=town&preset=boomtown
 ```
 README: Specs, Studio, Town designer.
+
+## Castles
+I need castle walls, houses, towers and a keep in one team's muted colours, cheap enough for a phone → `kits/castle/` (`--kits=castle`)
+```js
+const tex = castleTexture(THREE), blue = castleMaterial(THREE, tex, '#2f6fde');   // one texture array, one shader for every side; blue.userData.setTeam(colour)
+const pen = castlePen(shapePen, { seed: 3, level: 1 }).step(0).block('stone', 0, 0, 0, 4, 5, 1.6);   // draw your own piece: level 0 near, 1 game distance, 2 far
+const mesh = new THREE.Mesh(builtTo(pen.geometry(THREE), 0.5), blue);   // half built: steps appear in order
+```
+Colours: `castleTones(team)`. Numbers: `CASTLE` (kits/castle/config.js). Look at pieces: `node tools/castle_lab/shot.mjs pieces all --level 0,1,2`.
 
 ## Kits
 I need my game's own content (vehicle kinds, interior kinds, verbs, colours, presets) → `src/content.js`
