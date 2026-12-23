@@ -57,6 +57,15 @@ test('each arm swings with the other leg, and no hand goes into the body', () =>
   }
 });
 
+test('the arms are furthest apart when the thighs are: as a walker lands, as a runner pushes off (within a twelfth of a cycle)', () => {
+  for (const v of SPEEDS) {
+    // the phase of each split's once-a-cycle wave
+    const { F } = cycle(v), when = (x) => { let c = 0, s = 0; x.forEach((y, k) => { c += y * Math.cos((2 * Math.PI * k) / N); s += y * Math.sin((2 * Math.PI * k) / N); }); return Math.atan2(s, c) / (2 * Math.PI); };
+    const legs = when(F.map((f) => f.J.RightLeg[2] - f.J.LeftLeg[2])), arms = when(F.map((f) => f.J.LeftHand[2] - f.J.RightHand[2])), off = ((arms - legs + 1.5) % 1) - 0.5;
+    assert.ok(Math.abs(off) < 1 / 12, `${v} m/s: ${off.toFixed(2)} of a cycle apart`);
+  }
+});
+
 test('playing move at any speed keeps the planted toe on its spot, for a short and a tall body', () => {
   for (const values of [{}, { height: -0.7 }, { height: 0.7 }]) {
     const f = makeFigure(assets, { spec: { values }, team: teamCache() }), m = createMotion(f, lib, { facing: false }), toe = f.skeleton.bones.find((b) => b.name === 'LeftToeBase'), p = new THREE.Vector3();
