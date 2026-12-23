@@ -48,7 +48,9 @@ export function createPropSets(data, { base, gltf, texture, phone = false, K = P
   function load(name) {
     const set = setOf(name); if (sets.has(set)) return sets.get(set).ready;
     const u = propSetUrls(base, set, { phone, K }), S = { name: set, geo: new Map(), material: null, tints: new Map(), textures: [], live: new Set() }; sets.set(set, S);
-    S.ready = Promise.all([gltf(u.mesh), ...K.maps.map((m) => texture(u[m]))]).then(([g, color, normal, orm]) => {
+    S.ready = Promise.allSettled([gltf(u.mesh), ...K.maps.map((m) => texture(u[m]))]).then((r) => {
+      const bad = r.find((x) => x.status === 'rejected'), [g, color, normal, orm] = r.map((x) => x.value);
+      if (bad || sets.get(set) !== S) { for (const t of [color, normal, orm]) t?.dispose(); g?.scene.traverse((m) => m.geometry?.dispose()); if (sets.get(set) === S) sets.delete(set); throw bad?.reason ?? new Error(`prop sets: '${set}' was unloaded while it was loading`); } // half a set is never kept
       color.colorSpace = THREE.SRGBColorSpace;
       for (const t of [color, normal, orm]) { t.flipY = false; t.anisotropy = K.aniso; t.needsUpdate = true; }
       S.textures = [color, normal, orm];
@@ -57,7 +59,7 @@ export function createPropSets(data, { base, gltf, texture, phone = false, K = P
       g.scene.traverse((m) => { if (!m.isMesh) return; let n = m; while (n && !/_lod\d$/.test(n.name)) n = n.parent; if (!n) return; const geo = m.geometry; geo.userData.at = m.matrixWorld.clone(); S.geo.set(n.name, geo); }); // the mesh file's positions are small integers: `at` puts them back in metres
       return S;
     });
-    S.ready.catch(() => sets.delete(set)); return S.ready;
+    S.ready.catch(() => {}); return S.ready; // whoever asked still sees the error
   }
   const loaded = (name) => { const S = sets.get(itemOf(name).set); if (!S?.material) throw new Error(`prop sets: load('${itemOf(name).set}') before making '${name}'`); return S; };
   function materialFor(S, name, tint) {
@@ -106,7 +108,7 @@ export function createPropSets(data, { base, gltf, texture, phone = false, K = P
   }
   /** Free a set and take its items off the scene. */
   function unload(name) {
-    const set = setOf(name), S = sets.get(set); if (!S?.material) return false; sets.delete(set);
+    const set = setOf(name), S = sets.get(set); if (!S) return false; sets.delete(set); if (!S.material) return true; // still loading: what arrives is thrown away
     for (const g of S.live) { g.removeFromParent(); if (g.isInstancedMesh) g.dispose(); }
     for (const x of S.geo.values()) x.dispose(); for (const t of S.textures) t.dispose(); for (const m of [S.material, ...S.tints.values()]) m.dispose(); return true;
   }

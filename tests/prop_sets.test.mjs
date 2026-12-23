@@ -49,3 +49,8 @@ test('unload frees everything once and takes its items off the scene; a failed l
   assert.equal(props.unload('chest'), true); assert.equal(freed, 6); assert.equal(g.parent, null); assert.equal(props.unload('den'), false); assert.throws(() => props.make('chest'), /load/);
   let bad = true; const w = world({ gltf: async () => { if (bad) throw new Error('offline'); return { scene: new THREE.Group() }; } }).props; await assert.rejects(w.load('den'), /offline/); bad = false; await w.load('den'); assert.deepEqual(w.loaded(), ['den']); w.dispose(); assert.deepEqual(w.loaded(), []);
 });
+
+test('unloading while it loads throws away what arrives; a missing texture frees the ones that came', async () => {
+  const { props, textures } = world(); let gone = 0; const wait = props.load('den'); assert.equal(props.unload('den'), true); const seen = assert.rejects(wait, /unloaded while/); await Promise.resolve(); for (const t of textures) t.addEventListener('dispose', () => gone++); await seen; assert.equal(gone, 3); assert.deepEqual(props.loaded(), []); await props.load('den'); assert.deepEqual(props.loaded(), ['den']);
+  let freed = 0; const w = world({ texture: async (u) => { if (/orm/.test(u)) throw new Error('missing'); const t = new THREE.Texture(); t.addEventListener('dispose', () => freed++); return t; } }).props; await assert.rejects(w.load('den'), /missing/); assert.equal(freed, 2);
+});
