@@ -52,5 +52,5 @@ test('unload frees everything once and takes its items off the scene; a failed l
 
 test('unloading while it loads throws away what arrives; a missing texture frees the ones that came', async () => {
   const { props, textures } = world(); let gone = 0; const wait = props.load('den'); assert.equal(props.unload('den'), true); const seen = assert.rejects(wait, /unloaded while/); await Promise.resolve(); for (const t of textures) t.addEventListener('dispose', () => gone++); await seen; assert.equal(gone, 3); assert.deepEqual(props.loaded(), []); await props.load('den'); assert.deepEqual(props.loaded(), ['den']);
-  let freed = 0; const w = world({ texture: async (u) => { if (/orm/.test(u)) throw new Error('missing'); const t = new THREE.Texture(); t.addEventListener('dispose', () => freed++); return t; } }).props; await assert.rejects(w.load('den'), /missing/); assert.equal(freed, 2);
+  let freed = 0; const w = world({ texture: async (u) => { if (/_orm/.test(u)) throw new Error('missing'); const t = new THREE.Texture(); t.addEventListener('dispose', () => freed++); return t; } }).props; await assert.rejects(w.load('den'), /missing/); assert.equal(freed, 2);
 });
