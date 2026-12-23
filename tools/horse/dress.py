@@ -122,10 +122,10 @@ def saddle(S):
         def flap(u, v, k=k): y = .02 + (u - .5) * (.33 + .05 * v) + .05 * v; s = .10 + .40 * v * (1 - .10 * abs(2 * u - 1) ** 3); p = S.near((k * (.10 + .27 * min(1, s / .3)), y, 1.50 - max(0, s - .06) * .95))[0]; n = S.near(p)[1]; return tuple(p + n * .040)
         o.append(P.grid(le, 1, 1, 10, 12, flap, thick=.007)); c, n = S.near((k * .32, .06, 1.24)); o.append(ribbon(le, catm([(k * .20, .06, 1.50), (k * .325, .06, 1.33), (k * .365, .065, 1.10), (k * .365, .07, .90)], 5), [Vector((k, 0, .1))] * 16, .028, .004)); o.append(buckle(S, br, (k * .33, .06, 1.27), (0, 0, 1), .02))
         iron = [(k * .365 + a * .058, .07, .90 - .02 + z) for a, z in ((0, .02), (-.55, -.01), (-.95, -.07), (-1, -.115), (1, -.115), (.95, -.07), (.55, -.01))]; o.append(P.tube(st, iron, .0055, 7, closed=True)); o.append(P.box(st, .112, .046, .008, k * .365, .07, .762, bevel=.003))
-    def seat(u, v): a = (u - .5) * 2; y = -.215 + .40 * v; h = 1.545 + .115 * (2 * v - .95) ** 2 * (1 if v < .5 else .72) + .012; w = .155 * (1 - .52 * v ** 1.6) * (1 - .25 * (1 - v) ** 6) + .012; return (a * w, y, h - .055 * abs(a) ** 2.6)
+    def seat(u, v): a = (u - .5) * 2; y = -.215 + .40 * v; h = 1.492 + .115 * (2 * v - .95) ** 2 * (1 if v < .5 else .72) + .012; w = .155 * (1 - .52 * v ** 1.6) * (1 - .25 * (1 - v) ** 6) + .012; return (a * w, y, h - .055 * abs(a) ** 2.6)
     o.append(P.grid(le, 1, 1, 14, 16, seat, thick=.030)); o.append(P.tube(le, [seat(u / 12, 0) for u in range(13)], .014, 8)); o.append(P.tube(le, [seat(u / 8, 1) for u in range(9)], .015, 8)); o.append(belt(S, M['pad'], (0, .16, 1.14), (1, 0, 0), (0, -.02, 1), .085, .006, .006))
-    roll = P.lathe(M['wo'], [(0, -.29), (.052, -.285), (.062, -.26), (.062, .26), (.052, .285), (0, .29)], 14, axis='x'); o.append(P.move(roll, 0, -.29, 1.585)); [o.append(P.move(ring(le, .066, .006, (0, 0, 0)), k * .17, -.29, 1.585)) for k in (1, 0, -1)]
-    o.append(strap(S, le, [(-.25, .20, 1.20), (-.245, .45, 1.17), (-.20, .62, 1.14), (0, .72, 1.13), (.20, .62, 1.14), (.245, .45, 1.17), (.25, .20, 1.20)], .032, .005, .007)); d = P.lathe(br, [(0, 0), (.03, 0), (.032, .004), (.014, .010), (0, .012)], 16, axis='y'); o.append(P.move(d, 0, .745, 1.13)); return o, dict(bit=bit, seat=(0, -.02, 1.60), stirrup={'R': (.365, .07, .775), 'L': (-.365, .07, .775)})
+    roll = P.lathe(M['wo'], [(0, -.29), (.052, -.285), (.062, -.26), (.062, .26), (.052, .285), (0, .29)], 14, axis='x'); o.append(P.move(roll, 0, -.29, 1.555)); [o.append(P.move(ring(le, .066, .006, (0, 0, 0)), k * .17, -.29, 1.555)) for k in (1, 0, -1)]
+    o.append(strap(S, le, [(-.25, .20, 1.20), (-.245, .45, 1.17), (-.20, .62, 1.14), (0, .72, 1.13), (.20, .62, 1.14), (.245, .45, 1.17), (.25, .20, 1.20)], .032, .005, .007)); d = P.lathe(br, [(0, 0), (.03, 0), (.032, .004), (.014, .010), (0, .012)], 16, axis='y'); o.append(P.move(d, 0, .745, 1.13)); return o, dict(bit=bit, seat=(0, -.02, 1.545), stirrup={'R': (.365, .07, .775), 'L': (-.365, .07, .775)})
 
 
 # --- hair ----------------------------------------------------------------------------------------------------------
@@ -159,7 +159,7 @@ def hair(S, share=1., seed=2):
     import bmesh
     r = np.random.default_rng(seed); bm = bmesh.new(); uvl = bm.loops.layers.uv.new('sheet'); wide = share ** -.7
     crest = catm([(0, .955, 1.875), (0, .90, 1.86), (0, .80, 1.80), (0, .70, 1.72), (0, .60, 1.64), (0, .50, 1.575), (0, .43, 1.545)], 10); crest = [S.ray((0, p.y, 2.2), (0, 0, -1))[0] for p in crest]
-    for layer, (cnt, ln, lift) in enumerate(((46, .30, .010), (46, .36, .022), (30, .27, .034))):
+    for layer, (cnt, ln, lift) in enumerate(((52, .40, .008), (52, .46, .018), (34, .36, .028))):
         for i in range(int(cnt * share)):
             t = (i + r.uniform(.1, .9)) / int(cnt * share) * (len(crest) - 1); j = int(t); p = crest[j].lerp(crest[min(j + 1, len(crest) - 1)], t - j); L = ln * (.8 + .4 * r.random()) * (.72 + .5 * math.sin(math.pi * min(1, t / (len(crest) - 1) + .12))); side = 1 if layer < 2 or r.random() < .85 else -1; path, nor = [p + Vector((-side * .008, 0, .004 + lift * .3))], [Vector((side * .5, .1, .85)).normalized()]; q = p.copy(); lean = r.normal(-.12, .10)
             for s in range(1, 6):

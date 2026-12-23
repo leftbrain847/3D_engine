@@ -9,7 +9,7 @@ def load(path):
     import bpy, bmesh
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=path); o = next(o for o in bpy.data.objects if o.type == 'MESH')
     o.data.transform(o.matrix_world.copy()); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bmesh.ops.triangulate(bm, faces=bm.faces)
-    bm.to_mesh(o.data); bm.free(); md = o.modifiers.new('s', 'SUBSURF'); md.levels = 3; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='s'); me = o.data
+    bm.to_mesh(o.data); bm.free(); md = o.modifiers.new('s', 'SUBSURF'); md.levels = 2; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='s'); me = o.data
     v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); n = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('normal', n); return v.reshape(-1, 3), n.reshape(-1, 3)
 
 

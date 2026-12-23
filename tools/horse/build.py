@@ -73,7 +73,7 @@ def masks(v, marks):
     front = y > 0; leg = np.where(front, ramp(-(z + rng), -.62, -.44), ramp(-(z + rng), -.70, -.50)) * (z < .75); hoof = (z < .098) * 1.0
     nose = marks['nose']; muzzle = ramp(-(np.sqrt((y - nose[1] + .02) ** 2 + (z - nose[2] + .03) ** 2) + rng * .5), -.20, -.09) * (y > 1.1); ears = ramp(z + rng, 1.86, 1.95) * (y > .9)
     e = marks['eye']; de = np.sqrt((x - e[0]) ** 2 + (y - e[1]) ** 2 + (z - e[2]) ** 2); eye = 1 - ramp(de, .0175, .0215); lids = 1 - ramp(de, .022, .045)
-    pale = np.maximum(ramp(-z, -.92, -.80) * (y > -.45) * (y < .45), ramp(-np.sqrt((y + .33) ** 2 + (z - 1.02) ** 2), -.22, -.05) * .7) * (z > .74)
+    pale = np.maximum(ramp(-z, -.92, -.80) * (y > -.45) * (y < .45), ramp(-np.sqrt((y + .33) ** 2 + (z - 1.02) ** 2), -.22, -.05) * .7) * ramp(z, .74, .84) * (1 - (1 - ramp(np.abs(y - .42), .08, .20)) * (z < .95))
     return dict(points=np.clip(np.maximum.reduce([leg, muzzle, ears * .9, lids * .75]), 0, 1), own=np.maximum(hoof, eye), pale=pale, eye=eye, hoof=hoof)
 
 
@@ -128,9 +128,9 @@ def coat_materials():
         ao = g.op('ADD', g.op('MULTIPLY', g.op('SUBTRACT', g.ao(.12), 1), .55), .5); sh = g.op('ADD', g.op('ADD', sh, ao), g.op('MULTIPLY', g.at('pale'), .16), True)
         horn = g.mix(g.noise(9, 6, (6, 6, .7)), (.028, .022, .018), (.105, .082, .062)); own = g.mix(g.at('eye'), horn, (.012, .007, .004)); g.emit(g.mix(g.at('own'), g.grey(sh), own))
     def mask(g):
-        r = g.op('ADD', g.op('MULTIPLY', g.noise(30, 5), .16), .40); r = g.op('ADD', r, g.op('MULTIPLY', g.at('hoof'), .12)); r = g.op('MULTIPLY', r, g.op('SUBTRACT', 1, g.op('MULTIPLY', g.at('eye'), .88))); g.emit(g.rgb(g.at('own'), r, g.at('points')))
+        r = g.op('ADD', g.op('MULTIPLY', g.noise(30, 5), .16), .50); r = g.op('ADD', r, g.op('MULTIPLY', g.at('hoof'), .12)); r = g.op('MULTIPLY', r, g.op('SUBTRACT', 1, g.op('MULTIPLY', g.at('eye'), .88))); g.emit(g.rgb(g.at('own'), r, g.at('points')))
     def normal(g):
-        k = g.op('SUBTRACT', 1, g.at('own'), True); g.bump([(g.noise(230, 3, (1, .10, .45)), g.op('MULTIPLY', k, .22), .002), (g.noise(70, 4, (1, .3, .6)), g.op('MULTIPLY', k, .10), .004), (g.noise(26, 3, (1, 1, .12)), g.op('MULTIPLY', g.at('hoof'), .35), .003)])
+        k = g.op('SUBTRACT', 1, g.at('own'), True); g.bump([(g.noise(230, 3, (1, .10, .45)), g.op('MULTIPLY', k, .34), .002), (g.noise(70, 4, (1, .3, .6)), g.op('MULTIPLY', k, .10), .004), (g.noise(26, 3, (1, 1, .12)), g.op('MULTIPLY', g.at('hoof'), .35), .003)])
     return graph('c', color), graph('m', mask), graph('n', normal)
 
 
@@ -164,6 +164,24 @@ def skin(low, rig):
     for n in ('root',): rig.data.bones[n].use_deform = False
     only(low, rig); bpy.context.view_layer.objects.active = rig; bpy.ops.object.parent_set(type='ARMATURE_AUTO')
     miss = sum(1 for v in low.data.vertices if not v.groups); print('unweighted', miss, flush=True); only(low); bpy.ops.object.mode_set(mode='WEIGHT_PAINT'); bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=.5, repeat=2, expand=0); bpy.ops.object.vertex_group_limit_total(limit=4); bpy.ops.object.vertex_group_normalize_all(lock_active=False); bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def tame(o, B):
+    """Bone heat lets a leg pull the belly and the chest: fade each leg bone out away from its own bone."""
+    reach = dict(humerus=(.13, .22), radius=(.085, .15), fcannon=(.06, .12), femur=(.20, .32), tibia=(.12, .20), hcannon=(.07, .13), scapula=(.20, .32)); G = {g.index: g.name for g in o.vertex_groups}; only(o)
+    for v in o.data.vertices:
+        w = {}
+        for g in v.groups:
+            n = G[g.group]; k = n.split('_')[0]; q = g.weight
+            if k in reach: h, t, _ = B[n]; e = t - h; u = max(0, min(1, (v.co - h).dot(e) / e.length_squared)); d = (v.co - h - e * u).length; q *= 1 - float(ramp(np.array(d), *reach[k])); 
+            w[g.group] = q
+        lost = 1 - sum(w.values())
+        if lost > .001:  # what the leg gives up goes to the trunk bones over that point
+            t = np.clip(np.interp(v.co.y, [-.46, -.20, .10, .34, .52], [0, 1, 2, 3, 4]), 0, 3.999); i = int(t); T = ('pelvis', 'loin', 'back', 'chest', 'neck1')
+            for n, q in ((T[i], (1 - t + i) * lost), (T[i + 1], (t - i) * lost)): j = o.vertex_groups[n].index; w[j] = w.get(j, 0) + q
+        top = sorted(w.items(), key=lambda q: -q[1])[:4]; s = sum(q for _, q in top)
+        for g in list(v.groups): o.vertex_groups[g.group].remove([v.index])
+        for i, q in top: o.vertex_groups[i].add([v.index], q / s, 'REPLACE')
 
 
 def weights_from(o, low):
@@ -218,11 +236,16 @@ def animate(rig, B):
 
 
 def main(npz, work):
-    t0 = time.time(); say = lambda *a: print(f'[{time.time() - t0:.0f}s]', *a, flush=True); bpy.ops.wm.read_factory_settings(use_empty=True); D = np.load(npz); v, f = clean(D['v'], D['f']); marks = dict(eye=D['eye'], nose=D['nose']); high = mesh_of(v, f, 'high'); W = masks(v, marks)
-    crest = np.array([(0, .95, 1.84), (0, .80, 1.79), (0, .60, 1.63), (0, .43, 1.54)]); cz = np.interp(v[:, 1], crest[::-1, 1], crest[::-1, 2]); W['points'] = np.maximum(W['points'], (1 - ramp(np.abs(v[:, 0]) + np.maximum(0, cz - .02 - v[:, 2]), .012, .035)) * (v[:, 1] > .42) * (v[:, 1] < 1.0) * (v[:, 2] > cz - .05)); W['points'] = np.maximum(W['points'], (v[:, 1] < -.80) * (np.abs(v[:, 0]) < .05) * ramp(v[:, 2], 1.0, 1.36))
-    for k, w in W.items(): attr(high, k, w)
-    say('high', len(f)); mid = reduce(high, 120000, 'mid'); only(mid); m = mid.modifiers.new('s', 'SMOOTH'); m.factor = .5; m.iterations = 2; bpy.ops.object.modifier_apply(modifier='s'); low = reduce(mid, CFG['tris'][0], 'horse_lod0'); bpy.data.objects.remove(mid); say('low', tris(low)); unwrap(low); say('unwrapped'); bake_maps(high, low, work, CFG['size']); say('baked'); bpy.data.objects.remove(high)
-    B = skeleton(); rig = armature(B); skin(low, rig); say('skinned')
+    t0 = time.time(); say = lambda *a: print(f'[{time.time() - t0:.0f}s]', *a, flush=True);
+    if os.environ.get('REUSE'):  # the baked low mesh from last time: only what comes after it changed
+        bpy.ops.wm.open_mainfile(filepath=f'{work}/low.blend'); low = bpy.data.objects['horse_lod0']; [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o is not low]
+    else:
+        bpy.ops.wm.read_factory_settings(use_empty=True); D = np.load(npz); v, f = clean(D['v'], D['f']); marks = dict(eye=D['eye'], nose=D['nose']); high = mesh_of(v, f, 'high'); W = masks(v, marks)
+        crest = np.array([(0, .95, 1.84), (0, .80, 1.79), (0, .60, 1.63), (0, .43, 1.54)]); cz = np.interp(v[:, 1], crest[::-1, 1], crest[::-1, 2]); W['points'] = np.maximum(W['points'], (1 - ramp(np.abs(v[:, 0]) + np.maximum(0, cz - .02 - v[:, 2]), .012, .035)) * (v[:, 1] > .42) * (v[:, 1] < 1.0) * (v[:, 2] > cz - .05)); W['points'] = np.maximum(W['points'], (v[:, 1] < -.80) * (np.abs(v[:, 0]) < .05) * ramp(v[:, 2], 1.0, 1.36))
+        for k, w in W.items(): attr(high, k, w)
+        say('high', len(f)); mid = reduce(high, 120000, 'mid'); only(mid); m = mid.modifiers.new('s', 'SMOOTH'); m.factor = .5; m.iterations = 2; bpy.ops.object.modifier_apply(modifier='s'); low = reduce(mid, CFG['tris'][0], 'horse_lod0'); bpy.data.objects.remove(mid); say('low', tris(low)); unwrap(low); say('unwrapped'); bake_maps(high, low, work, CFG['size']); say('baked'); bpy.data.objects.remove(high)
+        bpy.data.meshes['horse_lod0'].use_fake_user = True; bpy.ops.wm.save_as_mainfile(filepath=f'{work}/low.blend')
+    B = skeleton(); rig = armature(B); skin(low, rig); tame(low, B); say('skinned')
     import parts as P, dress, bake as kitbake
     S = dress.Skin(low); lods = [low] + [reduce(low, CFG['tris'][i], f'horse_lod{i}') for i in (1, 2)]; worn = {}; info = {}
     P._mats.clear()
@@ -235,7 +258,15 @@ def main(npz, work):
     hairs = []
     for i, share in enumerate((1., .42, .16)): h = dress.hair(S, share); h.name = h.data.name = f'hair_lod{i}'; h.data.materials.append(bpy.data.materials.get('hair') or bpy.data.materials.new('hair')); hair_weights(h, B); hairs.append(h); say(h.name, tris(h))
     dress.hair_picture(f'{work}/horse_hair.png')
-    for o in tack: weights_from(o, low)
+    for o in tack:
+        weights_from(o, low)
+        if o.name.startswith('harness'):  # the traces run straight from the hames to the carriage: the trunk carries them, not the skin under them
+            idx = {n: o.vertex_groups[n].index for n in ('chest', 'back', 'loin')}; me = o.data
+            for v in me.vertices:
+                x, y, z = abs(v.co.x), v.co.y, v.co.z
+                if x > .245 and -1.0 < y < .56 and abs(z - np.interp(y, [-.95, -.6, -.3, 0, .25, .52], [.965, 1.0, 1.03, 1.055, 1.075, 1.10])) < .028 and x > np.interp(y, [-.95, -.6, -.3, 0, .25, .52], [.34, .325, .318, .316, .30, .25]):
+                    for g in list(v.groups): o.vertex_groups[g.group].remove([v.index])
+                    k = float(np.interp(y, [-.4, .3], [0, 1])); o.vertex_groups['chest'].add([v.index], k, 'REPLACE'); o.vertex_groups['loin'].add([v.index], 1 - k, 'REPLACE')
     for o in tack + hairs: rigged(o, rig)
     mc = bpy.data.materials.new('coat')
     for o in lods:
