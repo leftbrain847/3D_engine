@@ -97,7 +97,7 @@ function hinges(J) {
   for (const f of FINGERS) { const p = J[f], d = [0, 1, 2].map((k) => p[k + 1].clone().sub(p[k]).normalize()); dirs[f] = d; ax[f] = d[0].clone().cross(p[3].clone().sub(p[1]).normalize()); if (f !== 'thumb') mean.add(ax[f].clone().normalize()); ax[f].normalize(); }
   mean.normalize(); const out = {}, along = J.frame.y;
   // how far each finger stands off the middle one at rest, across the palm (degrees): what `spread` 0 closes
-  const across = (d) => Math.atan2(d.dot(J.frame.x), d.dot(J.frame.y)) / D2R, mid = across(J.middle[3].clone().sub(J.middle[0])), splay = (f) => Math.abs(across(J[f][3].clone().sub(J[f][0])) - mid);
+  const across = (d) => Math.atan2(d.dot(J.frame.x), d.dot(J.frame.y)) / D2R, mid = across(J.middle[3].clone().sub(J.middle[0])), splay = (f) => 0.6 * Math.abs(across(J[f][3].clone().sub(J[f][0])) - mid); // 0.6: the bent part of a resting finger leans in more than its knuckle does
   for (const f of FINGERS) {
     const d = dirs[f], a = f === 'thumb' ? ax.thumb : mean.clone().lerp(ax[f], 0.35).normalize(), hinge = d.map((x) => a.clone().addScaledVector(x, -a.dot(x)).normalize());
     const angle = (u, v, h) => Math.atan2(u.clone().cross(v).dot(h), u.dot(v)) / D2R, palmDir = f === 'thumb' ? d[0] : along.clone().addScaledVector(a, -along.dot(a)).normalize();
