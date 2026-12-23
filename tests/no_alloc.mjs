@@ -67,7 +67,9 @@ export async function measureAlloc(fn, opts = NO_ALLOC) {
   const session = new Session(); session.connect();
   try {
     await session.post('HeapProfiler.enable');
-    const bytes = await sampledBytes(session, fn, o.iters), base = await sampledBytes(session, empty, o.iters);
+    // Two passes, and the smaller counts: garbage made on every call is in both. Now and then Node itself allocates one block of
+    // 424,376 bytes at a random moment (7 of 315 runs, 2026-12-23), which over 40,000 calls read as 11 bytes a call.
+    const bytes = Math.min(await sampledBytes(session, fn, o.iters), await sampledBytes(session, fn, o.iters)), base = await sampledBytes(session, empty, o.iters);
     return { perCall: Math.max(0, bytes - base) / o.iters, retained, bySpace };
   } finally { session.disconnect(); }
 }
