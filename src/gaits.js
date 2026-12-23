@@ -69,7 +69,9 @@ export const GAIT = {
   armFwd: [[0.4, 10], [1.4, 15], [2.29, 24], [2.3, 8], [4.6, 14], [6, 22], [8, 34]], armBack: [[0.4, -17], [1.4, -29], [2.29, -40], [2.3, -54], [4.6, -66], [6, -70], [8, -74]],
   armOut: [[0.4, 4], [1.4, 5], [2.3, 7], [8, 5]], armIn: [[0.4, 4], [2.29, 6], [2.3, 6], [4.6, 5], [8, 2]],
   elbowBack: [[0.4, 9], [1.4, 11], [2.29, 24], [2.3, 76], [4.6, 74], [8, 68]], elbowFwd: [[0.4, 15], [1.4, 26], [2.29, 40], [2.3, 108], [4.6, 118], [8, 124]],
-  armLag: 0.03, grip: [[0.4, 0.28], [2.29, 0.34], [2.3, 0.78], [8, 0.72]], clav: [0, 3], clavSwing: [[0.4, 1], [1.4, 2], [4.6, 5], [8, 6]],
+  /** When the arms are furthest apart, after a foot lands (share of the cycle). A walker's legs are widest as the heel lands; a runner's as
+   *  he pushes off, a quarter of a cycle on, and his arms, chest and pelvis go with them. */
+  armLag: [[0.4, 0.03], [2.29, 0.03], [2.3, -0.21], [4.6, -0.24], [8, -0.26]], grip: [[0.4, 0.28], [2.29, 0.34], [2.3, 0.78], [8, 0.72]], clav: [0, 3], clavSwing: [[0.4, 1], [1.4, 2], [4.6, 5], [8, 6]],
   head: [2, 0],
 };
 
@@ -119,7 +121,7 @@ export function gait(M, v, style = {}) {
   const pitchAt = (c) => hermite(pitchRows, (1.2 * (P.level - P.landPitch)) / P.flat, (1.05 * (P.offPitch - P.level)) / (1 - P.heelUp), c);
   const stanceFoot = (i, c) => { const s = i ? -1 : 1; return planted(M, s * P.width, foot(i, c), pitchAt(c), s * P.toeOut); };
   // the pelvis: its turn (the landing side forward), its drop on the free side, its sway over the standing foot
-  const pel = (p) => [P.lean * 0.45 + (P.pelvisFwd ?? 0), -P.pelvisYaw * Math.cos(TAU * p), P.pelvisDrop * Math.cos(TAU * (p - d * 0.42))];
+  const early = walk ? 0 : P.armLag - 0.03, pel = (p) => [P.lean * 0.45 + (P.pelvisFwd ?? 0), -P.pelvisYaw * Math.cos(TAU * (p - early)), P.pelvisDrop * Math.cos(TAU * (p - d * 0.42))];
   const swayX = (p) => P.sway * Math.cos(TAU * (p - d / 2)), surge = (p) => -P.surge * Math.sin(2 * TAU * (p - (walk ? 0.02 : d * 0.5)));
   const hipAt = (p, y, i) => { const h = J3(turn(...pel(p)), M.hip[i]); return [swayX(p) + h[0], y + h[1], surge(p) + h[2]]; };
   // how high the hips are
@@ -170,7 +172,7 @@ export function gait(M, v, style = {}) {
     if (P.wander) { // this step's place, moving to the next one's while the foot is in the air; the body between its two feet
       const place = (i, leg) => { const q = p - land[i], n = 2 * (q < 0 ? round - 1 : round) + i, u = leg.stance >= 0 ? 0 : (frac(q) - dn[i]) / (1 - dn[i]); return lerp(off(n), off(n + 2), ease(u)); }, a = place(0, L), b = place(1, R); L.foot[0] += a; R.foot[0] += b; drift = (a + b) / 2;
     }
-    const chest = P.chestYaw * Math.cos(TAU * (p - 0.02)), turnUp = chest - py, tilt = -pr;
+    const chest = P.chestYaw * Math.cos(TAU * (p - 0.02 - early)), turnUp = chest - py, tilt = -pr;
     // each arm swings against its own leg: forward as the other foot lands
     const arm = (sd) => { const w = 0.5 - 0.5 * Math.cos(TAU * (p - (sd > 0 ? 0 : 0.5) - late)), k = w + 0.06 * Math.sin(2 * TAU * (p - late)) * 0.5, el = 0.5 - 0.5 * Math.cos(TAU * (p - (sd > 0 ? 0 : 0.5) - late - 0.05)); return { a: [lerp(P.armBack, P.armFwd, k), P.armOut + 2 * (1 - w), P.armIn + (P.walk ? 4 : 6) * w], e: [lerp(P.elbowBack, P.elbowFwd, el), P.walk ? 4 * el : -28], c: [P.clav[0], P.clav[1] + P.clavSwing * (2 * w - 1)], wr: [(P.walk ? 6 : -6) - 10 * (el - w), 0] }; };
     const A = arm(1), B = arm(-1), up = P.lean * 0.55, headTo = P.head;
