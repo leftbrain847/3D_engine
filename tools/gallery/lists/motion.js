@@ -30,7 +30,7 @@ const free = (o) => o.traverse((x) => { if (x.isMesh) { x.geometry.dispose(); fo
 
 /** Everyone has his own face, hair and skin from the shared range (src/crowd_skin.js), always the same one for a motion. */
 const HAIR = ['side_part', 'slick', 'crew', 'textured', 'buzz', 'curly_top']; // cuts a man of 1924 could have
-const faceOf = (id) => { for (let k = 0; ; k++) { const f = crowdFace(`${id} ${k}`); if (HAIR.includes(f.choices.hair_style) || k > 40) return f; } };
+const faceOf = (id) => { for (let k = 0; ; k++) { const f = crowdFace(`${id} ${k}`); if (HAIR.includes(f.choices.hair) || k > 40) return f; } };
 
 /** One person doing one thing. o: { action, speed, act, grips: true for the hands' item } */
 async function player(o) {
