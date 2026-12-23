@@ -9,5 +9,5 @@ export default function trees({ scene, ground }) {
     .forEach(([kind, x, z], i) => list.push({ x, z, y: at(x, z) - 0.05, ...groundUnder(ground, x, z), kind, s: 0.9 + (i % 3) * 0.1, ry: i * 2.1 }));
   const T = createToyTrees(list, { seed: 3 }); scene.add(T.group);
   const near = new Float32Array([-66, -82, 5, -58, -88, 4, -73, -76, 4, 18, 66, 4]);
-  return { trees: T, update({ t, camera, dt }) { T.uniforms.uTime.value = t; T.update(camera, null, near, dt); } };
+  return { trees: T, update({ t, camera }) { T.update(camera, null, near, 1); T.uniforms.uTime.value = t; } }; // a whole second, so stills show settled fades
 }
