@@ -241,11 +241,11 @@ The motion player moves the fingers after each clip. Limits: about 45 ms a body 
 while loading or when someone first comes near, not mid-frame; the far levels keep the simple hand.
 
 ## Things people do (acts)
-I need someone to stir, chop, knead, taste, pour, sweep or wash up, with hands that hold and touch things → `src/acts.js`, with the sets in `src/acts_kitchen.js`
+I need someone to cook, sit, eat, drink, play cards, smoke, salute, march with a rifle, write, stamp, telephone or search a man, with hands that hold and touch things → `src/acts.js`, with the sets in `src/acts_kitchen.js`, `src/acts_table.js`, `src/acts_duty.js`
 ```js
-import { actLoader, withActs, KITCHEN_ACTS } from '3d-engine';
+import { actLoader, withActs, KITCHEN_ACTS, TABLE_ACTS, DUTY_ACTS } from '3d-engine';
 const lib2 = withActs(lib, figure.skeleton, KITCHEN_ACTS);      // all at once, while loading (about 5 ms an act in node)
-const L = actLoader(lib, figure.skeleton, KITCHEN_ACTS);        // or a few ms a frame: L.step(4); players use L.lib
+const L = actLoader(lib, figure.skeleton, TABLE_ACTS);          // or a few ms a frame: L.step(4); players use L.lib
 setAction(m, 'stir', { target: [0.1, 1.02, 0.5] });             // in, then on and on; the hands work over the target (35 cm at most)
 setAction(m, 'stir_out');                                       // and out, back to the stand; `carry_pot_move` walks with it
 ```
