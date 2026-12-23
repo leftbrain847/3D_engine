@@ -851,6 +851,15 @@ const yard = buildStreetDressing({ posters, drapes, strings, cannons, bags }, RE
 Used by: uc. README: this entry. Limits: one sky preset (dusk); leaf cards use alpha test, so keep crowns to a few dozen on
 screen; the dressing is one merged mesh (move a piece by rebuilding).
 
+## A short film inside the game
+I need a cutscene: a few camera cuts in slow motion, then back to play → `src/cutscene.js`
+```js
+const shot = { cuts: [{ seconds: 1, camera: [1.2, 1.4, 4], look: [0, 1.5, 0], fov: 44, to: { camera: [0.9, 1.3, 3] } }] };
+const { pos, at, fov } = shotCamera(shot, { x, y, z, heading }, aspect, CUTSCENE, t, (who) => bodyPoint(bodies.get(who)));
+const bars = createLetterbox(end); bars.show(true);   // one tap or key skips; body.cutscene is on meanwhile
+```
+Used by: uc (the three accidents). README: this entry. Limits: the game must hold its own rules still while it plays, and put its camera back.
+
 ## Fewer shaders
 I need the start to spend less time making shaders → `src/fold_looks.js`
 ```js
