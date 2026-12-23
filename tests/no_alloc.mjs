@@ -13,7 +13,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
-export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, maxBytesPerCall: 6, boxedFloat: 18, maxRetainedBytes: 256 * 1024, confirmPasses: 2 };
+export const NO_ALLOC = { warmup: 20000, iters: 200000, samplingInterval: 64, maxBytesPerCall: 6, boxedFloat: 18, maxRetainedBytes: 256 * 1024, confirmPasses: 2, settleMax: 20, settleStill: 3, settleBytes: 4096 };
 
 v8.setFlagsFromString('--expose-gc');
 const gc = vm.runInNewContext('gc');
@@ -29,12 +29,23 @@ async function sampledBytes(session, fn, iters) {
   return profile.samples.reduce((a, s) => a + s.size, 0);
 }
 
+/** Used heap once forced GCs stop finding anything to free. One gc() isn't enough: garbage held by a finished timer or
+ *  promise (an earlier test's, say) goes a turn later, and freeing it during a measured run would hide a leak. */
+async function settledHeap(o) {
+  let used = Infinity, still = 0;
+  for (let i = 0; i < o.settleMax && still < o.settleStill; i++) {
+    await new Promise((res) => setTimeout(res, 0)); gc();
+    const now = v8.getHeapStatistics().used_heap_size;
+    still = used - now < o.settleBytes ? still + 1 : 0; used = now;
+  }
+  return used;
+}
+
 /** Heap growth left after a forced GC when fn runs iters times, in total and per heap space. */
-async function retainedBytes(fn, iters) {
-  gc(); const before = v8.getHeapStatistics().used_heap_size, spaces0 = heapSpaces();
+async function retainedBytes(fn, iters, o = NO_ALLOC) {
+  const before = await settledHeap(o), spaces0 = heapSpaces();
   for (let i = 0; i < iters; i++) fn(i);
-  await new Promise((res) => setTimeout(res, 0)); gc();
-  const retained = v8.getHeapStatistics().used_heap_size - before, spaces = heapSpaces();
+  const retained = await settledHeap(o) - before, spaces = heapSpaces();
   return { retained, bySpace: Object.fromEntries(Object.keys(spaces).map((k) => [k, spaces[k] - (spaces0[k] ?? 0)]).filter(([, v]) => v !== 0)) };
 }
 
@@ -49,8 +60,8 @@ export async function measureAlloc(fn, opts = NO_ALLOC) {
   // A pass over the limit is confirmed before it counts: V8 compiling fn part-way through a pass keeps a few hundred KB
   // once (code_space, trusted_space), so confirmPasses more runs follow and their growth, added up, is what's judged.
   // A steady leak, or one that comes in bursts, keeps growing there; something kept once doesn't.
-  let { retained, bySpace } = await retainedBytes(fn, o.iters);
-  if (retained >= o.maxRetainedBytes) ({ retained, bySpace } = await retainedBytes(fn, o.iters * o.confirmPasses));
+  let { retained, bySpace } = await retainedBytes(fn, o.iters, o);
+  if (retained >= o.maxRetainedBytes) ({ retained, bySpace } = await retainedBytes(fn, o.iters * o.confirmPasses, o));
   const session = new Session(); session.connect();
   try {
     await session.post('HeapProfiler.enable');
