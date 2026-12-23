@@ -28,18 +28,18 @@ export const GAIT_STYLES = {
     cadence: 1.45, duty: 0.67, lean: 11, bob: 1.5, kneeSwing: 48, thighLift: 21, kneeLoad: 25, landPitch: 7, offPitch: -40, clear: 0.006, toeOut: 13, sway: 0.028, width: 0.08, chestYaw: 2, armFwd: 16, armBack: -13, armIn: 10, armLag: 0.09, elbowBack: 9, elbowFwd: 17, head: [18, 0], crouch: -0.02,
     over: (ch, p) => { ch.clavL = [-5, 12]; ch.clavR = [-5, 12]; ch.chest = [ch.chest[0] + 6 + 1.5 * wave(2 * p, 0.2), ch.chest[1], ch.chest[2]]; ch.head = [ch.head[0] + 2 * wave(2 * p), ch.head[1], 2 * wave(p)]; } } },
   hurry: { speeds: [1.9], style: {
-    cadence: 2.5, duty: 0.56, lean: 14, thighLift: 29, armFwd: 26, armBack: -46, elbowBack: 70, elbowFwd: 96, armOut: 9, armIn: 6, sway: 0.01, chestYaw: 12, armLag: 0.02, grip: 0.5, head: [3, 0],
-    over: (ch) => { ch.wristL = ch.wristR = [-6, 0]; ch.elbowL = [ch.elbowL[0], -26]; ch.elbowR = [ch.elbowR[0], -26]; } } },
+    cadence: 2.45, duty: 0.56, lean: 8, thighLift: 33, armFwd: 20, armBack: -50, elbowBack: 34, elbowFwd: 66, armOut: 6, armIn: 6, sway: 0.012, pelvisYaw: 8, chestYaw: 12, armLag: 0.02, grip: 0.5, head: [2, 0],
+    over: (ch) => { ch.wristL = ch.wristR = [-6, 0]; ch.elbowL = [ch.elbowL[0], -14]; ch.elbowR = [ch.elbowR[0], -14]; } } },
   old: { speeds: [0.6], style: {
     cadence: 1.65, duty: 0.7, lean: 18, bob: 1.3, kneeSwing: 42, thighLift: 22, kneeLoad: 17, landPitch: 4, offPitch: -28, clear: 0.008, toeOut: 15, width: 0.09, sway: 0.034, crouch: -0.012, armFwd: 16, armBack: -10, elbowBack: 26, elbowFwd: 38, armOut: 9, head: [-2, 0],
     over: (ch) => { ch.clavL = [2, 10]; ch.clavR = [2, 10]; } } },
   drunk: { speeds: [0.75], style: {
-    cadence: 1.4, duty: 0.66, lean: 3, width: 0.09, sway: 0.03, toeOut: 16, kneeSwing: 58, armOut: 16, armFwd: 16, armBack: -16, armLag: 0.1, elbowBack: 16, elbowFwd: 34, chestYaw: 8, pelvisDrop: 5,
+    cadence: 1.4, duty: 0.66, lean: 3, width: 0.1, sway: 0.036, toeOut: 18, kneeSwing: 64, thighLift: 31, kneeLoad: 24, armOut: 16, armFwd: 16, armBack: -16, armLag: 0.1, elbowBack: 16, elbowFwd: 34, chestYaw: 8, pelvisDrop: 5,
     // three strides, no two the same: he drifts off his line, catches himself, and the head comes after
-    wander: [0, 0.06, 0.13, 0.05, -0.1, -0.13],
+    wander: [0, 0.09, 0.2, 0.05, -0.14, -0.2],
     over: (ch, w) => { const s = (n, a) => Math.sin((TAU * (w * n - a)) / 3); ch.back = [ch.back[0] + 11 * s(1, 0.2), ch.back[1], ch.back[2] - 15 * s(1, 0.1) - 5 * s(2, 0.5)]; ch.spine = [ch.spine[0] + 3 * s(2, 0), ch.spine[1] + 6 * s(1, 0.7), ch.spine[2]]; ch.neck = [7 + 5 * s(2, 0.6), ch.neck[1] - 8 * s(1, 0.9), 9 * s(1, 0.6)]; ch.head = [8 + 5 * s(1, 0.9), ch.head[1], 7 * s(1, 0.8)]; ch.armL = [ch.armL[0], ch.armL[1] + 16 * Math.max(0, s(1, 0.2)), ch.armL[2]]; ch.armR = [ch.armR[0], ch.armR[1] + 16 * Math.max(0, -s(1, 0.2)), ch.armR[2]]; } } },
   limp: { speeds: [0.7], style: {
-    limp: 0.125, cadence: 1.4, duty: 0.66, lean: 8, right: { kneeSwing: 26, thighLift: 15, swingOut: 0.05 }, kneeSwing: 58, thighLift: 25, kneeLoad: 14, landPitch: 8, offPitch: -34, sway: 0.03, width: 0.08, chestYaw: 3, armOut: 11, armFwd: 14, armBack: -8, elbowBack: 24, elbowFwd: 34, head: [6, 0],
+    limp: 0.14, cadence: 1.4, duty: 0.66, lean: 8, bob: 1.4, right: { kneeSwing: 17, thighLift: 13, swingOut: 0.085 }, kneeSwing: 58, thighLift: 25, kneeLoad: 14, landPitch: 8, offPitch: -34, sway: 0.03, width: 0.08, chestYaw: 3, armOut: 11, armFwd: 14, armBack: -8, elbowBack: 24, elbowFwd: 34, head: [6, 0],
     // the body tips over the sore right leg while it is down, one hand pressed to that thigh
     over: (ch, p) => { const k = Math.max(0, wave(p, 0.76)) ** 1.5; ch.pelvis = [ch.pelvis[0] + 2 * k, ch.pelvis[1], ch.pelvis[2] - 3 * k]; ch.back = [ch.back[0] + 3 * k, ch.back[1], ch.back[2] + 17 * k]; ch.spine = [ch.spine[0] + 2 * k, ch.spine[1], ch.spine[2] + 9 * k]; ch.neck = [ch.neck[0] - 3 * k, ch.neck[1], -15 * k]; hold(ch, 'R', [-0.19, -0.13, 0.1], [-0.8, 0.1, -0.7], 0.25); } } },
   sneak: { speeds: [0.75], style: {
