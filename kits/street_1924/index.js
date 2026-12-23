@@ -7,6 +7,8 @@ import { STREET_TEXTURES, streetTexturePaths, streetMaterial } from './textures.
 import { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal } from './vehicles3d.js';
 import { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel } from './horse.js';
 
+import { basePieces } from './base/index.js';
+
 /** The props as town object kinds: footprint, height and solid (buildTown doesn't draw them: they load async; loadStreetProp). */
 export const streetObjectKinds = () => Object.fromEntries(Object.entries(STREET_PROPS.props).map(([n, p]) => [n, { footprint: [p.size[0], p.size[2]], height: p.size[1], solid: p.solid }]));
 
@@ -18,6 +20,7 @@ export const street1924Kit = {
     textures: STREET_TEXTURES, texturePaths: streetTexturePaths, material: streetMaterial,
   },
   vehicleMeshes: { CARS, make: makeVehicleMesh, dispose: disposeVehicleMesh, seatPose },
+  base: basePieces, // detailed furniture, tools, weapons and clutter in sets (base/index.js, src/prop_sets.js)
   horses: { HORSE, GAIT, prepare: prepareHorse, make: makeHorse, disposeModel: disposeHorseModel, gaitFor, gaitRate },
 };
 // indoor surfaces and finishes for src/room_shell.js (rooms/index.js)
@@ -25,4 +28,5 @@ export { ROOM_SURFACES, ROOM_FINISHES, finishesFor, surfacesFor, roomMaterial, s
 export { STREET_PROPS, streetPropUrl, pickStreetProp, loadStreetProp, STREET_TEXTURES, streetTexturePaths, streetMaterial };
 export { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal };
 export { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel };
+export { basePieces };
 export default street1924Kit;

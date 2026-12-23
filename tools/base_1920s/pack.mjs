@@ -1,8 +1,8 @@
 // Compress a baked set and write it into the kit: node tools/base_1920s/pack.mjs <set> --work <dir> --node <folder with gltfpack and sharp installed>
 // Author-time only: gltfpack (MIT) and sharp (Apache-2.0) live in the scratch folder, not in package.json.
-//   <work>/<set>.glb  -> kits/base_1920s/assets/<set>/<set>.glb       (quantized, meshopt; names kept)
+//   <work>/<set>.glb  -> kits/street_1924/base/assets/<set>/<set>.glb       (quantized, meshopt; names kept)
 //   <work>/<set>_*.png -> <set>_{color,normal,orm}.webp and .s.webp   (full and phone sizes)
-//   <work>/<set>.json -> kits/base_1920s/sets/<set>.js and sets/index.js
+//   <work>/<set>.json -> kits/street_1924/base/sets/<set>.js and sets/index.js
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, statSync, readdirSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 // -kv: the material has no textures until the game gives it the sheet, so gltfpack must be told to keep the UVs, and as floats (-vtf): packed UVs need the material's texture transform
 const PACK = { quality: { color: 82, normal: 86, orm: 78 }, phone: 0.5, position: 14 };
 const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : null; };
-const set = process.argv[2], work = resolve(arg('work')), node = resolve(arg('node')), kit = resolve(dirname(fileURLToPath(import.meta.url)), '../../kits/base_1920s');
+const set = process.argv[2], work = resolve(arg('work')), node = resolve(arg('node')), kit = resolve(dirname(fileURLToPath(import.meta.url)), '../../kits/street_1924/base');
 const sharp = createRequire(join(node, 'x.js'))('sharp'), out = join(kit, 'assets', set); mkdirSync(out, { recursive: true });
 execFileSync('node', [join(node, 'node_modules/gltfpack/cli.js'), '-i', join(work, `${set}.glb`), '-o', join(out, `${set}.glb`), '-cc', '-kn', '-kv', '-vp', String(PACK.position), '-vtf'], { stdio: 'inherit' });
 const bytes = { mesh: statSync(join(out, `${set}.glb`)).size, sheet: 0, phone: 0 };
