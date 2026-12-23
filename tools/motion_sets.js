@@ -3,6 +3,8 @@
 import { withMoves } from '../src/moves.js';
 import { withGunMoves } from '../src/gun_moves.js';
 import { withStandMoves } from '../src/stand_moves.js';
+import { withGaits } from '../src/gaits.js';
+import { withGaitStyles } from '../src/gait_styles.js';
 import { casualOutfit } from '../src/casual_outfit.js';
 import { underwearOutfit } from '../src/underwear.js';
 import { tailoredOutfit } from '../src/tailored.js';
@@ -24,7 +26,7 @@ export const GALLERY = {
 
 /** Every motion set the engine has, on one library. -> { lib, props(action) -> Object3D | null } */
 export function gallerySets(base, skeleton) {
-  const lib = withStandMoves(withGunMoves(withMoves(base, skeleton), skeleton), skeleton);
+  const lib = withGaitStyles(withGaits(withStandMoves(withGunMoves(withMoves(base, skeleton), skeleton), skeleton), skeleton), skeleton);
   return { lib, props: () => null };
 }
 
