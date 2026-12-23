@@ -25,6 +25,7 @@ export const STREAM = {
   behind: 0.45, // how much less something behind the camera counts in the queue
   eyeSize: 1, // metres: the size used when an item gives none
   retry: [2, 8, 30], // s to wait after a failed load; after the last one it is left alone (what is shown stays)
+  slowMs: 8, // a job over this is written down in stats.slow: it is one to split
   everyS: 0.12, // how often wants are worked out again
 };
 
@@ -40,7 +41,7 @@ export function wantLevel(item, dist, fov, has = -1, C = STREAM) {
 
 export function createStreamer(o = {}) {
   const C = { ...STREAM, ...o.config }, frameMs = C.frameMs[o.device ?? 'phone'], now = o.now ?? (() => performance.now()), items = new Map(), queue = [];
-  let clock = 0, due = 0, inFlight = 0, waiting = 0, view = null; const stats = { loads: 0, frees: 0, failed: 0, worstJobMs: 0, waiting: 0, bytes: 0 };
+  let clock = 0, due = 0, inFlight = 0, waiting = 0, view = null; const stats = { loads: 0, frees: 0, failed: 0, worstJobMs: 0, waiting: 0, bytes: 0, slow: [] };
   const where = (it) => (it.at ? it.at() : it);
 
   function look(it) { // distance from now or from where you are going, whichever is nearer; and is it in front of the camera
@@ -81,7 +82,7 @@ export function createStreamer(o = {}) {
     if (!queue.length) return; const t0 = now(); queue.sort((a, b) => (b.it.weight ?? 0) - (a.it.weight ?? 0));
     while (queue.length) {
       const q = queue[0]; if (q.s.ticket !== q.ticket) { queue.shift(); continue; }
-      const a = now(); let bad = null; try { if (q.i < q.jobs.length) q.out = q.jobs[q.i++](q.out); } catch (e) { bad = e; } const b = now(); if (b - a > stats.worstJobMs) { stats.worstJobMs = b - a; stats.worstJob = `${q.it.id}:${q.k}:${q.i - 1}`; }
+      const a = now(); let bad = null; try { if (q.i < q.jobs.length) q.out = q.jobs[q.i++](q.out); } catch (e) { bad = e; } const b = now(); if (b - a > C.slowMs) stats.slow.push([`${q.it.id}:${q.i - 1}`, Math.round(b - a)]); if (b - a > stats.worstJobMs) { stats.worstJobMs = b - a; stats.worstJob = `${q.it.id}:${q.k}:${q.i - 1}`; }
       if (!bad && q.out?.then) { queue.shift(); const p = q.out; q.out = undefined; waiting++; p.then((v) => { waiting--; q.out = v; if (q.s.ticket === q.ticket) queue.push(q); }, (e) => { waiting--; if (q.s.ticket === q.ticket) { q.jobs = [() => { throw e; }]; q.i = 0; queue.push(q); } }); if (now() - t0 >= ms) break; continue; }
       if (bad) { queue.shift(); q.s.state = 'idle'; q.s.tries = 9; q.s.after = Infinity; stats.failed++; o.onError?.(q.it.id, q.k, bad); } else if (q.i >= q.jobs.length) { queue.shift(); q.s.state = 'built'; q.s.result = q.out; q.s.since = clock; swap(q.it); }
       if (now() - t0 >= ms) break;

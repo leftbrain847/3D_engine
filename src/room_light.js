@@ -9,7 +9,7 @@ import * as THREE from 'three';
 
 export const ROOM_LIGHT = {
   direct: 0.12, // how much of the scene's own lights still reaches a baked surface (a gun's flash); the sun does not shine into rooms
-  shine: 1.0, // how much of what glossy things mirror is kept, times how lit the place is
+  shine: 0.55, // how much of what glossy things mirror is kept, times how lit the place is
   lamps: ['#ffcf96', 3.2], sky: ['#c4d4ee', 2.6], // colour and strength at full
 };
 

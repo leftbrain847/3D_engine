@@ -106,8 +106,8 @@ def wallpaper(seed=110, reps=6):
     lin = noise(seed, 60, 420, (.05, 1)) * .5 + noise(seed + 1, 60, 420, (1, .05)) * .5; w = noise(seed + 2, .8, 5)
     return np.ones((N, N, 3), np.float32) * (.79 + .045 * wide + .11 * f + .010 * lin + .014 * w)[..., None], f * 1.0 + lin * .12, np.clip(.84 - .32 * f - .05 * wide + .02 * lin, .3, 1)
 
-def panel(seed=120, colours=('#74452a', '#5e351d', '#3b1f10'), shine=.3):
-    g = grain(seed, 'y', 9); w = noise(seed + 4, .8, 6); fl = np.clip(noise(seed + 6, 4, 26, (1, .16)) - .6, 0, 2); c = wood_colour(g, colours[1], colours[2], colours[0]); return c * (1 + .05 * w + .06 * fl)[..., None], -g * .5, np.clip(shine + .13 * g + .03 * w, .14, 1)
+def panel(seed=120, colours=('#6e4629', '#5b381f', '#3d2412'), shine=.32):
+    g = grain(seed, 'y', 9); w = noise(seed + 4, .8, 6); fl = np.clip(noise(seed + 6, 4, 26, (1, .16)) - .9, 0, 2); c = wood_colour(g, colours[1], colours[2], colours[0]); return c * (1 + .05 * w + .06 * fl)[..., None], -g * .5, np.clip(shine + .13 * g + .03 * w, .14, 1)
 
 def painted(seed=130):
     """Gloss paint over old boards and joinery: white, coloured by the room."""

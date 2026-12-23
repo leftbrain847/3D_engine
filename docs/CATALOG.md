@@ -16,7 +16,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
-World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [interiors](#interiors) ·
+World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
@@ -348,6 +348,20 @@ light.place(group);                                            // when the room 
 ```
 Limits: baked by hand when the furniture moves (needs gcc and Python); people are not lit by it.
 
+## Stairs and more than one floor
+I need stairs people really climb, and rooms above rooms → `src/floors.js`
+```js
+const H = createFloors({ bounds, floors: [{ y: 0, open }, { y: 5, open }], ramps: S.ramps });   // open: (x, z) => can you stand there
+H.walk(me, dx, dz);                                            // me: { x, y, z }; slides along walls, goes up and down with the steps
+const way = H.path(from, to);                                  // corners { x, y, z }, over the stairs when it has to
+```
+I need the staircase itself → `src/staircase.js`
+```js
+const S = staircase({ rise: 5, width: 1.3, turn: 'left' });    // { geometry: { tread riser string rail baluster newel carpet rod under }, ramps, plan, size }
+```
+A dog-leg with a half landing, or `straight: true`; banisters on the sides you name, level ones for a gallery. About 15,000 triangles.
+Limits: right angles only; `floors.js` paths are worked out in about 20 ms across a big house, so ask once, not every frame.
+
 ## Interiors
 I need a furnished room of a kind (shop, diner, bar, office, home, church, workshop, tribunal, jail_cell, kitchen, dining, balcony) → `src/interiors.js` + `kits/1924/interiors.js`
 Undercover's five rooms (tribunal, jail_cell with the warden's office, kitchen, dining, balcony) are finished scenes:
@@ -389,6 +403,20 @@ each; street props are in the street kit (below); barbed wire is a 2 m run: repe
 top at the wall's height; the flag is a flat two-band board (no cloth); flat-shaded materials. Preview:
 `tools/asset_lab.html?item=occupied_town`.
 
+## Baked prop sets
+I need detailed furniture, tools or clutter that hold up close and stay cheap: many items on one texture sheet, three detail levels each → `src/prop_sets.js` (the loader), with a kit's items as data; make more with `tools/base_1920s/README.md`
+```js
+const props = createPropSets(sets, { base, gltf: gltfMeshopt, texture: textureBitmap, phone: PHONE });   // a kit's sets and its assets folder
+await props.load('kitchen'); await props.warm(renderer, scene, camera);
+const stove = props.make('iron_range'); scene.add(stove);      // front +z; swaps detail with distance by itself
+stove.userData.prop.spots;                                     // [{ verb, at: [x, y, z], face: degrees }]: where people use it
+const cups = props.many('tin_cup', [{ x: 1, y: 0.9, z: 2 }]);  // copies in one draw
+S.add({ id: 'kitchen_fine', x, z, near: 4, levels: [props.fineSheet('kitchen', renderer)] });   // full-size textures up close (src/stream.js)
+```
+The 1920s items: `street1924Kit.base` (`kits/street_1924/base/`: `sets`, `assets`), each set loaded only when asked for; see them all with
+`tools/gallery/lists/base_pieces.js`. Used by: nobody yet (uc next). Limits: metal needs `scene.environment` or it goes black; one tint
+an item; `gltfMeshopt` and `textureBitmap` are request code (src/asset_urls.js), a game that ships none passes its own.
+
 ## A gallery to look at what was built
 I need a page where someone scrolls a list, taps a thing, turns it and zooms in (props, outfits, motions, rooms) → `tools/gallery/` (`README.md` there)
 A list module exports `items`, each with a `build` run only when it is opened; `tools/gallery/build.mjs` makes the small pictures and
@@ -406,6 +434,23 @@ STREET_TEXTURES.sky;                                                  // an .hdr
 Used by: nobody yet (moved from world_builder 2026-12-21; wb still has its own copy). Limits: Poly Haven CC0 models
 with 1k textures (phone copies 256 px; surfaces 512 px); 600 to 33,000 triangles each, so instance them and keep them
 near the camera on a phone. Credits in `kits/street_1924/CREDITS.md`.
+
+## Weathered surfaces
+I need streets and walls that don't look tiled or brand new → `src/weather.js`
+```js
+weathered(material);                                           // patches of light and dark over the whole town, dirt at the foot of walls
+weathered(wall, { grime: 0.5, low: 1.4 });
+```
+Costs two more reads of the surface's own picture. Drawn grounds to use it on (`DRAWN_SURFACES` in the street kit): `earth`, `grass`, `cobbles`,
+`stone_slabs`, `stucco_old`, in the phone size, made by `tools/surfaces/make_ground.py`. Limits: needs a map; the ground is taken to be level.
+
+## Market stalls
+I need a market square that isn't boxes → `kits/street_1924/market.js`
+```js
+const m = marketStalls(THREE, { mergeGeometries }, townDressing(plan).flatMap((d) => d.stalls), { y: 0.1 }); scene.add(m.group);   // two draws for the whole square
+```
+Plank counters, sagging striped awnings, crates and baskets of fruit, sacks, a scale. Same footprint as `buildTown`'s plain stalls: hide those (materials `stall`, `stall_roof`).
+About 14,000 triangles a stall; the wood takes any plank surface (`m.wood`).
 
 ## Furniture
 I need modern furniture with states (on, dirty, broken, fire, water) → `src/furniture.js` + `kits/modern/`

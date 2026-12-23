@@ -9,7 +9,7 @@
 //   dispose when it closes. Tools under the picture: { label, press(on) } a toggle, { options: [names], pick(i), value }.
 //   clips: an object with update(dt) gets Pause and Slow buttons when it sets `plays: true`.
 // Page and pictures: node tools/gallery/build.mjs --list tools/gallery/lists/<name>.js --title "..." --out <dir>.
-// window.__viewer: ids(), shot(id, { az, el }), close() for build.mjs.
+// window.__viewer: ids(), shot(id, { az, el, zoom | dist: metres, t }), close(), for build.mjs and review pictures.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -48,7 +48,7 @@ export function openGallery({ items, thumb = () => null, phone = matchMedia('(ma
     const { camera, sun, floor, scene } = V, d = base / zoom, A = rad(az), E = rad(el), c = centre;
     camera.position.set(c.x + Math.sin(A) * Math.cos(E) * d, Math.max(0.02, c.y + Math.sin(E) * d), c.z + Math.cos(A) * Math.cos(E) * d).add(pan); camera.lookAt(c.x + pan.x, c.y + pan.y, c.z + pan.z); camera.near = Math.max(0.002, (d - radius * 2) * 0.4); camera.far = d + radius * 60; camera.updateProjectionMatrix();
     const L = VIEWER.sun.from, k = radius * 2.2; sun.position.set(c.x + L[0] * k, c.y + L[1] * k, c.z + L[2] * k); sun.target.position.copy(c); const s = radius * 1.5; Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: radius * 0.1, far: radius * 24 }); sun.shadow.camera.updateProjectionMatrix();
-    floor.scale.setScalar(radius * 24); floor.position.set(c.x, -0.001, c.z); scene.fog.near = base + radius * 4; scene.fog.far = base + radius * 20;
+    floor.scale.setScalar(radius * 24); floor.position.set(c.x, -0.001, c.z); scene.fog.near = d + radius * 4; scene.fog.far = d + radius * 20;
   }
   function closeLive() { if (!live) return; V.scene.remove(live.object); live.dispose?.(); live = null; V.renderer.renderLists.dispose(); }
   async function open(id, still = false) {
@@ -86,6 +86,6 @@ export function openGallery({ items, thumb = () => null, phone = matchMedia('(ma
   C.onpointerup = C.onpointercancel = (e) => P.delete(e.pointerId); C.addEventListener('wheel', (e) => { e.preventDefault(); spin = false; zoom = Math.max(VIEWER.zoom[0], Math.min(VIEWER.zoom[1], zoom * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
   C.ondblclick = () => { zoom = zoom > 1.5 ? 1 : 3; }; addEventListener('resize', () => { if (at !== null && live) size(); });
   document.addEventListener('visibilitychange', () => { if (at === null || !V || !live) return; last = performance.now(); V.renderer.setAnimationLoop(document.hidden ? null : frame); });
-  window.__viewer = { ids: () => items.map((i) => i.id), close, async shot(id, o = {}) { await open(id, true); if (!live) return null; V.renderer.setAnimationLoop(null); for (let i = 0; i < (o.t ?? live.shotAt ?? 0) * 60; i++) live.update?.(1 / 60, i / 60); az = o.az ?? az; el = o.el ?? el; zoom = o.zoom ?? 1; place(); V.renderer.render(V.scene, V.camera); return { calls: V.renderer.info.render.calls, triangles: V.renderer.info.render.triangles, geometries: V.renderer.info.memory.geometries, textures: V.renderer.info.memory.textures }; } };
+  window.__viewer = { ids: () => items.map((i) => i.id), close, async shot(id, o = {}) { await open(id, true); if (!live) return null; V.renderer.setAnimationLoop(null); for (let i = 0; i < (o.t ?? live.shotAt ?? 0) * 60; i++) live.update?.(1 / 60, i / 60); az = o.az ?? az; el = o.el ?? el; zoom = o.dist ? base / o.dist : o.zoom ?? 1; place(); V.renderer.render(V.scene, V.camera); return { calls: V.renderer.info.render.calls, triangles: V.renderer.info.render.triangles, geometries: V.renderer.info.memory.geometries, textures: V.renderer.info.memory.textures }; } };
   const first = decodeURIComponent(location.hash.slice(1)); if (byId.has(first)) open(first);
 }
