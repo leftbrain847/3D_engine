@@ -27,6 +27,7 @@ export const street1924Kit = {
 export { ROOM_SURFACES, ROOM_FINISHES, finishesFor, surfacesFor, roomMaterial, surfaceTexture } from './rooms/index.js';
 export { STREET_PROPS, streetPropUrl, pickStreetProp, loadStreetProp, STREET_TEXTURES, DRAWN_SURFACES, streetTexturePaths, streetMaterial };
 export { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal };
+export { MARKET, marketStalls } from './market.js';
 export { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel };
 export { basePieces };
 export default street1924Kit;
