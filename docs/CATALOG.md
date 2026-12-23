@@ -1028,6 +1028,15 @@ The town inside: yurt, tent, pavilion, house, well, granary, market, barracks, r
 const house = castleBuilding(THREE, { shapePen }, { kind: 'house', level: 1, damage: 0, seed: 2 });   // each inside a circle of BUILDINGS[kind].r; userData.marks: door, smoke, flag
 ```
 900 to 3,400 triangles near, 400 to 1,300 at game distance, 62 to 200 far. `buildingSite` (`kits/castle/site.js`) is the scaffolding round one; `castleView` shows it by itself.
+A town on the move (`kits/castle/carts.js`): loads `yurt`, `tent`, `granary`, `goods`, `siege`, `empty`:
+```js
+const c = castleCart(THREE, { shapePen }, { load: 'yurt', level: 1 });   // { body, wheel, wheels: [{ x, y, z }], radius, hitch }: draw the wheel at each of wheels and roll it by distance / radius
+```
+2,200 / 600 / 110 triangles with wheels. Damage 2 is tipped over, wheels and all. A whole caravan in a few draws (`kits/castle/caravan.js`): rolling wheels, slopes, wrecks where carts are lost:
+```js
+const road = caravanView(THREE, { shapePen }, { material: blue, height: (x, z) => 0, full: { cart: 160, heart: 700 } }); scene.add(road.group);
+road.look(60); road.update([{ kind: 'yurt', x: 0, z: 0, h: 0, hp: 700, heart: true }], 1 / 60);   // every frame, with the carts as they are now
+```
 Every piece from `castleLibrary` gets contact shading baked in (`kits/castle/shade.js`); drawing one yourself, call `bakeShade(geometry)` once.
 Colours: `castleTones(team)`. Numbers: `CASTLE` (kits/castle/config.js). Look at pieces: `node tools/castle_lab/shot.mjs pieces all --level 0,1,2`.
 
