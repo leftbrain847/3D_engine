@@ -3,7 +3,7 @@
 // folds of a bent joint), and the shapes cloth takes at a bent elbow, a raised arm, a bent knee or hip. At runtime the pose
 // itself blends those in (a few angles per figure and frame, no simulation), so a whole crowd can wear them.
 //
-//   const clothes = await readClothes(assets, { path: 'kits/1924/clothes/', read, texture });   // the list only (2 KB)
+//   const clothes = await readClothes(assets, { path: kit.outfits.clothes, read });   // the list only (8 KB)
 //   await clothes.load(['work_shirt', 'work_trousers']);                                          // their meshes and maps
 //   const outfit = clothes.outfit({ key: 'hero', wear: ['work_shirt', 'work_trousers'], looks: { ... } });
 //   makeFigure(assets, { spec, outfit, team });   fig.setOutfit(outfit, { team });               // like any other outfit
@@ -16,7 +16,7 @@ import { CLOTHS, clothTexture, clothLayer } from './cloth_weave.js';
 
 export const GARMENTS = {
   /** Sheets of maps one outfit may draw from (each takes two texture units; every boot, belt and cap shares one), and looks (parts) it may have. */
-  maxSheets: 4, maxLooks: 16, maxMarks: 12,
+  maxSheets: 4, maxLooks: 24, maxMarks: 12,
   /** Joint angles (degrees from hanging) at which each joint shape is full: the poses the cloth was draped in (tools/clothes/rig.py). */
   full: { elbow: [22, 105], arm_fwd: [0, 70], arm_back: [0, 50], arm_out: [8, 80], arms: 1.05, knee: [8, 95], hip: [2, 80] },
   over: 1.15,                 // a joint bent past its draped pose carries its shape on by up to this much
@@ -86,8 +86,10 @@ class Clothes {
    */
   outfit(d) {
     const looks = [], sheets = [], wear = d.wear.map((n) => {
-      const g = this.garment(n), own = d.looks?.[n] || {}, from = looks.length;
-      for (const part of g.head.parts) looks.push({ color: '#8a8a8a', cloth: 'cotton', ...(part === 'collar' ? { inside: 1 } : {}), ...(own[part] || own[g.head.parts[0]] || {}) });
+      const g = this.garment(n), own = d.looks?.[n] || {};
+      const from = g.head.parts.map((part) => { // parts made of the same thing share a look
+        const look = { color: '#8a8a8a', cloth: 'cotton', ...(part === 'collar' ? { inside: 1 } : {}), ...(own[part] || own[g.head.parts[0]] || {}) }, key = JSON.stringify(look); let i = looks.findIndex((l) => l.key === key); if (i < 0) i = looks.push({ key, look }) - 1; return i;
+      });
       let tex = sheets.indexOf(g.sheet); if (tex < 0) tex = sheets.push(g.sheet) - 1;
       return { g, from, tex, side: g.head.side };
     });
@@ -99,11 +101,11 @@ class Clothes {
     });
     if (marks.length > GARMENTS.maxMarks) throw new Error(`${d.key}: ${marks.length} marks; an outfit holds ${GARMENTS.maxMarks}`);
     return {
-      key: `sewn|${d.wear.join('+')}`, // the cloth's shape: looks are the material's
-      garments: wear.map((w) => ({ name: w.g.name, slot: w.from, cut: (geo, ctx) => this.fit(w, geo), hides: (count) => hiddenOf(w.g, count) })),
-      material: { make: (o) => sewnMaterial({ sheets, sides, looks, marks, ...o }) },
+      key: `sewn|${d.wear.join('+')}|${wear.map((w) => w.from.join('.')).join('/')}`, // the cloth's shape and which look each part takes: what the looks are is the material's
+      garments: wear.map((w) => ({ name: w.g.name, slot: w.from[0], cut: (geo, ctx) => this.fit(w, geo), hides: (count) => hiddenOf(w.g, count) })),
+      material: { make: (o) => sewnMaterial({ sheets, sides, looks: looks.map((l) => l.look), marks, ...o }) },
       atlas: () => marks.map((m, i) => ({ key: `m${i}`, w: m.px[0], h: m.px[1], draw: (c, x, y, w, h) => { c.save(); c.translate(x, y); m.draw(c, w, h); c.restore(); } })),
-      headwear: d.headwear || 'none', fitsHead: d.fitsHead, pieces: d.pieces, wear: d.wear, looks, marks, prints: (cells) => cells,
+      headwear: d.headwear || (wear.some((w) => w.g.head.cap) ? 'hat' : 'none'), pieces: d.pieces, wear: d.wear, looks: looks.map((l) => l.look), marks, prints: (cells) => cells,
     };
   }
   /** One garment over a body's skin (any shape): moved as the skin under it moved from the average body, softened, kept off the skin. */
@@ -113,10 +115,10 @@ class Clothes {
     const A = (T, key, w) => new T(bin, L[key], n * w), q = A(Uint16Array, 'pos', 3), P = new Float32Array(n * 3), N = new Float32Array(n * 3), nq = A(Int8Array, 'nrm', 4);
     for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { P[i * 3 + c] = L.lo[c] + (q[i * 3 + c] / 65535) * L.span[c]; N[i * 3 + c] = nq[i * 4 + c] / 127; }
     const tri = new Uint16Array(bin, L.tri, L.nt * 3), base = this.baseOf(nb), body = geo.attributes.position.array;
-    if (base !== body) fitTo(P, N, tri, A(Uint16Array, 'bind', 3), A(Uint8Array, 'bary', 3), base, body, geo.attributes.normal, L);
+    if (base !== body) fitTo(P, N, tri, A(Uint16Array, 'bind', 3), A(Uint8Array, 'bary', 3), base, body, geo.attributes.normal, (i) => A(Uint16Array, 'uv', 2)[i * 2] < 1640);
     const uq = A(Uint16Array, 'uv', 2), uv = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) uv[i] = (uq[i] - 8192) / 16384;
     const sq = A(Int16Array, 'shape', 9), sl = A(Uint8Array, 'slot', 6), pq = A(Uint8Array, 'part', 2), part = new Uint8Array(n * 4), out = new THREE.BufferGeometry();
-    for (let i = 0; i < n; i++) { part[i * 4] = from + pq[i * 2]; part[i * 4 + 1] = tex; part[i * 4 + 2] = pq[i * 2 + 1]; }
+    for (let i = 0; i < n; i++) { part[i * 4] = from[pq[i * 2]]; part[i * 4 + 1] = tex; part[i * 4 + 2] = pq[i * 2 + 1]; }
     out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     out.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(A(Uint8Array, 'si', 4)), 4)); out.setAttribute('skinWeight', new THREE.BufferAttribute(A(Uint8Array, 'sw', 4).slice(), 4, true));
     out.setAttribute('gtan', new THREE.BufferAttribute(A(Int8Array, 'tan', 4).slice(), 4, true)); out.setAttribute('gpart', new THREE.BufferAttribute(part, 4));
@@ -152,21 +154,33 @@ function weldNormals(P, tri, rep) {
   for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; }
   return N;
 }
-function fitTo(P, N, tri, bind, bary, base, body, bodyN, L) {
+/** Buttons and buckles move as the nearest point of the cloth they sit on, whole: [[point, that cloth point], ...]. */
+function trimsOn(P, n, rep, nb, isTrim) {
+  const out = [], seen = new Uint8Array(n), cloth = [], trim = []; for (let i = 0; i < n; i++) (isTrim(i) ? trim : cloth).push(i); if (!trim.length || !cloth.length) return out;
+  const own = new Map(); for (const i of trim) (own.get(rep[i]) || own.set(rep[i], []).get(rep[i])).push(i);
+  for (const s of own.keys()) {
+    if (seen[s]) continue; const part = [], open = [s]; seen[s] = 1; let x = 0, y = 0, z = 0; while (open.length) { const i = open.pop(); part.push(i); x += P[i * 3]; y += P[i * 3 + 1]; z += P[i * 3 + 2]; for (const j of nb.get(i) || []) if (!seen[j]) { seen[j] = 1; open.push(j); } }
+    x /= part.length; y /= part.length; z /= part.length; let k = cloth[0], d = Infinity; for (const c of cloth) { const e = (P[c * 3] - x) ** 2 + (P[c * 3 + 1] - y) ** 2 + (P[c * 3 + 2] - z) ** 2; if (e < d) { d = e; k = c; } }
+    for (const r of part) for (const i of own.get(r) || []) out.push([i, k]);
+  }
+  return out;
+}
+function fitTo(P, N, tri, bind, bary, base, body, bodyN, isTrim) {
   const n = P.length / 3, { rep, nb } = links(P, tri), D = new Float32Array(n * 3), cnt = new Uint16Array(n), old = weldNormals(P, tri, rep);
   for (let i = 0; i < n; i++) { const r = rep[i] * 3; cnt[rep[i]]++; for (let k = 0; k < 3; k++) { const j = bind[i * 3 + k] * 3, w = bary[i * 3 + k] / 255; for (let c = 0; c < 3; c++) D[r + c] += w * (body[j + c] - base[j + c]); } }
   for (let i = 0; i < n; i++) if (cnt[i] > 1) for (let c = 0; c < 3; c++) D[i * 3 + c] /= cnt[i];
-  const own = D.slice(); let T = new Float32Array(n * 3), S = D;
+  const was = P.slice(), rides = trimsOn(P, n, rep, nb, isTrim); let T = new Float32Array(n * 3), S = D;
   for (let p = 0; p < GARMENTS.fit.smooth; p++) { for (const [i, set] of nb) for (let c = 0; c < 3; c++) { let s = S[i * 3 + c]; for (const j of set) s += S[j * 3 + c]; T[i * 3 + c] = s / (set.size + 1); } [S, T] = [T, S]; }
   for (let i = 0; i < n; i++) {
-    const r = rep[i] * 3, o = i * 3; let gap = 0, was = 0, nx = 0, ny = 0, nz = 0;
+    const r = rep[i] * 3, o = i * 3; let gap = 0, had = 0, nx = 0, ny = 0, nz = 0;
     for (let k = 0; k < 3; k++) { const j = bind[o + k], w = bary[o + k] / 255; nx += w * bodyN.getX(j); ny += w * bodyN.getY(j); nz += w * bodyN.getZ(j); }
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    for (let k = 0; k < 3; k++) { const j = bind[o + k] * 3, w = bary[o + k] / 255; was += w * ((P[o] - base[j]) * nx + (P[o + 1] - base[j + 1]) * ny + (P[o + 2] - base[j + 2]) * nz); gap += w * ((P[o] + S[r] - body[j]) * nx + (P[o + 1] + S[r + 1] - body[j + 1]) * ny + (P[o + 2] + S[r + 2] - body[j + 2]) * nz); }
-    const need = Math.max(0, Math.min(was, GARMENTS.fit.clear) - gap); // no nearer the skin than it was cut, or than `clear`
+    for (let k = 0; k < 3; k++) { const j = bind[o + k] * 3, w = bary[o + k] / 255; had += w * ((P[o] - base[j]) * nx + (P[o + 1] - base[j + 1]) * ny + (P[o + 2] - base[j + 2]) * nz); gap += w * ((P[o] + S[r] - body[j]) * nx + (P[o + 1] + S[r + 1] - body[j + 1]) * ny + (P[o + 2] + S[r + 2] - body[j + 2]) * nz); }
+    const need = Math.max(0, Math.min(had, GARMENTS.fit.clear) - gap); // no nearer the skin than it was cut, or than `clear`
     P[o] += S[r] + nx * need; P[o + 1] += S[r + 1] + ny * need; P[o + 2] += S[r + 2] + nz * need;
   }
-  void own; void L; const now = weldNormals(P, tri, rep);
+  for (const [i, k] of rides) { P[i * 3] = was[i * 3] + P[k * 3] - was[k * 3]; P[i * 3 + 1] = was[i * 3 + 1] + P[k * 3 + 1] - was[k * 3 + 1]; P[i * 3 + 2] = was[i * 3 + 2] + P[k * 3 + 2] - was[k * 3 + 2]; }
+  const now = weldNormals(P, tri, rep);
   for (let i = 0; i < n; i++) { const r = rep[i] * 3, o = i * 3, x = N[o] + now[r] - old[r], y = N[o + 1] + now[r + 1] - old[r + 1], z = N[o + 2] + now[r + 2] - old[r + 2], l = Math.hypot(x, y, z) || 1; N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l; }
 }
 

@@ -9,14 +9,14 @@ def arc(P, cx, cz, rx, rz, y, side=1, front=1):
 
 def shirt(rig, o={}):
     """A shirt or a tunic: two fronts, a back, sleeves on a real cap, a collar with stand and leaf (or a standing band). waist: nips the sides in."""
-    o = dict(chest=0.275, hem=-0.64, hemw=0.265, sh=0.222, drop=0.05, cap=0.125, bic=0.205, slen=0.60, cuff=0.135, open=0.10, collar=True, neck=0.076, neckd=0.085, scye=-0.235, waist=None, ease=1.03, st=.03, lf=.062, flare=.016) | o
+    o = dict(chest=0.275, hem=-0.64, hemw=0.265, sh=0.222, drop=0.05, cap=0.125, bic=0.205, slen=0.60, cuff=0.135, open=0.10, collar=True, neck=0.076, neckd=0.085, scye=-0.235, waist=None, sleeves=True, vee=False, ease=1.03, st=.03, lf=.062, flare=.016) | o
     side = line((o['hemw'], o['hem']), (o['chest'], o['scye'])) if o['waist'] is None else bez((o['hemw'], o['hem']), (o['waist'] - .008, o['waisty'] - .06), (o['waist'] - .008, o['waisty'] + .05), (o['chest'], o['scye']))
     y0 = 1.625; A = rig.J; z0 = 0.02; rx, rz = 0.215, 0.165
     fr = Piece('frontL', [
         ('cfo', line((0, -o['neckd']), (0, -o['neckd'] - o['open']))), ('cf', line((0, -o['neckd'] - o['open']), (0, o['hem']))), ('hem', line((0, o['hem']), (o['hemw'], o['hem']))),
         ('side', side),
         ('arm', bez((o['chest'], o['scye']), (o['chest'] - .06, o['scye'] - .002), (o['sh'] - .035, o['scye'] + .08), (o['sh'], -o['drop']))),
-        ('sho', line((o['sh'], -o['drop']), (o['neck'], 0))), ('neck', bez((o['neck'], 0), (o['neck'] - .004, -.045), (.045, -o['neckd']), (0, -o['neckd'])))],
+        ('sho', line((o['sh'], -o['drop']), (o['neck'], 0))), ('neck', bez((o['neck'], 0), (o['neck'] - .004, -.045), (.045, -o['neckd']), (0, -o['neckd'])) if not o['vee'] else bez((o['neck'], 0), (o['neck'] - .012, -.10), (.028, -o['neckd'] + .07), (0, -o['neckd'])))],
         lambda P: arc(P, 0, z0, rx, rz, y0 + P[:, 1], front=1), part='body')
     fr2 = fr.mirror('frontR', lambda P: arc(P, 0, z0, rx, rz, y0 + P[:, 1], front=1))
     half = [('side', side), ('arm', bez((o['chest'], o['scye']), (o['chest'] - .045, o['scye'] - .002), (o['sh'] - .02, o['scye'] + .08), (o['sh'], -o['drop'] + .004))),
@@ -38,6 +38,7 @@ def shirt(rig, o={}):
             up = np.array([0, 1., 0]) - d * d[:, 1:2]; up /= np.linalg.norm(up, axis=1)[:, None]; fw = np.cross(up, d) ; fw *= np.sign(fw[:, 2:3] + 1e-9); r = np.maximum(.07, (w + (k - w) * np.clip((t - c) / (L - c), 0, 1)) / np.pi); th = P[:, 0] * flip / r
             return a + r[:, None] * (np.cos(th)[:, None] * up + np.sin(th)[:, None] * fw)
         return f
+    if not o['sleeves']: return pieces, seams
     sl = Piece('sleeveL', sf, on_arm('Left', 1), part='sleeve'); sr = sl.mirror('sleeveR', on_arm('Right', -1)); pieces += [sl, sr]
     seams += [(('frontL', 'arm'), ('sleeveL', 'capF')), (('back', 'arm'), ('sleeveL', 'capB')), (('sleeveL', 'inF'), ('sleeveL', 'inB')), (('frontR', 'arm'), ('sleeveR', 'capF')), (('back', 'armR'), ('sleeveR', 'capB')), (('sleeveR', 'inF'), ('sleeveR', 'inB'))]
     if o['collar']:
@@ -83,7 +84,7 @@ def legs(rig, F, B, y0):
 
 def breeches(rig, o={}):
     """Riding breeches: full over the thigh, close at the knee and calf, their ends under a boot, a gaiter or a puttee."""
-    o = dict(waist=1.08, w=.212, hip=.275, rise=-.265, flare=.325, knee=.198, kb=.212, calf=.175, cb=.19, end=.125, eb=.135, len=-.86, yb=.012) | o; y0 = o['waist']; R = o['rise']; K = -.575; C = -.70; H = o['len']
+    o = dict(waist=1.08, w=.212, hip=.275, rise=-.265, flare=.325, knee=.228, kb=.242, calf=.222, cb=.234, end=.18, eb=.19, len=-.86, yb=.012) | o; y0 = o['waist']; R = o['rise']; K = -.575; C = -.70; H = o['len']
     def leg(w0, hip, fl, k, c, e, off, cro, wy, seat):
         kc = .118 + off; O = np.vstack([bez((hip, -.2), (fl + .012, -.27), (fl + .004, -.42), (kc + k / 2 + .012, K + .055))[:-1], bez((kc + k / 2 + .012, K + .055), (kc + k / 2, K), (kc + c / 2, C + .05), (kc + c / 2, C))[:-1], line((kc + c / 2, C), (kc + e / 2, H))])
         I = np.vstack([line((kc - e / 2, H), (kc - c / 2, C))[:-1], line((kc - c / 2, C), (kc - k / 2, K))[:-1], bez((kc - k / 2, K), (kc - k / 2 - .006, -.45), (cro + .03, R - .06), (cro, R - (.008 if seat else 0)))])
@@ -91,3 +92,19 @@ def breeches(rig, o={}):
     F = leg(o['w'], o['hip'], o['flare'], o['knee'], o['calf'], o['end'], 0, -.05, 0, 0) + [('cro', bez((-.05, R), (-.02, R + .004), (0, R + .03), (0, R + .085))), ('cf', line((0, R + .085), (0, 0)))]
     B = leg(o['w'] + .012, o['hip'] + .008, o['flare'], o['kb'], o['cb'], o['eb'], .002, -.112, o['yb'], .032) + [('cro', bez((-.112, R - .008), (-.05, R - .006), (-.004, R + .02), (.004, R + .1))), ('cf', line((.004, R + .1), (.032, o['yb'])))]
     return legs(rig, F, B, y0)
+
+def apron(rig, o={}):
+    """A long apron: one piece hung from the waist, wrapping round to the hips. bib: a breast piece in one with it."""
+    o = dict(waist=1.075, w=.30, hem=.37, len=-.70, bib=0., bw=.13) | o; y0 = o['waist']; w, h, L = o['w'], o['hem'], o['len']
+    top = [('waist', line((w, 0), (-w, 0)))] if not o['bib'] else [('waistR', line((w, 0), (o['bw'] + .02, .012))), ('bibR', line((o['bw'] + .02, .012), (o['bw'], o['bib']))), ('bibT', line((o['bw'], o['bib']), (-o['bw'], o['bib']))), ('bibL', line((-o['bw'], o['bib']), (-o['bw'] - .02, .012))), ('waistL', line((-o['bw'] - .02, .012), (-w, 0)))]
+    P_ = Piece('apron', [('hem', bez((-h, L + .012), (-h * .5, L), (h * .5, L), (h, L + .012))), ('right', line((h, L + .012), (w, 0)))] + top + [('left', line((-w, 0), (-h, L + .012)))],
+        lambda P: arc(P, 0, .02, .235, .215, y0 + P[:, 1], front=1), layer=2, part='body', y0=y0)
+    return [P_], []
+
+def cape(rig, o={}):
+    """A cape: a little more than half a circle, hung from the neck, open in front."""
+    o = dict(r=.098, len=.93, half=1.95, y=1.60) | o; r, R, a = o['r'], o['r'] + o['len'], o['half']; t = np.linspace(-a, a, 60); ring = lambda q: np.c_[q * np.sin(t), -q * np.cos(t)]
+    J = rig.JS
+    def place(P): # a cone over the shoulders: round the neck by angle, down and out by distance
+        q = np.hypot(P[:, 0], P[:, 1]); th = np.arctan2(P[:, 0], -P[:, 1]) * (np.pi - .12) / a; d = q - r; rr = np.where(d < .22, r + .02 + d * .98, r + .02 + .22 * .98 + (d - .22) * .30); y = np.where(d < .22, o['y'] + .035 - d * .22, o['y'] + .035 - .22 * .22 - (d - .22) * .95); return np.c_[rr * np.sin(th), y, .02 - rr * np.cos(th)]
+    p = Piece('cape', [('hem', ring(R)), ('frontL', np.array([ring(R)[-1], ring(r)[-1]])), ('neck', ring(r)[::-1]), ('frontR', np.array([ring(r)[0], ring(R)[0]]))], place, layer=3, part='cape'); return [p], []

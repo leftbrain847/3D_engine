@@ -19,6 +19,7 @@ def TUNIC_THICK(G):
 
 ARM_AVOID = {'body': {'Arm': .62, 'Hand': .1}, 'sleeve': {'Leg': .1, 'Hips': .1, 'Spine': .5}}
 SHIRT_SEAM = {'arm': (.004,), 'armR': (.004,), 'side': (.004,), 'sideR': (.004,), 'sho': (.004,), 'shoR': (.004,)}
+TORSO = [('torso', 1.0, 1.42)]
 def shirt_hang(b, G): return np.zeros(G.n)
 def leg_hang(b, G):
     y = b.S['stand'][:, 1]; return np.clip((.5 - y) / .4, 0, 1) ** 1.5 * .6
@@ -36,34 +37,34 @@ def tunic(cut, pockets, n, crumple):
             f = .046 if kind == 'chest' else .05; pt = .016 if kind == 'chest' else .004; D.append(dict(piece=p, at=[(X - w / 2 - .003, y + .006), (X + w / 2 + .003, y + .006), (X + w / 2 + .003, y - f + pt), (X + w * .2, y - f + pt * .7), (X, y - f), (X - w * .2, y - f + pt * .7), (X - w / 2 - .003, y - f + pt)], stitch=(.004,), shadow=.6, **{'raise': .0028})); B += [dict(piece=p, at=(X, y - f + .013), part=1, r=.0072, h=.0055, z=.0045)]
     y0, y1 = -.125, -.60 if n < 8 else -.655
     return dict(pattern='shirt', cut=dict(chest=.288, waist=.262, waisty=-.44, hem=-.765, hemw=.29, sh=.226, drop=.047, bic=.192, slen=.625, cuff=.142, open=.004, neck=.074, neckd=.078, scye=-.255) | cut, h=.0225, bend=9., mass=.42, thick=TUNIC_THICK, keys=['elbow', 'arm_fwd', 'arm_back', 'arm_out', 'hip'], sim=dict(kb=3e-3, mu=.45), belt=dict(blouse=.006, off=.018, tuck=False, w=.016),
-        stiff_parts={'collar': .03}, avoid=ARM_AVOID, part={'collar': 2}, parts=['cloth', 'button', 'collar', 'cuff'], crumple=.0005 * crumple, pucker=.0004, topstitch={('collar', 'top'): (.005,), ('collar', 'eL'): (.005,), ('collar', 'eR'): (.005,)}, noseam={'frontL': ('cf',), 'frontR': ('cf',)}, details=D,
+        stiff_parts={'collar': .03}, hide=[('torso', .95, 1.45)], avoid=ARM_AVOID, part={'collar': 2}, parts=['cloth', 'button', 'collar', 'cuff'], crumple=.0005 * crumple, pucker=.0004, topstitch={('collar', 'top'): (.005,), ('collar', 'eL'): (.005,), ('collar', 'eR'): (.005,)}, noseam={'frontL': ('cf',), 'frontR': ('cf',)}, details=D,
         trims=B + buttons('frontL', .001, np.linspace(y0, y1, n), r=.0088, h=.0065, z=.002), bands=[hem([('frontL', 'hem'), ('back', 'hem'), ('frontR', 'hem')], thick=.004), cuff([('sleeveL', 'hem')], up=.085, thick=.003, part=3), cuff([('sleeveR', 'hem')], up=.085, thick=.003, part=3)],
         hang=lambda b, G: np.where(np.isin(G.pid, [i for i, p in enumerate(G.pieces) if p.part == 'body']), np.clip((1.02 - b.S['stand'][:, 1]) / .2, 0, 1) ** 1.3 * .5, 0.))
 
 WARDROBE = {
-    'work_boots': dict(hard='boot', opts=dict(height=.165), hides=('Foot', 'Toe')),
+    'work_boots': dict(hard='boot', opts=dict(height=.165), hides=('Foot', 'Toe'), hide=[('leg', 0, .13)]),
     # the hero's: a worn cotton work shirt, sleeves rolled to the elbow, open at the neck, tucked in
     'work_shirt': dict(
         pattern='shirt', cut=dict(slen=.375, cuff=.165, open=.115, hem=-.66), h=.021, bend=1.4, mass=.19, keys=['elbow', 'arm_fwd', 'arm_back', 'arm_out', 'hip'], sim=dict(kb=3e-3, mu=.45), belt=dict(blouse=.03, off=.005),
         stiff_parts={'collar': .15}, avoid=ARM_AVOID, part={'collar': 2}, parts=['cloth', 'button', 'collar'], crumple=.0008, pucker=.0005, topstitch=SHIRT_SEAM | {('collar', 'top'): (.005,), ('collar', 'eL'): (.005,), ('collar', 'eR'): (.005,)}, noseam={'frontL': ('cf',), 'frontR': ('cf',)},
         details=[dict(piece='frontL', at=[(-.016, -.05), (.0165, -.05), (.0165, -.7), (-.016, -.7)], stitch=(.0045,), **{'raise': .0014}), dict(piece='frontR', at=[(-.0165, -.05), (.016, -.05), (.016, -.7), (-.0165, -.7)], stitch=(.0045,), **{'raise': .0014}),
                  dict(piece='frontL', at=pocket(.125, -.215, .105, .125), stitch=(.0035, .0085)), dict(piece='frontR', at=pocket(-.125, -.215, .105, .125), stitch=(.0035, .0085))],
-        trims=buttons('frontL', .001, (-.215, -.305, -.395, -.485)), bands=[roll([('sleeveL', 'hem', 0)]), roll([('sleeveR', 'hem', 0)])], cut_y=BELT_Y - .035, hang=shirt_hang),
+        trims=buttons('frontL', .001, (-.215, -.305, -.395, -.485)), bands=[roll([('sleeveL', 'hem', 0)]), roll([('sleeveR', 'hem', 0)])], cut_y=BELT_Y - .035, hang=shirt_hang, hide=TORSO),
     # his canvas trousers: straight, high in the waist, a break over the boot
     'work_trousers': dict(over=['work_boots'],
         pattern='trousers', cut=dict(waist=1.08, yb=.012, len=-1.0, hf=.225, hb=.25, kf=.232, kb=.258), h=.026, bend=2.2, mass=.32, thick=.0065, keys=['knee', 'hip'], sim=dict(kb=3e-3, mu=.35), waist=.012, avoid={'front': {'Arm': .1, 'Hand': .1}, 'back': {'Arm': .1, 'Hand': .1}}, part={}, parts=['cloth', 'button'], crumple=.0008, pucker=.0004,
-        topstitch={'outU': (.0035,), 'outL': (.0035,), 'in': (.0035,), 'cro': (.0035,), 'cf': (.0035,), 'hem': (.022,)}, bands=[hem([('tfL', 'hem', 0), ('tbL', 'hem', 1)]), hem([('tfR', 'hem', 0), ('tbR', 'hem', 1)])], hang=leg_hang,
+        topstitch={'outU': (.0035,), 'outL': (.0035,), 'in': (.0035,), 'cro': (.0035,), 'cf': (.0035,), 'hem': (.022,)}, bands=[hem([('tfL', 'hem', 0), ('tbL', 'hem', 1)]), hem([('tfR', 'hem', 0), ('tbR', 'hem', 1)])], hang=leg_hang, hide=[('leg', .42, 1.2), ('torso', .8, 1.0)],
         details=[dict(piece='tbL', at=pocket(.155, -.085, .125, .14), stitch=(.0035, .0085)), dict(piece='tbR', at=pocket(-.155, -.085, .125, .14), stitch=(.0035, .0085)), dict(piece='tfL', at=[(.150, .02), (.158, .02), (.232, -.155), (.224, -.158)], stitch=(), **{'raise': .0018}), dict(piece='tfR', at=[(-.150, .02), (-.158, .02), (-.232, -.155), (-.224, -.158)], stitch=(), **{'raise': .0018})],
         worn={'front': [(.12, -.55, .07, .5), (-.12, -.55, .07, .5)], 'back': [(.13, -.24, .09, .4), (-.13, -.24, .09, .4)]}),
     # the prisoner's: a coarse pullover smock and drawstring trousers, cut for a bigger man
     'prison_shoes': dict(hard='boot', opts=dict(height=.088, lace=False, crease=1.7), hides=('Foot', 'Toe')),
     'prison_trousers': dict(over=['prison_shoes'],
         pattern='trousers', cut=dict(waist=1.07, yb=.01, w=.245, hip=.305, rise=-.29, kf=.275, kb=.295, hf=.245, hb=.265, len=-.945, knee=-.55), h=.027, bend=1.8, mass=.3, thick=.0055, keys=['knee', 'hip'], sim=dict(kb=3e-3, mu=.4), waist=.010, avoid={'front': {'Arm': .1, 'Hand': .1}, 'back': {'Arm': .1, 'Hand': .1}}, part={}, parts=['cloth', 'button'], crumple=.0013, pucker=.0007,
-        topstitch={'hem': (.026,)}, bands=[hem([('tfL', 'hem'), ('tbL', 'hem')]), hem([('tfR', 'hem'), ('tbR', 'hem')])], hang=leg_hang, worn={'front': [(.13, -.55, .08, .9), (-.13, -.55, .08, .9)], 'back': [(.13, -.24, .09, .5), (-.13, -.24, .09, .5)]},
+        topstitch={'hem': (.026,)}, bands=[hem([('tfL', 'hem'), ('tbL', 'hem')]), hem([('tfR', 'hem'), ('tbR', 'hem')])], hang=leg_hang, hide=[('leg', .42, 1.2), ('torso', .8, 1.0)], worn={'front': [(.13, -.55, .08, .9), (-.13, -.55, .08, .9)], 'back': [(.13, -.24, .09, .5), (-.13, -.24, .09, .5)]},
         details=[dict(piece='tfL', at=[(.075, -.49), (.19, -.50), (.186, -.625), (.082, -.618)], stitch=(.005,), **{'raise': .0018})]),
     'prison_smock': dict(over=['prison_trousers'],
         pattern='shirt', cut=dict(chest=.305, hem=-.725, hemw=.305, sh=.245, drop=.058, cap=.115, bic=.235, slen=.515, cuff=.17, open=.15, collar=False, neck=.088, neckd=.095, scye=-.265), h=.024, bend=2., mass=.3, thick=.005, keys=['elbow', 'arm_fwd', 'arm_back', 'arm_out', 'hip'], sim=dict(kb=3e-3, mu=.45),
-        avoid=ARM_AVOID, part={}, parts=['cloth', 'button'], crumple=.0014, pucker=.0008, topstitch={'arm': (.005,), 'armR': (.005,), 'cfo': (.006,)}, noseam={'frontL': ('cf',), 'frontR': ('cf',)},
+        hide=TORSO, avoid=ARM_AVOID, part={}, parts=['cloth', 'button'], crumple=.0014, pucker=.0008, topstitch={'arm': (.005,), 'armR': (.005,), 'cfo': (.006,)}, noseam={'frontL': ('cf',), 'frontR': ('cf',)},
         bands=[hem([('frontL', 'hem'), ('back', 'hem'), ('frontR', 'hem')]), hem([('sleeveL', 'hem')]), hem([('sleeveR', 'hem')]), cuff([('frontL', 'neck'), ('back', 'neckL'), ('back', 'neckR'), ('frontR', 'neck')], up=.017, thick=.0018)],
         details=[dict(piece='sleeveR', at=[(-.15, -.27), (-.05, -.265), (-.055, -.38), (-.155, -.375)], stitch=(.005,), **{'raise': .0018}), dict(piece='frontL', at=[(.09, -.44), (.19, -.445), (.185, -.55), (.088, -.54)], stitch=(.005,), **{'raise': .0018})],
         hang=lambda b, G: np.where(np.isin(G.pid, [i for i, p in enumerate(G.pieces) if p.part == 'body']), np.clip((1.05 - b.S['stand'][:, 1]) / .16, 0, 1) ** 1.3 * .7, 0.)),
@@ -71,21 +72,49 @@ WARDROBE = {
 
     # ---- the military ----
     'service_shoes': dict(hard='boot', opts=dict(height=.092, dress=True, crease=.5), hides=('Foot', 'Toe')),
-    'service_boots': dict(hard='boot', opts=dict(height=.165, crease=.8), hides=('Foot', 'Toe')),
-    'riding_boots': dict(hard='boot', opts=dict(height=.43, dress=True, lace=False, crease=.7), hides=('Foot', 'Toe')),
-    'puttees': dict(hard='puttee', opts=dict(lo=.115, hi=.455)),
-    'breeches': dict(over=['riding_boots'],
-        pattern='breeches', h=.026, bend=3., mass=.36, thick=.0055, keys=['knee', 'hip'], sim=dict(kb=3e-3, mu=.4), waist=.012, avoid={'front': {'Arm': .1, 'Hand': .1}, 'back': {'Arm': .1, 'Hand': .1}}, part={}, parts=['cloth', 'button'], crumple=.0004, pucker=.0003, cut_leg=.40,
+    'service_boots': dict(hard='boot', opts=dict(height=.165, crease=.8), hides=('Foot', 'Toe'), hide=[('leg', 0, .13)]),
+    'riding_boots': dict(hard='boot', opts=dict(height=.43, dress=True, lace=False, crease=.7), hides=('Foot', 'Toe'), hide=[('leg', 0, .39)]),
+    'puttees': dict(hard='puttee', opts=dict(lo=.115, hi=.46), hide=[('leg', .12, .44)]),
+    'breeches': dict(
+        pattern='breeches', tie=('hem',), h=.026, bend=3., mass=.36, thick=.0045, keys=['knee', 'hip'], sim=dict(kb=3e-3, mu=.4), waist=.012, avoid={'front': {'Arm': .1, 'Hand': .1}, 'back': {'Arm': .1, 'Hand': .1}}, part={}, parts=['cloth', 'button'], crumple=.0004, pucker=.0003, cut_leg=.405, hide=[('leg', .42, 1.2), ('torso', .8, 1.0)],
         topstitch={'outU': (.004,), 'outL': (.004,), 'cf': (.004,)}, hang=None, worn={'front': [(.13, -.5, .07, .35), (-.13, -.5, .07, .35)], 'back': [(.13, -.24, .09, .3), (-.13, -.24, .09, .3)]}),
     'dress_trousers': dict(over=['service_shoes'],
         pattern='trousers', cut=dict(waist=1.08, yb=.012, len=-1.03, kf=.215, kb=.235, hf=.20, hb=.22), h=.027, bend=4., mass=.36, thick=.006, keys=['knee', 'hip'], sim=dict(kb=3e-3, mu=.35), waist=.012, avoid={'front': {'Arm': .1, 'Hand': .1}, 'back': {'Arm': .1, 'Hand': .1}}, part={}, parts=['cloth', 'button'], crumple=.0002, pucker=.0002, crease=True,
-        bands=[hem([('tfL', 'hem'), ('tbL', 'hem')]), hem([('tfR', 'hem'), ('tbR', 'hem')])], hang=leg_hang),
+        bands=[hem([('tfL', 'hem'), ('tbL', 'hem')]), hem([('tfR', 'hem'), ('tbR', 'hem')])], hang=leg_hang, hide=[('leg', .42, 1.2), ('torso', .8, 1.0)]),
     # the enlisted field tunic: a stand-and-fall collar, two pleated breast pockets, belted
     'field_tunic': dict(over=['breeches'], **tunic(dict(collar=True, st=.034, lf=.05, flare=.012), [('chest', .118, -.205, .125, .145)], 5, .72)),
     # the officer's: four pockets
     'service_tunic': dict(over=['breeches'], **tunic(dict(collar=True, st=.036, lf=.05, flare=.012), [('chest', .118, -.205, .125, .145), ('skirt', .15, -.525, .165, .175)], 5, .5)),
     # full dress: a standing collar, no pockets, the front closed to the throat
     'dress_tunic': dict(over=['dress_trousers'], **tunic(dict(collar='standing', st=.042), [], 8, .3)),
+    'boards': dict(hard='boards', on=['field_tunic'], cover=False),
+    'field_belt': dict(hard='sam_browne', on=['field_tunic'], opts=dict(cross=False, holster=False, pouches=True, plate=True), cover=False),
+    'officer_belt': dict(hard='sam_browne', on=['field_tunic'], opts=dict(cross=True, holster=True), cover=False),
+    'sash': dict(hard='sash', on=['dress_tunic'], cover=False),
+    'peaked_cap': dict(hard='peaked_cap', cap=True), 'field_cap': dict(hard='field_cap', cap=True), 'toque': dict(hard='toque', cap=True),
+
+    # ---- kitchen and dining room, and other shirts ----
+    'dress_shirt': dict(
+        pattern='shirt', cut=dict(slen=.615, cuff=.128, open=.004, hem=-.66, st=.032, lf=.052, flare=.02, chest=.272), h=.0225, bend=1.8, mass=.17, keys=['elbow', 'arm_fwd', 'arm_back', 'arm_out', 'hip'], sim=dict(kb=3e-3, mu=.45), belt=dict(blouse=.022, off=.005), stiff_parts={'collar': .06}, hide=TORSO, avoid=ARM_AVOID, part={'collar': 2}, parts=['cloth', 'button', 'collar', 'cuff'], crumple=.0004, pucker=.0003,
+        topstitch={'arm': (.004,), 'armR': (.004,), ('collar', 'top'): (.004,), ('collar', 'eL'): (.004,), ('collar', 'eR'): (.004,)}, noseam={'frontL': ('cf',), 'frontR': ('cf',)}, details=[dict(piece='frontL', at=[(-.015, -.05), (.0155, -.05), (.0155, -.7), (-.015, -.7)], stitch=(.0045,), **{'raise': .0012}), dict(piece='frontR', at=[(-.0155, -.05), (.015, -.05), (.015, -.7), (-.0155, -.7)], stitch=(.0045,), **{'raise': .0012})],
+        trims=buttons('frontL', .001, (-.105, -.195, -.285, -.375, -.465), r=.005, h=.0022), bands=[cuff([('sleeveL', 'hem')], up=.062, thick=.0022, part=3), cuff([('sleeveR', 'hem')], up=.062, thick=.0022, part=3)], cut_y=BELT_Y - .035),
+    'waistcoat': dict(over=['dress_shirt', 'dress_trousers'],
+        pattern='shirt', cut=dict(sleeves=False, collar=False, vee=True, neckd=.30, open=.004, neck=.085, sh=.172, drop=.036, scye=-.275, chest=.268, waist=.238, waisty=-.44, hem=-.575, hemw=.262), h=.023, bend=5., mass=.32, thick=.007, keys=['arm_fwd', 'arm_back', 'arm_out', 'hip'], sim=dict(kb=3e-3, mu=.5), hide=[], avoid=ARM_AVOID, part={}, parts=['cloth', 'button'], crumple=.0003, pucker=.0003, topstitch={'neck': (.005,), 'arm': (.005,), 'hem': (.005,)}, noseam={'frontL': ('cf',), 'frontR': ('cf',)},
+        details=[dict(piece='frontL', at=[(-.012, -.28), (.02, -.28), (.02, -.6), (-.012, -.6)], stitch=(.005,), **{'raise': .0014}), dict(piece='frontR', at=[(-.02, -.28), (.012, -.28), (.012, -.6), (-.02, -.6)], stitch=(.005,), **{'raise': .0014})] + [dict(piece=p, at=[(s * a, y) for a, y in ((.075, -.40), (.175, -.385), (.175, -.408), (.075, -.423))], stitch=(.003,), **{'raise': .0016}) for p, s in (('frontL', 1), ('frontR', -1))],
+        trims=buttons('frontL', .003, (-.325, -.385, -.445, -.505), r=.0068, h=.003), bands=[hem([('frontL', 'hem'), ('back', 'hem'), ('frontR', 'hem')]), hem([('frontL', 'arm'), ('back', 'arm')]), hem([('frontR', 'arm'), ('back', 'armR')])]),
+    'chef_jacket': dict(over=['dress_trousers'],
+        pattern='shirt', cut=dict(collar='standing', st=.040, chest=.292, sh=.232, hem=-.755, hemw=.30, slen=.60, cuff=.148, open=.004, bic=.21, waist=.285, waisty=-.44), h=.023, bend=3., mass=.26, thick=.006, keys=['elbow', 'arm_fwd', 'arm_back', 'arm_out', 'hip'], sim=dict(kb=3e-3, mu=.45), stiff_parts={'collar': .08}, hide=TORSO, avoid=ARM_AVOID, part={'collar': 2}, parts=['cloth', 'button', 'collar', 'cuff'], crumple=.0005, pucker=.0004,
+        topstitch={'arm': (.005,), 'armR': (.005,), ('collar', 'top'): (.005,)}, noseam={'frontL': ('cf',), 'frontR': ('cf',)}, details=[dict(piece='frontR', at=[(-.105, -.06), (.02, -.06), (.02, -.8), (-.085, -.8)], stitch=(.005,), **{'raise': .0018}), dict(piece='frontL', at=[(-.02, -.06), (.03, -.06), (.03, -.8), (-.02, -.8)], stitch=(), **{'raise': .0018})],
+        trims=[t for p, x in (('frontL', .062), ('frontR', -.062)) for t in buttons(p, x, (-.15, -.255, -.36, -.465), r=.0085, h=.004)], bands=[hem([('frontL', 'hem'), ('back', 'hem'), ('frontR', 'hem')]), cuff([('sleeveL', 'hem')], up=.075, thick=.0032, part=3), cuff([('sleeveR', 'hem')], up=.075, thick=.0032, part=3)],
+        hang=lambda b, G: np.where(np.isin(G.pid, [i for i, p in enumerate(G.pieces) if p.part == 'body']), np.clip((1.05 - b.S['stand'][:, 1]) / .2, 0, 1) ** 1.3 * .6, 0.)),
+    'apron': dict(over=['dress_trousers', 'dress_shirt'], pattern='apron', h=.034, bend=1.6, mass=.22, thick=.006, keys=['knee', 'hip'], sim=dict(kb=3e-3, mu=.35), waist=.016, avoid={'body': {'Arm': .1, 'Hand': .1}}, part={}, parts=['cloth', 'tie'], crumple=.0006, pucker=.0002, cover=False, topstitch={'hem': (.02,), 'left': (.01,), 'right': (.01,)}, bands=[], hang=lambda b, G: np.clip((.95 - b.S['stand'][:, 1]) / .5, 0, 1) ** 1.2),
+    'chef_apron': dict(over=['dress_trousers', 'chef_jacket'], pattern='apron', cut=dict(len=-.66, hem=.36), h=.034, bend=1.6, mass=.22, thick=.006, keys=['knee', 'hip'], sim=dict(kb=3e-3, mu=.35), waist=.030, avoid={'body': {'Arm': .1, 'Hand': .1}}, part={}, parts=['cloth', 'tie'], crumple=.0006, pucker=.0002, cover=False, topstitch={'hem': (.02,), 'left': (.01,), 'right': (.01,)}, bands=[], hang=lambda b, G: np.clip((.95 - b.S['stand'][:, 1]) / .5, 0, 1) ** 1.2),
+    # ---- robes and capes ----
+    'cassock': dict(over=['service_shoes'],
+        pattern='shirt', cut=dict(collar='standing', st=.038, chest=.285, waist=.262, waisty=-.44, hem=-1.47, hemw=.46, sh=.226, bic=.20, slen=.625, cuff=.14, open=.004), h=.028, bend=4., mass=.34, thick=.0065, keys=['elbow', 'arm_fwd', 'arm_back', 'arm_out', 'knee', 'hip'], sim=dict(kb=3e-3, mu=.4), belt=dict(blouse=.004, off=.010, tuck=False, w=.03), stiff_parts={'collar': .04}, hide=[('torso', .8, 1.45), ('leg', .3, 1.2)], avoid=ARM_AVOID, part={'collar': 2}, parts=['cloth', 'button', 'collar', 'cuff'], crumple=.0003, pucker=.0003,
+        noseam={'frontL': ('cf',), 'frontR': ('cf',)}, details=[dict(piece='frontL', at=[(-.012, -.06), (.014, -.06), (.014, -1.5), (-.012, -1.5)], stitch=(), **{'raise': .0014}), dict(piece='frontR', at=[(-.014, -.06), (.012, -.06), (.012, -1.5), (-.014, -1.5)], stitch=(), **{'raise': .0014})],
+        trims=buttons('frontL', .001, np.linspace(-.11, -1.30, 24), r=.0055, h=.0042), bands=[hem([('frontL', 'hem'), ('back', 'hem'), ('frontR', 'hem')]), cuff([('sleeveL', 'hem')], up=.07, thick=.0024, part=3), cuff([('sleeveR', 'hem')], up=.07, thick=.0024, part=3)], hang=lambda b, G: np.where(np.isin(G.pid, [i for i, p in enumerate(G.pieces) if p.part == 'body']), np.clip((.95 - b.S['stand'][:, 1]) / .75, 0, 1) ** 1.2, 0.)),
+    'cape': dict(over=['dress_tunic'], pattern='cape', h=.034, bend=5., mass=.36, thick=.012, keys=['elbow', 'arm_fwd', 'arm_back', 'arm_out'], sim=dict(kb=3e-3, mu=.45), neckhold=.02, avoid={'cape': {'Leg': .1, 'Foot': .1}}, part={}, parts=['cloth'], crumple=.0002, cover=False, bands=[], hang=lambda b, G: np.clip((1.45 - b.S['stand'][:, 1]) / .9, 0, 1) ** 1.2),
 }
 for s in WARDROBE.values():
     if 'cut_y' in s: y = s.pop('cut_y'); s['cut_low'] = y

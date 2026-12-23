@@ -89,7 +89,7 @@ class Baker:
     def top4(self, w):
         k = np.argsort(-w, 1)[:, 4:]; w = w.copy(); np.put_along_axis(w, k, 0, 1); return w / w.sum(1, keepdims=True)
     def to_rest(self, nw, pose):
-        B = np.einsum('nb,bij->nij', self.w, self.M[pose])[:, :3, :3]; return norm(np.einsum('nji,nj->ni', B, nw)) # rotations: the inverse is the transpose
+        return norm(self.rig.turn_back(nw, self.w, self.M[pose]))
     def layout(self):
         G = self.G; sizes = []; self.box = []
         for p in G.pieces: lo, hi = p.poly.min(0), p.poly.max(0); self.box.append(lo); sizes.append(tuple(hi - lo))
@@ -123,6 +123,8 @@ class Baker:
         """The cloth itself at spacing h into mesh m. -> the low Sewn (for bands)"""
         G = self.G; Gl = Sewn(G.pieces, G.seams, h, self.out, coarse=True); s = self.sampler(Gl); W = Gl.weld; av = lambda V: (np.stack([np.bincount(W, V.reshape(Gl.n, -1)[:, k], Gl.n) for k in range(V.reshape(Gl.n, -1).shape[1])], 1) / np.maximum(np.bincount(W, minlength=Gl.n), 1)[:, None])[W].reshape(V.shape)
         k = max(0, int((h * .22 / G.h) ** 2)); P = av(s(smooth(self.rest, self.L, k, G.weld))); N = norm(av(s(self.base))); w = self.top4(av(s(self.w))); D = av(s(smooth(self.D.reshape(G.n, -1), self.L, k, G.weld).reshape(self.D.shape))); M = av(s(self.mask)); imp = av(s(self.imp))
+        for i, p in enumerate(G.pieces): # a turned collar's leaf lies clear of the cloth under it (coarse triangles would cut through)
+            if p.kw.get('fold'): q = Gl.pid == i; st = p.kw['fold']; P[q] -= N[q] * (.0028 * np.clip((Gl.uv[q, 1] - st) / .012, 0, 1))[:, None]
         fl = np.array([Gl.flip[p.name] for p in G.pieces]); T = Gl.tri.copy(); f = fl[Gl.pid[T[:, 0]]]; T[f] = T[f][:, ::-1]; uv = np.vstack([self.atlas(i, Gl.uv[Gl.start[p.name][0]:Gl.start[p.name][1]]) for i, p in enumerate(G.pieces)])
         Tn = self.tangents(P, N, Gl.uv, Gl.tri, np.where(fl[Gl.pid], -1., 1.)); part = np.array([self.spec['part'].get(p.name, self.spec['part'].get(p.part, 0)) for p in G.pieces])[Gl.pid]
         hang = av(s(self.hang)) if getattr(self, 'hang', None) is not None else np.zeros(Gl.n)

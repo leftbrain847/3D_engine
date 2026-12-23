@@ -13,7 +13,7 @@ Keep this file current: a PR that adds or changes a capability updates its entry
 (`tests/docs.test.mjs` fails if a module in `src/index.js` is missing from this file).
 
 ## Contents
-People: [people and bodies](#people-and-bodies) · [faces](#faces) · [uniforms and staff](#uniforms-and-staff) ·
+People: [people and bodies](#people-and-bodies) · [faces](#faces) · [sewn clothes](#sewn-clothes) · [uniforms and staff](#uniforms-and-staff) ·
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
@@ -58,6 +58,22 @@ faceKey(face); faceDistance(a, b);                          // cache keys; how d
 Used by: fg. README: Faces. Limits: a face on a figure bakes one body (~6 ms) and its hair (~7 ms) on desktop; bake
 ahead or spread over frames on a phone. Ancestry mix is the football league's (`FACES.mix`); pass your own mix for
 another population.
+
+## Sewn clothes
+I need clothes that hang and fold like cloth, on anyone, for a whole crowd → `src/garments.js`, `src/cloth_weave.js` + `kits/1924/outfits.js`
+```js
+const clothes = await readClothes(assets, { path: kit1924.outfits.clothes, read });   // the list (a few KB)
+await clothes.load(kit1924.outfits.sets.hero.wear, { near: false });                     // middle and far levels, small maps
+const hero = clothes.outfit({ key: 'hero', ...kit1924.outfits.sets.hero });              // an outfit like any other: makeFigure, setOutfit
+await clothes.load(hero.wear); if (clothes.hasNear(hero.wear)) fig.setLevel(0);        // someone comes close: the near level
+clothes.unloadNear(hero.wear);                                                           // and lets it go again
+```
+Cut from patterns and draped by an offline simulator (`tools/clothes/README.md`), so there is no cloth simulation at runtime: bent
+elbows, raised arms, knees and hips blend in the folds cloth really took there, and loose hems trail and settle. One draw for a whole
+outfit; `looks` set each part's colour, cloth (`CLOTHS`: serge, cotton, drill, linen, canvas, leather, silk, brass, braid...), wear, dirt, stripes;
+`marks` paint or pin on numbers, chevrons and badges. Fits every body shape. Look: `tools/gallery/lists/clothes_1924.js`.
+Limits: draped on one body, then moved with the others' shapes; up to four sheets of maps an outfit (all boots, belts and caps share one);
+a cap is fitted to the body's own head, not a baked face's; nothing collides with a chair or a wall.
 
 ## Uniforms and staff
 I need 1924 military uniforms with ranks, or kitchen/dining staff, or the hero's fatigues → `src/tailored.js` + `kits/1924/uniforms.js`, `kits/1924/staff.js`

@@ -120,7 +120,14 @@ class Sim:
         a = self.tuv; ar = np.abs((a[:, 1, 0] - a[:, 0, 0]) * (a[:, 2, 1] - a[:, 0, 1]) - (a[:, 1, 1] - a[:, 0, 1]) * (a[:, 2, 0] - a[:, 0, 0])) / 2; m = np.zeros(n); [np.add.at(m, self.ctri[:, k], ar * self.mass / 3) for k in range(3)]
         self.w = (1 / np.maximum(m, 1e-9)).astype(np.float32); self.cuv = np.ascontiguousarray(G.uv[first], np.float32); self.clay = np.ascontiguousarray(G.layer[first]); self.cthick = np.ascontiguousarray(mean(self.thick[:, None])[:, 0]); self.cst = np.ascontiguousarray(mean(self.stretch)); self.crest = np.ascontiguousarray(mean(self.rest))
         self.bend, self.bendL, E = unfold(self.ctri, self.tuv); self.bend = np.ascontiguousarray(self.bend); self.bendL = np.ascontiguousarray(self.bendL); self.bk = np.ones(len(E), np.float32)
+        self.bk0 = None
+        for i, pc in enumerate(G.pieces): # a turned collar keeps its turn: each point of the leaf stays by the stand it covers
+            st = pc.kw.get('fold')
+            if not st: continue
+            q = np.where(G.pid == i)[0]; u = G.uv[q]; leaf = q[(u[:, 1] > st + G.h * .9) & (u[:, 1] < 2 * st - .001)]; from scipy.spatial import cKDTree; tr = cKDTree(u); d = G.uv[leaf, 1] - st; j = q[tr.query(np.c_[G.uv[leaf, 0], st - d])[1]]
+            self.bk0 = (np.c_[inv[leaf], inv[j]].astype(np.int32), (.0055 + .22 * d).astype(np.float32), pc.kw.get('hold', .02))
         if self.bendk: self.bk = np.ascontiguousarray(self.bendk((self.cuv[E[:, 0]] + self.cuv[E[:, 1]]) / 2, G.pid[first][E[:, 0]], G.pid[first][E[:, 1]]), np.float32)
+        if self.bk0: self.bend = np.ascontiguousarray(np.r_[self.bend, self.bk0[0]]); self.bendL = np.ascontiguousarray(np.r_[self.bendL, self.bk0[1]]); self.bk = np.ascontiguousarray(np.r_[self.bk, np.full(len(self.bk0[1]), self.bk0[2], np.float32)])
         s = inv[G.seam]; s = s[s[:, 0] != s[:, 1]]; self.seam = np.ascontiguousarray(s.astype(np.int32).reshape(-1, 2)); self.seamK = np.full(len(self.seam), 1e-8, np.float32)
     def weld(self): self.arm(self.G.weld)
     def pin(self, pts=None, tri=None, bary=None, off=None, comp=None):

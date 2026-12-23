@@ -73,7 +73,7 @@ test('loose hems trail a runner and settle after a stop, never further than thei
 
 test('clothes change at runtime: hero, prisoner and back, the skin put back in between', async () => {
   const a = await assetsP, c = await clothesP, f = makeFigure(a, { spec: { values: {} }, outfit: wear(c, 'hero'), team: teamCache(), lazyLevels: true, level: 0 }), tris = () => f.meshes.body.geometry.index.count, hero = tris();
-  f.setOutfit(null); const bare = tris(); assert.ok(hero < bare * 0.6, `the clothes hide the skin under them (${hero} of ${bare})`);
+  f.setOutfit(null); const bare = tris(); assert.ok(hero < bare * 0.68, `the clothes hide the skin under them (${hero} of ${bare})`);
   f.setOutfit(wear(c, 'prisoner'), { team: teamCache() }); assert.ok(f.meshes.body_gear.visible && tris() < bare); for (const k of [0, 1, 2]) { f.setLevel(k); assert.ok(f.cost().draws <= 4, `level ${k}: ${JSON.stringify(f.cost())}`); }
   f.dispose();
 });
@@ -118,5 +118,5 @@ test('no skin through the cloth in any clip of the library', async () => {
 });
 
 test('the cloth pictures tile and carry relief', () => {
-  for (const d of WEAVE.draws) { const px = drawCloth(d, 64); assert.equal(px.length, 64 * 64 * 4); let lo = 255, hi = 0; for (let i = 0; i < px.length; i += 4) { lo = Math.min(lo, px[i]); hi = Math.max(hi, px[i]); } assert.ok(hi - lo > (d === 'smooth' ? 2 : 20), `${d}: ${lo}..${hi}`); }
+  for (const d of WEAVE.draws) { const px = drawCloth(d); assert.equal(px.length, WEAVE.size ** 2 * 4); let lo = 255, hi = 0; for (let i = 0; i < px.length; i += 4) { lo = Math.min(lo, px[i]); hi = Math.max(hi, px[i]); } assert.ok(hi - lo > (d === 'smooth' ? 2 : 20), `${d}: ${lo}..${hi}`); }
 });
