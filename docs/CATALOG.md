@@ -18,7 +18,7 @@ People: [people and bodies](#people-and-bodies) · [faces](#faces) · [sewn clot
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
-[ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [land and woods](#land-and-woods) · [game pickups and set pieces](#game-pickups-and-set-pieces)
+[ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [land and woods](#land-and-woods) · [water of any shape](#water-of-any-shape) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
 [picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
 [wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) ·
@@ -658,6 +658,23 @@ land.setHeights(rect); land.setKinds(rect);   // after digging or painting the g
 ```
 See it: `node tools/land_lab/shot.mjs game,cliff,woods --out <folder>`. Used by: castle_wars (built for it). Limits: one height per spot (no
 overhangs or caves); `height()` is for walkable ground, cliff faces are pushed in and out a little when drawn; first versions, looks still being worked on.
+
+## Water of any shape
+I need a lake, a winding river or a moat round any wall on open ground, with real depth and a shore → `src/shore_water.js`
+```js
+const water = createShoreWater(grid, [                       // the same grid as createLand; [] is fine
+  { kind: 'lake', level: -1.2, x: -92, z: 8 },               // floods what is joined to x,z under level
+  { kind: 'river', points: [{ x: 6, z: -126, level: -0.25, w: 7 }, { x: -86, z: -4, level: -1.2, w: 13 }] },
+  { kind: 'ring', x: 0, z: 0, r0: 32, r1: 42, level: 3.6 },  // or { kind: 'ring', points, w, level }
+], { seed: 3, renderer });
+scene.add(water.group);
+water.update(t);                                             // once a frame: one uniform
+water.isWater(x, z); water.depth(x, z); water.level(x, z);   // level is null on dry land
+water.setHeights({ x0, z0, x1, z1 }); water.setBodies(bodies);   // after digging grid.h (metres)
+```
+A river or moat also fills ground under its level up to 8 m past its width (`spill`).
+Used by: castle_wars (built for it). Limits: one level per lake or moat, no waterfalls, wakes or splashes; the ground mesh cuts the shore, so a coarse
+grid gives an angular one; `setHeights` floods and rebuilds the whole mesh (fine for a dig, not every frame).
 
 ## Game pickups and set pieces
 I need gems, dust or embers, a boomerang, a whip anchor and rope, a stepping stone that matches its collision slab →
