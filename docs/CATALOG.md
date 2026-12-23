@@ -472,6 +472,13 @@ weathered(wall, { grime: 0.5, low: 1.4 });
 Costs two more reads of the surface's own picture. Drawn grounds to use it on (`DRAWN_SURFACES` in the street kit): `earth`, `grass`, `cobbles`,
 `stone_slabs`, `stucco_old`, in the phone size, made by `tools/surfaces/make_ground.py`. Limits: needs a map; the ground is taken to be level.
 
+## Building sides and backs
+I need a building that isn't a bare box once you walk round it → `kits/street_1924/facades.js`
+```js
+const pen = shapePen(seed); dressFacade(pen, built, spec); const { solid, glass } = pen.shapes(THREE);   // built: buildBuilding()'s result
+```
+Windows with frames, sills and shutters on the sides and back, a stone base, corner stones, clay-tile eaves, rain pipes, lanterns at the door. 6,000 to 9,000 triangles for an ordinary building, up to 23,000 for a big hall; two draws.
+
 ## Market stalls
 I need a market square that isn't boxes → `kits/street_1924/market.js`
 ```js
@@ -485,8 +492,8 @@ I need the rooms `buildInterior` lays out to look lived in: real wood, bedding, 
 ```js
 const pen = shapePen(7); furnishRoom(pen, 'tribunal', room); hangPictures(pen, room.size, { pictures, rugs }); const geometry = pen.shapes(THREE);   // one per material, about 8 draws
 ```
-36 kinds of furniture on the layout's own footprints (walking and hiding don't change), 15,000 to 95,000 triangles a room, plus painted portraits, landscapes, a map,
-notices and a woven rug. `FURNITURE_SLOTS` names each slot's surface. `furnishSteps` does it a piece at a time for a streamer; `skip` leaves a kind out where a baked piece stands.
+40 kinds of furniture on the layout's own footprints (walking and hiding don't change), 15,000 to 95,000 triangles a room, plus painted portraits, landscapes, a map,
+notices and a woven rug. A `home` with `variant: 'full'` also gets a wardrobe to hide in, dresser, washstand, bookshelf and armchair. `FURNITURE_SLOTS` names each slot's surface. `furnishSteps` does it a piece at a time for a streamer; `skip` leaves a kind out where a baked piece stands.
 
 ## Drawing things in code
 I need a detailed object without a model file → `src/shape_pen.js`: `shapePen()` draws boards with rounded edges, turned legs, rods, cushions and cloth, with texture
