@@ -202,6 +202,13 @@ demotes the farthest men first. Lab: `tools/army_lab.html?units=600&data=synthet
 without three: `poseMatrices`, `armyRestCentres`, `createArmyClips`, `armyLevel`, `fitArmyBudget`. Used by: castle_wars. Limits: keep
 `army.group` at the origin (positions are the scene's own); at most 65,535 slots; far men blend no bones.
 
+I need spearmen, swordsmen and archers for that army → `kits/castle/soldiers/index.js`
+```js
+const data = readArmyData(await (await fetch(SOLDIER_FILES.json)).json(), await (await fetch(SOLDIER_FILES.bin)).arrayBuffer());
+```
+Kinds `spear`, `sword`, `archer`; hold, march, run, attack (three each), shoot, hit and three falls, in one 390 KB file.
+Numbers: `CASTLE_SOLDIERS`. Change them: edit `tools/castle_soldiers/poses.js` or `tools/castle_soldiers/gear.js`, run `node tools/castle_soldiers/bake.mjs`, look at
+the sheets from `tools/castle_soldiers/preview.mjs`. Limits: life size (scale in `createArmy`); no phone timing yet.
 I need a battle sim's units played on those armies → `src/army_drive.js`
 ```js
 const drive = driveArmies([{ army: foot, data: footData }, { army: riders, data: ridersData }]);   // then once: drive.kind('spear'), drive.act('attack')
