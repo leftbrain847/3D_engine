@@ -24,7 +24,7 @@ export const ARMY = {
   /** A finer level holds until the height falls this fraction under its threshold. */
   hold: 0.15,
   /** Which levels cast real shadows. */
-  castShadow: [true, true, false],
+  castShadow: [true, true, true],
   /** Seconds a change of action blends over. */
   fade: 0.15,
   /** A loop's rate is speed / clip.speed, held inside this range. */
