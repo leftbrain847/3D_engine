@@ -4,6 +4,7 @@
 //   const pieces = ringLayout({ x, z, r: 28, gates: [0], kind: 'stone', height });
 //   for (const p of pieces) if (p.piece === 'wall') mesh(castleWall(THREE, { shapePen }, { kind: 'stone', length: p.length, rise: p.rise }), p);
 import { castlePen } from './pen.js';
+import { CASTLE } from './config.js';
 
 export const WALLS = {
   depth: 1.5, // foundations below ground
@@ -67,8 +68,20 @@ export function ringLayout({ x = 0, z = 0, r, sides, gates = [], kind = 'stone',
 
 /** The pen plus the flat faces masonry needs (slopes, arches, many-sided piers). Corners run anticlockwise seen from outside. */
 function kit(shapePen, seed, level) {
-  const pen = castlePen(shapePen, { seed, level }), R = pen.R;
-  const quad = (slot, a, b, c, d, o) => pen.sheet(slot, (u, v) => [0, 1, 2].map((i) => lerp(lerp(a[i], b[i], u), lerp(d[i], c[i], u), v)), { one: true, nu: 1, nv: 1, vary: 0.05, w: Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), h: Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]), ...o });
+  let raw; const pen = castlePen((s) => (raw = shapePen(s)), { seed, level }), R = pen.R;
+  // A flat face. Masonry faces take their picture from where they are, as the blocks do, so courses run on across slopes, arches and piers; k darkens it.
+  const quad = (slot, a, b, c, d, o = {}) => {
+    const v0 = (raw.S[slot]?.p.length ?? 0) / 3, len = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    pen.sheet(slot, (u, v) => [0, 1, 2].map((i) => lerp(lerp(a[i], b[i], u), lerp(d[i], c[i], u), v)), { one: true, nu: 1, nv: 1, vary: 0.05, w: len(a, b), h: len(a, d), ...o });
+    const G = raw.S[slot], T = CASTLE.slots[slot].tile, masonry = slot !== 'wood';
+    for (let i = v0; i < G.p.length / 3; i++) {
+      for (let q = 0; q < 3; q++) G.c[i * 3 + q] *= o.k ?? 1;
+      if (!masonry) continue;
+      const [x, y, z] = G.p.slice(i * 3, i * 3 + 3), [nx, ny, nz] = G.n.slice(i * 3, i * 3 + 3), flat = Math.abs(ny) > 0.7, h = Math.hypot(nx, nz) || 1;
+      G.u[i * 2] = (flat ? x : (x * nz - z * nx) / h) / T; G.u[i * 2 + 1] = (flat ? z : y) / T;
+    }
+    return pen;
+  };
   const front = (slot, x0, y0, x1, y1, z, o) => quad(slot, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], o);
   const back = (slot, x0, y0, x1, y1, z, o) => quad(slot, [x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], o);
   const top = (slot, x0, x1, z0, z1, y, o) => quad(slot, [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], o);
@@ -100,9 +113,9 @@ const spread = (x0, x1, gap) => { const n = Math.max(1, Math.round((x1 - x0) / g
 
 /** A log with a sharpened end from a to b. o: { seg, k, split: a second ring at the foot so the darkening shows, tip: its length, broken } */
 function log(K, a, b, r, o = {}) {
-  const { pen } = K, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), tip = o.tip ?? 0.45, at = (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], neck = at(Math.max(0.05, 1 - tip / len)), k = o.k ?? 1, seg = o.seg, vary = 0.18;
+  const { pen } = K, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), tip = o.tip ?? 0.45, at = (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], neck = at(Math.max(0.05, 1 - tip / len)), k = (o.k ?? 1) * (0.86 + K.R() * 0.2), seg = o.seg, vary = 0.18;
   if (o.step0 !== undefined) pen.step(o.step0);
-  if (o.split) { const t = Math.min(0.9, Math.max(0.05, (o.split - a[1]) / (b[1] - a[1]))); pen.rod('wood', a, at(t), r, { seg, k, vary }).rod('wood', at(t), neck, r * 0.97, { r1: r * 0.93, seg, k, vary }); } else pen.rod('wood', a, neck, r, { r1: r * 0.93, seg, k, vary });
+  if (o.split) { const t = Math.min(0.9, Math.max(0.05, (o.split - a[1]) / (b[1] - a[1]))); const n = Math.hypot(...[0, 1, 2].map((i) => neck[i] - a[i])) || 1, rm = r * (1 - 0.07 * Math.min(1, (t * len) / n)); pen.rod('wood', a, at(t), r, { r1: rm, seg, k, vary: 0 }).rod('wood', at(t), neck, rm, { r1: r * 0.93, seg, k, vary: 0 }); } else pen.rod('wood', a, neck, r, { r1: r * 0.93, seg, k, vary });
   if (o.step1 !== undefined) pen.step(o.step1);
   if (o.broken) pen.rod('wood', neck, [neck[0] + K.jit(r * 0.5), neck[1] + r * 1.1, neck[2] + K.jit(r * 0.5)], r * 0.8, { r1: 0.02, seg: 3, k: k * 0.7 }); // a splinter
   else pen.rod('wood', neck, b, r * 0.93, { r1: 0.012, seg, k: k * 1.3, vary: 0.08 });
@@ -119,7 +132,7 @@ function stakeRun(K, x0, x1, o) {
       K.quad('wood', b, c, e, f, { k }); K.quad('wood', c, b, f, e, { k }); return;
     }
     log(K, [x - dx * 0.5, -WALLS.depth * 0.6, zAt(-WALLS.depth * 0.6)], [x + dx * (top / h), top, zAt(top)], S.radius * (0.85 + R() * 0.3), { seg, k, tip: 0.42, step0: first, step1: 4, broken: out || snapped });
-    if (level === 0 && !out) S.rails.forEach((y) => { if (y < top - 0.15) pen.step(5).block('hide', x + dx * (y / h), y - 0.09, zAt(y) - 0.09, 0.27, 0.18, 0.3, { b: 0, rz: jit(0.5), vary: 0.25, k: 0.8 }); });
+    if (level === 0 && !out) S.rails.forEach((y) => { if (y < top - 0.15) pen.step(5).block('hide', x + dx * (y / h), y - 0.06, zAt(y) - 0.08, 0.25, 0.11, 0.28, { b: 0, rz: jit(0.6), vary: 0.3, k: 0.55 }); });
   });
   S.rails.forEach((y, i) => {
     pen.step(2 + i);
@@ -140,26 +153,31 @@ function palisadeWall(K, length, o) {
   const { pen, R, level, jit } = K, P = WALLS.palisade, D = o.damage, x0 = -length / 2, x1 = length / 2, gx = o.gx, half = o.half, walk = P.walk, zb = -P.radius - P.walkDepth;
   const gone = (x, more = 0) => gx !== undefined && Math.abs(x - gx) < half + more;
   const xs = spread(x0, x1, P.pitch);
+  const hit = D === 1 ? jit(length * 0.3) : null;
   if (level < 2) xs.forEach((x, i) => {
-    const h = P.height + jit(P.uneven), r = P.radius * (0.9 + R() * 0.18), burnt = D > 0 && R() < 0.1 * D, snapped = D > 0 && R() < 0.09, z = jit(0.05);
-    const out = gone(x), t = out ? 0.3 + 2.6 * Math.pow(Math.abs(x - gx) / half, 1.6) + R() * 0.4 : snapped ? h - 0.6 - R() * 0.9 : h, k = burnt ? 0.4 : out ? 0.8 : 1;
+    const h = P.height + jit(P.uneven), r = P.radius * (0.9 + R() * 0.18), burnt = D > 0 && R() < 0.1 * D, bite = hit === null ? 0 : Math.max(0, 1 - Math.abs(x - hit) / 1.5), snapped = (D > 0 && R() < 0.12) || bite > 0, z = jit(0.05);
+    const out = gone(x), t = out ? 0.3 + 2.6 * Math.pow(Math.abs(x - gx) / half, 1.6) + R() * 0.4 : bite ? h - 0.5 - bite * 1.5 - R() * 0.5 : snapped ? h - 0.6 - R() * 0.9 : h, k = burnt || bite > 0.5 ? 0.45 : out ? 0.8 : 1;
     const xx = Math.max(x0 + r, Math.min(x1 - r, x)), first = i < xs.length / 2 ? 0 : 1;
     log(K, [xx, -WALLS.depth, z], [xx + jit(0.04), t, z + jit(0.04)], r, { seg: level ? 4 : 8, k, split: level ? 0 : 1.1, tip: P.tip, step0: first, step1: 2, broken: out || snapped });
   });
   else { // far: a slab with a jagged top
-    const eave = P.height - P.tip, cuts = gx === undefined ? [[x0, x1]] : [[x0, gx - half], [gx + half, x1]];
+    const eave = P.height - 0.75, cuts = gx === undefined ? [[x0, x1]] : [[x0, gx - half], [gx + half, x1]];
     for (const [a, b] of cuts) {
       if (b - a < 0.2) continue;
-      pen.step(0); K.front('wood', a, -WALLS.depth, b, 1.2, P.radius); K.back('wood', a, -WALLS.depth, b, 1.2, -P.radius);
-      pen.step(1); K.front('wood', a, 1.2, b, eave, P.radius); K.back('wood', a, 1.2, b, eave, -P.radius);
+      pen.step(0); K.front('wood', a, -WALLS.depth, b, 0.1, P.radius); K.back('wood', a, -WALLS.depth, b, 1.2, -P.radius);
+      // strips of two shades on the front, so it still reads as logs standing side by side
+      pen.step(1); spread(a, b, 1.6).forEach((x, i) => { const w = (b - a) / Math.max(1, Math.round((b - a) / 1.6)) / 2; K.front('wood', x - w, 0.1, x + w, eave, P.radius, { k: i % 2 ? 1.08 : 0.8 }); }); K.back('wood', a, 1.2, b, eave, -P.radius);
       pen.step(2); for (const x of spread(a, b, 1.05)) { const w = (b - a) / Math.max(1, Math.round((b - a) / 1.05)) / 2, t = P.height + jit(P.uneven), q = [[x - w, eave, 0], [x + w, eave, 0], [x + 0.03, t, 0], [x - 0.03, t, 0]]; K.quad('wood', ...q, { k: 1.15 }); K.quad('wood', q[1], q[0], q[3], q[2], { k: 1.15 }); }
     }
     if (gx !== undefined) { pen.step(1); K.front('wood', gx - half, -0.3, gx + half, 0.7, 0); K.back('wood', gx - half, -0.3, gx + half, 0.7, -0.02); }
   }
   const runs = (more) => (gx === undefined ? [[x0, x1]] : [[x0, gx - half - more], [gx + half + more, x1]]).filter(([a, b]) => b - a > 0.3);
+  if (hit !== null) { // what was knocked off lies at the foot; far off, a scorch
+    pen.step(3); if (level > 1) K.front('void', hit - 0.8, 1.9, hit + 0.8, 3.5, P.radius + 0.02); else for (const [dx, z] of [[-0.6, 1.0], [0.7, 1.5]]) log(K, [hit + dx - 0.7, 0.18, z], [hit + dx + 0.6, 0.2, z + jit(0.6)], P.radius * 0.9, { seg: level ? 4 : 7 });
+  }
   // a wale pegged across the front, and on the back the beam the walk rests on
   pen.step(3);
-  if (level < 2) for (const [a, b] of runs(0.1)) for (const x of spread(a, b, 4)) { const w = (b - a) / Math.max(1, Math.round((b - a) / 4)); pen.block('planks', x, 3.05 + jit(0.04), P.radius + 0.04, w - 0.03, 0.22, 0.1, { b: 0.03, k: 0.82 }).block('wood', x, walk - 0.34, -P.radius - 0.1, w - 0.01, 0.2, 0.2, { b: 0.03, k: 0.75 }); if (level === 0) for (const d of [-w / 3, 0, w / 3]) pen.block('iron', x + d, 3.11, P.radius + 0.1, 0.07, 0.07, 0.05, { b: 0 }); }
+  if (level < 2) for (const [a, b] of runs(0.1)) for (const x of spread(a, b, 4)) { const w = (b - a) / Math.max(1, Math.round((b - a) / 4)); if (hit !== null && Math.abs(x - hit) < w / 2 + 0.3) { pen.block('planks', x, 1.9, P.radius + 0.07, w * 0.7, 0.2, 0.1, { b: 0.03, rz: 0.4, k: 0.6 }); continue; } pen.block('planks', x, 3.05 + jit(0.04), P.radius + 0.04, w - 0.03, 0.22, 0.1, { b: 0.03, k: 0.82 }).block('wood', x, walk - 0.34, -P.radius - 0.1, w - 0.01, 0.2, 0.2, { b: 0.03, k: 0.75 }); if (level === 0) for (const d of [-w / 3, 0, w / 3]) pen.block('iron', x + d, 3.11, P.radius + 0.1, 0.07, 0.07, 0.05, { b: 0 }); }
   // props: an upright under the walk's inner edge and a brace to it
   for (const [a, b] of runs(0)) for (const x of spread(a, b, level > 1 ? 5 : 2.9)) {
     if (level > 1) { K.back('wood', x - 0.1, -0.3, x + 0.1, walk, zb + 0.1); continue; }
@@ -215,7 +233,7 @@ function slit(K, x, y, z) {
 /** A dark zigzag down the face. */
 function crack(K, x, y, z, len) {
   const { pen, jit, level } = K; pen.step(7);
-  let p = x; for (let i = 0, n = level ? 2 : 5; i < n; i++) { const q = p + jit(level ? 0.5 : 0.28), a = y - (len * i) / n, b = y - (len * (i + 1)) / n, w = 0.11 * (1 - i / (n + 1)); K.quad('void', [q - w * 0.6, b, z], [q + w * 0.6, b, z], [p + w, a, z], [p - w, a, z]); p = q; }
+  let p = x; for (let i = 0, n = level ? 2 : 5; i < n; i++) { const q = p + jit(level ? 0.5 : 0.28), a = y - (len * i) / n, b = y - (len * (i + 1)) / n, w = 0.075 * (1 - i / (n + 1)); K.quad('void', [q - w * 0.6, b, z], [q + w * 0.6, b, z], [p + w, a, z], [p - w, a, z]); p = q; }
 }
 
 function stoneWall(K, length, o) {
@@ -230,6 +248,7 @@ function stoneWall(K, length, o) {
   pen.step(0);
   for (const [a, b] of spans(0.5)) {
     if (level > 1) { K.front('dark', a, deep, b, 0.2, zf + P.out); K.quad('dark', [a, 0.2, zf + P.out], [b, 0.2, zf + P.out], [b, P.top, zf + 0.02], [a, P.top, zf + 0.02]); K.back('dark', a, deep, b, P.top, -zf); continue; }
+    K.top('dark', a, b, -zf - 0.04, zf + 0.04, P.top - 0.02); // so a half-built wall is solid
     K.along('dark', a, b, [[zf + P.out, deep], [zf + P.out, 0.24], [zf + 0.04, P.top], [zf - 0.1, P.top]], { ends: false });
     K.along('dark', a, b, [[-zf + 0.1, P.top], [-zf - 0.04, P.top], [-zf - 0.18, 0.24], [-zf - 0.18, deep]], { ends: false });
     for (const [x, s] of [[a, -1], [b, 1]]) { const c = [[zf + P.out, deep], [zf + P.out, 0.24], [zf + 0.04, P.top], [-zf - 0.04, P.top], [-zf - 0.18, 0.24], [-zf - 0.18, deep]].map(([z, y]) => [x, y, z]); for (const q of [[5, 0, 1, 4], [4, 1, 2, 3]]) { const v = q.map((i) => c[i]); K.quad('dark', ...(s > 0 ? [v[1], v[0], v[3], v[2]] : v)); } }
@@ -244,12 +263,12 @@ function stoneWall(K, length, o) {
       pen.block('stone', (a + b) / 2, y0, 0, b - a, y1 - y0, S.thick, { b: 0, vary: 0.04, k: under ? [1, 0.68] : [0.97, 1] });
     }
     // the broken ends show the rubble core
-    const c = cut((y0 + y1) / 2); if (c && level < 2) c.forEach((x, s) => { const into = s ? -1 : 1; if (x <= x0 + 0.3 || x >= x1 - 0.3) return; pen.block('rubble', x + into * jit(0.14), y0 + 0.03, jit(0.1), 0.45 + R() * 0.2, y1 - y0 - 0.04, S.thick - 0.3, { b: 0, ry: jit(0.2), vary: 0.2 }); });
+    const c = cut((y0 + y1) / 2); if (c && level < 2 && (level === 0 || i > 0)) c.forEach((x, s) => { const into = s ? -1 : 1; if (x <= x0 + 0.3 || x >= x1 - 0.3) return; pen.block('rubble', x + into * jit(0.14), y0 + 0.03, jit(0.1), 0.45 + R() * 0.2, y1 - y0 - 0.04, S.thick - 0.3, { b: 0, ry: jit(0.2), vary: 0.2 }); });
   });
   // step 4: string course outside, corbel under the inner parapet, slits and buttresses
   pen.step(4);
   if (level < 2) for (const [a, b] of spans(S.string)) pen.block('dark', (a + b) / 2, S.string, zf + 0.06, b - a - 0.04, 0.26, 0.18, { b: 0.05, k: 1.04 });
-  for (const [a, b] of spans(ledge)) if (level < 2) pen.block('dark', (a + b) / 2, ledge - 0.3, -zf - 0.07, b - a - 0.04, 0.28, 0.2, { b: 0.04, k: 0.8 });
+  for (const [a, b] of spans(ledge)) if (level === 0) pen.block('dark', (a + b) / 2, ledge - 0.3, -zf - 0.07, b - a - 0.04, 0.28, 0.2, { b: 0.04, k: 0.8 });
   const B = S.buttress, nb = Math.floor(length / B.every), bx = Array.from({ length: nb }, (_, i) => x0 + ((i + 1) / (nb + 1)) * length).filter((x) => !open(x, 3, B.width));
   for (const x of bx) {
     const a = x - B.width / 2, b = x + B.width / 2, f = zf + B.out, t = zf + 0.14, y1 = 4.3;
@@ -300,8 +319,8 @@ function stoneWall(K, length, o) {
     pen.step(7);
     if (level > 1) for (const [x, z, s] of [[-0.8, 2, 0.9], [1.2, 2.6, 0.7], [0.3, -2.1, 0.9]]) pen.block('stone', gx + x, -0.1, z, s, s * 0.6, s, { b: 0, ry: x });
     else {
-      for (const s of [-1, 1]) { K.spill('stone', gx, s * 2.1, 2.9, 1.6, level ? 6 : 30, 0.62, { low: true }); K.spill('rubble', gx, s * 0.9, 1.8, 0.8, level ? 2 : 10, 0.46, { low: true }); }
-      for (const s of [-1, 1]) K.spill('stone', gx + s * (S.gap.foot + 0.3), 0, 0.5, 1.1, level ? 2 : 8, 0.6, { pile: 0.8 });
+      for (const s of [-1, 1]) { K.spill('stone', gx, s * 2.1, 2.9, 1.6, level ? 4 : 30, level ? 1.05 : 0.62, { low: true }); K.spill('rubble', gx, s * 0.9, 1.8, 0.8, level ? 2 : 10, level ? 0.8 : 0.46, { low: true }); }
+      for (const s of [-1, 1]) K.spill('stone', gx + s * (S.gap.foot + 0.3), 0, 0.5, 1.1, level ? 1 : 8, level ? 1 : 0.6, { pile: 0.8 });
       K.top('rubble', gx - S.gap.foot - 0.3, gx + S.gap.foot + 0.3, -zf - 0.5, zf + 0.7, 0.04, { k: 0.85 });
     }
   }
@@ -348,7 +367,7 @@ export function castleCorner(THREE, { shapePen }, { kind = 'stone', angle = Math
     at.push([0, -0.45]);
     at.forEach(([x, z], i) => {
       const t = D > 1 ? 1.2 + R() * 2.2 : C.height - (i === at.length - 1 ? 0.9 : 0) + jit(0.22) - (i ? 0.25 : 0), k = D && R() < 0.2 ? 0.42 : 1;
-      if (level > 1) { pen.step(i ? 1 : 0); if (i < 3) { for (const s of [1, -1]) K.quad('wood', [x - s * r, -0.3, z + s * r], [x + s * r, -0.3, z + s * r], [x + s * 0.03, t, z], [x - s * 0.03, t, z], { k }); } return; }
+      if (level > 1) { pen.step(i ? 1 : 0); if (i < 3) for (const s of [1, -1]) { const neck = t - 0.6; K.quad('wood', [x - s * r, -0.3, z + s * r], [x + s * r, -0.3, z + s * r], [x + s * r, neck, z + s * r], [x - s * r, neck, z + s * r], { k }); K.quad('wood', [x - s * r, neck, z + s * r], [x + s * r, neck, z + s * r], [x + s * 0.03, t, z], [x - s * 0.03, t, z], { k: k * 1.15 }); } return; }
       log(K, [x, -WALLS.depth, z], [x, t, z], r, { seg: level ? 5 : 9, split: level ? 0 : 1.1, k, tip: 0.55, step0: i % 2, step1: 3, broken: D > 1 });
     });
     if (level < 2) for (const y of [1.3, 3.0]) pen.step(2).rod('hide', [0, y, 0], [0, y + 0.18, 0], r + 0.04, { seg: level ? 5 : 9, k: 0.7 });
@@ -499,7 +518,7 @@ function stoneFrame(K, length, half, D) {
   // string course, banners, slits, walk and battlements
   pen.step(5);
   if (level < 2) {
-    pen.block('dark', 0, S.string, zf + 0.06, length - 0.04, 0.26, 0.18, { b: 0.05 }).block('dark', 0, ledge - 0.3, -zf - 0.07, length - 0.04, 0.28, 0.2, { b: 0.04, k: 0.8 });
+    pen.block('dark', 0, 5.1, zf + 0.06, length - 0.04, 0.26, 0.18, { b: 0.05 }).block('dark', 0, ledge - 0.3, -zf - 0.07, length - 0.04, 0.28, 0.2, { b: 0.04, k: 0.8 });
     for (const s of [-1, 1]) {
       const x = s * (half + (end - half) * 0.62);
       pen.step(5).block('iron', x, 4.55, zf + 0.14, 0.95, 0.07, 0.07, { b: 0 }).block('flag', x, 2.75 + (D ? 0.4 : 0), zf + 0.14, 0.72, D ? 1.4 : 1.8, 0.035, { b: 0, rz: D ? 0.12 * s : 0 });
