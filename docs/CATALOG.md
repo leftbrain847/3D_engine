@@ -484,6 +484,10 @@ weathered(wall, { grime: 0.5, low: 1.4 });
 Costs two more reads of the surface's own picture. Drawn grounds to use it on (`DRAWN_SURFACES` in the street kit): `earth`, `grass`, `cobbles`,
 `stone_slabs`, `stucco_old`, in the phone size, made by `tools/surfaces/make_ground.py`. Limits: needs a map; the ground is taken to be level.
 
+## Things to hold
+I need the ladle, glass, cards, cigar or pen an act asks for → `kits/street_1924/held.js`: `heldThing(THREE, shapePen(1), 'ladle')`, 21 of them, in the
+frame `fig.hands.hold()` gives. Names are the acts' own `held` names; a name with no drawing gives null.
+
 ## Building sides and backs
 I need a building that isn't a bare box once you walk round it → `kits/street_1924/facades.js`
 ```js
