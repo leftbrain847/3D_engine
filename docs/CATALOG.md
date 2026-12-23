@@ -904,6 +904,11 @@ The town inside: yurt, tent, pavilion, house, well, granary, market, barracks, r
 const house = castleBuilding(THREE, { shapePen }, { kind: 'house', level: 1, damage: 0, seed: 2 });   // each inside a circle of BUILDINGS[kind].r; userData.marks: door, smoke, flag
 ```
 400 to 2,600 triangles near, 250 to 1,100 at game distance, 56 to 190 far.
+A town on the move (`kits/castle/carts.js`): loads `yurt`, `tent`, `granary`, `goods`, `siege`, `empty`:
+```js
+const c = castleCart(THREE, { shapePen }, { load: 'yurt', level: 1 });   // { body, wheel, wheels: [{ x, y, z }], radius, hitch }: draw the wheel at each of wheels and roll it by distance / radius
+```
+2,200 / 600 / 110 triangles with wheels. Damage 2 is tipped over, wheels and all.
 Colours: `castleTones(team)`. Numbers: `CASTLE` (kits/castle/config.js). Look at pieces: `node tools/castle_lab/shot.mjs pieces all --level 0,1,2`.
 
 ## Kits
