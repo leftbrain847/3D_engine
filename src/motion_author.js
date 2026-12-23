@@ -16,6 +16,7 @@
 //   armL/R [fwd, out, twistIn] shoulder: raise forward, raise to the side (outer), rotate inward (innermost)
 //   elbowL/R [flex, pronate]   wristL/R [flex, dev]    gripL/R 0..1 (fingers and thumb curl)
 //   legL/R [fwd, out, twistOut] hip joint     kneeL/R flex     ankleL/R [up, roll] (relative to the shin)     toeL/R up
+//   legs 0 | 1                 1: a leg with a foot target is first bent the way the target asks, so a deep knee never twists (default 0)
 //   footL/R [x, y, z] | null   the ankle joint's target (IK through the leg; the FK knee is the pole)
 //   soleL/R [pitch, yaw, w]    the foot's world attitude when planted: pitch + toes up, yaw + toes to the left; w blends it
 //                              in over the FK ankle (1: flat on the turf whatever the shin does); a 4th value, 0..1 (default
@@ -238,6 +239,11 @@ export function createPoser(skeleton, o = {}) {
     const c = S[0], tgt = ch[`foot${c}`], w = ch[`foot${c}.w`] ?? (tgt ? 1 : 0);
     const up = bones[`${S}UpLeg`], lo = bones[`${S}Leg`], ft = bones[`${S}Foot`], toe = bones[`${S}ToeBase`];
     if (tgt && w > 0) {
+      if (ch.legs) { // the thigh and shin turned about the hip's own hinge first; the solve below only has to correct them
+        const s = S === 'Left' ? 1 : -1, pq = A.Hips.clone(), H = wp(up), d = new THREE.Vector3(...tgt).sub(H), l1 = wp(lo).distanceTo(H), l2 = wp(ft).distanceTo(wp(lo)), v = d.clone().applyQuaternion(pq.invert()), D = Math.min(l1 + l2 - 1e-4, d.length());
+        const k = Math.PI - Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - D * D) / (2 * l1 * l2)))), th = Math.atan2(v.z, -v.y) + Math.asin(Math.min(1, (l2 * Math.sin(k)) / D)), out = Math.atan2(s * v.x, Math.hypot(v.y, v.z)), tw = num(ch[`leg${c}`] ?? 0)[2] ?? 0;
+        const Q = A.Hips.clone().multiply(delta('leg', [th / D2R, out / D2R, tw], s)); A[up.name] = Q; setWorldQ(up, Q.clone().multiply(N[up.name])); const K = Q.clone().multiply(delta('knee', k / D2R, s)); A[lo.name] = K; setWorldQ(lo, K.clone().multiply(N[lo.name]));
+      }
       // pole: ahead of the FK knee along the thigh's own front (keeps the authored hip twist; a knee never bends backwards)
       const pole = wp(lo).add(new THREE.Vector3(0, 0, 0.5).applyQuaternion(A[up.name]));
       twoBoneIK(up, lo, ft, new THREE.Vector3(...tgt), pole, w);

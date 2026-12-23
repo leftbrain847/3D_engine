@@ -5,7 +5,8 @@ import { loadFigureAssets, makeFigure, teamCache } from '../src/figures.js';
 import { loadMotionLibrary, createMotion } from '../src/motion.js';
 import { footballKit, footballMotionTable } from '../kits/football/index.js';
 import { addHands } from '../src/hands.js';
-import { GALLERY, gallerySets, galleryOutfit, actionGroups } from './motion_sets.js';
+import { holdThings } from './motion_props.js';
+import { GALLERY, actOf, gallerySets, galleryOutfit, actionGroups } from './motion_sets.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const L = GALLERY.light, canvas = $('view');
@@ -32,12 +33,12 @@ const base = await loadMotionLibrary(motionsUrl, footballMotionTable(await (awai
 const { lib, props: propOf } = gallerySets(base, assets.skeleton);
 
 const S = { action: Q.get('action') || 'stand', speed: +(Q.get('speed') ?? 1.4), body: Q.get('body') || 'average', outfit: Q.get('outfit') || 'casual', cam: Q.get('cam') || 'three', playing: true };
-let fig = null, motion = null, z = 0, t = 0;
+let fig = null, motion = null, z = 0, t = 0, things = null;
 const look = { yaw: 0.6, pitch: 0.1, dist: 3.6 };
 const setCam = (k) => { Object.assign(look, GALLERY.cams[k]); };
 
 function dress() {
-  if (fig) { scene.remove(fig.root); motion.dispose(); fig.dispose?.(); }
+  if (fig) { things?.dispose(); things = null; scene.remove(fig.root); motion.dispose(); fig.dispose?.(); }
   fig = makeFigure(assets, { spec: { kind: 'character', values: { ...GALLERY.bodies[S.body] } }, outfit: galleryOutfit(S.outfit), team: teamCache(), skin: 'medium', device: 'desktop', level: +(Q.get('level') ?? 0) });
   if (!Q.has('mitts')) addHands(fig); if (S.grip) for (const k of ['left', 'right']) fig.hands?.grip(k, S.grip, { fade: 0 });
   scene.add(fig.root); motion = createMotion(fig, lib, { facing: false }); z = 0; t = 0;
@@ -48,13 +49,13 @@ const nominal = (a) => { const x = lib.table.actions[a]; return x?.blend ? lib.t
 function step(dt, o = {}) {
   const v = travels(S.action) ? (o.speed ?? S.speed) : 0, dir = lib.table.actions[S.action]?.back ? -1 : 1;
   motion.setAction(S.action, { speed: v, heading: 0, ...(o.params || {}) }); z += dir * v * dt; t += dt;
-  fig.root.position.set(0, fig.ground, z); motion.update(dt); fig.cloth?.step?.(dt); fig.root.updateMatrixWorld(true);
+  fig.root.position.set(0, fig.ground, z); motion.update(dt); fig.stepCloth?.(dt); fig.root.updateMatrixWorld(true); things?.update();
 }
 function place(c = look) {
   const ty = c.ty ?? 0.95; const tx = c.tx ?? 0; camera.position.set(tx + Math.sin(c.yaw) * Math.cos(c.pitch) * c.dist, ty + Math.sin(c.pitch) * c.dist, z + Math.cos(c.yaw) * Math.cos(c.pitch) * c.dist);
   camera.lookAt(tx, ty, z); sun.position.set(...L.sun.pos).add(new THREE.Vector3(0, 0, z)); sun.target.position.set(0, 0.9, z);
 }
-function showProps() { props.clear(); const p = propOf(S.action); if (p) props.add(p); }
+function showProps() { props.clear(); const p = propOf(S.action); if (p) props.add(p); things?.dispose(); things = holdThings(fig, actOf(S.action)); }
 
 // ---- strips: the same figure at N moments across one row, one row per camera ----
 /** o: { action, speed, from (s played first), span (s across the row; default one cycle or the clip), n, cams, w, h, body, outfit, params } */
@@ -62,10 +63,10 @@ window.__strip = async (o) => {
   Object.assign(S, { action: o.action, speed: o.speed ?? nominal(o.action) }); let redo = false;
   for (const k of ['body', 'outfit']) if (o[k] && o[k] !== S[k]) { S[k] = o[k]; redo = true; }
   if (redo || !fig) dress(); else { motion.dispose(); motion = createMotion(fig, lib, { facing: false }); z = 0; t = 0; }
-  S.grip = o.grip ?? null; for (const k of ['left', 'right']) fig.hands?.grip(k, S.grip, { fade: 0 });
+  S.grip = o.grip ?? null; if (S.grip) for (const k of ['left', 'right']) fig.hands?.grip(k, S.grip, { fade: 0 });
   showProps();
   const a = lib.table.actions[S.action], n = o.n ?? 8, cams = o.cams ?? ['side'], w = o.w ?? 200, h = o.h ?? 380;
-  let span = o.span; if (span == null) span = a.blend ? cycleOf(a.blend, S.speed) : lib.table.clips[a.clip].duration;
+  let span = o.span, ac = actOf(S.action); if (span == null && ac?.loop && S.action === ac.name) span = lib.table.clips[`${ac.name}_in`].duration + ac.seconds; if (span == null) span = a.blend ? cycleOf(a.blend, S.speed) : lib.table.clips[a.clip].duration;
   renderer.setPixelRatio(1); renderer.setSize(w * n, h * cams.length, false); renderer.setScissorTest(true); camera.aspect = w / h; camera.updateProjectionMatrix();
   const dt = 1 / 60, from = o.from ?? (a.once ? 0 : 2); for (let s = 0; s < from; s += dt) step(dt, o);
   let clock = 0; if (a.once) step(1e-4, o);

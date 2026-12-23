@@ -5,6 +5,9 @@ import { withGunMoves } from '../src/gun_moves.js';
 import { withStandMoves } from '../src/stand_moves.js';
 import { withGaits } from '../src/gaits.js';
 import { withGaitStyles } from '../src/gait_styles.js';
+import { withActs } from '../src/acts.js';
+import { KITCHEN_ACTS } from '../src/acts_kitchen.js';
+import { actStage } from './motion_props.js';
 import { casualOutfit } from '../src/casual_outfit.js';
 import { underwearOutfit } from '../src/underwear.js';
 import { tailoredOutfit } from '../src/tailored.js';
@@ -25,10 +28,14 @@ export const GALLERY = {
   outfits: ['casual', 'underwear', 'fatigues', 'prisoner', 'officer', 'field', 'chef', 'waiter'],
 };
 
+/** Every act the engine has, by name (its exit, loop and carried action too). */
+export const ALL_ACTS = [...KITCHEN_ACTS];
+export const actOf = (action) => ALL_ACTS.find((a) => a.name === action || [`${a.name}_loop`, `${a.name}_out`, `${a.name}_move`].includes(action)) || null;
+
 /** Every motion set the engine has, on one library. -> { lib, props(action) -> Object3D | null } */
 export function gallerySets(base, skeleton) {
   const lib = withGaitStyles(withGaits(withStandMoves(withGunMoves(withMoves(base, skeleton), skeleton), skeleton), skeleton), skeleton);
-  return { lib, props: () => null };
+  return { lib: withActs(lib, skeleton, ALL_ACTS), props: (action) => (/_move$/.test(action) ? null : actStage(actOf(action))) };
 }
 
 /** An outfit by its gallery name. */
