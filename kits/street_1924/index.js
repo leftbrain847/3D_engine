@@ -20,6 +20,8 @@ export const street1924Kit = {
   vehicleMeshes: { CARS, make: makeVehicleMesh, dispose: disposeVehicleMesh, seatPose },
   horses: { HORSE, GAIT, prepare: prepareHorse, make: makeHorse, disposeModel: disposeHorseModel, gaitFor, gaitRate },
 };
+// indoor surfaces and finishes for src/room_shell.js (rooms/index.js)
+export { ROOM_SURFACES, ROOM_FINISHES, finishesFor, surfacesFor, roomMaterial, surfaceTexture } from './rooms/index.js';
 export { STREET_PROPS, streetPropUrl, pickStreetProp, loadStreetProp, STREET_TEXTURES, streetTexturePaths, streetMaterial };
 export { CARS, makeCar, makeTruck, makeCart, makeVehicleMesh, disposeVehicleMesh, seatPose, seatLocal };
 export { GAIT, HORSE, gaitFor, gaitRate, shiftClip, prepareHorse, makeHorse, disposeHorseModel };

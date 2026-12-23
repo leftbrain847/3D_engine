@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Motion gallery</title>
+<!--
+  Every motion in the engine on several bodies and outfits (tools/motion_gallery.js). Serve the repo root:
+    python3 -m http.server 8000   then open http://localhost:8000/tools/motion_gallery.html
+  Query: ?action=move&speed=1.4&body=heavy&outfit=field&cam=side
+  Drag to turn, pinch or wheel to zoom. Headless film strips: node scripts/motion_strip.mjs --help
+-->
+<link rel="stylesheet" href="motion_gallery.css">
+<script type="importmap">
+  { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+</script>
+<script type="module" src="motion_gallery.js"></script>
+</head>
+<body>
+<canvas id="view" aria-label="The figure playing the chosen motion"></canvas>
+<header id="bar"><strong id="title">Loading…</strong><span id="facts"></span></header>
+<section id="panel" aria-label="Controls">
+  <div class="row"><button id="prev" aria-label="Previous motion">◀</button><select id="action" aria-label="Motion"></select><button id="next" aria-label="Next motion">▶</button></div>
+  <div class="row"><button id="play">Pause</button><input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the motion"></div>
+  <label class="row">Speed <input id="speed" type="range" min="0" max="8" step="0.1" value="1.4"><output id="speedOut"></output></label>
+  <div class="row"><select id="body" aria-label="Body"></select><select id="outfit" aria-label="Outfit"></select><select id="cam" aria-label="Camera"></select></div>
+</section>
+</body>
+</html>
