@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import parts as P
 
 LODS = {'lod1': dict(share=.3, min=120, max=900), 'lod2': dict(share=.07, min=40, max=220)}  # of lod0's triangles
-CFG = dict(margin=6, samples=dict(color=4, rm=3, normal=8, ao=32), ray=.012, island=.0035, density_power=.45)  # density_power: a 5 cm cup gets more texels a metre than a 2 m bed
+CFG = dict(crease=48, margin=6, samples=dict(color=4, rm=3, normal=8, ao=32), ray=.012, island=.0035, density_power=.45)  # density_power: a 5 cm cup gets more texels a metre than a 2 m bed
 
 
 def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
@@ -68,6 +68,26 @@ def weld(o, dist=1e-5):
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist); bm.to_mesh(o.data); bm.free()
 
 
+def shed(o, want):
+    """Drop the smallest loose pieces (knobs, hinges, studs) until `want` triangles are left: what a far level never shows."""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(o.data); seen, parts = set(), []
+    for f in bm.faces:
+        if f in seen: continue
+        seen.add(f); stack, part = [f], []
+        while stack:
+            q = stack.pop(); part.append(q)
+            for v in q.verts:
+                for g in v.link_faces:
+                    if g not in seen: seen.add(g); stack.append(g)
+        parts.append((sum(q.calc_area() for q in part), part))
+    n = sum(len(f.verts) - 2 for f in bm.faces); parts.sort(key=lambda t: t[0]); gone = []
+    for _, part in parts[:-1]:
+        if n <= want: break
+        n -= sum(len(f.verts) - 2 for f in part); gone += part
+    bmesh.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(o.data); bm.free()
+
+
 def low_copy(o, want, name, uv=False):
     c = o.copy(); c.data = o.data.copy(); bpy.context.collection.objects.link(c); c.name = name; c.data.name = name
     n = tris(c)
@@ -75,6 +95,8 @@ def low_copy(o, want, name, uv=False):
         if not uv: weld(c, 2e-4)
         only(c); md = c.modifiers.new('d', 'DECIMATE'); md.ratio = want / tris(c); md.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier='d')
+        if uv and tris(c) > want * 1.15: shed(c, want)  # many small boxes cannot be collapsed any further
+        if not uv: only(c); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(CFG['crease']), keep_sharp_edges=True)  # a corner stays a corner after collapsing
     return c
 
 
