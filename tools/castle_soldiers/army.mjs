@@ -93,8 +93,11 @@ export async function bakeArmy() {
     const gear = (from, q, to, toQ) => ({ p: from.clone().lerp(to, drop), q: q.clone().slerp(toQ, drop), s: 1 });
     // the weapon's roll: its thickness to the side, so the edge leads a stroke in front of him
     const ref = Math.abs(wd.x) > 0.8 ? [0, -0.6 * Math.sign(wd.x), 1] : [1, 0, 0];
-    const propR = gear(R, basis(wd.toArray(), ref), new THREE.Vector3(hipsX.x - 0.62, 0.036, hipsX.z + 0.05), basis([0.12, 0, 1], [0, 1, 0]));
-    const propL = gear(L, basis(up.toArray(), ch.shd), new THREE.Vector3(hipsX.x + 0.64, 0.03, hipsX.z), basis([0.3, 0, 1], ch.bow ? [1, 0, -0.3] : [0, 1, 0]));
+    // where each lies once dropped: from the hips, and the way it points
+    const fallen = (lay, y) => [new THREE.Vector3(hipsX.x + lay[0], y, hipsX.z + lay[1]), [Math.sin((lay[2] * Math.PI) / 180), 0, Math.cos((lay[2] * Math.PI) / 180)]];
+    const [atR, toR] = fallen(ch.lay ?? [-0.62, 0.05, 7], 0.036), [atL, toL] = fallen(ch.layL ?? [0.64, 0, 17], 0.03);
+    const propR = gear(R, basis(wd.toArray(), ref), atR, basis(toR, [0, 1, 0]));
+    const propL = gear(L, basis(up.toArray(), ch.shd), atL, basis(toL, ch.bow ? [toL[2], 0, -toL[0]] : [0, 1, 0]));
     // a flat shield or bow lies just on the ground (its own offset is along its face)
     if (!ch.bow) propL.p.y -= drop * SHIELD_OUT * 0.5;
     f[B.prop_r] = propR; f[B.prop_l] = propL;

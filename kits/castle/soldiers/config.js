@@ -13,6 +13,9 @@ export const CASTLE_SOLDIERS = {
   caps: [1500, 400, 80],
   /** Head, hands and gear against life size: they have to read small. */
   big: { head: 1.13, hand: 1.18, gear: 1.1 },
+  /** Weapons' thickness at the near, middle and far levels (times true size x gear), so they are not one pixel wide far off. */
+  thick: [1.3, 1.8, 1.8],
+  shield: 0.8, // share of a full heater shield's size
   /** Darkness of each material as a share of the team colour (255 = the colour itself). */
   tone: { tunic: 255, skirt: 255, fold: 0.82, mail: 250, link: 222, device: 255, belt: 140, hose: 244, boot: 182, face: 255, hand: 255, helm: 240, brim: 212, wood: 196, blade: 240, hilt: 170, shield: 255, rim: 214, boss: 232, quiver: 165, fletch: 250, string: 225 },
   ao: { rays: 160, reach: 0.4, strength: 0.45, floor: 0.6, shield: 0.92, far: 0.92 },
