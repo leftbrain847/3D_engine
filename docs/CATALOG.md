@@ -202,6 +202,14 @@ demotes the farthest men first. Lab: `tools/army_lab.html?units=600&data=synthet
 without three: `poseMatrices`, `armyRestCentres`, `createArmyClips`, `armyLevel`, `fitArmyBudget`. Used by: castle_wars. Limits: keep
 `army.group` at the origin (positions are the scene's own); at most 65,535 slots; far men blend no bones.
 
+I need a battle sim's units played on those armies → `src/army_drive.js`
+```js
+const drive = driveArmies([{ army: foot, data: footData }, { army: riders, data: ridersData }]);   // then once: drive.kind('spear'), drive.act('attack')
+drive.begin(dt); drive.put(i, kind, side, x, y, z, heading, act, speed, actT, period, blowAt); drive.end(camera, viewportHeight);
+```
+Blows land when the sim says (`strikeTime`: a short clip starts late, a long one is hurried); walking and standing keep
+the army's own clock. A sim's words for acts: `ARMY_DRIVE.acts`. Used by: castle_wars.
+
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
 ```js
@@ -843,6 +851,15 @@ const yard = buildStreetDressing({ posters, drapes, strings, cannons, bags }, RE
 Used by: uc. README: this entry. Limits: one sky preset (dusk); leaf cards use alpha test, so keep crowns to a few dozen on
 screen; the dressing is one merged mesh (move a piece by rebuilding).
 
+## A short film inside the game
+I need a cutscene: a few camera cuts in slow motion, then back to play → `src/cutscene.js`
+```js
+const shot = { cuts: [{ seconds: 1, camera: [1.2, 1.4, 4], look: [0, 1.5, 0], fov: 44, to: { camera: [0.9, 1.3, 3] } }] };
+const { pos, at, fov } = shotCamera(shot, { x, y, z, heading }, aspect, CUTSCENE, t, (who) => bodyPoint(bodies.get(who)));
+const bars = createLetterbox(end); bars.show(true);   // one tap or key skips; body.cutscene is on meanwhile
+```
+Used by: uc (the three accidents). README: this entry. Limits: the game must hold its own rules still while it plays, and put its camera back.
+
 ## Fewer shaders
 I need the start to spend less time making shaders → `src/fold_looks.js`
 ```js
@@ -923,16 +940,20 @@ const drive = driveBeasts(herd, moves); drive.begin(dt);       // moves: { ox: {
 drive.put(i, 'ox', side, x, y, z, heading, 'attack', actT, period, blowAt, speed); drive.end(); herd.update(dt, camera);
 ```
 
-Battle effects for them (`src/beast_fx.js`): lit dust and smoke puffs, stone chips and splinters that land and rest, water splashes, arrows and stones in flight and arrows left standing, in at most 5 draws.
+Battle effects for them (`src/beast_fx.js`): lit dust, leaning smoke, fire with embers, chunky stone and earth blocks and broken planks that bounce, roll and rest, scars on the ground, tall water splashes, arrows, boulders with one unbroken wisp and arrows left standing, in 6 draws.
 Particles are written once at birth and moved by the shader; `update` writes one number.
 ```js
-const fx = createBeastFx({ sides: ['#2f6fde', '#d8432f'] }); scene.add(fx.group);   // fx.update(dt) each frame
-fx.dust(x, y, z, { size: 1, dx: -0.5 }); fx.impact(x, y, z, { kind: 'wood', power: 1, nx, ny, nz, groundY });   // also smoke, splash, trail
+const fx = createBeastFx({ sides: ['#2f6fde', '#d8432f'], wind: [1.1, 0, 0.3] }); scene.add(fx.group);   // fx.update(dt) each frame
+fx.dust(x, y, z, { size: 1, dx: -0.5 }); fx.dust(x, y, z, { burst: true });   // feet and wheels; a heavy landing
+fx.smoke(x, y, z); fx.fire(x, y, z, { size: 1 });                             // call again and again while it burns
+fx.impact(x, y, z, { kind: 'wood', power: 1, nx, ny, nz, groundY }); fx.scar(x, y, z, { size: 1, nx, ny, nz }); fx.splash(x, y, z);
 const s = lob(from, to, { speed: 30 }); if (s) lobAt(s, t, out);             // a path that really lands on `to`
+fx.trail(out[0], out[1], out[2]);                                             // along a stone's flight
 fx.shots.begin(); fx.shots.arrow(x, y, z, dx, dy, dz, side); fx.shots.stone(x, y, z, side, size, spin); fx.shots.end();
-fx.shots.stuck(x, y, z, dx, dy, dz, side);                                   // it stays in the ground
+fx.shots.stuck(x, y, z, dx, dy, dz, side);                                   // it stays in the ground, leaning its own way
 ```
-Numbers in `BEAST_FX`; puffs carry their own light (`BEAST_FX.light`), so set it to your sun. Look: `node tools/beast_shot.mjs views.json out/ tools/beast_fx_lab.html`.
+Numbers in `BEAST_FX`; puffs carry their own light (`BEAST_FX.light`), so set it to your sun. Chips and stones cast shadows (`shadows: false` to stop them).
+Look: `node tools/beast_shot.mjs views.json out/ tools/beast_fx_lab.html`.
 
 ## Fields, stadiums and the broadcast camera
 I need a football or soccer field, a stadium with a crowd, venue lighting and a TV camera → `src/fields.js`, `src/stadiums.js`, `src/broadcast.js` + `kits/football`, `kits/soccer`
