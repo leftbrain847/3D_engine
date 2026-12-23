@@ -202,6 +202,14 @@ demotes the farthest men first. Lab: `tools/army_lab.html?units=600&data=synthet
 without three: `poseMatrices`, `armyRestCentres`, `createArmyClips`, `armyLevel`, `fitArmyBudget`. Used by: castle_wars. Limits: keep
 `army.group` at the origin (positions are the scene's own); at most 65,535 slots; far men blend no bones.
 
+I need a battle sim's units played on those armies → `src/army_drive.js`
+```js
+const drive = driveArmies([{ army: foot, data: footData }, { army: riders, data: ridersData }]);   // then once: drive.kind('spear'), drive.act('attack')
+drive.begin(dt); drive.put(i, kind, side, x, y, z, heading, act, speed, actT, period, blowAt); drive.end(camera, viewportHeight);
+```
+Blows land when the sim says (`strikeTime`: a short clip starts late, a long one is hurried); walking and standing keep
+the army's own clock. A sim's words for acts: `ARMY_DRIVE.acts`. Used by: castle_wars.
+
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
 ```js
@@ -650,6 +658,17 @@ Numbers: `LAND_EDIT`. See it: `node tools/land_lab/shot.mjs top,far,game --parts
 Limits: walls are no steeper than the grid can draw (one cell), and over about 0.7 rise per metre are drawn as rock; causeways come out about 1.4 cells wider on each side
 than asked; a job must not overlap another change of the same points; wear's rect covers every walker's changes at once.
 
+I need open country dressed: boulders at cliff feet and rims, shore stones, reeds, grass tufts → `src/land_dressing.js`
+```js
+const list = scatterDressing(grid, { waterLevel: -1.2, sand, path, forest, seed: 3, keepOut: [{ x: 0, z: 0, r: 50 }] });
+const dressing = createDressing(list, { seed: 3 });  scene.add(dressing.group);
+dressing.update(camera, t);                                   // each frame, t in seconds
+dressing.setKeepOut([{ x0: -20, z0: -20, x1: 20, z1: 20 }]);  // hide what stands where something is being built
+```
+See it: `node tools/land_lab/shot.mjs game,cliff_game --parts land,trees,dressing --out <folder>`. Used by: castle_wars (built for it). Limits: three draws and
+one material; items are fixed once made (only hidden, not moved: after digging, make a new one); grass thins out past about 150 m; first
+version, looks still being worked on.
+
 ---
 
 ## Moving people (tap-to-go and crowd avoidance)
@@ -831,6 +850,15 @@ const yard = buildStreetDressing({ posters, drapes, strings, cannons, bags }, RE
 ```
 Used by: uc. README: this entry. Limits: one sky preset (dusk); leaf cards use alpha test, so keep crowns to a few dozen on
 screen; the dressing is one merged mesh (move a piece by rebuilding).
+
+## A short film inside the game
+I need a cutscene: a few camera cuts in slow motion, then back to play → `src/cutscene.js`
+```js
+const shot = { cuts: [{ seconds: 1, camera: [1.2, 1.4, 4], look: [0, 1.5, 0], fov: 44, to: { camera: [0.9, 1.3, 3] } }] };
+const { pos, at, fov } = shotCamera(shot, { x, y, z, heading }, aspect, CUTSCENE, t, (who) => bodyPoint(bodies.get(who)));
+const bars = createLetterbox(end); bars.show(true);   // one tap or key skips; body.cutscene is on meanwhile
+```
+Used by: uc (the three accidents). README: this entry. Limits: the game must hold its own rules still while it plays, and put its camera back.
 
 ## Fewer shaders
 I need the start to spend less time making shaders → `src/fold_looks.js`
