@@ -22,7 +22,7 @@ export const GARMENTS = {
   over: 1.15,                 // a joint bent past its draped pose carries its shape on by up to this much
   range: 0.6,                 // m: how far a joint shape may carry the cloth (int16, on the GPU); a garment's own file is packed to its `range`, 0.3 unless it says
   /** m nearer the eye the cloth is sorted than it is drawn: the coarser levels cut straight across a shoulder or a calf, a few millimetres under the skin. */
-  front: 0.014,
+  front: [0.008, 0.014, 0.036], // near, middle, far
   /** Fitting to a body: passes that soften the body's change over the cloth; how near the skin cloth may come (m). */
   fit: { smooth: 8, clear: 0.003 },
   /** Loose hems and tails trail the body: how far (s of its speed), at most (m), spring rate (1/s2) and damping (1/s). */
@@ -122,7 +122,7 @@ class Clothes {
     if (base !== body) fitTo(P, N, tri, A(Uint16Array, 'bind', 3), A(Uint8Array, 'bary', 3), base, body, geo.attributes.normal, (i) => A(Uint16Array, 'uv', 2)[i * 2] < 1640);
     const uq = A(Uint16Array, 'uv', 2), uv = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) uv[i] = (uq[i] - 8192) / 16384;
     const sq = A(Int16Array, 'shape', 9), sl = A(Uint8Array, 'slot', 6), reach = (g.head.range ?? 0.3) / GARMENTS.range, pq = A(Uint8Array, 'part', 2), part = new Uint8Array(n * 4), out = new THREE.BufferGeometry();
-    for (let i = 0; i < n; i++) { part[i * 4] = from[pq[i * 2]]; part[i * 4 + 1] = tex; part[i * 4 + 2] = pq[i * 2 + 1]; }
+    for (let i = 0; i < n; i++) { part[i * 4] = from[pq[i * 2]]; part[i * 4 + 1] = tex; part[i * 4 + 2] = pq[i * 2 + 1]; part[i * 4 + 3] = Math.round(GARMENTS.front[k] * 1000); }
     out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     out.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(A(Uint8Array, 'si', 4)), 4)); out.setAttribute('skinWeight', new THREE.BufferAttribute(A(Uint8Array, 'sw', 4).slice(), 4, true));
     out.setAttribute('gtan', new THREE.BufferAttribute(A(Int8Array, 'tan', 4).slice(), 4, true)); out.setAttribute('gpart', new THREE.BufferAttribute(part, 4));
@@ -285,7 +285,7 @@ vec3 sShape(vec4 s, inout float bent) { float q = s.w * 16.0; int k = int(q); fl
   vStan = vec4(normalMatrix * sTan, gtan.w);`)
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed += sSway * (gpart.z / 255.0);')
       .replace('#include <project_vertex>', `#include <project_vertex>
-  { vec4 sF = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ${GARMENTS.front.toFixed(3)}, 1.0); if (sF.w > 0.0 && gl_Position.w > 0.0) gl_Position.z = sF.z / sF.w * gl_Position.w; }`);
+  { vec4 sF = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + gpart.w * 0.001, 1.0); if (sF.w > 0.0 && gl_Position.w > 0.0) gl_Position.z = sF.z / sF.w * gl_Position.w; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D sMap[${MG}]; uniform sampler2D sBent[${MG}]; uniform highp sampler2DArray sWeave; uniform float sSide[${MG}];
 uniform vec3 sCol[${ML}]; uniform vec3 sCol2[${ML}]; uniform vec3 sWorn[${ML}]; uniform vec4 sA[${ML}]; uniform vec4 sB[${ML}]; uniform vec4 sP[${ML}]; uniform vec2 sIn[${ML}]; uniform sampler2D sMarks; uniform vec4 sMk[${MK}]; uniform vec4 sMkC[${MK}]; uniform vec4 sMkM[${MK}]; uniform int sMkN;
@@ -321,7 +321,7 @@ float sNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       .replace('#include <opaque_fragment>', `{ float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight += sSheen * pow(1.0 - nv, 3.0) * (0.5 * diffuseColor.rgb + 0.04) * sAo * (reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.02)) + 0.25); }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'sewn-2';
+  m.customProgramCacheKey = () => 'sewn-3';
   return m;
 }
 export { UPS as JOINT_SHAPES };
