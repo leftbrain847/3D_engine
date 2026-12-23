@@ -65,12 +65,12 @@ class Baker:
         for i, p in enumerate(G.pieces):
             ok = np.ones(len(B['T']), bool)
             for b, lim in (spec.get('avoid', {}).get(p.name) or spec.get('avoid', {}).get(p.part) or {}).items(): ok &= B['W'][B['T']][:, :, [k for k, q in enumerate(rig.bones) if b in q]].sum(-1).mean(1) < lim
-            q = np.where(G.pid == i)[0]; T = B['T'][ok]; t, bc, d = nearest(stand[q], body, T, .3); w[q] = np.einsum('ij,ijk->ik', bc, B['W'][T[t]])
+            q = np.where(G.pid == i)[0]; T = B['T'][ok]; t, bc, d = nearest(stand[q], body, T, 1.2); w[q] = np.einsum('ij,ijk->ik', bc, B['W'][T[t]])
         w = np.stack([np.bincount(W, w[:, k], n) for k in range(w.shape[1])], 1) / np.maximum(np.bincount(W, minlength=n), 1)[:, None]; w = w[W]
         sm = spec.get('weight_smooth', .035); self.w = smooth(w, self.L, int((sm / G.h) ** 2 * 2) + 1, W); self.w[self.w < .004] = 0; self.w /= self.w.sum(1, keepdims=True)
         if spec.get('skirt'): # a skirt spans the legs: each side follows its own leg, the middle hangs between them
             ix = rig.index; X = stand; y0 = spec['skirt']; ramp = lambda a, b_, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b_ - a), 0, 1)); t = ramp(y0, y0 - .28, X[:, 1]); sg = np.sign(rig.J['LeftUpLeg'][0]); l = ramp(-.2, .2, X[:, 0] * sg); a_ = spec.get('skirt_legs', .12) * ramp(y0, y0 - .3, X[:, 1]); kn = 0 # mostly the hips: the raised knee's own shape carries the front forward, and nothing drags it back between the legs
-            v = np.zeros_like(self.w); v[:, ix['Hips']] = 1 - a_
+            v = np.zeros_like(self.w); up_ = ramp(1.0, 1.3, X[:, 1]); v[:, ix['Hips']] = (1 - a_) * (1 - up_); v[:, ix['Spine1' if 'Spine1' in ix else 'Spine']] = (1 - a_) * up_
             for s_, q in (('Left', l), ('Right', 1 - l)): v[:, ix[s_ + 'UpLeg']] = a_ * q * (1 - kn); v[:, ix[s_ + 'Leg']] = a_ * q * kn
             self.w = self.w * (1 - t[:, None]) + v * t[:, None]
         self.w = self.top4(self.w)

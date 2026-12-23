@@ -7,23 +7,28 @@ def arc(P, cx, cz, rx, rz, y, side=1, front=1):
     """Round an ellipse: u runs from the middle (front or back) out to the side."""
     r = (rx + rz) / 2; th = P[:, 0] / r; return np.c_[cx + rx * np.sin(th), y, cz + front * rz * np.cos(th)]
 
+def robe(P, z0, o, y, front):
+    """Round the body by share of the piece's own width at that height, so a wide skirt starts as a cone and not wound round twice."""
+    hw = np.interp(-P[:, 1], [0, -o['scye'], -o['waisty'], -o['hem']], [o['sh'] * 1.15, o['chest'], o['waist'], o['hemw']]); r = np.maximum(hw * 2 / np.pi, .16); th = P[:, 0] / hw * np.pi / 2; wide = .34 * np.clip((.95 - y) / .85, 0, 1) # the legs stand apart while it is sewn: it starts outside both
+    return np.c_[(r * 1.12 + wide) * np.sin(th), y, z0 + front * r * .9 * np.cos(th)]
+
 def shirt(rig, o={}):
     """A shirt or a tunic: two fronts, a back, sleeves on a real cap, a collar with stand and leaf (or a standing band). waist: nips the sides in."""
     o = dict(chest=0.275, hem=-0.64, hemw=0.265, sh=0.222, drop=0.05, cap=0.125, bic=0.205, slen=0.60, cuff=0.135, open=0.10, collar=True, neck=0.076, neckd=0.085, scye=-0.235, waist=None, sleeves=True, vee=False, ease=1.03, st=.03, lf=.062, flare=.016) | o
     side = line((o['hemw'], o['hem']), (o['chest'], o['scye'])) if o['waist'] is None else bez((o['hemw'], o['hem']), (o['waist'] - .008, o['waisty'] - .06), (o['waist'] - .008, o['waisty'] + .05), (o['chest'], o['scye']))
-    y0 = 1.625; A = rig.J; z0 = 0.02; rx, rz = 0.215, 0.165
+    y0 = 1.625; A = rig.J; z0 = 0.02; rx, rz = 0.215, 0.165; place = lambda f: (lambda P: robe(P, z0, o, y0 + P[:, 1], f)) if o['hemw'] > .34 else (lambda P: arc(P, 0, z0 if f > 0 else z0 - .01, rx, rz, y0 + P[:, 1], front=f))
     fr = Piece('frontL', [
         ('cfo', line((0, -o['neckd']), (0, -o['neckd'] - o['open']))), ('cf', line((0, -o['neckd'] - o['open']), (0, o['hem']))), ('hem', line((0, o['hem']), (o['hemw'], o['hem']))),
         ('side', side),
         ('arm', bez((o['chest'], o['scye']), (o['chest'] - .06, o['scye'] - .002), (o['sh'] - .035, o['scye'] + .08), (o['sh'], -o['drop']))),
         ('sho', line((o['sh'], -o['drop']), (o['neck'], 0))), ('neck', bez((o['neck'], 0), (o['neck'] - .004, -.045), (.045, -o['neckd']), (0, -o['neckd'])) if not o['vee'] else bez((o['neck'], 0), (o['neck'] - .012, -.10), (.028, -o['neckd'] + .07), (0, -o['neckd'])))],
-        lambda P: arc(P, 0, z0, rx, rz, y0 + P[:, 1], front=1), part='body')
-    fr2 = fr.mirror('frontR', lambda P: arc(P, 0, z0, rx, rz, y0 + P[:, 1], front=1))
+        place(1), part='body')
+    fr2 = fr.mirror('frontR', place(1))
     half = [('side', side), ('arm', bez((o['chest'], o['scye']), (o['chest'] - .045, o['scye'] - .002), (o['sh'] - .02, o['scye'] + .08), (o['sh'], -o['drop'] + .004))),
             ('sho', line((o['sh'], -o['drop'] + .004), (o['neck'], 0)))]
     neck = bez((o['neck'], 0), (o['neck'] - .012, -.02), (.035, -.024), (0, -.024)); m = lambda e: (e * [-1, 1])[::-1]
     back = Piece('back', [('hem', line((-o['hemw'], o['hem']), (o['hemw'], o['hem'])))] + half + [('neckL', neck), ('neckR', m(neck))] + [(n + 'R', m(e)) for n, e in half[::-1]],
-        lambda P: arc(P, 0, z0 - .01, rx, rz, y0 + P[:, 1], front=-1), part='body')
+        place(-1), part='body')
     pieces = [fr, fr2, back]; seams = [(('frontL', 'cf'), ('frontR', 'cf')), (('frontL', 'side'), ('back', 'side')), (('frontR', 'side'), ('back', 'sideR')), (('frontL', 'sho'), ('back', 'sho')), (('frontR', 'sho'), ('back', 'shoR'))]
     # sleeves: cylinders along the arm (the arm starts raised: see POSES sew); u = 0 on the arm's top, front of the cap at +u for the left arm
     fa, ba = length(fr.edges[[n for n, _ in fr.edges].index('arm')][1]), length(half[1][1]); w, c, L, k = o['bic'], o['cap'], o['slen'], o['cuff']
@@ -103,7 +108,7 @@ def apron(rig, o={}):
 
 def cape(rig, o={}):
     """A cape: a little more than half a circle, hung from the neck, open in front."""
-    o = dict(r=.098, len=.93, half=1.95, y=1.60) | o; r, R, a = o['r'], o['r'] + o['len'], o['half']; t = np.linspace(-a, a, 60); ring = lambda q: np.c_[q * np.sin(t), -q * np.cos(t)]
+    o = dict(r=.098, len=.93, half=1.95, y=1.545) | o; r, R, a = o['r'], o['r'] + o['len'], o['half']; t = np.linspace(-a, a, 60); ring = lambda q: np.c_[q * np.sin(t), -q * np.cos(t)]
     J = rig.JS
     def place(P): # a cone over the shoulders: round the neck by angle, down and out by distance
         q = np.hypot(P[:, 0], P[:, 1]); th = np.arctan2(P[:, 0], -P[:, 1]) * (np.pi - .12) / a; d = q - r; rr = np.where(d < .22, r + .02 + d * .98, r + .02 + .22 * .98 + (d - .22) * .30); y = np.where(d < .22, o['y'] + .035 - d * .22, o['y'] + .035 - .22 * .22 - (d - .22) * .95); return np.c_[rr * np.sin(th), y, .02 - rr * np.cos(th)]
