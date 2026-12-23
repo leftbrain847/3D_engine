@@ -1,7 +1,7 @@
 // Written by tools/base_1920s/pack.mjs from items/tribunal.py: change the recipe there and run it again.
 export default {
   name: 'tribunal',
-  bytes: {"mesh":439344, "sheet":1814010, "phone":611138},
+  bytes: {"mesh":439344, "sheet":1863148, "phone":614338},
   items: {
     judge_bench: {"label":"Judge's bench", "size":[2.44,1.355,0.96], "tris":[1764,440,105], "spots":[{"verb":"sit", "at":[0,0,-0.62], "face":0}]},
     gavel_block: {"label":"Gavel and block", "size":[0.295,0.099,0.132], "tris":[1360,339,95], "solid":false},
