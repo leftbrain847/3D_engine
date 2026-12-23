@@ -171,9 +171,10 @@ def puttee(rig, lo=.115, hi=.455, pitch=.043, **k):
 # ---- on the tunic ------------------------------------------------------------------------------------------------------
 class Under:
     """What is worn already, standing: cast points onto it, and take its weights and joint shapes so a strap moves as the cloth does."""
-    def __init__(self, u, i=0, rig=None, arms=False):
+    def __init__(self, u, i=0, rig=None, arms=False, drop=()):
         self.P, self.W, self.T, self.D, self.M = u['P'][i], u['W'][i], u['T'][i], u['D'][i], u['M']
         if not arms: self.T = self.T[self.W[:, [k for k, b in enumerate(rig.bones) if any(q in b for q in ('Arm', 'Hand'))]].sum(1)[self.T].max(1) < .45] # a belt goes round the body, not over the arm hanging by it
+        if drop: self.T = self.T[~np.isin(u['part'][i][self.T[:, 0]], drop)] # what it goes under (a board under the collar)
         q = self.P[self.T]; self.n = norm(vnormals(self.P, self.T))
     def cast(self, O, D, R=.6):
         from pattern import rays; D = norm(D); t = rays(O, D, self.P, self.T, R); return O + D * t[:, None], t < R - 1e-3
@@ -199,15 +200,57 @@ def loop(U, c, n, a0, a1, k, r=.45, smooth=4):
 
 def boards(rig, under, length=.112, width=.05, **k):
     """Shoulder boards, laid along the tops of the tunic's shoulders, buttoned by the collar. Two parts so a rank can be drawn on them."""
-    H = Hard(rig); U = Under(under, rig=rig, arms=True); arm = [k for k, b in enumerate(rig.bones) if any(q in b for q in ('Arm', 'Hand'))]; at0 = U.at
+    H = Hard(rig); U = Under(under, rig=rig, arms=True, drop=(2,)); arm = [k for k, b in enumerate(rig.bones) if any(q in b for q in ('Arm', 'Hand'))]; at0 = U.at
     def at(X): W, D, N = at0(X); W[:, arm] = 0; return W / W.sum(1, keepdims=True), D * .4, N # stiff: it rides the shoulder, not the arm
     U.at = at
     for sg in (1, -1):
-        x = np.linspace(.078, .078 + length + .012, 12) * sg; z0 = rig.J['LeftArm'][2] - .012; O = np.c_[x, np.full(12, 1.9), np.full(12, z0)]; X, ok = U.cast(O, np.tile([0, -1., 0], (12, 1)), .6); y = np.interp(np.arange(12), np.where(ok)[0], X[ok][:, 1])
+        x = np.linspace(.090, .090 + length, 12) * sg; z0 = rig.J['LeftArm'][2] - .012; O = np.c_[x, np.full(12, 1.9), np.full(12, z0)]; X, ok = U.cast(O, np.tile([0, -1., 0], (12, 1)), .6); y = np.interp(np.arange(12), np.where(ok)[0], X[ok][:, 1])
         for _ in range(3): y[1:-1] = np.maximum(y[1:-1], (y[:-2] + y[2:]) / 2)
         line = np.c_[x, y, O[:, 2]]; strip(H, U, line, width, 0 if sg > 0 else 1, lift=.0025, thick=.005, nu=9, height=lambda s, e: .0007 * sm(.0225, .0205, np.abs(e)) + .0004 * bump(np.abs(e), .0205, .0009))
         p = line[1] + [0, .0125, 0]; B = dome(p, [0, 1., .1], .0075, .005); Wq, Dq, _ = U.at(B[0]); H.solid(rig.unskin(B[0], Wq, U.M['stand']), B[1], Wq, 2, only=1, D=Dq)
     H.parts = ['board', 'board_r', 'button']; return H
+
+def necktie(rig, under, kind='tie', y=1.495, **k):
+    """Something tied at the throat: 'bow' (a bow tie), 'tie' (a long tie down the shirt front) or 'scarf' (a cook's kerchief, knotted)."""
+    H = Hard(rig); U = Under(under, rig=rig); c = np.array([0, 0, 0.]); 
+    def front(y, x=0., out=.002): X, ok = U.cast(np.array([[x, y, .5]]), np.array([[0, 0, -1.]]), .6); return X[0] + [0, 0, out]
+    def cloth(P, T): W, D, _ = U.at(P); H.solid(rig.unskin(P, W, U.M['stand']), T, W, 0, only=9, D=D * .5)
+    def pillow(c, a, b, n, w0, w1, hh0, hh1, t, m=8, r=10): # a soft tapering tube from c along a, across b, bulging along n
+        s = np.linspace(0, 1, m)[:, None, None]; th = np.arange(r) / r * 2 * np.pi; x = np.cos(th)[None, :, None]; z = np.sin(th)[None, :, None]; L = np.linalg.norm(a); hh = hh0 + (hh1 - hh0) * s; pinch = 1 - .12 * np.sin(s * np.pi)
+        P = (c + a * s + b * np.sign(x) * np.abs(x) ** .8 * hh * pinch + n * (z * t * (1 - .35 * s) + .0009 * np.sin(x * 9 + 2) * (z > 0))).reshape(-1, 3); T = []
+        for i in range(m - 1):
+            for q in range(r): u, v = i * r + q, i * r + (q + 1) % r; T += [[u, v, v + r], [u, v + r, u + r]]
+        for e, f in ((0, 0), ((m - 1) * r, 1)):
+            for q in range(1, r - 1): T.append([e, e + q, e + q + 1] if f else [e, e + q + 1, e + q])
+        return P, np.array(T)
+    f = front(y, out=.004); up = np.array([0, 1., 0]); n = norm(np.array([0, .25, 1.])); bi = norm(np.cross(np.array([1., 0, 0]), n)) * -1
+    if kind == 'bow':
+        for sg in (1, -1): P, T = pillow(f + n * .004, np.array([.056 * sg, -.002, -.010]), bi, n, 0, 0, .0075, .021, .0065); cloth(P, T if sg > 0 else T[:, ::-1])
+        P, T = pillow(f + n * .005 + [-.008, 0, 0], np.array([.016, 0, 0]), bi, n, 0, 0, .0095, .0095, .008, m=4); cloth(P, T)
+    elif kind == 'tie':
+        P, T = pillow(f + n * .004 + [0, .014, 0], np.array([0, -.034, .004]), np.array([1., 0, 0]), n, 0, 0, .0165, .0095, .008, m=6); cloth(P, T[:, ::-1])
+        ys = np.linspace(y - .018, y - k.get('len', .38), 26); X = np.array([front(q, out=.0025) for q in ys]); X[:, 2] = np.maximum.accumulate(X[::-1, 2] - np.arange(26)[::-1] * .0) [::-1] if False else np.convolve(np.pad(X[:, 2], 3, 'edge'), np.ones(7) / 7, 'valid'); w = np.interp(np.arange(26), [0, 20, 23, 25], [.010, .032, .034, .001]); e = np.linspace(-1, 1, 7); G_ = X[:, None] + np.stack([e[None] * w[:, None], 0 * e[None] * w[:, None], .0035 * (1 - e[None] ** 2) + 0 * w[:, None]], -1); B_ = G_ - [0, 0, .003]; P = np.vstack([G_.reshape(-1, 3), B_.reshape(-1, 3)]); T = []
+        for i in range(25):
+            for j in range(6): a = i * 7 + j; T += [[a, a + 7, a + 8], [a, a + 8, a + 1]]
+            for j in (0, 6): a = i * 7 + j; o = 26 * 7; q = [[a, o + a, o + a + 7], [a, o + a + 7, a + 7]]; T += q if j == 0 else [t[::-1] for t in q]
+        cloth(P, np.array(T))
+    else:
+        th = np.linspace(-np.pi, np.pi, 33)[:-1]; J = rig.J['Neck']; O = np.c_[np.sin(th) * .4, y + .012 + .030 * (1 - np.cos(th)) / 2 + 0 * th, np.cos(th) * .4 + .005]; X, ok = U.cast(O, np.c_[-np.sin(th), 0 * th, -np.cos(th)], .5); rr = np.linalg.norm(X[:, [0, 2]] - [0, .005], axis=1); rr = np.convolve(np.r_[rr[-3:], rr, rr[:3]], np.ones(7) / 7, 'valid') + .003; d = np.c_[np.sin(th), 0 * th, np.cos(th)]; X = np.c_[d[:, 0] * rr, O[:, 1], d[:, 2] * rr + .005]; r = 10; ph = np.arange(r) / r * 2 * np.pi; P = (X[:, None] + d[:, None] * np.cos(ph)[None, :, None] * .008 + up * (np.sin(ph)[None, :, None] * .014) + d[:, None] * (.0015 * np.sin(3 * ph + np.sin(th * 5)[:, None]))[..., None]).reshape(-1, 3); T = []
+        for i in range(32):
+            for q in range(r): u, v, u2, v2 = i * r + q, i * r + (q + 1) % r, (i + 1) % 32 * r + q, (i + 1) % 32 * r + (q + 1) % r; T += [[u, v, v2], [u, v2, u2]]
+        cloth(P, np.array(T)); f = front(y + .004, out=.010); P, T = pillow(f + [-.011, 0, 0], np.array([.022, -.004, 0]), bi, n, 0, 0, .013, .012, .010, m=5); cloth(P, T)
+        for sg in (1, -1): P, T = pillow(f + [.004 * sg, -.006, 0], np.array([.030 * sg, -.062, -.004]), np.array([.9, .35 * sg, 0]), n, 0, 0, .008, .021, .004); cloth(P, T[:, ::-1])
+    H.layout(); H.parts = ['cloth']; return H
+
+def armband(rig, under, side='Left', at=.42, width=.10, **k):
+    """A band round the upper arm over the sleeve: a military policeman's, a medic's."""
+    H = Hard(rig); U = Under(under, rig=rig, arms=True); P0 = {b: U.M['stand'][i][:3] @ np.r_[rig.J[b], 1] if U.M['stand'].ndim == 3 and U.M['stand'].shape[1] >= 3 else rig.JS[b] for i, b in enumerate(rig.bones) if b in (side + 'Arm', side + 'ForeArm')}; a, e = P0[side + 'Arm'], P0[side + 'ForeArm']; ax = norm(e - a); L = np.linalg.norm(e - a); f = norm(np.array([0, 0, 1.]) - ax * ax[2]); s_ = np.cross(ax, f); th = np.arange(25) / 24 * 2 * np.pi; d = np.cos(th)[:, None] * f + np.sin(th)[:, None] * s_; rows = []
+    for q in np.linspace(-width / 2, width / 2, 6):
+        o = a + ax * (L * at + q); X, ok = U.cast(o + d * .16, -d, .16); r = np.linalg.norm(X - o, axis=1); r = np.where(ok & (r < .11), r, np.nan); r = np.interp(np.arange(25), np.where(~np.isnan(r))[0], r[~np.isnan(r)]); r = np.maximum(r, np.convolve(np.r_[r[-3:-1], r, r[1:3]], np.ones(5) / 5, 'valid')); rows.append(o + d * (r + .0035)[:, None])
+    R = np.stack(rows); lip = lambda q, v: q - d * .004 + ax * v; R = np.concatenate([lip(R[:1], .0005), R, lip(R[-1:], -.0005)]); m, n = R.shape[:2]; P = R.reshape(-1, 3); T = []
+    for i in range(m - 1):
+        for j in range(n - 1): u = i * n + j; T += [[u, u + n, u + n + 1], [u, u + n + 1, u + 1]]
+    T = np.array(T); N = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); T = T if (N * np.repeat(d[None], m, 0).reshape(-1, 3)[T[:, 0]]).sum() > 0 else T[:, ::-1]; W, D, _ = U.at(P); H.solid(rig.unskin(P, W, U.M['stand']), T, W, 0, only=9, D=D); H.layout(); H.parts = ['cloth']; return H
 
 def dome(c, n, r, h, k=10):
     n = norm(np.array(n, float)); x = norm(np.cross([.1, .2, 1.], n)); y = np.cross(n, x); th = np.arange(k) / k * 2 * np.pi; ring = lambda R, z: np.asarray(c) + (np.cos(th)[:, None] * x + np.sin(th)[:, None] * y) * R + n * z
