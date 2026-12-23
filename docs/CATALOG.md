@@ -206,7 +206,7 @@ I need spearmen, swordsmen and archers for that army → `kits/castle/soldiers/i
 ```js
 const data = readArmyData(await (await fetch(SOLDIER_FILES.json)).json(), await (await fetch(SOLDIER_FILES.bin)).arrayBuffer());
 ```
-Kinds `spear`, `sword`, `archer`; hold, march, run, attack (three each), shoot, hit and three falls, in one 390 KB file.
+Kinds `spear`, `sword`, `archer`; hold, march, run, attack (three each), shoot, hit and three falls, in one 395 KB file.
 Numbers: `CASTLE_SOLDIERS`. Change them: edit `tools/castle_soldiers/poses.js` or `tools/castle_soldiers/gear.js`, run `node tools/castle_soldiers/bake.mjs`, look at
 the sheets from `tools/castle_soldiers/preview.mjs`. Limits: life size (scale in `createArmy`); no phone timing yet.
 
@@ -214,7 +214,7 @@ I need mounted lancers for that army → `kits/castle/soldiers/cavalry/index.js`
 ```js
 const riders = createArmy(readArmyData(cavalryJson, cavalryBin), { max: 80, cfg: { triCaps: CASTLE_CAVALRY.triCaps }, sides, scale: 1.25 });
 ```
-Files: `CAVALRY_FILES`. One kind, `cavalry`: the detailed horse at a walk and canter with a soldier up; hold, march, run (lance
+Files: `CAVALRY_FILES`. One kind, `cavalry`: the detailed horse at a walk and a gallop with a soldier up; hold, march, run (lance
 couched), two attacks, hit, two falls. Its own `createArmy` (another skeleton), same shaders. Up to 3,000 triangles near.
 Made by `node tools/castle_cavalry/bake.mjs` (rerun it after changing the soldier's body); sheets from
 `tools/castle_cavalry/preview.mjs`. Limits: attacks are made standing; no turning in place.
