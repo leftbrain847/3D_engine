@@ -93,13 +93,21 @@ test('ladder: stood up, its top is as high and as far forward as the config says
 test('ladder: carried level, planted and swung up from behind, and dropped flat where it came from', () => {
   const J = rig(ladder);
   posed(ladder, J, 'carry', 0);
-  for (let i = 1; i <= 4; i++) { const p = anchor(ladder, J, `carry_${i}`); near(p[1], LADDER.carry.y, 0.02); assert.ok(p[2] < 0, 'behind the foot'); near(Math.abs(p[0]), LADDER.half, 1e-6); }
+  for (let i = 1; i <= 4; i++) { const p = anchor(ladder, J, `carry_${i}`); near(p[1], LADDER.carry.y, 0.1); // the poles sag between the hands
+    assert.ok(p[2] < 0, 'behind the foot'); near(Math.abs(p[0]), LADDER.half, 1e-6); }
   near(anchor(ladder, J, 'top')[1], LADDER.carry.y, 0.02, 'level');
   const was = anchor(ladder, J, 'top'); close(anchor(ladder, posed(ladder, J, 'raise', 0), 'top'), was, 0.02, 'raise starts as carried');
   for (let t = 0.5; t <= 2.4; t += 0.05) { const p = anchor(ladder, posed(ladder, J, 'raise', t), 'foot'); assert.ok(p[0] === 0 && p[2] === 0 && p[1] >= 0 && p[1] <= LADDER.lying + 1e-6, `foot planted: ${p}`); } // its axis is half a rail up while it lies
   for (let t = 0; t <= 2.4; t += 1 / 60) assert.ok(anchor(ladder, posed(ladder, J, 'raise', t), 'top')[2] < LADDER.reach + 0.02, 'never through the wall');
   posed(ladder, J, 'fall', ladder.acts.fall.seconds); const top = anchor(ladder, J, 'top'); near(top[1], LADDER.lying, 0.02); near(top[2], -LADDER.length, 0.02);
   for (const [act, a] of Object.entries(ladder.acts)) for (let t = 0; t <= a.seconds; t += 0.05) assert.ok(lowest(ladder, posed(ladder, J, act, t, { dist: t * 2 })) > -0.1, `${act} ${t.toFixed(2)} goes into the ground`);
+});
+
+test('ladder: it bends under its weight, and one rail snaps when it lands', () => {
+  const J = rig(ladder), mid = (act, t) => { posed(ladder, J, act, t); const m = point(J, 'flex_2', 0, LADDER.length / 2, 0), top = anchor(ladder, J, 'top'); return Math.hypot(m[1] - top[1] / 2, m[2] - top[2] / 2); };
+  assert.ok(mid('up', 0) > 0.05 && mid('up', 0) < 0.2, `a little: ${mid('up', 0)}`);
+  const gap = (t) => { posed(ladder, J, 'fall', t); const a = point(J, 'snap_low', -LADDER.half, LADDER.break.at, 0), b = point(J, 'snap_high', -LADDER.half, LADDER.break.at, 0), c = point(J, 'flex_2', -LADDER.half, LADDER.break.at, 0); return Math.min(Math.hypot(a[0] - c[0], a[2] - c[2]), Math.hypot(b[0] - c[0], b[2] - c[2])); };
+  assert.ok(gap(LADDER.landed - 0.05) < 0.02, 'whole until it lands'); assert.ok(gap(ladder.acts.fall.seconds) > 0.2, 'broken after');
 });
 
 test('ladder: no act jumps', () => {
