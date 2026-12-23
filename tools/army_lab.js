@@ -1,4 +1,5 @@
 // Army lab: two sides on a daylight ground, sun with shadows. tools/army_lab.html?units=600&data=synthetic|castle
+//   ?data=cavalry: the castle's toy lancers (their own caps and wider ranks)
 //   &cam=near|game|wide &action=<ARMY_ACTIONS> &kind=<name> &level=0|1|2 &scale=1.25 &w=&h=
 // Headless: window.__lab.shot({ cam, t, action, kind, level, units }) -> { url (jpeg), stats, programs, calls, triangles }
 import * as THREE from 'three';
@@ -14,13 +15,15 @@ const LAB = {
     game: [[-20, 26, 36], [0, 0, 0], 42],
     wide: [[-34, 46, 62], [0, 0, 0], 42],
   },
+  cavalry: { data: 'kits/castle/soldiers/cavalry/assets/cavalry', caps: [3000, 800, 160], spacing: [2.6, 3.4], near: 2.6 },
   spacing: [1.7, 1.9], shadowSpan: 36, shadowMap: 2048, fps: 30,
 };
 const Q = new URLSearchParams(location.search);
+if (Q.get('data') === 'cavalry') { LAB.data = LAB.cavalry.data; LAB.spacing = LAB.cavalry.spacing; }
 const W = +Q.get('w') || innerWidth, H = +Q.get('h') || innerHeight;
 
 async function load() {
-  if (Q.get('data') === 'castle') {
+  if (Q.get('data') === 'castle' || Q.get('data') === 'cavalry') {
     const [json, bin] = await Promise.all(['json', 'bin'].map(async (e) => {
       const r = await fetch(`../${LAB.data}.${e}`);
       if (!r.ok) throw new Error(`no ${LAB.data}.${e} (${r.status}): bake the soldiers first`);
@@ -34,7 +37,8 @@ async function load() {
 }
 
 const data = await load();
-try { checkArmyBudget(data); } catch (e) { console.warn(e.message); }
+const caps = Q.get('data') === 'cavalry' ? { triCaps: LAB.cavalry.caps } : undefined;
+try { checkArmyBudget(data, caps); } catch (e) { console.warn(e.message); }
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -53,7 +57,8 @@ const camera = new THREE.PerspectiveCamera(40, W / H, 0.3, 600);
 let army = null;
 /** Where man i of n stands: two blocks face to face; the first few in the middle of the view. */
 function place(i, n, near) {
-  if (near) return { x: (i % 4 - 1.5) * 1.5 + (i >= 4 ? 0.7 : 0), z: -Math.floor(i / 4) * 1.8, heading: 0.35, side: i % 4 < 2 ? 0 : 1 };
+  const k = Q.get('data') === 'cavalry' ? LAB.cavalry.near : 1.5;
+  if (near) return { x: (i % 4 - 1.5) * k + (i >= 4 ? 0.7 : 0), z: -Math.floor(i / 4) * (k + 0.3), heading: +(Q.get('heading') ?? 0.35), side: i % 4 < 2 ? 0 : 1 };
   const side = i & 1, j = i >> 1, cols = Math.max(4, Math.round(Math.sqrt(n * 1.6))), row = Math.floor(j / cols);
   return { x: (j % cols - (cols - 1) / 2) * LAB.spacing[0] + Math.sin(i * 7.3) * 0.25, z: (side ? -1 : 1) * (1.6 + row * LAB.spacing[1]) + Math.sin(i * 3.1) * 0.25, heading: side ? 0 : Math.PI, side, row };
 }
