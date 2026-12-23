@@ -17,6 +17,8 @@ export * from './verbs.js';
 export * from './interiors.js';
 export * from './interior_walk.js';
 export * from './room_shell.js';
+export * from './floors.js';
+export * from './staircase.js';
 export * from './room_light.js';
 export * from './room_camera.js';
 export * from './vehicles.js';
