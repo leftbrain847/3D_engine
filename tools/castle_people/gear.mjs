@@ -47,7 +47,7 @@ export function greatHelm(m, level, bone, top, z) {
     rod(m, [0, top - 0.225 * k, z + 0.142 * k], [0, top + 0.02 * k, z + 0.147 * k], 0.014, 0.014, 4, T.finial, s, { side: [1, 0, 0] });
   }
   // the plume: a crest that sweeps up and back
-  const p = (y, zz, w, h) => ({ c: [0, top + y * k, z + zz * k], u: [w * k, 0, 0], v: [0, h * k * 0.8, h * k * 0.6], e: 2, tone: T.plume, skin: s });
+  const big = 1.3, p = (y, zz, w, h) => ({ c: [0, top + (0.05 + (y - 0.05) * big) * k, z + zz * big * k], u: [w * big * k, 0, 0], v: [0, h * big * k * 0.8, h * big * k * 0.6], e: 2, tone: T.plume, skin: s });
   loft(m, [p(0.05, 0.02, 0.02, 0.025), p(0.17, -0.01, 0.05, 0.065), p(0.23, -0.11, 0.055, 0.075), p(0.17, -0.22, 0.042, 0.055), p(0.06, -0.27, 0.008, 0.01)], level ? 4 : 8, { cap: [false, false] });
 }
 
