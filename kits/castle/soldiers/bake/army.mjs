@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { readFigureAssets } from '../../../../src/figures.js';
 import { createPoser } from '../../../../src/motion_author.js';
 import { rigMetrics } from '../../../../src/gaits.js';
-import { ARMY } from '../config.js';
+import { CASTLE_SOLDIERS } from '../config.js';
 import { createMesh, spear, sword, shield, bow, arrow, hat, quiver, BOW, V3 } from '../gear.js';
 import { clips as makeClips, ACTIONS } from '../poses.js';
 import { body, fist, crown } from './body.mjs';
@@ -18,7 +18,7 @@ export const KINDS = { spear: { height: 2.0, radius: 0.34 }, sword: { height: 2.
 /** How far in front of the fist the shield's middle sits. */
 const SHIELD_OUT = 0.075;
 
-export const BONES = [...ARMY.bones, ...ARMY.gear];
+export const BONES = [...CASTLE_SOLDIERS.bones, ...CASTLE_SOLDIERS.gear];
 const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 
 /** One kind's mesh at one level, gear and all. Gear verts are in their own bone's space. */
@@ -54,10 +54,10 @@ export function place(v, frame, out = new THREE.Vector3()) {
 const basis = (y, z) => { const Y = v3(y).normalize(), Z = v3(z).addScaledVector(Y, -v3(z).dot(Y)).normalize(), X = Y.clone().cross(Z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); };
 
 export async function bakeArmy() {
-  const assets = await readFigureAssets({ body: ARMY.body, read, textures: false });
+  const assets = await readFigureAssets({ body: CASTLE_SOLDIERS.body, read, textures: false });
   const poser = createPoser(assets.skeleton), J = poser.neutralJoints();
   const bindQ = {}, bindP = {};
-  for (const n of ARMY.bones) { const b = poser.bones[n]; bindQ[n] = b.getWorldQuaternion(new THREE.Quaternion()); bindP[n] = b.getWorldPosition(new THREE.Vector3()); }
+  for (const n of CASTLE_SOLDIERS.bones) { const b = poser.bones[n]; bindQ[n] = b.getWorldQuaternion(new THREE.Quaternion()); bindP[n] = b.getWorldPosition(new THREE.Vector3()); }
   const meshes = Object.fromEntries(Object.keys(KINDS).map((k) => [k, [0, 1, 2].map((l) => soldierMesh(J, k, l))]));
   // the body alone, to find how low a pose reaches
   const bare = createMesh(); body(bare, J, B, 0, 'spear'); { const c = crown(J); hat(bare, 0, 'kettle', B.Head, c.top, c.z); }
@@ -68,7 +68,7 @@ export async function bakeArmy() {
   function frameOf(ch) {
     poser.pose(ch);
     const f = [];
-    for (const n of ARMY.bones) {
+    for (const n of CASTLE_SOLDIERS.bones) {
       const b = poser.bones[n], q = b.getWorldQuaternion(new THREE.Quaternion()).multiply(bindQ[n].clone().invert());
       f.push({ q, p: b.getWorldPosition(new THREE.Vector3()).sub(bindP[n].clone().applyQuaternion(q)), s: 1 });
     }
@@ -86,7 +86,7 @@ export async function bakeArmy() {
     // the body rests on the ground when lying, and never sinks into it
     let low = Infinity; const p = new THREE.Vector3();
     for (const v of (ch.bow ? bareBow : bare).verts) low = Math.min(low, place(v, f, p).y);
-    const lie = ch.lie ?? 0, dy = lie * (ARMY.rest - low) + (1 - lie) * Math.max(0, -low - 0.02);
+    const lie = ch.lie ?? 0, dy = lie * (CASTLE_SOLDIERS.rest - low) + (1 - lie) * Math.max(0, -low - 0.02);
     for (const t of f) t.p.y += dy;
     R.y += dy; L.y += dy;
     const hipsX = poser.bones.Hips.getWorldPosition(new THREE.Vector3());
@@ -109,9 +109,9 @@ export async function bakeArmy() {
 
   const defs = makeClips(rigMetrics(poser)), frames = [], table = {};
   for (const [name, d] of Object.entries(defs)) {
-    const n = Math.round(d.duration * ARMY.fps) + (d.loop ? 0 : 1), start = frames.length;
+    const n = Math.round(d.duration * CASTLE_SOLDIERS.fps) + (d.loop ? 0 : 1), start = frames.length;
     for (let k = 0; k < n; k++) {
-      const t = d.loop ? (k * d.duration) / n : Math.min(d.duration, k / ARMY.fps);
+      const t = d.loop ? (k * d.duration) / n : Math.min(d.duration, k / CASTLE_SOLDIERS.fps);
       const ch = d.sample(t);
       const f = frameOf(ch);
       // one hemisphere from frame to frame, so a game may blend them straight
@@ -120,7 +120,7 @@ export async function bakeArmy() {
       frames.push(f);
     }
     // a loop's clock is stretched to whole frames, so its ground speed is what those frames show
-    const speed = d.speed ? +((d.speed * d.duration) / (n / ARMY.fps)).toFixed(3) : 0;
+    const speed = d.speed ? +((d.speed * d.duration) / (n / CASTLE_SOLDIERS.fps)).toFixed(3) : 0;
     table[name] = { start, frames: n, loop: !!d.loop, speed, events: d.strike != null ? { strike: d.strike } : {} };
   }
 
@@ -132,7 +132,7 @@ export async function bakeArmy() {
       const nrm = normals(m);
       const pos = m.verts.map((v) => place(v, guard).toArray());
       const posed = m.verts.map((v, i) => { const t = { p: V3.add(v.p, V3.mul(nrm[i], 0.01)), b: v.b, w: v.w }; return V3.norm(V3.sub(place(t, guard).toArray(), pos[i])); });
-      return { nrm, ao: occlusion(pos, posed, m.tris, ARMY.ao) };
+      return { nrm, ao: occlusion(pos, posed, m.tris, CASTLE_SOLDIERS.ao) };
     });
   }
   return { meshes, shade, frames, table, J, ...pack(meshes, shade, frames, table) };
@@ -149,7 +149,7 @@ function pack(meshes, shade, frames, table) {
       const vb = new DataView(new ArrayBuffer(m.verts.length * 16)), { nrm, ao } = shade[kind][level];
       m.verts.forEach((v, i) => {
         const o = i * 16;
-        v.p.forEach((x, k) => vb.setInt16(o + k * 2, i16(x / ARMY.unit), true));
+        v.p.forEach((x, k) => vb.setInt16(o + k * 2, i16(x / CASTLE_SOLDIERS.unit), true));
         const w = v.b[0] === v.b[1] ? 255 : u8(v.w);
         vb.setUint8(o + 6, v.b[0]); vb.setUint8(o + 7, v.b[1]);
         nrm[i].forEach((x, k) => vb.setInt8(o + 8 + k, Math.round(x * 127)));
@@ -161,9 +161,9 @@ function pack(meshes, shade, frames, table) {
   }
   const pb = new Int16Array(frames.length * BONES.length * 8);
   let o = 0;
-  for (const f of frames) for (const t of f) for (const x of [t.q.x * 32767, t.q.y * 32767, t.q.z * 32767, t.q.w * 32767, t.p.x / ARMY.unit, t.p.y / ARMY.unit, t.p.z / ARMY.unit, t.s * 32767]) pb[o++] = i16(x);
+  for (const f of frames) for (const t of f) for (const x of [t.q.x * 32767, t.q.y * 32767, t.q.z * 32767, t.q.w * 32767, t.p.x / CASTLE_SOLDIERS.unit, t.p.y / CASTLE_SOLDIERS.unit, t.p.z / CASTLE_SOLDIERS.unit, t.s * 32767]) pb[o++] = i16(x);
   const poses = { offset: push(pb.buffer) };
-  const json = { v: ARMY.version, fps: ARMY.fps, unit: ARMY.unit, bones: BONES, frames: frames.length, poses, clips: table, kinds };
+  const json = { v: CASTLE_SOLDIERS.version, fps: CASTLE_SOLDIERS.fps, unit: CASTLE_SOLDIERS.unit, bones: BONES, frames: frames.length, poses, clips: table, kinds };
   const bin = new Uint8Array(size); let at = 0; for (const c of chunks) { bin.set(c, at); at += c.byteLength; }
   return { json, bin };
 }

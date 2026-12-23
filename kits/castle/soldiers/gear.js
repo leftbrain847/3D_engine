@@ -2,7 +2,7 @@
 // Used by the bake only; a game loads the baked files. Pure (no three.js).
 //
 //   const m = createMesh(); spear(m, 0, bone)   // level 0 near, 1 middle, 2 far
-import { ARMY } from './config.js';
+import { CASTLE_SOLDIERS } from './config.js';
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -67,7 +67,7 @@ export function rod(mesh, a, b, r, r2, n, tone, bones, o = {}) {
   loft(mesh, [ring(a, d, r, r, s), ring(b, d, r2, r2, s)], n, { cap: o.cap });
 }
 
-const G = ARMY.big.gear, T = ARMY.tone;
+const G = CASTLE_SOLDIERS.big.gear, T = CASTLE_SOLDIERS.tone;
 const at = (bone) => [[bone, 1]];
 
 /** A spear: grip at the origin, point up +y. */
@@ -149,7 +149,7 @@ export function arrow(m, level, bone) {
 
 /** A conical helm with a nasal, or a kettle hat, over a head whose crown is at y `top` (body space), centred at (0, z). */
 export function hat(m, level, kind, bone, top, z) {
-  const s = at(bone), k = ARMY.big.head;
+  const s = at(bone), k = CASTLE_SOLDIERS.big.head;
   const r = (dy, rx, rz, tone = T.helm, dz = 0) => ring([0, top + dy * k, z + dz * k], [0, 1, 0], rx * k, rz * k, { tone, skin: s, side: [1, 0, 0] });
   if (level === 2) return;
   if (kind === 'kettle') {

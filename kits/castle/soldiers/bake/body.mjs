@@ -1,10 +1,10 @@
 // The soldier's body in the rig's neutral standing pose: lofted through rings placed on the engine skeleton's joints, so
 // every part is a clean closed shape with the weights it should have. Moulded plastic: belted tunic over thick legs,
 // boots, closed fists round whatever they hold, a plain face with brow, nose and chin.
-import { ARMY } from '../config.js';
+import { CASTLE_SOLDIERS } from '../config.js';
 import { loft, ring, V3 } from '../gear.js';
 
-const T = ARMY.tone;
+const T = CASTLE_SOLDIERS.tone;
 const { add, sub, mul, norm } = V3;
 const clamp = (x) => Math.min(1, Math.max(0, x)), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 
@@ -84,7 +84,7 @@ export function body(m, J, b, level, kind) {
       loft(m, [ar(el, d2, 0.52, 0.048, T.belt, one(fore)), ar(el, d2, 0.55, 0.066, T.belt, one(fore)), ar(el, d2, 0.97, 0.047, T.belt, mix(fore, hand, 0.4))], 6, { cap: [false, false] });
     }
     // ---- fist: a closed hand whose grip runs along +z (the thumb's side), knuckles outward
-    const c = fist(J, S), k = ARMY.big.hand, one_ = one(hand);
+    const c = fist(J, S), k = CASTLE_SOLDIERS.big.hand, one_ = one(hand);
     const fr = (dz, rx, ry, dx = 0) => ({ c: [c[0] + dx * sx * k, c[1], c[2] + dz * k], u: [rx * k, 0, 0], v: [0, ry * k, 0], e: 3, tone: T.hand, skin: one_ });
     if (level === 1) { loft(m, [fr(-0.052, 0.035, 0.048), fr(0.052, 0.035, 0.048)], 4); continue; }
     loft(m, [fr(-0.055, 0.026, 0.036), fr(-0.04, 0.042, 0.054, 0.002), fr(0.03, 0.044, 0.056, 0.002), fr(0.052, 0.03, 0.042)], 6);
@@ -96,10 +96,10 @@ export function body(m, J, b, level, kind) {
 }
 
 /** The head's crown height and middle (for the hat). */
-export function crown(J) { return { top: J.Head[1] + 0.145 * ARMY.big.head, z: 0.035 }; }
+export function crown(J) { return { top: J.Head[1] + 0.145 * CASTLE_SOLDIERS.big.head, z: 0.035 }; }
 
 function head(m, J, b, level) {
-  const k = ARMY.big.head, hj = J.Head[1], one = [[b.Head, 1]], neck = [[b.Neck, 0.55], [b.Head, 0.45]];
+  const k = CASTLE_SOLDIERS.big.head, hj = J.Head[1], one = [[b.Head, 1]], neck = [[b.Neck, 0.55], [b.Head, 0.45]];
   if (level === 2) {
     // head and hat in one
     const r = (y, rx, tone) => flat([0, hj + y * k, 0.03], rx * k, rx * k, tone, one, 2);

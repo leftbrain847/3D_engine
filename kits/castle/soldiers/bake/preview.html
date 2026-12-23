@@ -6,11 +6,15 @@
 <script type="module">
 // Contact sheets of the baked soldiers, posed on the CPU. window.shot(name) -> a JPEG data URL (preview.mjs saves it).
 import * as THREE from 'three';
-import { readArmy, ARMY_FILES } from '../index.js';
+import { SOLDIER_FILES } from '../index.js';
+import { readArmyData } from '../../../../src/army_data.js';
 
 const P = { blue: '#2f6fde', red: '#d8432f', ground: '#97a274', sky: '#c3cac6' };
-const army = readArmy(await (await fetch(ARMY_FILES.json)).json(), await (await fetch(ARMY_FILES.bin)).arrayBuffer());
-const { json } = army, U = json.unit;
+const json = await (await fetch(SOLDIER_FILES.json)).json(), data = readArmyData(json, await (await fetch(SOLDIER_FILES.bin)).arrayBuffer()), U = json.unit, B = json.bones.length;
+const army = {
+  lod(kind, level) { const l = data.kinds[data.kindIndex[kind]].lods[level]; return { verts: new DataView(l.verts.buffer, l.verts.byteOffset, l.verts.byteLength), count: l.vertCount, index: l.index }; },
+  pose: (frame, b) => data.poses.subarray((frame * B + b) * 8, (frame * B + b) * 8 + 8),
+};
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const mats = {};

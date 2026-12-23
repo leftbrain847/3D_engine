@@ -202,6 +202,14 @@ demotes the farthest men first. Lab: `tools/army_lab.html?units=600&data=synthet
 without three: `poseMatrices`, `armyRestCentres`, `createArmyClips`, `armyLevel`, `fitArmyBudget`. Used by: castle_wars. Limits: keep
 `army.group` at the origin (positions are the scene's own); at most 65,535 slots; far men blend no bones.
 
+I need spearmen, swordsmen and archers for that army → `kits/castle/soldiers/index.js`
+```js
+const data = readArmyData(await (await fetch(SOLDIER_FILES.json)).json(), await (await fetch(SOLDIER_FILES.bin)).arrayBuffer());
+```
+Kinds `spear`, `sword`, `archer`; hold, march, run, attack (three each), shoot, hit and three falls, in one 375 KB file.
+Numbers: `CASTLE_SOLDIERS`. Change them: edit `kits/castle/soldiers/poses.js` or `kits/castle/soldiers/gear.js`, run `node kits/castle/soldiers/bake/bake.mjs`, look at
+the sheets from `kits/castle/soldiers/bake/preview.mjs`. Limits: life size (scale in `createArmy`); no phone timing yet.
+
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
 ```js

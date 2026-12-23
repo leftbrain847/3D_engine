@@ -1,6 +1,6 @@
 // The toy soldiers' numbers: how they are baked (bake/bake.mjs) and what a game needs to read the result. Metres,
 // seconds, +y up, the figure faces +z, its left is +x.
-export const ARMY = {
+export const CASTLE_SOLDIERS = {
   version: 1,
   fps: 30,
   unit: 1 / 8192,

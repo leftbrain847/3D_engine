@@ -2,15 +2,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ARMY, readArmy } from '../kits/castle/soldiers/index.js';
+import { CASTLE_SOLDIERS } from '../kits/castle/soldiers/index.js';
+import { readArmyData, checkArmyBudget } from '../src/army_data.js';
 
 const LIMITS = { bytes: 500 * 1024, foot: 0.03, sink: 0.03, lying: 0.65, step: 1.25 };
 const dir = new URL('../kits/castle/soldiers/assets/', import.meta.url);
 const file = readFileSync(new URL('army.bin', dir)), bin = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
 const json = JSON.parse(readFileSync(new URL('army.json', dir), 'utf8'));
-const army = readArmy(json, bin), B = json.bones.length, U = json.unit;
+const data = readArmyData(json, bin), B = json.bones.length, U = json.unit;
+const army = {
+  lod(kind, level) { const l = data.kinds[data.kindIndex[kind]].lods[level]; return { verts: new DataView(l.verts.buffer, l.verts.byteOffset, l.verts.byteLength), count: l.vertCount, index: l.index }; },
+  pose: (frame, b) => data.poses.subarray((frame * B + b) * 8, (frame * B + b) * 8 + 8),
+};
 const bone = (n) => json.bones.indexOf(n);
-const GEAR = new Set(ARMY.gear.map(bone)), FEET = new Set([bone('LeftFoot'), bone('RightFoot')]);
+const GEAR = new Set(CASTLE_SOLDIERS.gear.map(bone)), FEET = new Set([bone('LeftFoot'), bone('RightFoot')]);
 
 /** A mesh's vertices unpacked. */
 function verts(kind, level) {
@@ -35,7 +40,7 @@ function height(v, frame) {
 const frames = (name) => Array.from({ length: json.clips[name].frames }, (_, k) => json.clips[name].start + k);
 
 test('castle soldiers: offsets, ranges and triangle caps', () => {
-  assert.equal(json.v, 1);
+  assert.equal(json.v, 1); checkArmyBudget(data);
   assert.ok(bin.byteLength < LIMITS.bytes, `${bin.byteLength} bytes`);
   assert.deepEqual(json.bones.slice(-4), ['prop_r', 'prop_l', 'string', 'arrow']);
   assert.equal(json.poses.offset % 4, 0);
@@ -44,13 +49,13 @@ test('castle soldiers: offsets, ranges and triangle caps', () => {
     assert.ok(k.height > 1.5 && k.radius > 0.2);
     k.lods.forEach((l, level) => {
       assert.equal(l.verts.offset % 4, 0); assert.equal(l.index.offset % 4, 0);
-      assert.ok(l.index.count / 3 <= ARMY.caps[level], `${kind} level ${level}: ${l.index.count / 3} triangles`);
+      assert.ok(l.index.count / 3 <= CASTLE_SOLDIERS.caps[level], `${kind} level ${level}: ${l.index.count / 3} triangles`);
       const { list, index } = verts(kind, level);
       assert.ok(index.every((i) => i < list.length));
       for (const v of list) {
         assert.ok(v.b[0] < B && v.b[1] < B && v.w > 0);
         assert.ok(Math.abs(Math.hypot(...v.n) - 1) < 0.03, `${kind} level ${level}: a normal is not a unit`);
-        assert.ok(v.ao >= Math.floor(ARMY.ao.floor * 255) && v.tone > 0);
+        assert.ok(v.ao >= Math.floor(CASTLE_SOLDIERS.ao.floor * 255) && v.tone > 0);
       }
     });
   }
