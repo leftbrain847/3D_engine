@@ -29,7 +29,7 @@ const READY = {
   handL: [0.24, 1.01, 0.34], poleL: [0.9, -0.5, -0.3], handR: [-0.34, 1.0, 0.11], poleR: [-0.7, -0.4, -0.7], gripL: 1, gripR: 1,
   wpn: [0, 1, 0.04], shd: [0.52, 0, 1], shdUp: [0, 1, 0], draw: 0, nocked: 0, inhand: 0, drop: 0, lie: 0,
 };
-const SPEAR = { ...READY, handR: [-0.4, 1.02, 0.17], wpn: [0.1, 1, 0.04] };
+const SPEAR = { ...READY, handR: [-0.45, 1.02, 0.19], wpn: [0.04, 1, 0.07] };
 const SWORD = { ...READY, handR: [-0.37, 0.99, 0.23], wpn: [0.06, 0.72, 0.7] };
 const BOWMAN = {
   ...READY, pelvis: [0, -10, 0], chest: [0, -3, 0], head: [-16, 8, 0], neck: [-8, 6, 0], handL: [0.34, 0.97, 0.25], handR: [-0.34, 0.92, 0.08],
@@ -86,7 +86,7 @@ export function clips(M) {
   const atk = (name, base, strike, ks) => keyed(name, base, S.attack, [[0, {}], ...ks, [S.attack, {}]], { strike });
   list.push(
     atk('spear_thrust', SPEAR, 0.5, [
-      [0.3, { hips: [-0.03, 0.93, -0.09], pelvis: [0, -32, 0], chest: [-3, -16, 0], neck: [0, 22, 0], head: [2, 26, 0], handR: [-0.44, 1.13, -0.22], wpn: [0.1, 0.02, 1], handL: [0.2, 1.2, 0.34] }],
+      [0.3, { hips: [-0.03, 0.93, -0.09], pelvis: [0, -32, 0], chest: [-3, -16, 0], neck: [0, 22, 0], head: [2, 26, 0], handR: [-0.5, 1.13, -0.22], wpn: [0.1, 0.02, 1], handL: [0.2, 1.2, 0.34] }],
       [0.5, { ...step, hips: [0, 0.83, 0.21], pelvis: [10, 16, 0], back: [10, 8, 0], chest: [8, 24, 0], neck: [-14, -16, 0], head: [-14, -18, 0], handR: [-0.14, 1.2, 1.15], wpn: [0.1, -0.03, 1], handL: [0.36, 1.1, 0.22], shd: [0.6, 0, 0.8] }],
       [0.66, { ...step, hips: [0, 0.825, 0.23], pelvis: [11, 18, 0], back: [11, 9, 0], chest: [9, 26, 0], handR: [-0.13, 1.16, 1.15], wpn: [0.1, -0.07, 1], handL: [0.37, 1.08, 0.2], shd: [0.6, 0, 0.8] }],
       [0.84, { ...lift, hips: [0, 0.94, 0.05] }],

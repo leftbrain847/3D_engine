@@ -102,7 +102,12 @@ export function shield(m, level, bone, device = 'cross') {
   const v = (x, y, z, tone) => m.verts.push({ p: [x, y, z + bulge(x)], ...skin(s), tone }) - 1;
   const n = pts.length, fan = (ids, c, front) => { for (let i = 0; i < n; i++) m.tris.push(front ? [c, ids[(i + 1) % n], ids[i]] : [c, ids[i], ids[(i + 1) % n]]); };
   // far: one triangle each way, a hand's breadth apart so neither shades the other
-  if (level === 2) { const tri = (z) => [[-0.24, 0.3], [0.24, 0.3], [0, -0.39]].map(([x, y]) => m.verts.push({ p: [x * k, y * k, z], ...skin(s), tone: T.shield + 20 }) - 1), f = tri(0.028), r = tri(-0.028); m.tris.push([f[0], f[2], f[1]], [r[0], r[1], r[2]]); return; }
+  if (level === 2) {
+    // five corners, clockwise from the top left
+    const five = (z) => [[-0.25, 0.32], [0.25, 0.32], [0.24, -0.04], [0, -0.41], [-0.24, -0.04]].map(([x, y]) => m.verts.push({ p: [x * k, y * k, z], ...skin(s), tone: T.shield }) - 1), f = five(0.028), r = five(-0.028);
+    for (let i = 1; i + 1 < 5; i++) m.tris.push([f[0], f[i + 1], f[i]], [r[0], r[i], r[i + 1]]);
+    return;
+  }
   // the device: flat strips laid just proud of the face, in the full team colour
   const strip = (line) => { const ids = line.map(([a, b]) => [v(a[0] * k, a[1] * k, 0.042, T.device), v(b[0] * k, b[1] * k, 0.042, T.device)]); for (let i = 0; i + 1 < ids.length; i++) m.tris.push([ids[i][0], ids[i][1], ids[i + 1][1]], [ids[i][0], ids[i + 1][1], ids[i + 1][0]]); };
   // each strip is pairs of [first edge, second edge], run so that its face looks out
@@ -179,7 +184,7 @@ export function hat(m, level, kind, bone, top, z) {
   if (level) return;
   // the nasal: out of the band, down over the brow and along the nose
   const n = (y, dz, w) => ({ c: [0, top + y * k, z + dz * k], u: [w * k, 0, 0], v: [0, 0, 0.011 * k], e: 3, turn: Math.PI / 4, tone: T.helm, skin: s });
-  loft(m, [n(-0.07, 0.122, 0.024), n(-0.115, 0.112, 0.019), n(-0.178, 0.122, 0.014)], 4);
+  loft(m, [n(-0.07, 0.117, 0.024), n(-0.112, 0.103, 0.018), n(-0.157, 0.11, 0.013)], 4);
 }
 
 /** A quiver slung across the back, its arrows' feathers showing over the right shoulder. */

@@ -43,6 +43,19 @@ export function normals(m) {
   return n.map(V3.norm);
 }
 
+/** Where separate lofts meet at a shoulder or an elbow, their normals are shared out, so the joint reads as one piece. */
+const SOFT = { joints: ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm'], reach: 0.12, near: 0.055 };
+function soft(m, J, nrm) {
+  const at = m.verts.map((v, i) => i).filter((i) => SOFT.joints.some((j) => Math.hypot(...V3.sub(m.verts[i].p, J[j])) < SOFT.reach) && m.verts[i].b[0] < CASTLE_SOLDIERS.bones.length);
+  const out = [...nrm];
+  for (const i of at) {
+    let sum = [0, 0, 0];
+    for (const j of at) { const d = Math.hypot(...V3.sub(m.verts[i].p, m.verts[j].p)); if (d < SOFT.near && V3.dot(nrm[i], nrm[j]) > 0) sum = V3.add(sum, V3.mul(nrm[j], 1 - d / SOFT.near)); }
+    out[i] = V3.norm(sum);
+  }
+  return out;
+}
+
 /** Where a vertex goes under a frame's transforms (arrays of { q, p, s } a bone). */
 export function place(v, frame, out = new THREE.Vector3()) {
   const one = (bone) => { const t = frame[bone]; return v3(v.p).multiplyScalar(t.s).applyQuaternion(t.q).add(t.p); };
@@ -134,7 +147,7 @@ export async function bakeArmy() {
   for (const [kind, lods] of Object.entries(meshes)) {
     const guard = frames[table[ACTIONS[kind].hold[0]].start];
     shade[kind] = lods.map((m, level) => {
-      const nrm = normals(m);
+      const nrm = level ? normals(m) : soft(m, J, normals(m));
       const pos = m.verts.map((v) => place(v, guard).toArray());
       const posed = m.verts.map((v, i) => { const t = { p: V3.add(v.p, V3.mul(nrm[i], 0.01)), b: v.b, w: v.w }; return V3.norm(V3.sub(place(t, guard).toArray(), pos[i])); });
       const ao = occlusion(pos, posed, m.tris, CASTLE_SOLDIERS.ao), far = level === 2 ? CASTLE_SOLDIERS.ao.far : 0;
@@ -159,7 +172,7 @@ function pack(meshes, shade, frames, table) {
         const w = v.b[0] === v.b[1] ? 255 : u8(v.w);
         vb.setUint8(o + 6, v.b[0]); vb.setUint8(o + 7, v.b[1]);
         nrm[i].forEach((x, k) => vb.setInt8(o + 8 + k, Math.round(x * 127)));
-        vb.setUint8(o + 11, w); vb.setUint8(o + 12, u8(ao[i])); vb.setUint8(o + 13, v.tone);
+        vb.setUint8(o + 11, w); vb.setUint8(o + 12, u8(ao[i])); vb.setUint8(o + 13, Math.min(255, v.tone));
       });
       const index = new Uint16Array(m.tris.flat());
       kinds[kind].lods.push({ verts: { offset: push(vb.buffer), count: m.verts.length }, index: { offset: push(index.buffer), count: index.length } });
