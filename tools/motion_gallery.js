@@ -49,11 +49,14 @@ const nominal = (a) => { const x = lib.table.actions[a]; return x?.blend ? lib.t
 function step(dt, o = {}) {
   const v = travels(S.action) ? (o.speed ?? S.speed) : 0, dir = lib.table.actions[S.action]?.back ? -1 : 1;
   motion.setAction(S.action, { speed: v, heading: 0, ...(o.params || {}) }); z += dir * v * dt; t += dt;
-  fig.root.position.set(0, fig.ground, z); motion.update(dt); fig.stepCloth?.(dt); fig.root.updateMatrixWorld(true); things?.update();
+  fig.root.position.set(0, fig.ground, z); motion.update(dt); fig.stepCloth?.(dt); fig.root.updateMatrixWorld(true); things?.update(motion.state?.action ?? S.action, t); props.children[0]?.userData.follow?.(fig, t);
 }
+const eye = new THREE.Vector3();
+/** A camera round the body, or round a bone (`at: 'RightHand'`). */
 function place(c = look) {
-  const ty = c.ty ?? 0.95; const tx = c.tx ?? 0; camera.position.set(tx + Math.sin(c.yaw) * Math.cos(c.pitch) * c.dist, ty + Math.sin(c.pitch) * c.dist, z + Math.cos(c.yaw) * Math.cos(c.pitch) * c.dist);
-  camera.lookAt(tx, ty, z); sun.position.set(...L.sun.pos).add(new THREE.Vector3(0, 0, z)); sun.target.position.set(0, 0.9, z);
+  const b = c.at && fig.skeleton.bones.find((x) => x.name === c.at); if (b) b.getWorldPosition(eye); else eye.set(c.tx ?? 0, c.ty ?? 0.95, z);
+  camera.position.set(eye.x + Math.sin(c.yaw) * Math.cos(c.pitch) * c.dist, eye.y + Math.sin(c.pitch) * c.dist, eye.z + Math.cos(c.yaw) * Math.cos(c.pitch) * c.dist);
+  camera.lookAt(eye); sun.position.set(...L.sun.pos).add(new THREE.Vector3(0, 0, z)); sun.target.position.set(0, 0.9, z);
 }
 function showProps() { props.clear(); const p = propOf(S.action); if (p) props.add(p); things?.dispose(); things = holdThings(fig, actOf(S.action)); }
 
@@ -64,7 +67,7 @@ window.__strip = async (o) => {
   for (const k of ['body', 'outfit']) if (o[k] && o[k] !== S[k]) { S[k] = o[k]; redo = true; }
   if (redo || !fig) dress(); else { motion.dispose(); motion = createMotion(fig, lib, { facing: false }); z = 0; t = 0; }
   S.grip = o.grip ?? null; if (S.grip) for (const k of ['left', 'right']) fig.hands?.grip(k, S.grip, { fade: 0 });
-  showProps();
+  showProps(); if (o.held) { things?.dispose(); things = holdThings(fig, { held: o.held, grips: { left: o.grip, right: o.grip } }); }
   const a = lib.table.actions[S.action], n = o.n ?? 8, cams = o.cams ?? ['side'], w = o.w ?? 200, h = o.h ?? 380;
   let span = o.span, ac = actOf(S.action); if (span == null && ac?.loop && S.action === ac.name) span = lib.table.clips[`${ac.name}_in`].duration + ac.seconds; if (span == null) span = a.blend ? cycleOf(a.blend, S.speed) : lib.table.clips[a.clip].duration;
   renderer.setPixelRatio(1); renderer.setSize(w * n, h * cams.length, false); renderer.setScissorTest(true); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -72,7 +75,7 @@ window.__strip = async (o) => {
   let clock = 0; if (a.once) step(1e-4, o);
   for (let i = 0; i < n; i++) {
     const until = (i * span) / (a.once ? n - 1 : n); while (clock < until - 1e-6) { const d = Math.min(dt, until - clock); step(d, o); clock += d; }
-    cams.forEach((c, r) => { place(GALLERY.cams[c]); renderer.setViewport(w * i, h * (cams.length - 1 - r), w, h); renderer.setScissor(w * i, h * (cams.length - 1 - r), w, h); renderer.render(scene, camera); });
+    cams.forEach((c, r) => { place(GALLERY.cams[c] ?? c); renderer.setViewport(w * i, h * (cams.length - 1 - r), w, h); renderer.setScissor(w * i, h * (cams.length - 1 - r), w, h); renderer.render(scene, camera); });
   }
   return { w: w * n, h: h * cams.length, span };
 };

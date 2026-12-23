@@ -10,6 +10,7 @@
 // and its `seconds`, or once: [[t, changes], ...] for something done once; in, out (seconds), via (a pose passed through on
 // the way in and out: over a table's edge), carry: true (also `<name>_move`: the arms over walking legs), grips: { left, right } (src/hands.js), follow: { hands, anchor } }.
 import { keyedClip } from './motion_author.js';
+import { GRIPS } from './hands.js';
 import { bakeInto } from './motion_bake.js';
 
 const ankle = (x, z, lift = 0) => [x, 0.078 + lift, z];
@@ -64,4 +65,25 @@ export function actClips(a, C = ACTS) {
 export function withActs(lib, skeleton, acts, C = ACTS) {
   const defs = [], actions = {}; for (const a of acts) { if (lib.table.actions[a.name]?.group === a.group && lib.clips[`${a.name}_loop`]) continue; const x = actClips(a, C); defs.push(...x.defs); Object.assign(actions, x.actions); }
   return defs.length ? bakeInto(lib, skeleton, defs, actions) : lib;
+}
+
+/**
+ * The hand that puts a held thing somewhere: grip (src/hands.js), the point of the thing that must be at `at` (body space,
+ * m) as `reach` m along it from the hand (+ past the thumb), the way it points `along`, and roughly where the palm faces.
+ * -> { handL, palmL } or { handR, palmR } to spread into a key.
+ */
+export function tool(side, grip, { at, along, palm: face, reach = 0 }) {
+  const h = GRIPS[grip].hold, m = side === 'left' ? -1 : 1, V = (a) => [a[0] * m, a[1], a[2]]; // the left hand is solved as the right one's mirror
+  const n = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], off = (a, u) => n(a.map((x, i) => x - u[i] * dot(a, u)));
+  // the grip's own axes in the hand (x thumb side, y fingers, z palm) and the same three in the body
+  const a1 = n(h.along), a2 = off([0, 0, 1], a1), a3 = X(a1, a2), b1 = n(V(along)), b2 = off(V(face), b1), b3 = X(b1, b2);
+  const to = (c) => { const p = [dot(c, a1), dot(c, a2), dot(c, a3)]; return [0, 1, 2].map((i) => b1[i] * p[0] + b2[i] * p[1] + b3[i] * p[2]); };
+  const grab = V(at).map((x, i) => x - b1[i] * reach), o = to(h.at), hand = V(grab.map((x, i) => x - o[i])), k = side === 'left' ? 'L' : 'R';
+  return { [`hand${k}`]: hand, [`palm${k}`]: [...V(to([0, 1, 0])), ...V(to([0, 0, 1])), 1] };
+}
+
+/** An open hand laid on something: the middle of the palm at `at`, fingers and palm the ways given. */
+export function touch(side, { at, fingers, palm: face, w = 1 }) {
+  const n = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); }, p = n(face), d = fingers.reduce((s, x, i) => s + x * p[i], 0), f = n(fingers.map((x, i) => x - p[i] * d)), k = side === 'left' ? 'L' : 'R';
+  return { [`hand${k}`]: at.map((x, i) => x - f[i] * 0.075 - p[i] * 0.032), [`palm${k}`]: [...f, ...p, w] };
 }

@@ -1,49 +1,65 @@
 // Kitchen work, as acts (src/acts.js): withActs(lib, skeleton, KITCHEN_ACTS). Body space: +x his left, +y up, +z ahead (m).
 // Worktops are at 0.92 m, the stove's pots at about the same; each act says where its hands expect the work (`follow.anchor`).
-import { LET_GO } from './acts.js';
+import { LET_GO, tool, touch } from './acts.js';
 const palm = (f, p, w = 1) => [...f, ...p, w], G = 'Kitchen';
 const lean = (k, down = 14) => ({ pelvis: [k, 0, 0], back: [k * 0.8, 0, 0], spine: [k * 0.4, 0, 0], neck: [down * 0.6, 0, 0], head: [down * 0.7, 0, 0] });
 const DOWN_R = palm([0.35, -0.55, 0.75], [0.75, -0.6, -0.25]), DOWN_L = palm([-0.35, -0.55, 0.75], [-0.75, -0.6, -0.25]);
 const FLAT_R = palm([0.35, 0, 1], [0, -1, 0]), FLAT_L = palm([-0.35, 0, 1], [0, -1, 0]);
 
+// the broom: its head on the floor at f, leaning to the hand at the top
+const broom = (f, top = [-0.12, 1.4, 0.16]) => { const d = top.map((x, i) => x - f[i]), l = Math.hypot(...d), u = d.map((x) => x / l), at = (k) => f.map((x, i) => x + u[i] * k); return { ...tool('right', 'handle', { at: at(1.21), along: u, palm: [1, 0, -0.35] }), ...tool('left', 'handle', { at: at(0.95), along: u, palm: [-1, 0, -0.45] }) }; };
+const ladle = (low, top) => tool('right', 'handle', { at: low, reach: -0.29, along: top.map((x, i) => x - low[i]), palm: [0.8, 0, -0.45] });
+const knife = (tip, dip, x = 0) => tool('right', 'knife', { at: [tip[0] + x, tip[1], tip[2]], reach: 0.25, along: [0.16, -dip, 1], palm: [1, -0.1, -0.1] });
+const press = (z, y, dx = 0) => ({ ...touch('left', { at: [0.062 + dx, y, z], fingers: [-0.3, 0.12, 1], palm: [0, -1, 0.2] }), ...touch('right', { at: [-0.062 + dx, y, z], fingers: [0.3, 0.12, 1], palm: [0, -1, 0.2] }) });
+const dip = (at, along = [0.62, -0.6, 0.34], palm = [0.2, -0.65, -0.7]) => tool('right', 'spoon', { at, reach: 0.13, along, palm });
+const bottle = (at, along, palm) => tool('right', 'glass', { at, reach: 0.2, along, palm });
+// a plate held at its lower left edge, its face toward him; the cloth goes round on that face
+const PLATE = { at: [0.02, 1.06, 0.41], n: [-0.55, -0.12, -0.83] };
+const scrub = (a, r = 0.045) => { const c = Math.cos(a) * r, k = Math.sin(a) * r; return touch('right', { at: [PLATE.at[0] - 0.014 + c * 0.83, PLATE.at[1] + k, PLATE.at[2] - 0.02 - c * 0.55], fingers: [0.6, 0.75, 0.1], palm: PLATE.n.map((x) => -x) }); };
 const LID = palm([0.25, -0.3, 0.92], [0, -0.95, -0.3]);
 export const KITCHEN_ACTS = [
   { name: 'stir', group: G, seconds: 1.7, grips: { left: 'handle', right: 'handle' }, held: { right: 'ladle' }, table: 0.88, prop: 'pot', follow: { hands: ['left', 'right'], anchor: [0, 1.02, 0.5] },
-    pose: { ...lean(5, 20), hips: [0.01, 0.99, 0.01], handL: [0.2, 1.04, 0.44], palmL: palm([-0.5, -0.2, 0.8], [-0.6, -0.8, 0]), handR: [-0.07, 1.24, 0.42], palmR: palm([0.5, -0.15, 0.85], [0.85, 0, -0.5]) },
-    loop: [[0, { handR: [-0.07, 1.24, 0.38], chest: [2, 2, 0] }], [0.42, { handR: [0.0, 1.235, 0.43], chest: [2, 4, 0] }], [0.85, { handR: [-0.07, 1.24, 0.48], chest: [3, 1, 0] }], [1.28, { handR: [-0.14, 1.245, 0.43], chest: [2, -2, 0] }]] },
-  { name: 'chop', group: G, seconds: 0.62, grips: { left: 'cup', right: 'knife' }, held: { right: 'knife' }, table: 0.92, prop: 'board', follow: { hands: ['left', 'right'], anchor: [0, 0.98, 0.42] },
-    pose: { ...lean(5, 24), hips: [0, 0.985, -0.01], handL: [0.12, 1.02, 0.38], palmL: palm([-0.55, -0.6, 0.55], [-0.3, -0.75, -0.6]), handR: [-0.13, 1.05, 0.31], palmR: palm([0.4, -0.9, 0.15], [0.9, 0.4, 0.05]) },
-    loop: [[0, { handR: [-0.13, 1.1, 0.3] }], [0.2, { handR: [-0.125, 1.02, 0.335], chest: [1.5, 0, 0] }], [0.32, { handR: [-0.13, 1.02, 0.33] }]] },
-  { name: 'knead', group: G, seconds: 1.5, grips: { left: 'push', right: 'push' }, table: 0.92, prop: 'dough', follow: { hands: ['left', 'right'], anchor: [0, 1.0, 0.42] },
-    pose: { ...lean(10, 20), footL: [0.14, 0.078, 0.12], footR: [-0.14, 0.078, -0.16], handL: [0.07, 1.0, 0.41], handR: [-0.07, 1.0, 0.41], palmL: palm([-0.2, 0.45, 0.9], [0, -0.75, 0.6]), palmR: palm([0.2, 0.45, 0.9], [0, -0.75, 0.6]), poleL: [0.8, 0, -0.6], poleR: [-0.8, 0, -0.6] },
-    loop: [[0, { hips: [0, 0.985, -0.03] }], [0.55, { hips: [0, 0.965, 0.05], pelvis: [15, 0, 0], handL: [0.065, 0.975, 0.49], handR: [-0.065, 0.975, 0.49] }], [0.85, { hips: [0, 0.97, 0.03], handL: [0.09, 1.01, 0.48], handR: [-0.05, 1.03, 0.48] }], [1.15, { hips: [0, 0.98, -0.02], handL: [0.09, 1.04, 0.4], handR: [-0.05, 1.03, 0.41] }]] },
+    pose: { ...lean(6, 22), hips: [0.01, 0.99, 0.01], handL: [0.2, 1.0, 0.42], palmL: palm([-0.5, -0.2, 0.8], [-0.6, -0.8, 0]) },
+    // the bowl of the ladle goes round near the bottom of the pot; the top of it moves less
+    loop: [0, 1, 2, 3, 4, 5].map((k) => { const a = (k * Math.PI) / 3, x = Math.cos(a), z = Math.sin(a); return [(k * 1.7) / 6, { ...ladle([x * 0.075, 0.93, 0.5 + z * 0.075], [-0.05 + x * 0.03, 1.22, 0.42 + z * 0.03]), chest: [2 + z, x * 2.5, 0] }]; }) },
+  { name: 'chop', group: G, seconds: 1.8, grips: { left: 'cup', right: 'knife' }, held: { right: 'knife' }, table: 0.92, prop: 'board', follow: { hands: ['left', 'right'], anchor: [0, 0.98, 0.42] },
+    // the tip stays on the board and the heel comes down; three cuts working along, then back
+    pose: { ...lean(6, 26), hips: [0.02, 0.985, -0.01], poleR: [-0.9, -0.2, -0.5] },
+    loop: [0, 1, 2].flatMap((k) => { const T = [0.03 + k * 0.014, 0.958, 0.5], t = k * 0.5, hold = { ...touch('left', { at: [0.115 + k * 0.012, 0.99, 0.43], fingers: [-0.75, -0.35, 0.55], palm: [-0.25, -0.95, -0.1] }) }; return [[t, { ...knife(T, 0.42), ...hold }], [t + 0.17, { ...knife(T, 0.04), ...hold, chest: [1.5, 0, 0] }], [t + 0.26, { ...knife([T[0], T[1], T[2] + 0.02], 0.02), ...hold, chest: [1.5, 0, 0] }]]; }) },
+  { name: 'knead', group: G, seconds: 1.6, grips: { left: 'push', right: 'push' }, table: 0.92, prop: 'dough', follow: { hands: ['left', 'right'], anchor: [0, 1.0, 0.42] },
+    pose: { ...lean(10, 20), footL: [0.14, 0.078, 0.12], footR: [-0.14, 0.078, -0.16], poleL: [0.8, 0, -0.6], poleR: [-0.8, 0, -0.6] },
+    // lean into the heels of the hands, roll it out, gather it back
+    loop: [[0, { hips: [0, 0.985, -0.04], ...press(0.4, 0.985) }], [0.55, { hips: [0, 0.96, 0.055], pelvis: [17, 0, 0], chest: [4, 0, 0], ...press(0.5, 0.962) }], [0.8, { hips: [0, 0.96, 0.05], pelvis: [16, 0, 0], ...press(0.505, 0.966) }], [1.15, { hips: [0, 0.975, 0], ...press(0.46, 1.01, 0.015), chest: [0, 5, 0] }]] },
   { name: 'season', group: G, seconds: 0.9, grips: { left: 'relaxed', right: 'pinch' }, table: 0.88, prop: 'pot', follow: { hands: ['right'], anchor: [0, 1.02, 0.48] },
     pose: { ...lean(5, 22), handR: [-0.07, 1.33, 0.36], palmR: palm([0.45, -0.75, 0.5], [0.4, -0.35, -0.85]), handL: [0.24, 1.0, 0.34], palmL: FLAT_L },
     loop: [[0, { handR: [-0.09, 1.33, 0.36] }], [0.22, { handR: [-0.05, 1.322, 0.38] }], [0.45, { handR: [-0.085, 1.333, 0.39] }], [0.68, { handR: [-0.055, 1.325, 0.36] }]] },
   { name: 'taste', group: G, seconds: 3.6, grips: { left: 'relaxed', right: 'spoon' }, held: { right: 'spoon' }, table: 0.88, prop: 'pot',
-    once: [[0, LET_GO], [0.7, { ...lean(9, 22), handR: [-0.08, 1.16, 0.42], palmR: palm([0.6, -0.45, 0.6], [0.45, -0.3, -0.8]) }], [1.0, { ...lean(9, 24), handR: [-0.06, 1.12, 0.44] }],
-      [1.65, { ...lean(3, 8), handR: [-0.115, 1.55, 0.25], palmR: palm([0.8, 0.1, 0.1], [0.05, -0.2, -1]), poleR: [-0.9, -0.5, 0.1] }], [1.95, { ...lean(2, -2), handR: [-0.105, 1.575, 0.225] }], [2.3, { ...lean(0, -6), chest: [-3, 0, 0], handR: [-0.115, 1.56, 0.235] }], [2.8, { ...lean(0, 4), handR: [-0.16, 1.35, 0.32], neck: [4, 0, 5], head: [4, 0, 5] }],
+    once: [[0, LET_GO], [0.7, { ...lean(9, 22), ...dip([0.02, 1.03, 0.47]) }], [1.0, { ...lean(9, 24), ...dip([0.04, 1.0, 0.49]) }], [1.25, { ...lean(7, 18), ...dip([0.02, 1.14, 0.42], [0.85, -0.2, 0.2], [0.1, -0.6, -0.8]), ...touch('left', { at: [0.06, 1.1, 0.36], fingers: [-0.8, 0, 0.5], palm: [0, 1, -0.15] }) }],
+      [1.75, { ...lean(3, 12), ...dip([-0.005, 1.592, 0.25], [0.86, 0.12, -0.45], [0.1, -0.35, -0.95]), ...touch('left', { at: [0.02, 1.5, 0.29], fingers: [-0.8, 0.1, 0.4], palm: [0, 1, -0.2] }), poleR: [-0.9, -0.5, 0.1] }], [2.05, { ...lean(2, 6), ...dip([0, 1.622, 0.215], [0.86, 0.16, -0.45], [0.1, -0.3, -0.95]) }], [2.35, { ...lean(0, -3), chest: [-3, 0, 0], ...dip([-0.02, 1.62, 0.25], [0.86, 0.16, -0.4], [0.1, -0.3, -0.95]) }], [2.85, { ...lean(0, 4), ...dip([-0.02, 1.32, 0.34], [0.8, 0.2, 0.2], [0.1, -0.4, -0.9]), handL: null, palmL: [...DOWN_L.slice(0, 6), 0], neck: [4, 0, 5], head: [4, 0, 5] }],
       [3.6, LET_GO]] },
   { name: 'lift_lid', group: G, seconds: 2.8, grips: { left: 'relaxed', right: 'pinch' }, held: { right: 'lid' }, table: 0.88, prop: 'pot',
     once: [[0, LET_GO], [0.6, { ...lean(6, 20), handR: [-0.03, 1.15, 0.41], palmR: LID }], [0.8, { handR: [-0.03, 1.14, 0.41] }], [1.25, { ...lean(3, 24), handR: [-0.24, 1.34, 0.36], palmR: palm([0.3, -0.1, 0.95], [0.45, -0.88, 0.1]) }], [1.75, { ...lean(8, 28), handR: [-0.245, 1.34, 0.36] }], [2.25, { ...lean(6, 20), handR: [-0.03, 1.14, 0.41], palmR: LID }], [2.8, LET_GO]] },
   { name: 'carry_pot', group: G, seconds: 3, carry: true, grips: { left: 'handle', right: 'handle' }, held: { both: 'pot' },
-    pose: { hips: [0, 0.99, 0.01], back: [-4, 0, 0], chest: [-3, 0, 0], neck: [4, 0, 0], handL: [0.2, 1.08, 0.31], handR: [-0.2, 1.08, 0.31], palmL: palm([-0.1, 0.1, 1], [-1, 0.15, 0]), palmR: palm([0.1, 0.1, 1], [1, 0.15, 0]), poleL: [0.45, -0.9, -0.5], poleR: [-0.45, -0.9, -0.5] },
-    loop: [[0, {}], [1.5, { chest: [-4.5, 0, 0], handL: [0.2, 1.088, 0.31], handR: [-0.2, 1.088, 0.31] }]] },
-  { name: 'wash_dishes', group: G, seconds: 1.3, grips: { left: 'page', right: 'flat' }, held: { left: 'plate' }, table: 0.85, prop: 'sink', follow: { hands: ['left', 'right'], anchor: [0, 1.0, 0.42] },
-    pose: { ...lean(6, 25), handL: [0.13, 1.06, 0.39], palmL: palm([-0.6, 0.15, 0.7], [-0.4, 0.5, -0.8]), handR: [-0.04, 1.09, 0.36], palmR: palm([0.6, -0.1, 0.75], [0.35, -0.65, 0.65]) },
-    loop: [[0, { handR: [-0.06, 1.11, 0.35] }], [0.33, { handR: [-0.01, 1.09, 0.38] }], [0.65, { handR: [-0.05, 1.06, 0.4], chest: [1, 2, 0] }], [0.98, { handR: [-0.1, 1.08, 0.37] }]] },
-  { name: 'open_oven', group: G, seconds: 3.2, grips: { left: 'relaxed', right: 'handle' }, prop: 'oven',
-    once: [[0, LET_GO], [0.7, { hips: [0, 0.82, -0.12], pelvis: [28, 0, 0], back: [14, 0, 0], neck: [-6, 0, 0], kneeL: 45, kneeR: 45, handR: [-0.08, 0.84, 0.44], palmR: palm([0.3, -0.3, 0.9], [0, -0.9, -0.3]), handL: [0.22, 0.66, 0.2], palmL: palm([0, -0.6, 0.8], [0, -0.8, -0.6]) }],
-      [1.45, { hips: [0, 0.74, -0.24], pelvis: [36, 0, 0], back: [16, 0, 0], handR: [-0.08, 0.46, 0.5] }], [2.1, { hips: [0, 0.74, -0.24], pelvis: [38, 0, 0], back: [18, 0, 0], neck: [-14, 0, 0], handR: [-0.1, 0.5, 0.46] }], [2.5, { hips: [0, 0.84, -0.12], pelvis: [24, 0, 0], back: [10, 0, 0], neck: [0, 0, 0], handR: [-0.2, 0.75, 0.32] }], [3.2, LET_GO]] },
-  { name: 'pour_wine', group: G, seconds: 3.6, grips: { left: 'relaxed', right: 'glass' }, held: { right: 'bottle' }, table: 0.76, prop: 'goblet',
-    once: [[0, LET_GO], [0.7, { ...lean(8, 16), handR: [-0.16, 1.14, 0.36], palmR: palm([0.25, 0.1, 1], [1, 0, -0.2]), handL: [0.05, 1.03, -0.16], palmL: palm([-0.8, -0.3, -0.2], [0, 0, -1]), poleL: [0.9, -0.1, -0.6] }], [1.2, { ...lean(12, 20), handR: [-0.1, 1.17, 0.45], palmR: palm([0.2, 0.55, 0.85], [0.75, 0.65, -0.3]) }], [2.3, { ...lean(12, 21), handR: [-0.095, 1.185, 0.46], palmR: palm([0.2, 0.7, 0.75], [0.6, 0.75, -0.4]) }], [2.6, { ...lean(9, 16), handR: [-0.13, 1.17, 0.42], palmR: palm([0.25, 0.1, 1], [1, 0, -0.2]) }], [3.6, LET_GO]] },
-  { name: 'plate_food', group: G, seconds: 2.4, grips: { left: 'page', right: 'spoon' }, held: { right: 'spoon' }, table: 0.92, prop: 'plate', follow: { hands: ['left', 'right'], anchor: [0, 0.98, 0.42] },
-    pose: { ...lean(7, 26), handL: [0.17, 1.01, 0.38], palmL: palm([-0.7, -0.3, 0.6], [-0.4, -0.5, -0.7]) },
-    loop: [[0, { handR: [-0.05, 1.09, 0.38], palmR: DOWN_R }], [0.4, { handR: [-0.03, 1.07, 0.4], chest: [2, 0, 0] }], [0.9, { handR: [-0.24, 1.14, 0.34], chest: [0, -6, 0] }], [1.3, { handR: [-0.27, 1.08, 0.38], chest: [2, -7, 0] }], [1.9, { handR: [-0.12, 1.16, 0.36], chest: [0, -2, 0] }]] },
+    pose: { hips: [0, 0.985, 0.035], pelvis: [-3, 0, 0], back: [-7, 0, 0], chest: [-5, 0, 0], neck: [8, 0, 0], handL: [0.2, 1.08, 0.31], handR: [-0.2, 1.08, 0.31], palmL: palm([-0.1, 0.1, 1], [-1, 0.15, 0]), palmR: palm([0.1, 0.1, 1], [1, 0.15, 0]), poleL: [0.45, -0.9, -0.5], poleR: [-0.45, -0.9, -0.5] },
+    loop: [[0, {}], [1.5, { chest: [-6.5, 0, 0], handL: [0.2, 1.088, 0.31], handR: [-0.2, 1.088, 0.31] }]] },
+  { name: 'wash_dishes', group: G, seconds: 1.2, grips: { left: 'page', right: 'flat' }, held: { left: 'plate', right: 'cloth' }, table: 0.85, prop: 'sink', follow: { hands: ['left', 'right'], anchor: [0, 1.0, 0.42] },
+    pose: { ...lean(7, 27), ...tool('left', 'page', { at: PLATE.at, reach: 0.115, along: [-0.55, 0.8, 0.22], palm: PLATE.n }) },
+    loop: [0, 1, 2, 3, 4, 5].map((k) => [k * 0.2, { ...scrub((k * Math.PI) / 3), chest: [1, Math.cos((k * Math.PI) / 3) * 2, 0] }]) },
+  { name: 'open_oven', group: G, seconds: 3.4, grips: { left: 'relaxed', right: 'handle' }, prop: 'oven', opens: [0.75, 1.7],
+    // a side-hung door: hinge on his left at [0.3, 0.62], 0.44 wide
+    once: [[0, LET_GO], ...[[0.75, 0], [1.1, 14], [1.4, 36], [1.7, 52]].map(([t, d]) => { const a = (d * Math.PI) / 180; return [t, { hips: [0, 0.93 - d * 0.0005, 0.03 - d * 0.0042], pelvis: [16 + d * 0.06, 0, 0], back: [9, 0, 0], neck: [2, 0, 0], head: [6, 6, 0], footR: [-0.15, 0.078, d > 20 ? -0.22 : -0.04], ...tool('right', 'handle', { at: [0.3 - 0.44 * Math.cos(a), 0.84, 0.59 - 0.44 * Math.sin(a) - 0.04 * Math.cos(a)], along: [0, 1, 0], palm: [0.75, 0, 0.6 - d * 0.004] }) }]; }),
+      [2.05, { hips: [-0.02, 0.86, -0.2], pelvis: [30, 0, 0], back: [14, 0, 0], neck: [-4, 0, 0], head: [2, -6, 0], footR: [-0.15, 0.078, -0.22], handR: [-0.16, 0.98, 0.18], palmR: palm([0.3, -0.1, 1], [0.6, -0.8, 0]) }], [2.55, { hips: [-0.02, 0.86, -0.2], pelvis: [31, 0, 0], back: [14, 0, 0], neck: [-3, 0, 0], head: [0, -12, 0], footR: [-0.15, 0.078, -0.22] }], [3.4, { ...LET_GO, footR: [-0.13, 0.078, -0.02] }]] },
+  { name: 'pour_wine', group: G, seconds: 3.8, grips: { left: 'relaxed', right: 'glass' }, held: { right: 'bottle' }, table: 0.76, prop: 'goblet',
+    // from upright he rolls the wrist over, neck to the left, and a last twist saves the drip
+    once: [[0, LET_GO], [0.7, { ...lean(8, 16), ...bottle([-0.15, 1.2, 0.42], [0.05, 1, 0], [1, 0, -0.1]), handL: [0.05, 1.03, -0.16], palmL: palm([-0.8, -0.3, -0.2], [0, 0, -1]), poleL: [0.9, -0.1, -0.6] }], [1.15, { ...lean(13, 22), ...bottle([0.03, 1.02, 0.5], [0.85, 0.5, 0.05], [0.5, -0.85, 0]) }], [1.5, { ...lean(14, 23), ...bottle([0.055, 0.935, 0.5], [0.97, -0.1, 0.05], [-0.1, -1, 0]) }], [2.5, { ...lean(14, 24), ...bottle([0.055, 0.94, 0.5], [0.95, -0.26, 0.05], [-0.26, -0.95, 0]) }], [2.75, { ...lean(12, 20), ...bottle([0.03, 1.02, 0.5], [0.8, 0.6, 0.05], [0.6, -0.8, 0.1]) }], [3.05, { ...lean(8, 14), ...bottle([-0.14, 1.2, 0.42], [0.05, 1, 0], [1, 0, -0.1]) }], [3.8, LET_GO]] },
+  { name: 'plate_food', group: G, seconds: 2.4, grips: { left: 'relaxed', right: 'spoon' }, held: { right: 'spoon' }, table: 0.92, prop: 'plate_pan', follow: { hands: ['left', 'right'], anchor: [0, 0.98, 0.42] },
+    pose: { ...lean(8, 26), ...touch('left', { at: [0.2, 0.985, 0.4], fingers: [-0.8, -0.2, 0.55], palm: [-0.1, -1, 0] }) },
+    loop: [[0, { ...dip([0.05, 0.99, 0.44]) }], [0.35, { ...dip([0.05, 0.97, 0.45], [0.62, -0.62, 0.3], [-0.2, -0.62, -0.7]), chest: [2, 0, 0] }], [0.75, { ...dip([-0.1, 1.09, 0.42], [0.65, -0.45, 0.4]), chest: [0, -4, 0] }], [1.1, { ...dip([-0.21, 0.985, 0.46], [0.3, -0.8, 0.45], [0.4, -0.45, -0.75]), chest: [2, -8, 0], head: [16, -10, 0] }], [1.35, { ...dip([-0.17, 0.98, 0.47], [0.45, -0.7, 0.45]), chest: [2, -8, 0], head: [16, -10, 0] }], [1.85, { ...dip([-0.04, 1.08, 0.42], [0.75, -0.3, 0.35], [0.1, -0.7, -0.7]), chest: [0, -3, 0] }]] },
   { name: 'hold_tray_up', group: G, seconds: 4, carry: true, grips: { left: 'tray', right: 'relaxed' }, held: { left: 'tray' },
-    pose: { chest: [-3, 0, 0], neck: [3, 0, 0], clavL: [2, 2], handL: [0.31, 1.42, 0.17], palmL: palm([0.4, -0.25, 1], [0, 1, 0.2]), poleL: [0.35, -1, 0.05], handR: [-0.05, 1.03, -0.16], palmR: palm([0.8, -0.3, -0.2], [0, 0, -1]), poleR: [-0.9, -0.1, -0.6] },
-    loop: [[0, {}], [2, { chest: [-4.5, 3, 0], neck: [3, 8, 0], handL: [0.31, 1.43, 0.172] }]] },
-  { name: 'sweep', group: G, seconds: 1.5, grips: { left: 'handle', right: 'handle' }, held: { both: 'broom' },
-    pose: { pelvis: [10, -8, 0], back: [10, -6, 0], neck: [12, 6, 0], head: [10, 4, 0], footL: [0.17, 0.078, 0.14], footR: [-0.16, 0.078, -0.1], handL: [0.02, 1.02, 0.34], palmL: palm([-0.9, -0.1, 0.35], [-0.1, -0.5, -0.8]), handR: [-0.17, 1.3, 0.24], palmR: palm([0.8, -0.1, 0.5], [0.4, 0.1, -0.9]) },
-    loop: [[0, { handL: [0.13, 1.0, 0.36], hips: [0.02, 0.985, 0], chest: [0, 10, 0] }], [0.6, { handL: [-0.07, 0.99, 0.4], hips: [-0.03, 0.98, 0.01], chest: [0, -10, 0] }], [0.9, { handL: [-0.05, 1.05, 0.38], hips: [-0.025, 0.985, 0.01], chest: [0, -6, 0] }]] },
+    pose: { chest: [-3, 0, 0], neck: [3, 0, 0], clavL: [2, 2], ...tool('left', 'tray', { at: [0.33, 1.47, 0.24], along: [0, 1, 0], palm: [-0.6, 0, -0.8] }), poleL: [0.35, -1, 0.05], handR: [-0.05, 1.03, -0.16], palmR: palm([0.8, -0.3, -0.2], [0, 0, -1]), poleR: [-0.9, -0.1, -0.6] },
+    loop: [[0, {}], [2, { chest: [-4.5, 3, 0], neck: [3, 8, 0], ...tool('left', 'tray', { at: [0.33, 1.48, 0.242], along: [0.01, 1, 0.02], palm: [-0.6, 0, -0.8] }) }]] },
+  { name: 'sweep', group: G, seconds: 1.6, grips: { left: 'handle', right: 'handle' }, held: { both: 'broom' },
+    pose: { pelvis: [12, 0, 0], back: [10, 0, 0], neck: [12, 0, 0], head: [10, 0, 0], footL: [0.17, 0.078, 0.14], footR: [-0.16, 0.078, -0.12], poleL: [0.8, -0.6, -0.3], poleR: [-0.9, -0.2, -0.4] },
+    // drawn across the floor, lifted at the end, and back in the air
+    loop: [[0, { ...broom([0.36, 0.05, 0.48]), hips: [0.035, 0.975, 0], pelvis: [12, 6, 0], chest: [0, 9, 0] }], [0.4, { ...broom([0.08, 0.045, 0.58]), hips: [0, 0.97, 0.01] }], [0.75, { ...broom([-0.28, 0.05, 0.54]), hips: [-0.04, 0.975, 0.01], pelvis: [12, -6, 0], chest: [0, -9, 0] }], [0.95, { ...broom([-0.26, 0.12, 0.62], [-0.12, 1.45, 0.17]), hips: [-0.035, 0.98, 0.01], chest: [0, -8, 0] }], [1.3, { ...broom([0.16, 0.14, 0.62], [-0.12, 1.46, 0.17]), hips: [0.01, 0.985, 0.0], chest: [0, 3, 0] }]] },
 ];

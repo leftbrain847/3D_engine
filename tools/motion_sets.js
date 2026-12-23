@@ -31,7 +31,8 @@ export const GALLERY = {
 };
 
 /** Every act the engine has, by name (its exit, loop and carried action too). */
-export const ALL_ACTS = [...KITCHEN_ACTS, ...TABLE_ACTS, ...DUTY_ACTS];
+const SHOW = { name: 'show_hands', group: 'Hands', seconds: 4, pose: { handR: [-0.3, 1.36, 0.36], palmR: [0.1, 0.9, 0.35, 0.95, 0, 0.3, 1] }, loop: [[0, {}], [2, { chest: [-1, 0, 0] }]] };
+export const ALL_ACTS = [SHOW, ...KITCHEN_ACTS, ...TABLE_ACTS, ...DUTY_ACTS];
 export const actOf = (action) => ALL_ACTS.find((a) => a.name === action || [`${a.name}_loop`, `${a.name}_out`, `${a.name}_move`].includes(action)) || null;
 
 /** Every motion set the engine has, on one library. -> { lib, props(action) -> Object3D | null } */
