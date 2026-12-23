@@ -110,3 +110,7 @@ test('dispose frees the geometries, materials and textures and leaves the scene'
   D.dispose();
   assert.equal(freed, 7); assert.equal(scene.children.length, 0);
 });
+
+test('every mesh carries a normal attribute (three 0.187 compiles it flat-shaded without one, and the shader breaks)', () => {
+  const D = createDressing([]); for (const m of D.group.children) assert.equal(m.geometry.attributes.normal?.count, m.geometry.attributes.position.count); D.dispose();
+});

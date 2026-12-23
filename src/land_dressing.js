@@ -400,6 +400,7 @@ export function createDressing(list = [], { seed = 1, config, cap = Math.max(256
   const meshes = S.size.map((corners, l) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(corners * 3), 3)); // the shapes come from the texture
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(corners * 3).fill(73), 3, true)); // also from the texture, but newer three draws a mesh with no normals flat-shaded
     for (const name of ['aData', 'aLook']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, N) * 4), 4).setUsage(THREE.DynamicDrawUsage));
     const m = new THREE.InstancedMesh(g, material, Math.max(1, N)); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0;
     m.name = `land_dressing_${SLOT_NAMES[l]}`; m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 0.5;
