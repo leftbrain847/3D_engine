@@ -59,6 +59,12 @@ class Baker:
         """G: the fine Sewn; states: { pose: positions } incl. 'stand'; mats: { pose: bone matrices }; spec: parts, bands, trims, details, bones (which skin each part may follow)."""
         self.rig, self.B, self.G, self.S, self.M, self.spec, self.size = rig, B, G, states, mats, spec, size; W = G.weld; n = G.n
         self.L = laplacian(n, G.tri, W); flip = np.array([G.flip[p.name] for p in G.pieces])[G.pid[G.tri[:, 0]]]; self.fl = flip; self.wtri = W[G.tri]
+        if spec.get('calm'): # cloth cut to lie flat (a tunic's back, a yoke): the fine gathers a belt sets off above it are smoothed away, the broad folds stay
+            m = np.zeros(n); lay = states['stand'][:, 1]; ramp = lambda a, b_, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b_ - a), 0, 1))
+            for i, p in enumerate(G.pieces):
+                if p.name in spec['calm']: k_, y_ = spec['calm'][p.name]; m[G.pid == i] = (k_ * ramp(y_ - .06, y_ + .10, lay))[G.pid == i]
+            m = np.maximum.reduceat(m[np.argsort(W, kind='stable')], np.r_[0, np.where(np.diff(np.sort(W)))[0] + 1])[np.searchsorted(np.unique(W), W)]; it = int((.036 / G.h) ** 2)
+            states = {k: v + (smooth(v.astype(float), self.L, it, W) - v) * m[:, None] for k, v in states.items()}; self.S = states
         stand = states['stand'].astype(float); body = rig.skin(B['P'], B['W'], mats['stand'])
         # weights: the nearest skin's (of the bones this part may follow), smoothed over the cloth
         w = np.zeros((n, B['W'].shape[1])); self.near = {}
@@ -138,6 +144,7 @@ class Baker:
         cy = self.spec.get('cut_low'); cut = None if cy is None else (lambda X: (X[:, 1] < cy))
         if cut is not None: X = self.rig.skin(P, w, self.M["stand"]); arm = w[:, [i for i, b in enumerate(self.rig.bones) if "Arm" in b or "Hand" in b]].sum(1); keep = ~(cut(X[T].mean(1)) & (arm[T].mean(1) < .5)); T = T[keep]
         if self.spec.get('cut_band'): X = self.rig.skin(P, w, self.M['stand']); lo, hi = self.spec['cut_band']; arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); T = T[~((X[T][:, :, 1].min(1) > lo) & (X[T][:, :, 1].max(1) < np.where(np.abs(X[T][:, :, 0]).min(1) > .095, hi + .09, hi)) & (arm[T].max(1) < .5) & (np.abs(X[T][:, :, 0]).max(1) < .24))] # what a waistcoat covers completely isn't there
+        if self.spec.get('cut_arms'): arm = w[:, [i for i, b_ in enumerate(self.rig.bones) if 'Arm' in b_ or 'Hand' in b_]].sum(1); X = self.rig.skin(P, w, self.M['stand']); T = T[(arm[T].min(1) < .35) & (np.abs(X[T][:, :, 0]).max(1) < .15)] # only what shows in a jacket's opening
         if self.spec.get('cut_leg'): X = self.rig.skin(P, w, self.M['stand']); T = T[X[T][:, :, 1].max(1) > self.spec['cut_leg']]
         used = np.unique(T); remap = np.full(Gl.n, -1); remap[used] = np.arange(len(used))
         D2 = D * 1.; self.low = dict(tri_all=Gl.tri, G=Gl, P=P, N=N, W=w, D=D, M=M, imp=imp, uv=uv, hang=hang)

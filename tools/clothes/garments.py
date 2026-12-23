@@ -106,6 +106,16 @@ def apron(rig, o={}):
         lambda P: arc(P, 0, .02, .235, .215, y0 + P[:, 1], front=1), layer=2, part='body', y0=y0)
     return [P_], []
 
+def poncho(rig, o={}):
+    """A poncho: a wide blanket with a slit for the head, laid over the shoulders and out along the arms. Two halves, joined over them."""
+    o = dict(w=.56, len=.74, neck=.105, slit=.13, y=1.60) | o; w, L, n = o['w'], o['len'], o['neck']
+    def half(front):
+        def place(P): d = -P[:, 1]; x = P[:, 0]; return np.c_[x, o['y'] - .30 * np.maximum(0, np.abs(x) - .06) - np.maximum(0, d - .17), .01 + front * (np.minimum(d, .17) + .012)]
+        return place
+    nk = o['slit']; f = Piece('front', [('hem', line((-w, -L), (w, -L))), ('endL', line((w, -L), (w, 0))), ('shoL', line((w, 0), (n, 0))), ('neckL', bez((n, 0), (n * .7, -nk * .35), (.02, -nk * .8), (0, -nk))), ('neckR', bez((0, -nk), (-.02, -nk * .8), (-n * .7, -nk * .35), (-n, 0))), ('shoR', line((-n, 0), (-w, 0))), ('endR', line((-w, 0), (-w, -L)))], half(1), layer=3, part='body')
+    b = Piece('back', [('hem', line((-w, -L), (w, -L))), ('endL', line((w, -L), (w, 0))), ('shoL', line((w, 0), (n, 0))), ('neck', bez((n, 0), (n * .6, -.03), (-n * .6, -.03), (-n, 0))), ('shoR', line((-n, 0), (-w, 0))), ('endR', line((-w, 0), (-w, -L)))], half(-1), layer=3, part='body')
+    return [f, b], [(('front', 'shoL'), ('back', 'shoL')), (('front', 'shoR'), ('back', 'shoR'))]
+
 def cape(rig, o={}):
     """A cape: a little more than half a circle, hung from the neck, open in front."""
     o = dict(r=.098, len=.93, half=1.95, y=1.545) | o; r, R, a = o['r'], o['r'] + o['len'], o['half']; t = np.linspace(-a, a, 60); ring = lambda q: np.c_[q * np.sin(t), -q * np.cos(t)]
