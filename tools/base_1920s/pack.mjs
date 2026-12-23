@@ -11,18 +11,19 @@ import { fileURLToPath } from 'node:url';
 import { PROP_SETS } from '../../src/prop_sets.js';
 
 // -kv: the material has no textures until the game gives it the sheet, so gltfpack must be told to keep the UVs, and as floats (-vtf): packed UVs need the material's texture transform
-const PACK = { quality: { color: 82, normal: 86, orm: 78 }, phone: 0.5, position: 14, step: 2, most: 20 };
+const PACK = { quality: { color: 82, normal: 86, orm: 78 }, phone: 0.5, position: 14, step: 2, shrink: 12, smaller: 0.9, most: 14 };
 const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : null; };
 const set = process.argv[2], work = resolve(arg('work')), node = resolve(arg('node')), kit = resolve(dirname(fileURLToPath(import.meta.url)), '../../kits/street_1924/base');
 const sharp = createRequire(join(node, 'x.js'))('sharp'), out = join(kit, 'assets', set); mkdirSync(out, { recursive: true });
 execFileSync('node', [join(node, 'node_modules/gltfpack/cli.js'), '-i', join(work, `${set}.glb`), '-o', join(out, `${set}.glb`), '-cc', '-kn', '-kv', '-vp', String(PACK.position), '-vtf'], { stdio: 'inherit' });
 const bytes = { mesh: statSync(join(out, `${set}.glb`)).size, sheet: 0, phone: 0 };
-// a busy sheet (wood grain, cloth) is packed a step lower at a time until it fits the loader's budget
+// a busy sheet (wood grain, cloth) is packed a step lower at a time, then a tenth smaller, until it fits the loader's budget
 for (const [tail, share, slot, budget] of [['', 1, 'sheet', PROP_SETS.budget.sheetBytes], ['.s', PACK.phone, 'phone', PROP_SETS.budget.phoneSheetBytes]]) for (let less = 0; ; less += PACK.step) {
   bytes[slot] = 0;
   for (const [k, quality] of Object.entries(PACK.quality)) {
     const im = sharp(join(work, `${set}_${k}.png`)), { width } = await im.metadata(), f = join(out, `${set}_${k}${tail}.webp`);
-    await im.resize(Math.round(width * share)).webp({ quality: quality - less, effort: 5, smartSubsample: true }).toFile(f); bytes[slot] += statSync(f).size;
+    if (k === 'orm') im.median(3); // the baked shade is a little noisy, and noise is what costs bytes
+    await im.resize(Math.round(width * share * (less > PACK.shrink ? PACK.smaller : 1))).webp({ quality: quality - Math.min(less, PACK.shrink), effort: 5, smartSubsample: true }).toFile(f); bytes[slot] += statSync(f).size;
   }
   if (bytes[slot] <= budget) break; if (less >= PACK.most) throw new Error(`${set}: the ${slot} textures are ${bytes[slot]} bytes, over ${budget} even ${less} steps down: make the recipe calmer`);
 }
