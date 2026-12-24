@@ -537,10 +537,10 @@ fallAction(angle);   // a hit with no partner clip: fall_back, fall_right, fall_
 ```
 More ways down (`motion/contact_tackles.js`): `{ hit: true }` is the big hit (knocked off his feet, back or across; from
 behind it stays the plain tackle). `pairedContact('drag', holder, carrier, { meta })` loops a tackler hanging on while the
-carrier drives on, from any side; play both clips at rate = his speed / `DRAG_SPEED`. A second man: `joinContact(pc, him,
+carrier drives on, from any side; your game moves the carrier, `dragAt(pc, carrierRoot)` is the holder's root on him, and both clips play at rate = his speed / `DRAG_SPEED`. A second man: `joinContact(pc, him,
 { meta })` rides the carrier down with the first, clear of both (null: no clip on that side); `pileContact(pc, him, { meta,
-at })` lands across the carrier once he is down. Both give `{ action, delay, duration, contactAt, place(t), rest() }`: he
-runs until `delay`, then plays `action` at `place(t)`.
+at })` lands across the carrier once he is down. Both give `{ action, delay, from, duration, contactAt, place(t),
+rest() }`: he runs until `delay`, then plays `action` from `from` s in, at `place(t)`. Null: he can't be there in time.
 
 The pairs (`kits/football/motion/contact.js` `CONTACT_PAIRS`): tackle_front (form tackle, the carrier driven onto his
 back), tackle_side_l / tackle_side_r (he goes down away from the hit), tackle_behind (dragged down forward),
