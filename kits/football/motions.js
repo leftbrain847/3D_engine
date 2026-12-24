@@ -102,6 +102,14 @@ export const FOOTBALL_ACTIONS = {
   block_lock: { clip: 'block_lock', fade: 0.15, turn: false },
   block_shove: { clip: 'block_shove', once: true, next: 'block_drive', fade: 0.08, turn: false },
   block_shoved: { clip: 'block_shoved', once: true, next: 'block', fade: 0.08, turn: false },
+  bk_drive: { clip: 'bk_drive', fade: 0.08, turn: false },
+  bk_driven: { clip: 'bk_driven', fade: 0.08, turn: false },
+  bk_shed_l: { clip: 'bk_shed_l', once: true, fade: 0.08, turn: false },
+  bk_shed_r: { clip: 'bk_shed_r', once: true, fade: 0.08, turn: false },
+  bk_shedder_l: { clip: 'bk_shedder_l', once: true, fade: 0.08, turn: false },
+  bk_shedder_r: { clip: 'bk_shedder_r', once: true, fade: 0.08, turn: false },
+  bk_pancake: { clip: 'bk_pancake', once: true, fade: 0.08, turn: false },
+  bk_pancaked: { clip: 'bk_pancaked', once: true, fade: 0.08, turn: false },
   down: { clip: 'getup', fade: 0.2, rate: 0, turn: false },               // lying face down (the get-up's first frame)
   down_back: { clip: 'getup_back', fade: 0.2, rate: 0, turn: false },     // lying on the back (where a slide ends)
   get_up: { clip: 'getup', once: true, next: 'idle', fade: 0.15, turn: false },
@@ -125,6 +133,8 @@ export const FOOTBALL_ACTION_LABELS = {
   tk_dive: 'Shoestring dive (paired)', tk_miss: 'Missed tackle (paired)', fall_back: 'Hit: fall on the back', fall_forward: 'Hit: fall forward', fall_right: 'Hit: fall to the right',
   fall_left: 'Hit: fall to the left', knocked_back: 'Trucked onto the back', stumble: 'Stumble and recover', stumble_l: 'Stumble and recover (to his left)', block_lock: 'Block: locked up', block_shove: 'Block: shove',
   block_shoved: 'Block: shoved back',
+  bk_drive: 'Block: drive a man (paired)', bk_driven: 'Block: driven back (paired)', bk_shed_l: 'Block: shed to the right side (paired)', bk_shed_r: 'Block: shed to the left side (paired)',
+  bk_shedder_l: 'Shed: throw him left (paired)', bk_shedder_r: 'Shed: throw him right (paired)', bk_pancake: 'Block: pancake (paired)', bk_pancaked: 'Pancaked (paired)',
 };
 
 /**

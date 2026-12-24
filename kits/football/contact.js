@@ -14,7 +14,8 @@
 //
 // Kinds: 'tackle' (the variant by where the tackler comes from: head-on, his left, his right, from behind; o.dive for a
 // shoestring dive at his feet), 'truck' (the carrier runs the defender over: a is the defender), 'broken' (a broken
-// tackle: the carrier stumbles and runs on, a goes down), 'block' (two linemen locked up; o.winner: 'a' | 'b' shoves).
+// tackle: the carrier stumbles and runs on, a goes down), 'block' (two linemen locked up; o.winner: 'a' | 'b' shoves; o.drive: a drives b back, both moving; o.shed: 'l' | 'r', b
+// throws a off to b's left or right and runs past; o.pancake: a puts b on his back and finishes on top).
 // fallAction(angle) is the hit-reactive fall on its own, for a hit with no paired clip (a sack from the blind side).
 //
 // Angles: radians in the carrier's body frame (b's), from his facing toward his left: 0 the hit comes from straight
@@ -29,7 +30,7 @@ export const CONTACT = {
   /** The pair a tackle plays for each side it comes from (CONTACT_PAIRS names; o.dive picks `dive`). */
   tackles: { front: 'tackle_front', left: 'tackle_side_l', right: 'tackle_side_r', behind: 'tackle_behind', dive: 'tackle_dive' },
   /** The other kinds' pairs. */
-  pairs: { truck: 'truck', broken: 'broken', block: 'block', shove: 'block_shove' },
+  pairs: { truck: 'truck', broken: 'broken', block: 'block', shove: 'block_shove', drive: 'block_drive', shedL: 'block_shed_l', shedR: 'block_shed_r', pancake: 'block_pancake' },
   /** The carrier's fall away from a hit, by the side it comes from (hit-reactive): an action in FOOTBALL_ACTIONS. */
   falls: { front: 'fall_back', left: 'fall_right', right: 'fall_left', behind: 'fall_forward' },
   /** The action that plays each pair clip once (clips not listed play under their own name). */
@@ -41,7 +42,7 @@ export const CONTACT = {
   /** Momentum: after contact the pair skids on along b's heading, slowing with this time constant (s). */
   skid: 0.22,
   /** Which bodies the skid carries, by pair: 'both', 'b' (the carrier runs on; a stays down), 'none'. */
-  carry: { tackle_front: 'both', tackle_side_l: 'both', tackle_side_r: 'both', tackle_behind: 'both', tackle_dive: 'both', truck: 'b', broken: 'b', block: 'none', block_shove: 'none' },
+  carry: { tackle_front: 'both', tackle_side_l: 'both', tackle_side_r: 'both', tackle_behind: 'both', tackle_dive: 'both', truck: 'b', broken: 'b', block: 'none', block_shove: 'none', block_drive: 'none', block_shed_l: 'none', block_shed_r: 'none', block_pancake: 'none' },
   /** A carried body whose clip records its own travel (motions.json clips[clip].travel: the stumble) moves by that
    *  instead of the skid, so its feet plant; past the clip's end it keeps the clip's last speed for this long (s). */
   travelCoast: 0.3,
@@ -90,7 +91,8 @@ export function alignedRoot(align, b) {
  * The pair two players play. kind: 'tackle' | 'truck' | 'broken' | 'block'. a: the tackler (the trucked defender, the
  * diving or missing tackler, a blocker), b: the carrier (the other blocker); each { x, z, heading }. o: { angle (the hit's
  * angle on b; default from the positions), speed (m/s: b's speed into the hit, for the skid), dive (a shoestring tackle),
- * winner ('a' | 'b': a block's shove), meta (motions.json, for the clip lengths), scale ({ a, b }: each body's overall
+ * winner ('a' | 'b': a block's shove; with drive / shed / pancake, who is a), drive (a sustained drive: both move), shed ('l' | 'r'),
+ * pancake (a puts b on his back), meta (motions.json, for the clip lengths), scale ({ a, b }: each body's overall
  * scale, bodies.js bodyOf; default 1: the pair's offset scales by the mean of the two, and each body's own travel and
  * rest by his own), cfg }.
  * lungeMps (a's own speed into the hit, for the lunge lead-in: CONTACT.lunge) }.
@@ -104,7 +106,7 @@ export function pairedContact(kind, a, b, o = {}) {
   if (kind === 'block' && o.winner === 'b') { A = b; B = a; swap = true; }
   const angle = o.angle ?? hitAngle(A, B), side = hitSide(angle, cfg);
   const pair = kind === 'tackle' ? (o.dive ? cfg.tackles.dive : cfg.tackles[side])
-    : kind === 'block' ? (o.winner ? cfg.pairs.shove : cfg.pairs.block) : cfg.pairs[kind];
+    : kind === 'block' ? blockPair(o, cfg) : cfg.pairs[kind];
   const p = CONTACT_PAIRS[pair]; if (!p) throw new Error(`no contact pair for "${kind}" (${pair})`);
   const len = (clip) => { const c = o.meta?.clips?.[clip]; return c ? c.frames / c.fps : cfg.fallbackDuration; };
   const sc = scalesOf(o.scale, swap), k0 = (sc.a + sc.b) / 2;
@@ -117,6 +119,8 @@ export function pairedContact(kind, a, b, o = {}) {
     start: { a: { x: A.x, z: A.z, heading: A.heading ?? placedA.heading }, b: { x: B.x, z: B.z, heading: B.heading ?? 0 } },
     cfg,
   };
+  // a block that goes somewhere (the drive): both roots move together along a's facing
+  if (p.speed) out.drive = { mps: p.speed * k0, heading: placedA.heading };
   // a carried body's clip with its own travel: { fps, path: [[x, z]...] } (body space), from motions.json
   out.travel = {};
   for (const who of ['a', 'b']) {
@@ -134,6 +138,15 @@ export function pairedContact(kind, a, b, o = {}) {
   out.a.delay = out.lead.s;
   if (out.lead.s > 0) { out.b.delay += out.lead.s; out.contactAt += out.lead.s; out.duration += out.lead.s; }
   return out;
+}
+
+/** Which block: o.pancake, o.shed ('l' | 'r': the side a is thrown to, in b's body frame), o.drive, o.winner (the shove), else locked up. */
+function blockPair(o, cfg) {
+  const P = cfg.pairs;
+  if (o.pancake) return P.pancake;
+  if (o.shed) return o.shed === 'r' ? P.shedR : P.shedL;
+  if (o.drive) return P.drive;
+  return o.winner ? P.shove : P.block;
 }
 
 /** The lunge lead-in for a pair (CONTACT.lunge): { s (seconds a runs before his clip), mps (his root's world speed on the
@@ -184,6 +197,7 @@ export function placeAt(pc, t, from = pc.start) {
     // a lunging: straight to his place at one speed (his steps carry him), his heading turned to it over the warp
     const k = who === 'a' && lead > 0 ? Math.min(1, Math.max(0, t / lead)) : w;
     let mx = carried ? hx * d : 0, mz = carried ? hz * d : 0;
+    if (pc.drive) { const m = pc.drive.mps * Math.max(0, t); mx = Math.sin(pc.drive.heading) * m; mz = Math.cos(pc.drive.heading) * m; }
     if (tr) { const [x, z] = travelAt(tr, t - (pc[who].delay ?? 0), pc.cfg), c = Math.cos(to.heading), s = Math.sin(to.heading); mx = c * x + s * z; mz = -s * x + c * z; }
     return { x: f.x + (to.x - f.x) * k + mx, z: f.z + (to.z - f.z) * k + mz, heading: wrap(f.heading + wrap(to.heading - f.heading) * w) };
   };
