@@ -18,7 +18,7 @@ export function fist(J, side) { return add(J[`${side}Hand`], HAND[side].hold.cen
 /** A piece cut from the engine's body (skin.mjs) set on its joint and bound to that bone, with its own normals. */
 function set(m, piece, joint, bone) {
   const base = m.verts.length;
-  for (const v of piece.verts) m.verts.push({ p: add(joint, v.p), b: [bone, bone], w: 1, tone: v.tone, n: v.n });
+  for (const v of piece.verts) m.verts.push({ p: add(joint, v.p), b: [bone, bone], w: 1, tone: v.tone, n: v.n, skin: true });
   for (const t of piece.tris) m.tris.push(t.map((i) => i + base));
 }
 
@@ -125,14 +125,21 @@ function head(m, J, b, level) {
 function coif(m, b, J, kind) {
   const hj = J.Head[1], mailed = kind !== 'archer', tone = mailed ? T.mail : T.tunic, dark = mailed ? T.link : Math.round(T.tunic * T.fold);
   const r = (y, rx, rz, z, skin) => ({ c: [0, y, z], u: [rx, 0, 0], v: [0, 0, rz], e: 2.2, tone, skin });
-  const up = (p) => Math.min(1, Math.max(0, (-0.03 - p[2]) / 0.03));
   loft(m, [
     r(1.522, 0.216, 0.158, -0.008, [[b.Spine1, 1]]), r(1.572, 0.168, 0.124, -0.002, [[b.Spine1, 1]]),
     r(1.625, 0.102, 0.097, 0.01, [[b.Neck, 0.6], [b.Spine1, 0.4]]), r(hj - 0.045, 0.108, 0.105, 0.012, [[b.Head, 0.65], [b.Neck, 0.35]]),
   ], 10, {
     cap: [false, false],
-    // the back of the top edge climbs under the helm
-    points: (ring_, k, p) => (ring_.c[1] === hj - 0.045 ? [p[0] * (1 - 0.12 * up(p)), p[1] + 0.13 * up(p), p[2]] : p),
     tone: (ring_, k) => (k % 2 ? dark : ring_.tone),
   });
+  // the hood: up from the collar round the sides and back of the head, over the ears and under the helm
+  const bearings = [66, 108, 145, 180, 215, 252, 294], n = bearings.length, from = m.verts.length;
+  for (const [y, rx, rz, z, b2, w] of [[hj - 0.05, 0.11, 0.106, 0.014, b.Neck, 0.65], [hj + 0.085, 0.113, 0.11, 0.045, b.Head, 1]]) {
+    for (const [i, a] of bearings.entries()) m.verts.push({ p: [rx * Math.sin((a * Math.PI) / 180), y, z + rz * Math.cos((a * Math.PI) / 180)], b: [b.Head, b2], w, tone: i % 2 ? dark : tone });
+  }
+  for (let i = from; i < from + n - 1; i++) m.tris.push([i, i + 1, i + n + 1], [i, i + n + 1, i + n]);
+  // its lining, seen past the cheek on the far side
+  const lining = m.verts.length, shift = lining - from;
+  for (const v of m.verts.slice(from)) m.verts.push({ ...v, tone: dark });
+  for (let i = from + shift; i < from + shift + n - 1; i++) m.tris.push([i, i + n + 1, i + 1], [i, i + n, i + n + 1]);
 }

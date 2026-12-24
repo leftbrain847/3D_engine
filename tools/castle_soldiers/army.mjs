@@ -211,7 +211,7 @@ export async function bakeArmy() {
       const pos = m.verts.map((v) => place(v, guard).toArray());
       const posed = m.verts.map((v, i) => { const t = { p: V3.add(v.p, V3.mul(nrm[i], 0.01)), b: v.b, w: v.w }; return V3.norm(V3.sub(place(t, guard).toArray(), pos[i])); });
       const ao = occlusion(pos, posed, m.tris, CASTLE_SOLDIERS.ao), far = level === 2 ? CASTLE_SOLDIERS.ao.far : 0;
-      return { nrm, ao: ao.map((x, i) => Math.max(x, far, m.verts[i].b[0] === B.prop_l && kind !== 'archer' ? CASTLE_SOLDIERS.ao.shield : 0)) };
+      return { nrm, ao: ao.map((x, i) => Math.max(x, far, m.verts[i].skin && m.verts[i].b[0] === B.Head ? CASTLE_SOLDIERS.ao.face : 0, m.verts[i].b[0] === B.prop_l && kind !== 'archer' ? CASTLE_SOLDIERS.ao.shield : 0)) };
     });
   }
   return { meshes, shade, frames, table, J, ...pack(meshes, shade, frames, table) };
