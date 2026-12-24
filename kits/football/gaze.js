@@ -12,6 +12,10 @@ export const GAZE = {
   yaw: 72, up: 35, down: 30,
   /** Past this angle (degrees) behind him he gives up on it and looks where the clip does. */
   giveUp: 150,
+  /** Bent or lying further than this, he looks where his clip does: a neck's reach means nothing with the chest to the turf (the share of upright his chest keeps: 1 standing, 0 flat). */
+  upright: 0.5,
+  /** Nearer than this (m) to his own head there is nothing to turn to. */
+  near: 0.25,
   /** Time constants (s): following the point, and taking it up or letting it go. */
   follow: 0.07, take: 0.14,
   /** The fastest the head turns to follow (rad/s). */
@@ -30,20 +34,20 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
  * (pure). dir: from the head to the point; chest: the way the chest faces (world, any length; only its heading counts).
  */
 export function gazeGoal(dir, chest, cfg = GAZE) {
-  const flat = Math.hypot(dir.x, dir.z); if (flat + Math.abs(dir.y) < 1e-6) return null;
+  const flat = Math.hypot(dir.x, dir.z); if (!(flat + Math.abs(dir.y) > cfg.near)) return null; // too near, or not a number
   const yaw = wrap(Math.atan2(dir.x, dir.z) - Math.atan2(chest.x, chest.z)); if (Math.abs(yaw) > cfg.giveUp * D2R) return null;
   return { yaw: clamp(yaw, -cfg.yaw * D2R, cfg.yaw * D2R), pitch: clamp(Math.atan2(dir.y, flat), -cfg.down * D2R, cfg.up * D2R) };
 }
 
-/** A gaze for one figure (its THREE.Skeleton, on the library rig). A rig without these bones gets one that does nothing. */
+/** A gaze for one figure (makeFigure's `skeleton`, on the library rig). A rig without these bones gets one that does nothing. */
 export function createGaze(skeleton, cfg = GAZE) {
   const at = (n) => skeleton.bones.findIndex((b) => b.name === n), names = Object.keys(cfg.share), idx = [cfg.chest, cfg.head, ...names].map(at);
   if (idx.some((i) => i < 0)) return { weight: 0, release() {}, look() {} };
   const chest = skeleton.bones[idx[0]], head = skeleton.bones[idx[1]], necks = names.map((n, k) => ({ b: skeleton.bones[idx[k + 2]], share: cfg.share[n], was: null }));
   const V = head.position.constructor, Q = head.quaternion.constructor, M = head.matrixWorld.constructor;
-  // forward in each bone's own frame: the bind pose faces +z
-  const forwardOf = (i) => new V(0, 0, 1).applyQuaternion(new Q().setFromRotationMatrix(new M().extractRotation(new M().copy(skeleton.boneInverses[i]))));
-  const chestF = forwardOf(idx[0]), headF = forwardOf(idx[1]);
+  // forward and up in each bone's own frame: the bind pose stands and faces +z
+  const axisOf = (i, x, y, z) => new V(x, y, z).applyQuaternion(new Q().setFromRotationMatrix(new M().extractRotation(new M().copy(skeleton.boneInverses[i]))));
+  const chestF = axisOf(idx[0], 0, 0, 1), chestUp = axisOf(idx[0], 0, 1, 0), headF = axisOf(idx[1], 0, 0, 1);
   const p = new V(), dir = new V(), cf = new V(), hf = new V(), goal = new V(), s = new V(), q = new Q(), full = new Q(), part = new Q(), pq = new Q(), none = new Q();
   const gaze = {
     /** How much of the look is on now (0..1), and where it points off the chest (rad). */
@@ -53,9 +57,9 @@ export function createGaze(skeleton, cfg = GAZE) {
       const k = (tau) => (tau > 0 ? 1 - Math.exp(-dt / tau) : 1);
       if (!point && gaze.weight < 0.01) { gaze.weight = 0; return; }
       chest.updateWorldMatrix(true, true);
-      chest.matrixWorld.decompose(p, q, s); cf.copy(chestF).applyQuaternion(q);
+      chest.matrixWorld.decompose(p, q, s); cf.copy(chestF).applyQuaternion(q); const up = hf.copy(chestUp).applyQuaternion(q).y;
       head.matrixWorld.decompose(p, q, s); hf.copy(headF).applyQuaternion(q);
-      const g = point ? gazeGoal(dir.set(point.x - p.x, point.y - p.y, point.z - p.z), cf, cfg) : null;
+      const g = point && up > cfg.upright ? gazeGoal(dir.set(point.x - p.x, point.y - p.y, point.z - p.z), cf, cfg) : null;
       if (g) { const f = gaze.weight < 0.01 ? 1 : k(cfg.follow); const most = gaze.weight < 0.01 ? Infinity : cfg.rate * dt; gaze.yaw += clamp((g.yaw - gaze.yaw) * f, -most, most); gaze.pitch += clamp((g.pitch - gaze.pitch) * f, -most, most); }
       gaze.weight += ((g ? 1 : 0) - gaze.weight) * k(cfg.take);
       if (gaze.weight < 0.01) return;

@@ -6,11 +6,12 @@ import { readFile } from 'node:fs/promises';
 import { readFigureAssets } from '../src/figures.js';
 import { readMotionLibrary } from '../src/motion.js';
 import { bakeInto } from '../src/motion_bake.js';
-import { keyedClip, mirrorKeyed, limitsOf, isAngleChannel, keyTracks } from '../src/motion_author.js';
+import { keyedClip, mirrorKeyed, limitsOf, isAngleChannel, keyTracks, createPoser, footContacts } from '../src/motion_author.js';
 import { createMotionChecker } from '../src/motion_check.js';
 import { footballKit, footballMotionTable } from '../kits/football/index.js';
 import { withFootballWork, FOOTBALL_WORK, WORK_CLIP_NAMES } from '../kits/football/motion/work.js';
-import { BASE_POSE } from '../kits/football/motion/keys.js';
+import { BASE_POSE, OVERLAP, HOLD } from '../kits/football/motion/keys.js';
+import { RUN_WORK, RUN_LOOPS } from '../kits/football/motion/work_run.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const table = footballMotionTable(JSON.parse(await readFile(new URL(footballKit.motions.meta), 'utf8')));
@@ -132,4 +133,34 @@ test('the passer holds the ball between his hands, level, one on each side', () 
     assert.ok(l.x - r.x > 0.15 && l.x - r.x < 0.23 && Math.abs(l.y - r.y) < 0.03, `${n}: ${l.x - r.x} apart, ${l.y - r.y} off level`);
   }
   assert.equal(BALL_ACTIONS.qb_set.ik.width, BALL_ACTIONS.qb_hitch.ik.width);
+});
+
+test('every contact window of the run work is where footContacts finds that foot down', () => {
+  const poser = createPoser(assets.skeleton);
+  const keyed = RUN_WORK.flatMap((k) => (k.mirror ? [k, { ...mirrorKeyed(k, k.mirror), contact: { left: k.contact.right, right: k.contact.left } }] : [k]))
+    .map((k) => ({ ...keyedClip(k, { base: BASE_POSE, lag: OVERLAP }), contact: k.contact }));
+  for (const d of [...keyed, ...RUN_LOOPS]) {
+    const found = footContacts(d, poser);
+    for (const side of ['left', 'right']) {
+      assert.equal(d.contact[side].length, found[side].length, `${d.name} ${side}: ${JSON.stringify(found[side])}`);
+      d.contact[side].forEach((w, i) => w.forEach((x, e) => assert.ok(Math.abs(x - found[side][i][e]) <= 0.08, `${d.name} ${side} ${x} vs ${found[side][i][e]}`)));
+    }
+  }
+});
+
+test('brake settles into ready, and the carrying cuts keep the ball in the left arm on the same legs', () => {
+  assert.equal(FOOTBALL_WORK.actions.brake.next, 'ready');
+  assert.equal(FOOTBALL_WORK.actions.brake_carry.next, 'carry');
+  const of = (n) => keyedClip(RUN_WORK.find((k) => k.name === n), { base: BASE_POSE });
+  const pairs = [['brake_carry_clip', of('brake')], ['plant_l_carry_clip', of('plant_l')],
+    ['plant_r_carry_clip', keyedClip(mirrorKeyed(runKeys('plant_l'), 'plant_r'), { base: BASE_POSE })]];
+  for (const [name, plain] of pairs) {
+    const c = of(name);
+    for (let t = 0; t <= c.duration; t += 0.05) {
+      const a = c.sample(t), b = plain.sample(t);
+      for (const ch of ['hips', 'pelvis', 'back', 'footL', 'footR', 'soleL', 'soleR']) a[ch].forEach((x, i) => assert.ok(Math.abs(x - b[ch][i]) < 1e-9, `${name} ${ch} at ${t.toFixed(2)}`));
+      assert.ok(a.handL && !a.handR, `${name}: left arm only`);
+    }
+    for (const t of [0, c.duration]) assert.ok(Math.hypot(...c.sample(t).handL.map((x, i) => x - HOLD.tuckL[i])) < 0.1, `${name} starts and ends by the tuck`);
+  }
 });
