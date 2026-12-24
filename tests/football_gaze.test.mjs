@@ -20,10 +20,10 @@ const step = (m, point, frames, action = 'idle', speed = 0) => { for (let i = 0;
 const headAt = (m) => bone(m, 'Head').getWorldPosition(new THREE.Vector3());
 
 test('the head comes round to the point, whichever way he faces', () => {
-  for (const heading of [0, 2.2]) for (const side of [-50, 0, 50]) {
-    const m = man(heading), a = heading + side / DEG, point = { x: Math.sin(a) * 20, y: 1.6, z: Math.cos(a) * 20 }; step(m, point, 60);
+  for (const heading of [0, 2.2]) for (const [side, y] of [[-50, 1.6], [0, 1.6], [50, 1.6], [0, 9], [20, -4]]) {
+    const m = man(heading), a = heading + side / DEG, point = { x: Math.sin(a) * 20, y, z: Math.cos(a) * 20 }; step(m, point, 60);
     const f = headFacing(m), h = headAt(m), want = new THREE.Vector3(point.x - h.x, point.y - h.y, point.z - h.z).normalize();
-    assert.ok(f.angleTo(want) * DEG < 4, `heading ${heading} side ${side}: ${(f.angleTo(want) * DEG).toFixed(1)}`);
+    assert.ok(f.angleTo(want) * DEG < 4, `heading ${heading} side ${side} height ${y}: ${(f.angleTo(want) * DEG).toFixed(1)}`);
   }
 });
 
@@ -42,4 +42,17 @@ test('it eases: no frame turns the head faster than 12 degrees', () => {
 test('released, every bone is as the clip left it: looking for a while changes nothing after', () => {
   const a = man(), b = man(); step(a, { x: 20, y: 1.5, z: 5 }, 90, 'run', 5); step(b, null, 90, 'run', 5); a.gaze.release(); a.fig.root.updateMatrixWorld(true);
   for (const x of a.fig.skeleton.bones) { const q = bone(b, x.name).quaternion.toArray(); x.quaternion.toArray().forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-6, x.name)); }
+});
+
+test('down, falling or diving he keeps the clip\'s head: nobody\'s neck is wrung at a tackle', () => {
+  for (const [action, at] of [['down', 30], ['down_back', 30], ['fall', 60], ['tackle_dive', 45]]) {
+    const a = man(), b = man(); for (const m of [a, b]) step(m, null, 10); step(a, { x: 3, y: 1, z: 8 }, at, action); step(b, null, at, action);
+    const d = headFacing(a).angleTo(headFacing(b)) * DEG; assert.ok(d < 5, `${action}: ${d.toFixed(0)}`);
+  }
+});
+
+test('a point that is not a number, or his own head, is no point; a good one after it works', () => {
+  const m = man(); for (const p of [{ x: NaN, y: 1, z: 2 }, headAt(m)]) step(m, p, 5);
+  for (const x of m.fig.skeleton.bones) assert.ok(x.quaternion.toArray().every(Number.isFinite), x.name);
+  step(m, { x: 6, y: 1.6, z: 20 }, 60); assert.ok(headFacing(m).x > 0.15);
 });
