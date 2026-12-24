@@ -11,7 +11,7 @@ import { createMesh, sword, shield, V3 } from '../castle_soldiers/gear.js';
 import { body, fist, crown } from '../castle_soldiers/body.mjs';
 import { occlusion } from '../castle_soldiers/ao.mjs';
 import { hat } from '../castle_soldiers/gear.js';
-import { normals, place } from '../castle_soldiers/army.mjs';
+import { normals, place, sag } from '../castle_soldiers/army.mjs';
 import { townBody } from './body.mjs';
 import { mallet, sack, timber, greatHelm, cloak, knife, scabbard, pole, flag } from './gear.mjs';
 import { clips as makeClips, ACTIONS } from './poses.mjs';
@@ -107,6 +107,8 @@ export async function bakePeople() {
   // (the officers also rest on the captain's cloak, so that it is never under the ground)
   const cloaked = createMesh(); cloak(cloaked, B, 0); { const c = crown(J); greatHelm(cloaked, 0, B.Head, c.top, c.z, B.Spine1); }
   const rests = [...bare.verts, ...cloaked.verts];
+  // townsfolk share their falls, so both lie on what reaches lowest: the woman's gown
+  const gown = meshes.woman[0].verts.filter((v) => v.b[0] < B.prop_r);
   const fists = { R: v3(fist(J, 'Right')), L: v3(fist(J, 'Left')) };
 
   /** The skinning transforms of the pose the channels ask for. */
@@ -135,6 +137,13 @@ export async function bakePeople() {
     const dy = lie * (CASTLE_SOLDIERS.rest - low) + (1 - lie) * Math.max(0, -low - 0.02);
     for (const t of f) t.p.y += dy;
     R.y += dy; L.y += dy;
+    // the soldiers' falls leave the limbs loose: let them down, and lift him clear of anything that then goes under
+    if (ch.slack !== undefined && !officer) {
+      sag(f, bindP, B, Math.min(1, Math.max(0, ch.slack)), lie);
+      let under = 0; for (const v of gown) under = Math.min(under, place(v, f, p).y + 0.022);
+      for (const t of f) t.p.y -= under;
+      R.copy(fists.R).applyQuaternion(f[B.RightHand].q).add(f[B.RightHand].p); L.copy(fists.L).applyQuaternion(f[B.LeftHand].q).add(f[B.LeftHand].p);
+    }
     const hipsX = poser.bones.Hips.getWorldPosition(new THREE.Vector3());
     const gear = (from, q, to, toQ, s = 1) => ({ p: from.clone().lerp(to, drop), q: q.clone().slerp(toQ, drop), s });
     const hidden = () => ({ p: new THREE.Vector3(hipsX.x, hipsX.y, hipsX.z), q: new THREE.Quaternion(), s: 0 });

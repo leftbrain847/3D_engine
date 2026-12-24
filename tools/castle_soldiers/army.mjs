@@ -65,6 +65,20 @@ export function place(v, frame, out = new THREE.Vector3()) {
   return out;
 }
 
+/** Gravity on the limbs of a lying man: each joint comes down about the one above it (slack), and none goes under.
+ *  f: a frame's transforms; bindP: joints in the bind pose by bone name; B: bone index by name. */
+export function sag(f, bindP, B, slack, lie) {
+  const at = (n) => bindP[n].clone().applyQuaternion(f[B[n]].q).add(f[B[n]].p), up = new THREE.Vector3(0, 1, 0);
+  for (const side of ['Left', 'Right']) for (const chain of [['Arm', 'ForeArm', 'Hand'], ['UpLeg', 'Leg', 'Foot']]) for (const k of [0, 1]) {
+    const [from, to] = [`${side}${chain[k]}`, `${side}${chain[k + 1]}`], pivot = at(from), d = at(to).sub(pivot), len = d.length(), h = POSES.rest[chain[k + 1]];
+    const now = Math.asin(d.y / len), want = Math.asin(Math.min(1, Math.max(-1, (h - pivot.y) / len)));
+    const turn = (want - now) * (want > now ? Math.max(lie, slack) : slack);
+    const axis = d.clone().cross(up); if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0);
+    const q = new THREE.Quaternion().setFromAxisAngle(axis.normalize(), turn);
+    for (const n of chain.slice(k)) { const t = f[B[`${side}${n}`]]; t.q.premultiply(q); t.p.sub(pivot).applyQuaternion(q).add(pivot); }
+  }
+}
+
 /** What sags once a man is down (the thighs stay with the trunk: the skirt rides them). */
 const LIMB = /Arm|Hand|(Left|Right)Leg|Foot/;
 const basis = (y, z) => { const Y = v3(y).normalize(), Z = v3(z).addScaledVector(Y, -v3(z).dot(Y)).normalize(), X = Y.clone().cross(Z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); };
@@ -79,19 +93,6 @@ export async function bakeArmy() {
   const bare = createMesh(); body(bare, J, B, 0, 'spear'); { const c = crown(J); hat(bare, 0, 'kettle', B.Head, c.top, c.z); }
   const bareBow = createMesh(); body(bareBow, J, B, 0, 'archer'); { const c = crown(J); hat(bareBow, 0, 'kettle', B.Head, c.top, c.z); quiver(bareBow, 0, B.Spine1); }
   const fists = { R: v3(fist(J, 'Right')), L: v3(fist(J, 'Left')) };
-
-  /** Gravity on the limbs of a lying man: each joint comes down about the one above it (slack), and none goes under. */
-  function sag(f, slack, lie) {
-    const at = (n) => bindP[n].clone().applyQuaternion(f[B[n]].q).add(f[B[n]].p), up = new THREE.Vector3(0, 1, 0);
-    for (const side of ['Left', 'Right']) for (const chain of [['Arm', 'ForeArm', 'Hand'], ['UpLeg', 'Leg', 'Foot']]) for (const k of [0, 1]) {
-      const [from, to] = [`${side}${chain[k]}`, `${side}${chain[k + 1]}`], pivot = at(from), d = at(to).sub(pivot), len = d.length(), h = POSES.rest[chain[k + 1]];
-      const now = Math.asin(d.y / len), want = Math.asin(Math.min(1, Math.max(-1, (h - pivot.y) / len)));
-      const turn = (want - now) * (want > now ? Math.max(lie, slack) : slack);
-      const axis = d.clone().cross(up); if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0);
-      const q = new THREE.Quaternion().setFromAxisAngle(axis.normalize(), turn);
-      for (const n of chain.slice(k)) { const t = f[B[`${side}${n}`]]; t.q.premultiply(q); t.p.sub(pivot).applyQuaternion(q).add(pivot); }
-    }
-  }
 
   /** The skinning transforms of the pose the channels ask for. */
   function frameOf(ch) {
@@ -120,7 +121,8 @@ export async function bakeArmy() {
     for (const t of f) t.p.y += dy;
     R.y += dy; L.y += dy;
     if (ch.slack !== undefined) {
-      sag(f, slack, lie);
+      sag(f, bindP, B, slack, lie);
+      R.copy(fists.R).applyQuaternion(f[B.RightHand].q).add(f[B.RightHand].p); L.copy(fists.L).applyQuaternion(f[B.LeftHand].q).add(f[B.LeftHand].p);
       // whatever a sagging limb still pushes under the ground lifts him clear of it
       let under = 0; for (const v of (ch.bow ? bareBow : bare).verts) under = Math.min(under, place(v, f, p).y + 0.022);
       for (let i = 0; i < CASTLE_SOLDIERS.bones.length; i++) f[i].p.y -= under;
