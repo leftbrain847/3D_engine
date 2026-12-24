@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Football turf (kits/football/turf_fx.js): `createTurfFx()`: bits of turf, rubber, water or snow off a cut, a stride and a landing body, and the scuffs
+  and dents that stay. Two draws, fixed caps, a quality dial down to off.
+
 - Football blocks (kits/football/motion/contact_blocks.js): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })`: a drive that travels, a
   shed to either side, a pancake. Every earlier block call is unchanged.
   To keep motions.bin under its phone budget, the two get-ups and the big-hit, drag, join and pile clips keep fewer keys: up to about 2 cm

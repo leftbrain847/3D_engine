@@ -283,6 +283,27 @@ Styles: `march`, `stroll` (hands behind the back), `tray_walk`, `tired`, `hurry`
 `tools/motion_gallery.html?action=march&outfit=officer`. A set of your own: `bakeInto(lib, skeleton, defs, actions)` (`src/motion_bake.js`) bakes clips in and closes their loops. Limits: generated, not captured; the game moves the root and
 turns it; a style has one natural speed (playback stretches from about 0.5 to 1.5 times it).
 
+## Football turf
+I need turf thrown up by a cut, snow or water kicked up by a stride, or a dent where a body lands → `kits/football/turf_fx.js`
+```js
+const turf = createTurfFx({ surface: 'grass' });                              // 'grass' | 'turf' (rubber crumb) | 'wet' | 'snow'
+turf.cut(x, z, { dx, dz, power }); turf.stride(x, z, { dx, dz, power }); turf.land(x, z, { dx, dz, power, dent });
+turf.update(dt); turf.setQuality(0.5);                                        // once a frame; 0: nothing new (marks fade on their own; clear() drops them)
+```
+Like the rest of the kit it holds no three.js: the game draws the two pools, `turf.bits` and `turf.marks`, itself:
+```js
+// once per pool k: an InstancedBufferGeometry of TURF_QUAD, vec4 attributes pool.fields over one InstancedInterleavedBuffer(pool.array, pool.stride)
+const m = new THREE.ShaderMaterial({ vertexShader: TURF_SHADERS[k].vertex, fragmentShader: TURF_SHADERS[k].fragment, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+m.uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...turf.uniforms[k] };   // spread, never merge: a copied uTime stands still
+mesh.frustumCulled = false; mesh.renderOrder = k === 'marks' ? 1 : 5;                        // its bounds are one quad's; polygonOffset on the marks
+// every frame after turf.update(dt), a clear() and a shift() included:
+mesh.visible = pool.visible; geometry.instanceCount = pool.count; mesh.position.set(turf.offset.x, 0, turf.offset.z);
+if (pool.version !== sent) { sent = pool.version; buffer.addUpdateRange(pool.range.start, pool.range.count); buffer.needsUpdate = true; pool.sent(); }
+```
+football_game's `src/client/game/next/turf_mesh.ts` is this, whole.
+Used by: fg (in progress). Limits: a flat field at y = 0; colours are unlit (`setLight` dims them for night). Numbers in `TURF_FX`. For battle-sized dust,
+stone and water use `src/beast_fx.js`.
+
 ## Football contact
 I need a tackle, a big hit, a man dragged by a runner, a gang tackle, a pile or two linemen locked up → `kits/football/contact.js` (clips: `motion/contact.js`, `motion/contact_tackles.js`)
 ```js
