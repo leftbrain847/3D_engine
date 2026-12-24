@@ -95,7 +95,7 @@ function officers(M) {
   const wind = (c, w, waves, D, size = 1) => ({ ...c, sample: (t) => ({ ...c.sample(t), wind: w, phase: (TAU * waves * t) / D, wave: size }) });
   const lean = (c, pole) => ({ ...c, sample: (t) => ({ pole, ...c.sample(t) }) });
   // a man this much larger must lie flatter: the raised knee put down, the face turned less up
-  const flat = { down_back: { footL: foot(0.26, 0.24), footR: foot(-0.2, 0.2), kneeL: 6, kneeR: 8, legL: [8, 10, 10], legR: [4, 12, 18], head: [-14, 60, 0], neck: [-8, 26, 0] }, down_front: { head: [6, 36, 0], neck: [-6, 26, 0] } };
+  const flat = { down_back: { pelvis: [-94, -5, 0], footL: foot(0.26, 0.24), footR: foot(-0.2, 0.2), kneeL: 6, kneeR: 8, legL: [-3, 10, 10], legR: [-4, 12, 18], head: [-14, 60, 0], neck: [-8, 26, 0], armL: [-6, 56, 0], armR: [-6, 52, 0], elbowL: [8, 0], elbowR: [10, 0] }, down_front: { head: [6, 36, 0], neck: [-6, 26, 0], legL: [2, 10, 20], kneeL: 8 } };
   const settle = (c, name) => ({ ...c, name, sample: (t) => {
     const ch = { ...c.sample(t) }, x = Math.min(1, Math.max(0, (t - 0.4) / 0.45)), k = x * x * (3 - 2 * x);
     for (const [n, to] of Object.entries(flat[name])) if (ch[n] != null) ch[n] = Array.isArray(to) ? to.map((v, i) => ch[n][i] + (v - ch[n][i]) * k) : ch[n] + (to - ch[n]) * k;
