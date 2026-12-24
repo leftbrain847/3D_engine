@@ -1078,7 +1078,7 @@ The town inside: yurt, tent, pavilion, house, well, granary, market, barracks, r
 ```js
 const house = castleBuilding(THREE, { shapePen }, { kind: 'house', level: 1, damage: 0, seed: 2 });   // each inside a circle of BUILDINGS[kind].r; userData.marks: door, smoke, flag
 ```
-900 to 3,400 triangles near, 400 to 1,300 at game distance, 62 to 200 far. `buildingSite` (`kits/castle/site.js`) is the scaffolding round one; `castleView` shows it by itself.
+900 to 3,400 triangles near, 400 to 1,300 at game distance, 62 to 200 far. Scaffolding (`kits/castle/site.js`): `buildingSite` round a house, `towerSite` round a tower, gatehouse or keep, `wallSite` behind a rising wall; `castleView` shows them by itself.
 A town on the move (`kits/castle/carts.js`): loads `yurt`, `tent`, `granary`, `goods`, `siege`, `empty`:
 ```js
 const c = castleCart(THREE, { shapePen }, { load: 'yurt', level: 1 });   // { body, wheel, wheels: [{ x, y, z }], radius, hitch }: draw the wheel at each of wheels and roll it by distance / radius
