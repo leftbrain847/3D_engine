@@ -16,10 +16,11 @@ export const QUICK_STEPS = {
   apart: 0.6,
   /** With both feet planted, one this far (m) from where his clip has it steps before the motion has to let it go, the further one first. */
   early: 0.17,
-  /** He waits this long (s) first: a runner's back foot is let go just before his stride lifts it anyway. */
-  waitS: 0.034,
-  /** The motion's reasons for letting a foot go early (src/motion_layers.js) that are answered with a step. */
-  reasons: ['slip', 'reach'],
+  /**
+   * The motion's reasons for letting a foot go early (src/motion_layers.js) that are answered with a step, and how long (s)
+   * the foot waits first: a runner's back foot goes out of reach just before his stride lifts it anyway.
+   */
+  reasons: { slip: 0, reach: 0.034 },
   legs: { left: ['LeftUpLeg', 'LeftLeg', 'LeftFoot'], right: ['RightUpLeg', 'RightLeg', 'RightFoot'] },
 };
 
@@ -28,7 +29,7 @@ export const stepHeight = (u, cfg = QUICK_STEPS) => (u <= 0 || u >= 1 ? 0 : cfg.
 
 /** Quick steps for one figure (makeFigure's `skeleton`, on the library rig). A rig without these bones gets one that does nothing. */
 export function createQuickSteps(skeleton, { twoBoneIK }, cfg = QUICK_STEPS) {
-  const legs = Object.entries(cfg.legs).map(([side, names]) => ({ side, bones: names.map((n) => skeleton.bones.find((b) => b.name === n)), was: null, due: false, dueS: 0, u: 1 }));
+  const legs = Object.entries(cfg.legs).map(([side, names]) => ({ side, bones: names.map((n) => skeleton.bones.find((b) => b.name === n)), was: null, due: false, waitS: 0, u: 1 }));
   if (legs.some((l) => l.bones.some((b) => !b))) return { release() {}, step() {}, stepping: () => false };
   const V = legs[0].bones[0].position.constructor, Q = legs[0].bones[0].quaternion.constructor;
   const hip = new V(), knee = new V(), ankle = new V(), pole = new V(), scale = new V(), side = new V(), turn = new Q(), footQ = new Q(), kneeQ = new Q();
@@ -39,12 +40,12 @@ export function createQuickSteps(skeleton, { twoBoneIK }, cfg = QUICK_STEPS) {
     /** feet: the motion's own ({ left, right }: `planted`, `at`, `clipPos`, `reason`, `needLift`). A foot that lands is the motion's to plant again. */
     step(feet, dt) {
       const off = (f) => (f.planted && f.at && f.clipPos ? Math.hypot(f.clipPos.x - f.at[0], f.clipPos.z - f.at[2]) : 0), L = off(feet.left), R = off(feet.right);
-      if (feet.left.planted && feet.right.planted && Math.max(L, R) > cfg.early && legs.every((l) => l.u >= 1)) { const f = L > R ? feet.left : feet.right; f.planted = false; f.needLift = true; Object.assign(legs[L > R ? 0 : 1], { due: true, dueS: cfg.waitS }); }
+      if (feet.left.planted && feet.right.planted && Math.max(L, R) > cfg.early && legs.every((l) => l.u >= 1)) { const f = L > R ? feet.left : feet.right; f.planted = false; f.needLift = true; Object.assign(legs[L > R ? 0 : 1], { due: true, waitS: 0 }); }
       for (const l of legs) {
         const f = feet[l.side], other = legs[l === legs[0] ? 1 : 0];
-        if (cfg.reasons.includes(f.reason)) { l.due = true; l.dueS = 0; } else l.dueS += dt;
+        if (f.reason in cfg.reasons) { l.due = true; l.waitS = cfg.reasons[f.reason]; } else l.waitS -= dt;
         if (!f.needLift) l.due = false; // his clip lifted it, or he landed somewhere else altogether
-        if (l.due && l.dueS >= cfg.waitS && l.u >= 1 && (other.u >= 1 || other.u >= cfg.apart)) { l.u = 0; l.due = false; }
+        if (l.due && l.waitS <= 0 && l.u >= 1 && (other.u >= 1 || other.u >= cfg.apart)) { l.u = 0; l.due = false; }
         if (l.u >= 1) continue;
         l.u = Math.min(1, l.u + dt / cfg.stepS);
         if (l.u >= 1) { f.needLift = false; continue; }
