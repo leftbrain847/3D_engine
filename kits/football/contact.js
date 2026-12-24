@@ -272,10 +272,10 @@ export function pileContact(pc, c, o = {}) {
   const cfg = pc.cfg, P = cfg.pile, k = o.scale ?? 1, at = o.at ?? 0, bk = pc.scale?.b ?? 1;
   const endB = o.meta?.clips?.[CONTACT_PAIRS[pc.pair].b]?.end, mine = o.meta?.clips?.[P.action]?.end; if (!endB || !mine || pc.loop) return null;
   const chestOf = (t) => { const b = placeAt(pc, t).b, [x, z] = endB.chest.map((v) => v * bk), cs = Math.cos(b.heading), s = Math.sin(b.heading); return { x: b.x + cs * x + s * z, z: b.z - s * x + cs * z }; };
-  const to = chestOf(pc.duration + 1), d = Math.hypot(to.x - c.x, to.z - c.z), reach = Math.hypot(...mine.chest) * k;
+  const to = chestOf(pc.duration + 1), d = Math.hypot(to.x - c.x, to.z - c.z), [mx, mz] = mine.chest.map((v) => v * k);
   const heading = d > 1e-6 ? Math.atan2(to.x - c.x, to.z - c.z) : (c.heading ?? 0), hx = Math.sin(heading), hz = Math.cos(heading);
   // where he takes off, so that his chest comes down on the carrier's; he lands after the carrier has
-  const spot = { x: to.x - hx * reach, z: to.z - hz * reach, heading }, start = { x: c.x, z: c.z, heading: c.heading ?? heading }, land = 0.5;
+  const spot = { x: to.x - hz * mx - hx * mz, z: to.z + hx * mx - hz * mz, heading }, start = { x: c.x, z: c.z, heading: c.heading ?? heading }, land = 0.5;
   const run = Math.hypot(spot.x - start.x, spot.z - start.z) / P.mps, wait = pc.duration * 0.6 - at - land;
   const delay = Math.min(P.maxS, Math.max(run, wait, 0));
   const place = (t, from = start) => {

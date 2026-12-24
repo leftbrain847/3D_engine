@@ -158,15 +158,15 @@ const ride = (name, { dx = 0, dz = 0.6, y = 0.5, turn = 0 } = {}) => ({
     { t: 1.15, hips: [dx, y, dz + 0.05], pelvis: [87, turn, 0], neck: [-24, 16, 0] },
   ],
 });
-const jnFrontL = ride('jn_front_l', { dx: -0.25, dz: 0.62 }), jnFrontR = ride('jn_front_r', { dx: 0.62, dz: 0.55 });   // the head-on tackler's head is on this side: he goes in higher up the chest
-const jnBehindL = ride('jn_behind_l', { dx: 0.9, dz: 0.6 }), jnBehindR = ride('jn_behind_r', { dx: -0.95, dz: 0.5, y: 0.54 });
-const jnSideL = ride('jn_side_l', { dx: 0.5, dz: 0.5 }), jnSideR = { name: 'jn_side_r', mirrorOf: 'jn_side_l' };
+const jnFrontL = ride('jn_front_l', { dx: -0.6, dz: 0.62, y: 0.5 }), jnFrontR = ride('jn_front_r', { dx: 0.62, dz: 0.55 });   // the head-on tackler's head is on this side: he goes in higher up the chest
+const jnBehindL = ride('jn_behind_l', { dx: 0.75, dz: 0.5, y: 0.56 }), jnBehindR = ride('jn_behind_r', { dx: -0.95, dz: 0.5, y: 0.54 });
+const jnSideL = ride('jn_side_l', { dx: 0.3, dz: 0.5, y: 0.58 }), jnSideR = { name: 'jn_side_r', mirrorOf: 'jn_side_l' };
 
 // late to it: he leaves his feet and drops across the men on the turf, arms out to break it, then lies there
 const pileOn = {
   name: 'pile_on', duration: 0.95,
   keys: [
-    { t: 0, ...RUN },
+    { t: 0, ...RUN, floor: 1 },
     { t: 0.14, hips: [0, 0.86, 0.12], pelvis: [30, 0, 0], back: [10, 0, 0], neck: [-24, 0, 0], armL: [70, 30, 0], armR: [70, 30, 0], elbowL: [50, 0], elbowR: [50, 0], footL: plant(0.14, 0.2, -10, 8), footR: plant(-0.14, -0.2, -36, -8), soleL: [-10, 8, 1], soleR: [-36, -8, 1], ...flat },
     { t: 0.28, hips: [0, 0.92, 0.5], pelvis: [56, 0, 4], neck: [-34, 0, 0], armL: [110, 40, 0], armR: [110, 40, 0], elbowL: [30, 0], elbowR: [30, 0], footL: plant(0.14, 0.2, -62, 8, 0.03), soleL: [-62, 8, 1], footR: null, soleR: [0, 0, 0], legR: [30, 8, 0], kneeR: 60, ankleR: [-30, 0] },
     { t: 0.42, hips: [0, 0.82, 0.92], pelvis: [80, 0, 6], footL: null, soleL: [0, 0, 0], legL: [6, 10, 0], kneeL: 36, legR: [14, 12, 0], kneeR: 46, ankleL: [-36, 0], armL: [120, 54, 0], armR: [120, 54, 0] },
@@ -188,8 +188,8 @@ const hitSide = { a: 'tk_hit_l', b: 'blown_right', align: { x: 0.95, z: 0, yaw: 
 const dragSide = { a: 'tk_drag_l', b: 'drag_carry', align: { x: 0.62, z: -0.34, yaw: -1.0 }, contact: 0, loop: true,
   contacts: [{ hand: 'L', on: 'LowerBack', at: [0.07, 0, 0.14], pole: [0.5, -0.4, 0.2], from: 0 }, { hand: 'R', on: 'LowerBack', at: [0.05, 0, -0.15], pole: [-0.5, -0.4, -0.2], from: 0 }] };
 const chest = (o = {}) => [{ hand: 'L', on: 'Spine1', at: [0.1, 0, 0.14], pole: [0.5, -0.5, -0.3], from: 0.08, to: 0.24, until: 0.5, out: 0.2, ...o }, { hand: 'R', on: 'Spine1', at: [0.1, 0, -0.14], pole: [-0.5, -0.5, -0.3], from: 0.08, to: 0.24, until: 0.4, out: 0.2, ...o }];
-const joinFront = { a: 'jn_front_l', b: 'fall', align: { x: 0.98, z: -0.05, yaw: -Math.PI / 2 }, contact: 0.18, contacts: chest(), on: 'tackle_front' };
-const joinBehind = { a: 'jn_behind_l', b: 'fall_forward', align: { x: 0.98, z: 0.1, yaw: -Math.PI / 2 }, contact: 0.18, contacts: chest(), on: 'tackle_behind' };
+const joinFront = { a: 'jn_front_l', b: 'fall', align: { x: 0.98, z: -0.2, yaw: -Math.PI / 2 }, contact: 0.18, contacts: chest(), on: 'tackle_front' };
+const joinBehind = { a: 'jn_behind_l', b: 'fall_forward', align: { x: 0.98, z: 0, yaw: -Math.PI / 2 }, contact: 0.18, contacts: chest(), on: 'tackle_behind' };
 const joinSide = { a: 'jn_side_l', b: 'fall_right', align: { x: -0.1, z: -1.0, yaw: 0 }, contact: 0.18, on: 'tackle_side_l',
   contacts: [{ hand: 'L', on: 'Spine1', at: [0.12, 0, 0.08], pole: [0.5, -0.5, -0.3], from: 0.08, to: 0.24, until: 0.42, out: 0.2 }, { hand: 'R', on: 'Spine1', at: [-0.12, 0, 0.08], pole: [-0.5, -0.5, -0.3], from: 0.08, to: 0.24, until: 0.42, out: 0.2 }] };
 /** Clips a man plays on his own at the end of a contact (contact.js pileContact places him): baked with where they end, as the pairs' are. */
