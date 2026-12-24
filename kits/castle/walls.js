@@ -12,10 +12,10 @@ export const WALLS = {
   foot: { dark: 0.66, up: 2.2 }, // how dark the very foot is, and how high the darkening reaches
   // the first defence: a close row of sharpened logs, long stakes leaning out of their foot, a log tied along the back, all on a low earth bank
   stakes: {
-    height: 2.3, uneven: 0.26, pitch: [0.39, 0.41, 0.59], radius: [0.16, 0.2], taper: 0.9, tip: 0.52, z: -0.15, lean: 0.03, reach: 0.45,
-    bark: [0.56, 0.92], pale: [1, 0.82, 0.55], rope: [0.62, 0.5, 0.34], // shade of the bark, then the colours of fresh-cut wood and of the lashings
+    height: 2.3, uneven: 0.28, pitch: [0.37, 0.41, 0.59], radius: [0.16, 0.2], taper: 0.9, tip: 0.52, z: -0.15, lean: 0.038, reach: 0.45,
+    bark: [0.5, 0.96], pale: [0.92, 0.73, 0.48], rope: [0.62, 0.5, 0.34], // shade of the bark, then the colours of fresh-cut wood and of the lashings
     rail: { y: 1.3, radius: 0.12, every: 4 }, lash: 3,
-    front: { pitch: 0.9, far: 3.2, radius: 0.11, foot: 0.1, out: 1.55, height: 1.34 },
+    front: { pitch: 0.9, far: 3.2, radius: 0.11, foot: 0.1, out: 1.55, height: 1.34, tip: 0.62 },
     bank: { earth: [0.36, 0.29, 0.17], end: 0.6, run: 1.3, rough: 0.07, near: [[0.95, -0.14], [0.68, 0.14], [0.3, 0.3], [-0.25, 0.34], [-0.62, 0.2], [-0.92, -0.14]], game: [[0.95, -0.14], [0.4, 0.29], [-0.4, 0.31], [-0.92, -0.14]] },
     gate: { length: 4.8, opening: 4.0, height: 2.6, open: 1.75, lintel: 3.53 }, post: { radius: 0.3, height: 3.6, tip: 0.65 },
   },
@@ -158,20 +158,21 @@ function bank(K, a, b) {
 /** Seen from far: a face and a pale point for every log at the near levels' height, dark between them, and a few big spikes. */
 function stakeFar(K, x0, x1, o) {
   const { pen, R, jit, paint } = K, S = WALLS.stakes, gx = o.gx, half = o.half, cuts = gx === undefined ? [[x0, x1]] : [[x0, gx - half], [gx + half, x1]].filter(([a, b]) => b - a > 0.3);
-  const eave = S.height - S.tip, zf = 0.03, zb = -0.3, dim = S.bank.earth.map((v) => v * 0.9);
+  const eave = S.height - S.tip, zf = 0.03, zb = -0.3, dim = S.bank.earth.map((v) => v * 0.76);
   for (const [a, b] of cuts) {
     pen.step(0);
-    K.quad('plaster', [a, -0.1, 0.92], [b, -0.1, 0.92], [b, 0.3, 0], [a, 0.3, 0], { tint: dim }); K.quad('plaster', [b, -0.1, -0.9], [a, -0.1, -0.9], [a, 0.3, -0.2], [b, 0.3, -0.2], { tint: dim });
+    const in_ = Math.min(0.6, (b - a) * 0.3); // the ends slope off, as the near banks' do
+    K.quad('plaster', [a, -0.1, 0.82], [b, -0.1, 0.82], [b - in_, 0.3, 0], [a + in_, 0.3, 0], { tint: dim }); K.quad('plaster', [b, -0.1, -0.9], [a, -0.1, -0.9], [a + in_, 0.3, -0.2], [b - in_, 0.3, -0.2], { tint: dim });
     pen.step(1); K.front('wood', a, -0.3, b, eave - 0.06, zb + 0.14, { k: 0.3 }); K.back('wood', a, -0.3, b, eave - 0.06, zb, { k: 0.66 });
     pen.step(2);
     const n = Math.max(1, Math.round((b - a) / S.pitch[2])), p = (b - a) / n;
     for (let i = 0; i < n; i++) {
       const x = a + (i + 0.5) * p, w = p * (0.36 + R() * 0.06), top = eave + jit(S.uneven);
       K.quad('wood', [x - w, -0.3, zf], [x + w, -0.3, zf], [x + w, top, zf], [x - w, top, zf], { k: lerp(...S.bark, R()) });
-      paint('plaster', S.pale, () => pen.drum('plaster', x, top - 0.02, zf - 0.11, [[w * 1.16, 0], [0, S.tip + 0.02]], { seg: 3, a0: Math.PI / 6, a1: Math.PI * 2 + Math.PI / 6, sz: 0.62, k: 0.82 + R() * 0.18 }));
+      paint('plaster', S.pale, () => pen.drum('plaster', x, top - 0.02, zf - 0.11, [[w * 1.36, 0], [0, S.tip + 0.02]], { seg: 3, a0: Math.PI / 6, a1: Math.PI * 2 + Math.PI / 6, sz: 0.62, k: 0.82 + R() * 0.18 }));
     }
     pen.step(3);
-    for (const x of spread(a, b, S.front.far)) paint('wood', PLAIN, () => pen.drum('wood', x, 0, 0.05, [[0.2, 0], [0, 2.0]], { seg: 3, rx: 0.83, k: 0.95 }));
+    for (const x of spread(a, b, S.front.far)) paint('wood', PLAIN, () => pen.drum('wood', x, 0, 0.05, [[0.25, 0], [0, 2.15]], { seg: 3, rx: 0.83, k: 1 }));
   }
   if (gx !== undefined) { pen.step(4); for (let i = 0; i < 4; i++) { const x = gx + jit(half * 0.8), z = jit(1.3), a = jit(1.2); pen.rod('wood', [x - Math.cos(a), 0.14, z - Math.sin(a)], [x + Math.cos(a), 0.22, z + Math.sin(a)], 0.17, { seg: 3, k: 0.6 }); } }
 }
@@ -185,19 +186,19 @@ function stakeRun(K, x0, x1, o) {
   // the main row: thick, close, nearly upright, each its own girth, height, tone and lean
   const xs = spread(x0, x1, S.pitch[level]), hit = D === 1 ? x0 + (x1 - x0) * (0.25 + R() * 0.5) : null;
   xs.forEach((x, i) => {
-    const r = lerp(...S.radius, R()), xx = Math.max(x0 + r, Math.min(x1 - r, x)), h = S.height + jit(S.uneven), out = clear(x), struck = hit !== null && Math.abs(x - hit) < 1.1 || D > 0 && R() < 0.1;
+    const r = lerp(...S.radius, R()), xx = Math.max(x0 + r, Math.min(x1 - r, x)), h = S.height + jit(S.uneven), out = clear(x), struck = hit !== null && Math.abs(x - hit) < 1.7 || D > 0 && R() < 0.14;
     let top = h, dx = jit(S.lean) * h, dz = jit(S.lean) * h, broken = false;
     if (out) { const u = Math.abs(x - gx) / half; top = 0.2 + 1.3 * u ** 3 + R() * 0.3; broken = true; if (u < 0.75 && R() < 0.35) return; }
-    else if (struck) { if (R() < 0.6) { top = h * (0.4 + R() * 0.4); broken = true; } else { dx = jit(0.55); dz = 0.25 + R() * 0.5; top = h * 0.92; } }
+    else if (struck) { if (R() < 0.65) { top = h * (0.3 + R() * 0.45); broken = true; } else { dx = jit(0.55); dz = 0.25 + R() * 0.5; top = h * 0.92; } }
     pen.step(i < xs.length / 2 ? 1 : 2);
-    trunk(K, [xx, -0.75, S.z - dz * 0.2], [xx + dx, top, S.z + dz], level ? r * 1.12 : r, { seg: level ? 3 : 8, broken, k: struck && R() < 0.4 ? 0.34 : undefined });
+    trunk(K, [xx, -0.75, S.z - dz * 0.2], [xx + dx, top, S.z + dz], level ? r * 1.2 : r, { seg: level ? 3 : 8, tip: S.tip + jit(0.09), broken, k: struck && R() < 0.4 ? 0.34 : undefined });
   });
   // long stakes leaning out of the foot, every point at one height, so they read as one row
   pen.step(3);
   for (const x of spread(x0, x1, F.pitch)) {
     if (clear(x, 0.2) || D > 0 && R() < 0.12 * D) continue;
     const snap = hit !== null && Math.abs(x - hit) < 0.9, t = snap ? 0.55 : 1;
-    trunk(K, [x, -0.1, F.foot], [x + jit(0.06), lerp(-0.1, F.height, t), lerp(F.foot, F.out, t)], F.radius, { seg: level ? 3 : 6, tip: 0.55, broken: snap, k: lerp(...S.bark, 0.7 + R() * 0.3) });
+    trunk(K, [x, -0.1, F.foot], [x + jit(0.06), lerp(-0.1, F.height, t), lerp(F.foot, F.out, t)], F.radius, { seg: level ? 3 : 6, tip: F.tip, broken: snap, k: lerp(...S.bark, 0.82 + R() * 0.18) });
   }
   // one heavy log tied along the back
   const zr = S.z - S.radius[1] - S.rail.radius * 0.6, y = S.rail.y;
@@ -516,7 +517,7 @@ export function castleGate(THREE, { shapePen }, { kind = 'stone', width, level =
 function stakeFrame(K, length, half, D) {
   const { pen, level, jit } = K, S = WALLS.stakes, P = S.post, r = P.radius, x = half + r, G = S.gate, z = -0.1, seg = level > 1 ? 4 : level ? 6 : 10;
   for (const s of [-1, 1]) {
-    const broke = D > 1 && s > 0, top = broke ? 1.3 : P.height + P.tip * 0.6;
+    const broke = D > 1 && s > 0, top = broke ? 1.3 : P.height + P.tip;
     pen.step(level > 1 ? 0 : 1);
     trunk(K, [s * x, -1.0, z], [s * x, top, z], r, { seg, tip: P.tip, broken: broke, k: 0.8 });
     if (level > 1) continue;
@@ -526,7 +527,7 @@ function stakeFrame(K, length, half, D) {
   const zl = z + r + 0.08, y = G.lintel, broken = D > 1;
   pen.step(level > 1 ? 1 : 4); // the lintel log lashed across; broken, it has come down on one side
   pen.rod('wood', [-x - 0.42, y, zl], broken ? [x * 0.55, 0.3, zl + 0.7] : [x + 0.42, y + jit(0.03), zl], 0.19, { seg: level > 1 ? 3 : level ? 5 : 8, k: 0.72, open: false });
-  if (level < 2) { pen.step(5); for (const s of broken ? [-1] : [-1, 1]) { lash(K, s * x, y, z, r, seg); K.paint('hide', S.rope, () => pen.block('hide', s * x, y - 0.24, zl + 0.02, 0.16, 0.48, 0.42, { b: 0 })); } }
+  if (level < 2) { pen.step(5); for (const s of broken ? [-1] : [-1, 1]) { lash(K, s * x, y, z, r, seg); for (const d of [-0.34, 0.34]) K.paint('hide', S.rope, () => pen.rod('hide', [s * x + d - 0.07, y, zl], [s * x + d + 0.07, y, zl], 0.215, { seg: level ? 5 : 8 })); } }
   // a bright banner down each post
   pen.step(level > 1 ? 2 : 6);
   for (const s of broken ? [-1] : [-1, 1]) {
