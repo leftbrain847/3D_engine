@@ -14,7 +14,9 @@ export const BLOCKS = {
   /** The drive's: the blocker's flat back reaches further. */
   driveGap: 1.13,
   /** The drive loop: ground speed along the blocker's facing (m/s), one cycle (s), stance share, swing lift (m). */
-  drive: { speed: 1.2, period: 0.6, duty: 0.62, lift: 0.09 },
+  drive: { speed: 1.2, period: 0.6, duty: 0.62, lift: 0.09,
+    /** The cycle share at which each foot lands ([left, right]), the blocker's and the driven man's. */
+    lands: { bk_drive: [0, 0.5], bk_driven: [0.3, 0.8] } },
 };
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -86,7 +88,7 @@ const driveClip = blockClip({
     { t: D.period * 0.75, hips: [-0.028, 0.75, -0.02], pelvis: [40, -3, -2] },
     { t: D.period, ...driver, hips: [0.02, 0.73, -0.02] },
   ],
-  feet: [driveFoot({ x: 0.23, land: 0.04, yaw: 12, phase: 0, dir: -1, pitch: [-10, -42] }), driveFoot({ x: -0.23, land: 0.04, yaw: -12, phase: 0.5, dir: -1, pitch: [-10, -42] })],
+  feet: [driveFoot({ x: 0.23, land: 0.04, yaw: 12, phase: D.lands.bk_drive[0], dir: -1, pitch: [-10, -42] }), driveFoot({ x: -0.23, land: 0.04, yaw: -12, phase: D.lands.bk_drive[1], dir: -1, pitch: [-10, -42] })],
 });
 // the man being driven: taller, leaning into it, his hands on the blocker's shoulders, walked backward
 const giving = { pelvis: [20, 0, 0], back: [6, 0, 0], spine: [2, 0, 0], chest: [0, 0, 0], neck: [-14, 0, 0], head: [-6, 0, 0], clavL: [4, 14], clavR: [4, 14],
@@ -101,7 +103,7 @@ const drivenClip = blockClip({
     { t: D.period * 0.75, hips: [-0.02, 0.875, -0.05], pelvis: [19, 2, 1] },
     { t: D.period, ...giving, hips: [0.012, 0.86, -0.04] },
   ],
-  feet: [driveFoot({ x: 0.17, land: -0.3, yaw: 8, phase: 0.3, dir: 1, pitch: [-22, -4] }), driveFoot({ x: -0.17, land: -0.3, yaw: -8, phase: 0.8, dir: 1, pitch: [-22, -4] })],
+  feet: [driveFoot({ x: 0.17, land: -0.3, yaw: 8, phase: D.lands.bk_driven[0], dir: 1, pitch: [-22, -4] }), driveFoot({ x: -0.17, land: -0.3, yaw: -8, phase: D.lands.bk_driven[1], dir: 1, pitch: [-22, -4] })],
 });
 
 // ---------------------------------------------------------------- the shed (to the defender's left; _r is its mirror)

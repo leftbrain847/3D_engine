@@ -246,6 +246,7 @@ const player = createMotion(fig, lib);                       // per figure
 setAction(player, 'run', { speed: sim.speed, heading: sim.heading });   // walk/jog/run/sprint blended by speed
 const { events } = player.update(dt);
 ```
+Paired football blocks (hands inside, planted feet): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })` in `kits/football/contact.js`, clips in `kits/football/motion/contact_blocks.js` (sustained drive that travels, shed to either side, pancake). README: Football motion, Contact.
 Used by: fg, uc. README: Football motion. Limits: the clip set is football's (CMU mocap walk/jog/run + authored
 moves: hurdle, slide, catch_high, stumble, fall_*, get_up, backpedal...). For anyone who isn't a football player, add
 the locomotion set below; vaults, climbs, crouch-walks and drags are the street moves. Planted knees keep at least
