@@ -289,6 +289,7 @@ const pc = pairedContact('tackle', tackler, carrier, { speed, meta, hit: true })
 const at = placeAt(pc, t);                                                         // each root this frame; play pc.a.action, pc.b.action
 const second = joinContact(pc, him, { meta }) ?? pileContact(pc, him, { meta });   // { action, delay, duration, place(t), rest() }
 ```
+Paired blocks (hands inside, planted feet): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })` in `kits/football/contact.js`, clips in `kits/football/motion/contact_blocks.js` (sustained drive that travels, shed to either side, pancake). README: Football motion, Contact.
 Used by: fg. README: Football motion. Limits: football bodies and falls; one rider per side of a tackle, and none on a big hit (he can land on the pile).
 
 The older set → `src/locomotion.js` (`withLocomotion`): football's captured walk, jog and run with the shoulders settled.
