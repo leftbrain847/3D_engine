@@ -10,10 +10,16 @@ import { GAIT_STYLES } from '../../src/gait_styles.js';
 
 export const POSES = {
   /** Seconds of each clip. */
-  seconds: { hold: 2.4, attack: 1.04, shoot: 1.35, hit: 0.4, fall: 1.07 },
+  seconds: { hold: 2.4, attack: 1.04, shoot: 1.35, hit: 0.53, fall: 1.07 },
   /** Ground speed (m/s) of the two ways of getting about. */
   march: 1.45,
   run: 3.8,
+  /** Frames over which a fall leaves the standing pose. */
+  easeIn: 6,
+  /** A loose hand or foot may travel this many times as far in a frame as the body does, and `floor` metres at least. */
+  loose: { ratio: 1.05, floor: 0.045 },
+  /** Lying limbs: how high each joint rests (m). */
+  rest: { ForeArm: 0.075, Hand: 0.075, Leg: 0.1, Foot: 0.115 },
   /** Over the engine's march: longer, rarer steps, a clear bob and the hips turning. */
   marchStyle: { cadence: 1.7, thighLift: 40, kneeSwing: 60, pelvisYaw: 9, chestYaw: 8, pelvisDrop: 4, sway: 0.024, lean: 6, width: 0.085, bob: 1.8 },
   runStyle: { lean: 15, width: 0.11, pelvisYaw: 10 },
@@ -68,8 +74,64 @@ function travel(name, M, v, style, arms) {
   } };
 }
 
-/** Falls end lying: legs let go of their targets and follow the hips. */
-const FREE = { footL: null, footR: null, handL: null, handR: null, soleL: [0, 8, 0], soleR: [0, -42, 0] };
+/** A fall's loose body: every limb by its joint angles, nothing held by a target. */
+const LOOSE = {
+  ...READY, footL: null, footR: null, handL: null, handR: null, legs: 0, soleL: [0, 8, 0], soleR: [0, -42, 0],
+  hips: [0, 0.9, 0], pelvis: [2, -10, 0], back: [4, 0, 0], spine: [2, 0, 0], chest: [0, 0, 0], neck: [0, 6, 0], head: [-6, 8, 0],
+  legL: [24, 8, 8], legR: [-4, 10, 14], kneeL: 30, kneeR: 22, ankleL: [0, 0], ankleR: [0, 0],
+  armL: [30, 18, 0], armR: [-4, 20, 0], elbowL: [60, 0], elbowR: [40, 0], slack: 0, lie: 1,
+};
+/** Where the weapon and shield end up: [x, z, yaw degrees] from where the hips come to rest (anchor [x, z]). */
+const lies = (anchor, lay, layL) => ({ anchor, lay, layL });
+
+/** Keys [t, changes]: each adds to the pose before it. */
+const FALLS = {
+  // shot: the arms fly out, the knees give, the seat lands, then the back, then the head; one small settle
+  fall_back: [
+    [0, lies([0, -0.55], [-0.95, -0.25, -50], [0.85, 0.3, 40])],
+    [0.14, { hips: [0, 0.88, -0.07], back: [-10, -4, 0], chest: [-16, 0, 0], head: [-26, 10, 0], neck: [-10, 6, 0], armL: [52, 84, 0], armR: [44, 90, 0], elbowL: [30, 0], elbowR: [24, 0], legL: [34, 8, 8], legR: [18, 10, 14], kneeL: 52, kneeR: 46, wpn: [-0.5, 0.85, -0.1] }],
+    [0.34, { hips: [0, 0.55, -0.24], pelvis: [-12, -8, 0], back: [4, 0, 0], chest: [2, 0, 0], head: [6, 8, 0], armL: [50, 104, 0], armR: [44, 108, 0], legL: [70, 10, 10], legR: [52, 12, 16], kneeL: 100, kneeR: 92, drop: 0.3 }],
+    [0.5, { hips: [0, 0.17, -0.36], pelvis: [-34, -6, 0], back: [10, 0, 0], chest: [6, 0, 0], head: [16, 10, 0], armL: [52, 108, 0], armR: [46, 112, 0], elbowL: [22, 0], elbowR: [18, 0], legL: [78, 10, 12], legR: [62, 14, 20], kneeL: 82, kneeR: 72, drop: 0.7, slack: 0.2 }],
+    [0.68, { hips: [0, 0.14, -0.52], pelvis: [-88, -5, 0], back: [0, 0, 0], chest: [4, 0, 0], head: [24, 14, 0], neck: [10, 8, 0], armL: [32, 108, 0], armR: [34, 110, 0], elbowL: [16, 0], elbowR: [14, 0], legL: [44, 12, 14], legR: [50, 18, 30], kneeL: 40, kneeR: 70, drop: 1, slack: 0.75 }],
+    [0.8, { hips: [0, 0.13, -0.55], pelvis: [-91, -5, 0], chest: [-4, 0, 0], head: [-8, 30, 0], neck: [-4, 14, 0], armL: [14, 112, 0], armR: [30, 104, 0], legL: [10, 12, 16], legR: [20, 24, 50], kneeL: 12, kneeR: 68, slack: 1 }],
+    [0.9, { pelvis: [-87, -5, 0], chest: [3, 0, 0], head: [-2, 34, 0], legL: [14, 12, 16], kneeL: 18 }],
+    [1.07, { pelvis: [-90, -5, 0], chest: [-2, 0, 0], head: [-5, 36, 0], legL: [8, 12, 16], kneeL: 8 }],
+  ],
+  // cut down: knees, then over onto the chest, then the face; arms ahead, one knee out to the side
+  fall_front: [
+    [0, lies([0, 0.45], [-0.6, 0.85, 75], [0.9, -0.05, -30])],
+    [0.16, { hips: [0, 0.86, 0.04], back: [14, -4, 0], chest: [14, 0, 0], head: [20, 10, 0], armL: [30, 14, 0], armR: [20, 16, 0], legL: [30, 8, 8], legR: [6, 8, 8], kneeL: 58, kneeR: 40, wpn: [0, 0.6, 0.8] }],
+    [0.38, { hips: [0, 0.5, 0.06], pelvis: [14, -6, 0], back: [8, 0, 0], head: [16, 10, 0], armL: [30, 14, 0], armR: [26, 18, 0], elbowL: [36, 0], elbowR: [40, 0], legL: [20, 8, 8], legR: [6, 8, 8], kneeL: 108, kneeR: 100, ankleL: [-35, 0], ankleR: [-35, 0], drop: 0.35 }],
+    [0.56, { hips: [0, 0.36, 0.22], pelvis: [46, -2, 0], back: [0, 0, 0], chest: [0, 0, 0], head: [-14, 16, 0], armL: [88, 18, 0], armR: [76, 22, 0], legL: [0, 10, 14], legR: [-8, 8, 10], kneeL: 74, kneeR: 68, drop: 0.7, slack: 0.15 }],
+    [0.74, { hips: [0, 0.14, 0.44], pelvis: [90, 4, 0], chest: [-6, 0, 0], head: [-28, 34, 0], neck: [-14, 16, 0], armL: [150, 24, 0], armR: [132, 34, 0], elbowL: [30, 0], elbowR: [56, 0], legL: [2, 30, 60], legR: [0, 8, 8], kneeL: 40, kneeR: 8, drop: 1, slack: 0.8 }],
+    [0.84, { hips: [0, 0.13, 0.46], pelvis: [92, 6, 0], chest: [-2, 0, 0], head: [-6, 62, 0], neck: [-6, 24, 0], armL: [164, 22, 0], legL: [2, 44, 82], kneeL: 74, kneeR: 3, slack: 1 }],
+    [0.94, { pelvis: [89, 6, 0], head: [-10, 60, 0] }],
+    [1.07, { pelvis: [90, 6, 0], head: [-6, 64, 0] }],
+  ],
+  // the knees go and he topples over his right hip onto his side; the top arm falls across, the legs scissor
+  fall_side: [
+    [0, lies([-0.42, 0], [-0.2, 0.75, 100], [0.45, 0.6, 75])],
+    [0.16, { hips: [-0.06, 0.86, 0], pelvis: [2, -12, 12], chest: [6, -4, 10], head: [10, 10, 14], armL: [40, 40, 0], armR: [6, 36, 0], legL: [30, 8, 8], legR: [4, 10, 14], kneeL: 50, kneeR: 44, wpn: [-0.5, 0.85, 0.2] }],
+    [0.36, { hips: [-0.14, 0.58, 0], pelvis: [4, -10, 24], back: [4, 0, 6], head: [8, 8, 6], armL: [50, 36, 0], armR: [24, 50, 0], elbowL: [44, 0], elbowR: [30, 0], legL: [56, 4, 0], legR: [30, 6, 0], kneeL: 90, kneeR: 84, drop: 0.35 }],
+    [0.55, { hips: [-0.3, 0.2, 0], pelvis: [2, -6, 48], chest: [2, -4, -4], head: [4, 4, -18], armL: [62, 20, 0], armR: [70, 56, 0], legL: [62, 2, 0], legR: [12, 4, 0], kneeL: 72, kneeR: 58, drop: 0.7, slack: 0.15 }],
+    [0.74, { hips: [-0.4, 0.17, 0], pelvis: [0, -2, 86], back: [0, 0, 2], chest: [6, -8, 0], head: [2, 0, -26], neck: [0, 0, -10], armL: [74, -6, 0], armR: [132, 24, 0], elbowL: [30, 0], elbowR: [24, 0], legL: [58, 0, 0], legR: [-16, 0, 0], kneeL: 52, kneeR: 28, drop: 1, slack: 0.8 }],
+    [0.85, { pelvis: [0, 0, 91], chest: [10, -10, 0], head: [6, -6, 12], neck: [0, 0, 6], armL: [66, -16, 0], slack: 1 }],
+    [0.95, { pelvis: [0, 0, 87], head: [6, -6, 6] }],
+    [1.07, { pelvis: [0, 0, 89], head: [6, -8, 10] }],
+  ],
+};
+
+/** A fall from its keys. Between keys the body runs straight on: eased in at first, as anything that drops. */
+function tumble(name, duration, keys) {
+  let prev = LOOSE;
+  const poses = keys.map(([t, c]) => [t, (prev = { ...prev, ...c })]);
+  const mix = (a, b, k) => (Array.isArray(a) && Array.isArray(b) ? a.map((x, i) => x + ((b[i] ?? x) - x) * k) : typeof a === 'number' && typeof b === 'number' ? a + (b - a) * k : k < 1 ? a : b);
+  return { name, loop: false, duration, easeIn: POSES.easeIn, sample: (t) => {
+    let i = 0; while (i + 2 < poses.length && t > poses[i + 1][0]) i++;
+    const [t0, a] = poses[i], [t1, b] = poses[i + 1], u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))), k = i === 0 ? u * u : u;
+    return Object.fromEntries(Object.keys(b).map((n) => [n, mix(a[n], b[n], k)]));
+  } };
+}
 
 export function clips(M) {
   const S = POSES.seconds, march = { ...GAIT_STYLES.march.style, ...POSES.marchStyle }, running = POSES.runStyle;
@@ -101,7 +163,7 @@ export function clips(M) {
     atk('spear_low', SPEAR, 0.46, [
       [0.28, { hips: [-0.04, 0.84, -0.08], pelvis: [6, -34, 0], back: [10, -6, 0], handR: [-0.45, 0.92, -0.18], wpn: [0.14, 0.16, 1], handL: [0.18, 1.08, 0.36] }],
       [0.46, { ...step, hips: [0, 0.79, 0.21], pelvis: [8, 14, 0], back: [12, 8, 0], chest: [4, 24, 0], neck: [-8, 0, 0], handR: [-0.24, 0.8, 1.15], wpn: [0.12, 0.2, 1], handL: [0.36, 1.06, 0.2], shd: [0.6, 0.1, 0.8] }],
-      [0.62, { ...step, hips: [0, 0.8, 0.21], back: [10, 8, 0], chest: [2, 24, 0], handR: [-0.24, 0.9, 1.15], wpn: [0.12, 0.3, 1], handL: [0.36, 1.06, 0.2], shd: [0.6, 0.1, 0.8] }],
+      [0.62, { ...step, hips: [0, 0.8, 0.21], back: [10, 8, 0], chest: [2, 24, 0], handR: [-0.29, 0.9, 1.15], wpn: [0.12, 0.3, 1], handL: [0.36, 1.06, 0.2], shd: [0.6, 0.1, 0.8] }],
       [0.82, { ...lift, hips: [0, 0.93, 0.04] }],
     ]),
     atk('sword_chop', SWORD, 0.5, [
@@ -143,57 +205,18 @@ export function clips(M) {
   // ---- hit: knocked back half a step, the shield thrown wide and the head snapped, then back up
   list.push(keyed('hit', { ...READY, handR: [-0.43, 1.06, 0.18], wpn: [0.16, 0.88, 0.45] }, S.hit, [
     [0, {}],
-    [0.1, { hips: [-0.06, 0.92, -0.16], pelvis: [-4, -32, 6], back: [-14, -12, 7], chest: [-18, -18, 7], neck: [-16, 10, -6], head: [-22, 14, -12], handL: [0.42, 1.32, 0.02], shd: [0.8, 0.25, 0.5], shdUp: [0.45, 1, 0], handR: [-0.58, 1.2, -0.06], wpn: [-0.3, 0.9, -0.1], footR: foot(-0.22, -0.36, 0.09) }],
-    [0.2, { hips: [-0.05, 0.865, -0.17], pelvis: [2, -30, 3], back: [2, -8, 3], chest: [-2, -10, 2], head: [10, 16, -4], handL: [0.3, 1.14, 0.14], handR: [-0.5, 1.04, -0.02], footR: foot(-0.22, -0.46) }],
-    [0.31, { hips: [-0.01, 0.93, -0.06], footR: foot(-0.2, -0.3, 0.07) }],
+    [0.1, { hips: [-0.08, 0.9, -0.2], pelvis: [-8, -34, 8], back: [-18, -14, 9], chest: [-22, -22, 9], neck: [-18, 10, -8], head: [-28, 16, -14], handL: [0.52, 1.36, -0.1], shd: [0.85, 0.3, 0.4], shdUp: [0.55, 1, 0], handR: [-0.68, 1.3, -0.1], wpn: [-0.3, 0.9, -0.2], footR: foot(-0.24, -0.42, 0.14) }],
+    [0.22, { hips: [-0.08, 0.81, -0.3], pelvis: [6, -34, 4], back: [8, -10, 4], chest: [6, -12, 2], head: [14, 16, -4], handL: [0.4, 1.12, -0.04], handR: [-0.6, 1.0, -0.14], footR: foot(-0.26, -0.64), footL: foot(0.22, 0.1, 0.16) }],
+    [0.34, { hips: [-0.05, 0.84, -0.22], footL: foot(0.22, 0.02), footR: foot(-0.26, -0.64), chest: [8, -8, 0] }],
+    [0.43, { hips: [-0.02, 0.89, -0.08], footR: foot(-0.24, -0.42, 0.09), footL: foot(0.23, 0.18, 0.07) }],
     [S.hit, {}],
   ]));
-  // ---- three ways down, each ending flat with the weapon beside him
-  const F = S.fall, fall = (name, ks) => keyed(name, READY, F, [[0, {}], ...ks], {});
-  /** Lying: where each wrist and ankle rests, and elbows that stay low. */
-  /** lay: where the dropped weapon lies from his hips and which way it points [x, z, yaw degrees]; layL the shield. */
-  const rest = (handL, handR, footL, footR, kneeL, kneeR, lay, layL) => ({ handL, handR, footL, footR, kneeL, kneeR, lay, layL, poleL: [0.9, -0.45, 0], poleR: [-0.9, -0.45, 0], drop: 1, lie: 1 });
-  // flung on his back: both arms thrown wide above the shoulders, one knee bent out
-  const back = { ...FREE, pelvis: [-90, -6, 0], back: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [6, 14, 0], head: [2, 40, 0], legL: [8, 12, 16], legR: [12, 30, 62], ankleL: [-20, 0], ankleR: [-28, 0], armL: [0, 60, 30], armR: [0, 70, 20], elbowL: [6, 0], elbowR: [6, 0], hips: [0, 0.14, -0.66],
-    ...rest([0.82, 0.07, -1.2], [-0.78, 0.07, -1.02], [0.42, 0.085, 0.24], [-0.2, 0.085, -0.22], 8, 70, [-0.95, -0.25, -50], [0.8, 0.35, 40]) };
-  // on his face: one arm reaching past his head, the other bent by his side, one knee drawn up and out
-  const front = { ...FREE, pelvis: [90, 8, 0], back: [0, 0, 0], spine: [-3, 0, 0], chest: [-4, 0, 0], neck: [-14, 34, 0], head: [-10, 48, 0], legL: [6, 46, 84], legR: [0, 8, 8], ankleL: [-40, 0], ankleR: [-40, 0], armL: [160, 36, 0], armR: [0, 30, 0], elbowL: [8, 0], elbowR: [6, 0], hips: [0, 0.15, 0.56],
-    ...rest([0.22, 0.06, 1.62], [-0.72, 0.06, 0.8], [0.54, 0.1, -0.02], [-0.2, 0.1, -0.34], 86, 6, [-0.45, 0.95, 75], [0.85, -0.15, -30]) };
-  // crumpled across the line, both knees doubled up to one side, an arm flung out and the other across him
-  const side = { ...FREE, pelvis: [-90, 84, 0], back: [0, 0, -12], spine: [0, 0, -10], chest: [0, 0, -10], neck: [12, -20, 10], head: [16, -42, 12], legL: [30, 14, 16], legR: [30, 8, 16], ankleL: [-24, 0], ankleR: [-20, 0], armL: [30, 80, 20], armR: [0, 40, 20], elbowL: [40, 0], elbowR: [60, 0], hips: [-0.5, 0.15, 0],
-    ...rest([-0.9, 0.07, -0.85], [-0.72, 0.08, 0.12], [-0.06, 0.085, 0.5], [0.12, 0.085, 0.3], 74, 66, [0.05, -0.8, 100], [0.35, -0.5, 75]) };
-  list.push(
-    // shot: flung over backwards
-    fall('fall_back', [
-      [0.12, { hips: [0, 0.94, -0.1], back: [-12, -4, 0], chest: [-16, 0, 0], head: [-22, 10, 0], handL: [0.4, 1.36, 0.1], handR: [-0.5, 1.42, -0.06], wpn: [-0.4, 0.9, -0.2] }],
-      [0.34, { ...FREE, pelvis: [-34, -10, 0], chest: [-10, 0, 0], head: [-12, 10, 0], hips: [0, 0.76, -0.3], legL: [50, 8, 10], legR: [16, 10, 16], kneeL: 60, kneeR: 40, armL: [96, 50, 0], armR: [112, 56, 0], elbowL: [40, 0], elbowR: [30, 0], drop: 0.25 }],
-      [0.6, { ...back, ...FREE, hips: [0, 0.17, -0.6], legL: [50, 10, 12], legR: [30, 12, 18], kneeL: 46, kneeR: 30, head: [22, 16, 0], armL: [50, 56, 0], armR: [60, 60, 0], drop: 0.9 }],
-      [0.82, { ...back, head: [-8, 30, 0] }],
-      [F, back],
-    ]),
-    // cut down: knees first, then on his face
-    fall('fall_front', [
-      [0.16, { hips: [0, 0.93, 0.03], back: [14, -4, 0], chest: [14, 0, 0], head: [20, 10, 0], handL: [0.1, 1.1, 0.34], handR: [-0.2, 1.05, 0.3], wpn: [0, 0.6, 0.8] }],
-      [0.46, { ...FREE, pelvis: [16, -6, 0], back: [10, 0, 0], chest: [10, 0, 0], head: [18, 0, 0], hips: [0, 0.54, 0.02], legL: [18, 6, 6], legR: [-2, 8, 8], kneeL: 108, kneeR: 98, ankleL: [-30, 0], ankleR: [-30, 0], armL: [10, 16, 0], armR: [6, 20, 0], elbowL: [30, 0], elbowR: [34, 0], drop: 0.3 }],
-      [0.64, { ...front, ...FREE, pelvis: [52, 2, 0], hips: [0, 0.42, 0.24], legL: [30, 8, 8], legR: [10, 8, 8], kneeL: 60, kneeR: 72, armL: [80, 30, 0], armR: [46, 26, 0], elbowL: [30, 0], head: [-20, 20, 0], drop: 0.75, lie: 0.5 }],
-      [0.9, front],
-      [F, front],
-    ]),
-    // the knees go and he twists as he drops, sprawling across the line
-    fall('fall_side', [
-      [0.2, { hips: [-0.07, 0.9, -0.02], pelvis: [4, -18, 14], chest: [6, -4, 12], head: [14, 17, 16], handL: [0.26, 1.06, 0.16], handR: [-0.44, 1.06, 0.02], wpn: [-0.3, 0.9, 0.2] }],
-      [0.5, { ...FREE, pelvis: [-20, 30, 20], back: [6, 0, 4], chest: [6, -6, 4], head: [12, 0, 14], hips: [-0.24, 0.55, 0], legL: [56, 6, 0], legR: [28, 6, 0], kneeL: 94, kneeR: 80, armL: [30, 26, 0], armR: [56, 36, 0], elbowL: [50, 0], elbowR: [40, 0], drop: 0.4, lie: 0.2 }],
-      [0.84, { ...side, head: [-6, -30, 0] }],
-      [F, side],
-    ]),
-  );
+  // ---- three ways down. No reaching for targets: the trunk is keyed as weight would take it (knees, seat, back, head),
+  // the limbs trail it loosely, and the bake lets them sag to the ground (slack) and never through it
+  const F = S.fall;
+  for (const [name, keys] of Object.entries(FALLS)) list.push(tumble(name, F, keys));
   // an archer falls the same ways, but rests on his quiver and drops a bow that lies flat
-  for (const c of list.filter((x) => x.name.startsWith('fall_'))) list.push({ ...c, name: `${c.name}_bow`, sample: (t) => {
-    const ch = c.sample(t);
-    // on his back the quiver holds him up, so arms and legs reach that much further down
-    if (c.name !== 'fall_front') for (const n of ['handL', 'handR', 'footL', 'footR']) if (ch[n]) ch[n] = [ch[n][0], ch[n][1] - 0.08 * (ch.lie ?? 0), ch[n][2]];
-    return { ...ch, bow: 1 };
-  } });
+  for (const c of list.filter((x) => x.name.startsWith('fall_'))) list.push({ ...c, name: `${c.name}_bow`, sample: (t) => ({ ...c.sample(t), bow: 1 }) });
   return Object.fromEntries(list.map((c) => [c.name, c]));
 }
 

@@ -49,6 +49,9 @@ function ring(ctx, kind, x, z, r, height, side = 'blue', damage = () => 0) {
     else ctx.add(castleCorner(ctx.THREE, ctx, { kind, angle: p.angle, level: ctx.level, seed: i }), p.x, p.y, p.z, p.ry, side);
   });
 }
+// one corner of the fence close up, and the whole ring from where it is only a line
+scenes_.stakes_corner = (ctx) => { ring(ctx, 'stakes', 0, 0, 14, () => 0); const c = ringLayout({ r: 14, gates: [0], kind: 'stakes' }).filter((p) => p.piece === 'corner')[0]; ctx.person(c.x * 1.4, 0, c.z * 1.4); return { from: [c.x * 1.2 + 7, 7, c.z * 1.2 + 6], to: [c.x, 1, c.z], fov: 42 }; };
+scenes_.ring_150 = (ctx) => { land(ctx, bumps); ring(ctx, 'stakes', 0, 0, 14, bumps); return { from: [46, 80, 119], to: [0, 0, 0], fov: 40, span: 30 }; };
 // the reference picture's camera: high, a little to one side
 scenes_.ring_stone = (ctx) => { ring(ctx, 'stone', 0, 0, 28, () => 0); for (let i = 0; i < 24; i++) ctx.person(-8 + (i % 8) * 2, 0, 40 + Math.floor(i / 8) * 2); return { from: [26, 40, 78], to: [0, 0, 4], fov: 40, span: 60 }; };
 scenes_.ring_palisade = (ctx) => { land(ctx, bumps); ring(ctx, 'palisade', 0, 0, 16, bumps); return { from: [17, 28, 46], to: [0, 0, 2], fov: 40, span: 36 }; };
