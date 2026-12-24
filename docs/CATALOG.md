@@ -248,6 +248,7 @@ const { events } = player.update(dt);
 ```
 Paired football blocks (hands inside, planted feet): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })` in `kits/football/contact.js`, clips in `kits/football/motion/contact_blocks.js` (sustained drive that travels, shed to either side, pancake). README: Football motion, Contact.
 Used by: fg, uc. README: Football motion. Limits: the clip set is football's (CMU mocap walk/jog/run + authored
+Mirrored clips are stored once: a clip whose motions.json entry says `mirrorOf` is built from that side as the library loads (`src/motion_mirror.js`, rest pose only), when the build is within 5 mm of the baked mirror.
 moves: hurdle, slide, catch_high, stumble, fall_*, get_up, backpedal...). For anyone who isn't a football player, add
 the locomotion set below; vaults, climbs, crouch-walks and drags are the street moves. Planted knees keep at least
 `MOTION.plant.minKnee` (8°) of bend, for every game.

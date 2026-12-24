@@ -14,7 +14,10 @@ import * as THREE from 'three';
 import { loadFigureAssets } from '../../src/figures.js';
 import { clearedClip } from '../../src/motion_contact_check.js';
 import { createPoser, bakeClips, motionGltf, keyedClip, frameClips, pairedClip, mirrorKeyed, mirrorClip, alignLoops, footContacts } from '../../src/motion_author.js';
-import { footballKit } from '../../kits/football/index.js';
+import { footballKit, footballMotionTable } from '../../kits/football/index.js';
+import { motionLibrary } from '../../src/motion.js';
+import { createClipMirror } from '../../src/motion_mirror.js';
+import { parseGltf } from '../../src/gltf.js';
 import { GAIT_CLIPS, KEYED_CLIPS, CAPTURED, MIRRORED_CLIPS, BASE_POSE, OVERLAP, CONTACT_PAIRS, ALIGN, NO_CONTACT, SOLO_CONTACT } from '../../kits/football/motion/index.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -54,6 +57,38 @@ export function footballClipDefs() {
   return plain.map((d) => solved[d.name] || d);
 }
 
+/** How far a mirror the library builds may be from the one the file would otherwise hold (m, any joint, at MIRROR_CHECK.fps). */
+export const MIRROR_CHECK = { tolerance: 0.005, fps: 30 };
+
+/** Every clip authored as another's mirror: { name: source } (keyed, captured, and a mirrored pair's solved side). */
+export function footballMirrors() {
+  const pairs = Object.values(CONTACT_PAIRS).filter((p) => p.mirror).map((p) => [p.a, CONTACT_PAIRS[p.mirror].a]);
+  return Object.fromEntries([...KEYED_CLIPS.filter((k) => k.mirrorOf).map((k) => [k.name, k.mirrorOf]), ...Object.entries(MIRRORED_CLIPS), ...pairs]);
+}
+
+/** The worst distance (m) between two clips' joints in the world, posed on the rig, over the first one's length. */
+export function clipDistance(a, b, poser, fps = MIRROR_CHECK.fps) {
+  const sampler = (clip) => clip.tracks.map((t) => { const [bone, prop] = t.name.split('.'); return { to: poser.bones[bone][prop], at: t.createInterpolant() }; });
+  const A = sampler(a), B = sampler(b), n = Math.max(1, Math.ceil(a.duration * fps));
+  const joints = (tracks, t) => { for (const s of tracks) s.to.fromArray(s.at.evaluate(t)); poser.top.updateMatrixWorld(true); return poser.order.map((o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld)); };
+  let worst = 0;
+  for (let k = 0; k <= n; k++) { const t = Math.min(a.duration, k / fps), p = joints(A, t), q = joints(B, t); p.forEach((v, i) => { worst = Math.max(worst, v.distanceTo(q[i])); }); }
+  poser.rest();
+  return worst;
+}
+
+/** { name: source } of the mirrors whose build from the stored source matches the stored form of the authored clip. */
+async function mirrorsToLeaveOut(clips, meta, poser) {
+  const mirrors = footballMirrors(), table = footballMotionTable(meta);
+  const stored = motionGltf(clips, poser), parsed = await parseGltf(stored.json, { read: async () => stored.bin.slice().buffer }), loaded = motionLibrary(parsed, table);
+  const build = createClipMirror(parsed.scene), out = {};
+  for (const [name, src] of Object.entries(mirrors)) {
+    if (!clips[name] || !clips[src] || mirrors[src]) continue;
+    if (clipDistance(loaded.clips[name], build(loaded.clips[src], name), poser) < MIRROR_CHECK.tolerance) out[name] = src;
+  }
+  return out;
+}
+
 /** The football motion set baked: { json, bin, meta } (what the three files hold). */
 export async function bakeFootballMotions(o = {}) {
   const assets = await loadFigureAssets({ body: footballKit.figures.body, read, textures: false });
@@ -62,7 +97,10 @@ export async function bakeFootballMotions(o = {}) {
   const { clips, meta } = bakeClips(defs, poser);
   // when each foot is down (fractions of the clip): src/motion.js plants feet by these windows
   for (const d of defs) if (!NO_CONTACT.includes(d.name)) meta.clips[d.name].contact = footContacts(d, poser);
-  const { json, bin } = motionGltf(clips, poser);
+  // a clip that is another's mirror is left out of the file: the library builds it from the stored side on load
+  const left = await mirrorsToLeaveOut(clips, meta, poser);
+  for (const [name, src] of Object.entries(left)) meta.clips[name].mirrorOf = src;
+  const { json, bin } = motionGltf(Object.fromEntries(Object.entries(clips).filter(([n]) => !left[n])), poser);
   // where each contact clip leaves the body: the hips over the turf (body space) and which way up he lies, so a game can
   // move the root under him before he gets up (src/motion_contact.js restAt)
   const contactClips = new Set(Object.values(CONTACT_PAIRS).flatMap((p) => [p.a, p.b]).concat(SOLO_CONTACT));
