@@ -15,9 +15,9 @@ function farYurt(p) {
   p.step(STEP.walls); p.drum('hide', 0, H - 0.17, 0, [[R - 0.06, 0], [0, 0]], { seg, k: 0.55 });
   p.step(STEP.roof); p.drum('hide', 0, 0, 0, [[R + 0.3, H - 0.12], [R * 0.72, H + 0.96], [0.8, TOP]], { seg, k: [0.84, 1, 0.95] });
   p.step(STEP.trim); p.drum('cloth', 0, 0, 0, [[R + 0.09, 1.5], [R + 0.09, 2.0]], { seg });
-  p.drum('wood', 0, TOP - 0.02, 0, [[0.9, 0], [0.02, 0.36]], { seg: 6, k: 0.75 }); // the crown
+  p.drum('wood', 0, TOP + 0.02, 0, [[0.87, 0], [0.02, 0.34]], { seg: 6, k: 0.75 }); // the crown
   const z = (R + 0.09) * flat;
-  panel(p, 'void', 1.85, 0, z + 0.05, 1.85, 2.3, z + 0.05); panel(p, 'flag', 1.15, 0.12, z + 0.09, 1.15, 1.95, z + 0.09); // a dark door frame round the curtain
+  panel(p, 'void', 1.85, 0, z + 0.05, 1.85, 2.04, z + 0.05); panel(p, 'flag', 1.15, 0.12, z + 0.09, 1.15, 1.95, z + 0.09); // a dark door frame round the curtain
   return { door: [0, 0, R + 0.6], smoke: [0, TOP + 0.7, 0], flag: flagPole(p, -2.6, 0, -2.75, 6.7, { size: 1.25 }) };
 }
 
@@ -41,14 +41,14 @@ export function yurt(p, { damage }) {
     p.drum('hide', 0, 0.15, 0, far ? [[R, 0], [R, h]] : [[R, 0], [R + 0.17, h * 0.5], [R, h]], { a0, a1, seg, k: far ? [k * 0.75, k] : [k * 0.7, k, k * 0.94] });
     if (damage > 1) p.drum('hide', 0, 0.15, 0, [[R - 0.08, h], [R - 0.08, 0]], { a0, a1, seg, k: 0.4 });
   };
-  if (damage < 2) { wall(0, TAU, H - 0.3, sides, 1); p.drum('hide', 0, H - 0.17, 0, [[R - 0.06, 0], [0, 0]], { seg: sides, k: 0.6 }); } // closed until the roof is on
+  if (damage < 2) { wall(0, TAU, H - 0.3, sides, 1); if (!far) p.drum('hide', 0, 0.15, 0, [[R - 0.1, H - 0.3], [R - 0.1, 0]], { seg: sides, k: 0.6 }); } // felt has an inside: until the roof is on you look down into it
   else for (let i = 0; i < (far ? 5 : 10); i++) { const n = far ? 5 : 10, a0 = i / n * TAU; wall(a0, a0 + TAU / n, between(p, 0.4, 1.9), far ? 2 : p.level ? 2 : 3, i % 3 ? 0.85 : 0.4); }
   if (damage < 2) {
     // the ropes round the wall, criss-crossed between two girth bands
     p.step(STEP.trim);
     p.drum('cloth', 0, 0, 0, far ? [[R + 0.08, 1.45], [R + 0.08, 1.85]] : [[wallAt(1.72) + 0.05, 1.72], [wallAt(2.02) + 0.05, 2.02]], { seg: sides });
     if (!far) {
-      p.drum('wood', 0, 0, 0, [[wallAt(0.55) + 0.05, 0.55], [wallAt(0.68) + 0.05, 0.68]], { seg: sides, k: 0.8 });
+      if (p.near) p.drum('wood', 0, 0, 0, [[wallAt(0.55) + 0.05, 0.55], [wallAt(0.68) + 0.05, 0.68]], { seg: sides, k: 0.8 });
       const n = p.level ? 6 : 14;
       for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const a = (i + 0.5) / n * TAU, span = TAU / n * 0.9; if (door(a - span / 2) || door(a + span / 2) || door(a)) continue;
         p.sheet('wood', (u, v) => { const y = 0.66 + u * 1.08, q = a + s * (u - 0.5) * span; return polar(wallAt(y) + 0.06, q + (v - 0.5) * 0.028, y); }, { nu: p.level ? 2 : 4, nv: 1, w: 1.6, h: 0.1, one: true, vary: 0.2 }); }

@@ -13,6 +13,7 @@ export const SITE = {
   deck: { wide: 0.7, thick: 0.12 }, rail: 0.95, three: 6, // a rail this far above its deck; scaffolds taller than `three` get three lifts
   arc: 130,                                    // degrees of a round site
   bay: 5.5,                                    // the longest bay along a wall
+  climb: { steps: 8, upper: 3 },               // a wall's scaffold climbs with it (castle.js packs both in build order): the upper stage comes at this step of eight
 };
 const DEG = Math.PI / 180;
 
@@ -110,5 +111,7 @@ export function wallSite(THREE, { shapePen }, { length = 10, h = 7.2, out = 1.75
   const run = Array.from({ length: n + 1 }, (_, i) => [-L / 2 + (L * i) / n, -out]), lifts = [H * 0.42, H - SITE.rail - 0.1];
   scaffold(p, [run], { H, lifts, rails: 1, off: () => [0, SITE.deck.wide / 2], braces: level ? [] : [0], ladder: level || n < 2 ? -1 : n - 1, staged: true });
   if (level === 0 && length > 4) { p.step(0); if (seed % 2) stones(p, -L * 0.2, -out - 0.75, 0.15); else timber(p, L * 0.15, -out - 0.65, 0.08); }
-  return p.geometry(THREE);
+  const g = p.geometry(THREE), [low, all] = g.userData.steps;
+  g.userData.steps = Array.from({ length: SITE.climb.steps }, (_, i) => (i < SITE.climb.upper ? low : all));
+  return g;
 }
