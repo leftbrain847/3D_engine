@@ -265,8 +265,8 @@ I need football players to stop, plant, cut, backpedal fast or hold a ready base
 const lib2 = withFootballWork(lib, assets.skeleton, { bakeInto, keyedClip, mirrorKeyed });   // src/motion_bake.js, src/motion_author.js; baked at load, motions.gltf unchanged
 setAction(player, 'plant_l');                                 // a hard cut to his left off the right foot; plant_r; brake; each with a _carry (ball tucked)
 setAction(player, 'backpedal_run', { speed: 4 });             // also ready, chop_feet, drive_out, set_slide_left/right, set_step_up
-setAction(player, 'throw_set');                                // also throw_back, throw_run, throw_across, throw_open: the ball leaves within 0.15 s
-setAction(player, 'toe_tap_l');                                // the sideline on his left; toe_tap_r, catch_turn_l/r; qb_set, qb_slide_left/right, qb_step_up, qb_roll
+setAction(player, 'throw_set');                               // also throw_back, throw_run, throw_across, throw_open: the ball leaves within 0.15 s
+setAction(player, 'toe_tap_l');                               // the sideline on his left; toe_tap_r, catch_turn_l/r; qb_set, qb_slide_left/right, qb_step_up, qb_roll
 const gaze = createGaze(fig.skeleton); gaze.release(); player.update(dt); gaze.look(ball, dt);   // head and neck, within a neck's reach
 ```
 Used by: nothing yet (fg next). Limits: authored, not captured; in place (the game moves the root); the carries tuck the ball lower than `carry` does, so draw it at the hand.

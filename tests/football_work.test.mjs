@@ -81,7 +81,7 @@ test('the backpedal run takes its speed in a longer stride, and the set steps ke
 // ---- ball work ----
 });
 
-import { BALL_WORK, BALL_ACTIONS } from '../kits/football/motion/work_ball.js';
+import { BALL_WORK, BALL_LOOPS, BALL_ACTIONS } from '../kits/football/motion/work_ball.js';
 
 const poser = createPoser(assets.skeleton);
 const ballDef = (name) => { const k = BALL_WORK.find((c) => c.name === name || c.mirror === name); return keyedClip(k.name === name ? k : mirrorKeyed(k, name), { base: BASE_POSE, lag: OVERLAP }); };
@@ -131,6 +131,23 @@ test('the toe tap is a full stretch at helmet height and brings him back under h
     const end = boneAt(name, ballDef(name).duration, 'Hips');
     assert.ok(Math.hypot(end.x, end.z) <= 0.1, `${name} ends ${Math.hypot(end.x, end.z)} m off the root`);
   }
+});
+
+test('a toe tap keeps the ball between both hands until its tuck mark, and by then it is on its way down', () => {
+  for (const n of ['toe_tap_l', 'toe_tap_r']) {
+    const { secure, tuck } = BALL_ACTIONS[n].events, d = ballDef(n).duration, apart = (t) => boneAt(n, t, 'LeftHand').distanceTo(boneAt(n, t, 'RightHand'));
+    for (let t = secure * d; t <= tuck * d; t += 1 / 60) assert.ok(apart(t) < 0.3, `${n}: hands ${apart(t)} m apart at ${t}`);
+    assert.ok(boneAt(n, tuck * d, 'LeftHand').y < boneAt(n, secure * d, 'LeftHand').y - 0.3, n);
+    assert.ok(apart(d) > 0.3, `${n}: the right hand comes off at the end`);
+  }
+});
+
+test('sliding the pocket he stays upright, taller than a defender shuffling, with the ball in both hands', () => {
+  for (const c of BALL_LOOPS) for (let k = 0; k < 12; k++) {
+    const ch = c.sample((k / 12) * c.duration);
+    assert.ok(ch.hips[1] > 0.82 && ch.pelvis[0] + ch.back[0] + ch.spine[0] < 12, `${c.name}: hips ${ch.hips[1]}`);
+  }
+  for (const n of ['qb_slide_left', 'qb_slide_right', 'qb_step_up', 'qb_roll']) assert.equal(BALL_ACTIONS[n].ik.hand, 'both', n);
 });
 
 test('off the back foot the finishing hand stays on its own side of the face', () => {
