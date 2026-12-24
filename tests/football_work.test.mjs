@@ -63,10 +63,17 @@ test('brake drops the hips low and behind the planted feet', () => {
   assert.ok(ch.hips[2] < (ch.footL[2] + ch.footR[2]) / 2 - 0.2, `hips ${ch.hips[2]} behind the feet`);
 });
 
-test('chop and ready hold a low base', () => {
-  const chop = FOOTBALL_WORK.loops.find((c) => c.name === 'chop');
+test('chop_feet and ready hold a low base', () => {
+  const chop = FOOTBALL_WORK.loops.find((c) => c.name === 'chop_feet');
   for (let k = 0; k < 20; k++) {
     assert.ok(chop.sample((k / 20) * chop.duration).hips[1] < 0.9);
     assert.ok(sampled('ready', (k / 20) * 1.6).hips[1] < 0.9);
   }
+});
+
+test('the backpedal run takes its speed in a longer stride, and the set steps keep both hands up', () => {
+  const quick = lib.table.clips.backpedal_quick, slow = lib.table.clips.backpedal;
+  assert.equal(quick.speed, 4.2);
+  assert.ok(quick.speed * quick.duration > slow.speed * slow.duration, 'longer stride');
+  for (const n of ['set_slide_left', 'set_slide_right', 'set_step_up']) assert.equal(FOOTBALL_WORK.actions[n].ik.hand, 'both', n);
 });

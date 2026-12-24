@@ -23,10 +23,11 @@ const brake = {
     // the left heel strikes and both legs brake: lowest
     { t: 0.31, hips: [0, 0.785, -0.13], pelvis: [20, 0, 0], back: [0, 0, 0], spine: [-2, 0, 0], chest: [-3, 0, 0], neck: [-8, 0, 0], head: [-6, 0, 0],
       footL: plant(0.23, 0.16, 6, 12), soleL: [6, 12, 1], armL: [6, 78, 10], armR: [28, 66, 0], elbowL: [36, 0], elbowR: [46, 0] },
-    { t: 0.38, hips: [0.01, 0.775, -0.11], pelvis: [24, 0, 0], back: [2, 0, 0], footL: plant(0.23, 0.16, 0, 12), soleL: [0, 12, 1] },
-    // up into a balanced base, hands coming in
-    { t: 0.55, hips: [0, 0.855, -0.04], pelvis: [18, 0, 0], back: [3, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [-10, 0, 0], head: [-6, 0, 0],
-      armL: [14, 34, 12], armR: [22, 30, 12], elbowL: [68, 0], elbowR: [72, 0], gripL: 0.25, gripR: 0.25 },
+    { t: 0.38, hips: [0.01, 0.775, -0.11], pelvis: [20, -3, 0], back: [-2, -3, 0], spine: [-3, -2, 0], chest: [-4, -2, 0], neck: [-6, 3, 0], head: [-4, 3, 0],
+      footL: plant(0.23, 0.16, 0, 12), soleL: [0, 12, 1], armL: [2, 72, 10], armR: [38, 54, 0], elbowL: [44, 0], elbowR: [58, 0] },
+    // up into a balanced base, chest proud, one hand lower and wider than the other
+    { t: 0.55, hips: [0, 0.855, -0.04], pelvis: [11, -2, 0], back: [-1, -2, 0], spine: [-2, 0, 0], chest: [-3, 0, 0], neck: [-5, 2, 0], head: [-3, 2, 0],
+      armL: [6, 36, 12], armR: [36, 22, 16], elbowL: [54, 0], elbowR: [88, 0], gripL: 0.2, gripR: 0.35 },
   ],
 };
 
@@ -86,7 +87,7 @@ export const RUN_WORK = [brake, plantCut, ready];
 
 const flat = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [[0, v]]]));
 // quick short steps in a low wide base, hands up in front
-const CHOP = {
+const CHOP_FEET = {
   ...GAIT_STYLES.block,
   ...flat({ cadence: 4.2, duty: 0.6, land: 0.45, width: 0.2, toeOut: 9, hips: 0.84, bob: 0.01, sway: 0.022, kick: 0.125, knee: 0.125, reach: 0.02, landPitch: -6, offPitch: -22,
     pelvis: 20, back: 5, spine: 2, yaw: 3, roll: 3, armFwd: 34, armSwing: 8, armOut: 20, armIn: 10, elbow: 70, elbowSwing: 6, grip: 0.25, clav: 5 }),
@@ -106,8 +107,15 @@ const gait = (name, style, v) => {
   return { ...gaitCycle(name, style, v), contact: { left: [[0, d]], right: [[0.5, (0.5 + d) % 1]] } };
 };
 
+// a defensive back running backward: the pedal's shape, taller, the speed taken in a longer stride more than quicker feet
+const BACKPEDAL_QUICK = {
+  ...GAIT_STYLES.pedal,
+  ...flat({ cadence: 3.8, duty: 0.33, land: 0.5, width: 0.12, hips: 0.87, bob: 0.018, kick: 0.22, knee: 0.16, reach: 0.08, landPitch: -14, offPitch: -36,
+    pelvis: 20, back: 8, armSwing: 40, elbowSwing: 14 }),
+};
+
 /** Generated loops (gaitCycle(...) definitions). */
-export const RUN_LOOPS = [gait('chop', CHOP, 1.2), gait('drive_out', DRIVE_OUT, 4.5)];
+export const RUN_LOOPS = [gait('chop_feet', CHOP_FEET, 1.2), gait('drive_out', DRIVE_OUT, 4.5), gait('backpedal_quick', BACKPEDAL_QUICK, 4.2)];
 
 // ---------------------------------------------------------------- actions
 
@@ -117,6 +125,9 @@ const tuck = { hand: 'left', at: HOLD.tuckL, pole: HOLD.tuckPoleL, from: 0, to: 
 const tuckAt = ({ at, pole = tuck.pole }) => ({ ...tuck, at, pole });
 // (leaning to his right the left shoulder comes over the ball, so that elbow has to go out to clear the ribs)
 const LOW_TUCK = { drive: { at: [0.11, 0.99, 0.34] }, cutL: { at: [0.14, 0.95, 0.3] }, cutR: { at: [0.02, 0.93, 0.34], pole: [0.85, -0.45, -0.1] } };
+// these trunks are bent well over (30 to 50 degrees), which puts the standing `set` point beside the face: the same
+// reach, taken out in front of the chest
+const handsUp = { hand: 'both', at: [0, 1.1, 0.64], width: 0.15, pole: HOLD.punchPoleL };
 const oneShot = (clip, next, fade) => ({ clip, once: true, next, fade });
 
 /** Their actions (FOOTBALL_ACTIONS' shape). */
@@ -127,7 +138,12 @@ export const RUN_ACTIONS = {
   plant_r: oneShot('plant_r', 'run', 0.08),
   plant_l_carry: { ...oneShot('plant_l', 'carry', 0.08), ik: tuckAt(LOW_TUCK.cutL) },
   plant_r_carry: { ...oneShot('plant_r', 'carry', 0.08), ik: tuckAt(LOW_TUCK.cutR) },
-  chop: { blend: ['chop'], fade: 0.12, idleRate: 0.8 },
+  chop_feet: { blend: ['chop_feet'], fade: 0.12, idleRate: 0.8 },
+  backpedal_run: { blend: ['backpedal', 'backpedal_quick'], fade: 0.18 },
+  // pass protection's steps with the hands kept up (the engine's own pass_set reach, motions.js)
+  set_slide_left: { blend: ['shuffle_left'], fade: 0.15, ik: handsUp },
+  set_slide_right: { blend: ['shuffle_right'], fade: 0.15, ik: handsUp },
+  set_step_up: { blend: ['drive', 'block'], fade: 0.15, ik: handsUp },
   drive_out: { blend: ['drive_out', 'burst'], fade: 0.12 },
   drive_out_carry: { blend: ['drive_out', 'burst'], fade: 0.12, ik: tuckAt(LOW_TUCK.drive) },
   ready: { clip: 'ready', fade: 0.25 },
