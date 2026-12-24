@@ -7,7 +7,7 @@
 //   fx.stride(x, z, { dx, dz, power });                        // a hard running step: a few bits (snow and water: more)
 //   fx.land(x, z, { dx, dz, power, dent });                    // a body hits the ground; dent: how deep a mark it leaves, 0-1
 //   fx.setSurface('snow'); fx.setSurface('grass', { bit: '#8b93a0' });   // colours over the surface's own
-//   fx.setQuality(0.5);                                        // share of new bits; 0: nothing new, and what flies is hidden
+//   fx.setQuality(0.5);                                        // share of new bits; 0: nothing new, and what flies is hidden (marks already there fade on their own; clear() drops them)
 //   fx.shift(dx, dz); fx.clear(); fx.dispose();                // the drawn world moved; a new field; the end
 //
 // Two draws at most (what flies, what stays), none while there is nothing to show. Bits are written once, when they are
@@ -149,7 +149,7 @@ export function createTurfFx(THREE, o = {}) {
 
   let dice = (o.seed ?? 1) >>> 0, quality = 1, surface, S;
   const rnd = () => { dice = (dice + 0x6d2b79f5) >>> 0; let t = dice; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const between = (r) => r[0] + (r[1] - r[0]) * rnd(), at = (r, k) => r[0] + (r[1] - r[0]) * k, clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const between = (r) => r[0] + (r[1] - r[0]) * rnd(), at = (r, k) => r[0] + (r[1] - r[0]) * k, clamp01 = (v) => (v > 0 ? Math.min(1, v) : 0);
   const tint = { bit: new THREE.Color(), dirt: new THREE.Color(), puff: new THREE.Color(), mark: new THREE.Color() }, V = new Float32Array(16), M = new Float32Array(12), NONE = Object.freeze({});
   function setSurface(name, colors) {
     const s = C.surfaces[name]; if (!s) throw new Error(`turf_fx: unknown surface ${name} (${Object.keys(C.surfaces).join(', ')})`);
@@ -199,7 +199,7 @@ export function createTurfFx(THREE, o = {}) {
       throwUp(C.stride, x, z, p.dx ?? 0, p.dz ?? 1, power, S.stride, S.puffs > 2 ? power : 0);
     },
     land(x, z, p = NONE) {
-      const power = clamp01(p.power ?? 1), dx = p.dx ?? 0, dz = p.dz ?? 1, dent = clamp01(p.dent ?? 0); if (power <= 0) return;
+      const power = clamp01(p.power ?? 1), dx = p.dx ?? 0, dz = p.dz ?? 0, dent = clamp01(p.dent ?? 0); if (power <= 0) return; // no direction: straight down
       throwUp(C.land, x, z, dx, dz, power, S.land, S.puffs * 2 * power); if (dent > 0) mark(DENT, C.dent, x, z, dx, dz, dent);
     },
     setSurface,

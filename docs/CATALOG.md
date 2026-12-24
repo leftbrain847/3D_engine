@@ -288,7 +288,7 @@ I need turf thrown up by a cut, snow or water kicked up by a stride, or a dent w
 ```js
 const fx = createTurfFx(THREE, { surface: 'grass' }); scene.add(fx.group);   // 'grass' | 'turf' (rubber crumb) | 'wet' | 'snow'
 fx.cut(x, z, { dx, dz, power }); fx.stride(x, z, { dx, dz, power }); fx.land(x, z, { dx, dz, power, dent });
-fx.update(dt); fx.setQuality(0.5);                                           // once a frame; 0 turns it off
+fx.update(dt); fx.setQuality(0.5);                                           // once a frame; 0: nothing new (marks fade on their own; clear() drops them)
 ```
 Used by: fg (in progress). Limits: a flat field at y = 0; colours are unlit (`setLight` dims them for night). Numbers in `TURF_FX`. For battle-sized dust,
 stone and water use `src/beast_fx.js`.
