@@ -13,7 +13,7 @@ export const CASTLE_SOLDIERS = {
   caps: [1500, 400, 80],
   /** Head, hands and gear against life size: they have to read small. */
   big: { head: 1.243, hand: 1.18, gear: 1.1 },
-  grip: 0.016, // radius of what a near hand closes on (the shaft is waisted to it)
+  grip: 0.019, // radius of what a near hand closes on (the shaft is waisted to it)
   /** Weapons' thickness at the near, middle and far levels (times true size x gear), so they are not one pixel wide far off. */
   thick: [1.3, 1.8, 1.8],
   shield: 0.8, // share of a full heater shield's size
@@ -27,7 +27,7 @@ export const CASTLE_SOLDIERS = {
       { rows: [-0.085, -0.045, -0.008, 0.016, 0.07], cols: [0, 17, 46, 120] },
     ],
     /** A finger's half-thickness at the knuckle, middle joint, last joint and tip. */
-    radius: { index: [0.0145, 0.014, 0.0125, 0.0095], middle: [0.0145, 0.014, 0.0125, 0.0095], ring: [0.014, 0.0135, 0.012, 0.009], pinky: [0.0125, 0.012, 0.011, 0.0085], thumb: [0.021, 0.0175, 0.0145, 0.01] },
+    radius: { index: [0.0191, 0.0185, 0.0165, 0.0125], middle: [0.0191, 0.0185, 0.0165, 0.0125], ring: [0.0185, 0.0178, 0.0158, 0.0119], pinky: [0.0165, 0.0158, 0.0145, 0.0112], thumb: [0.0277, 0.0231, 0.0191, 0.0132] },
     // what is cut from the body and deepened: heights and depth from the head's joint
     face: {
       below: -0.099, above: 0.085, back: -0.064, smooth: 14, gain: 1.2, browY: 0.033, eyeY: 0.013, eyeX: 0.031, mouthY: -0.044,
@@ -48,7 +48,7 @@ export const CASTLE_SOLDIERS = {
     shade: { socket: 215, groove: 185 },
     grip: {
       index: [50, 66, 36, 2], middle: [54, 68, 38, 0], ring: [58, 68, 38, 1], pinky: [56, 62, 34, 3], thumb: [58, 52, 14, 24],
-      hold: { at: [-0.009, 0.082, 0.042], along: [0.88, 0.46, 0.08], radius: 0.016 },
+      hold: { at: [-0.009, 0.082, 0.042], along: [0.88, 0.46, 0.08], radius: 0.019 },
     },
   },
   /** Darkness of each material as a share of the team colour (255 = the colour itself). */
