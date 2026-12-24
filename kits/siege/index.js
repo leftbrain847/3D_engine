@@ -3,8 +3,14 @@
 import { trebuchet } from './trebuchet.js';
 import { elephant } from './elephant.js';
 import { croc } from './croc.js';
+import { ram } from './ram.js';
+import { ladder } from './ladder.js';
+import { ballista } from './ballista.js';
 
 export { TREBUCHET, trebuchet, trebuchetTrack, trebuchetThrow, trebuchetRest } from './trebuchet.js';
 export { ELEPHANT, elephant } from './elephant.js';
 export { CROC, croc } from './croc.js';
-export const SIEGE_KINDS = [trebuchet, elephant, croc];
+export { RAM, ram, ramSwing, siegeTimber } from './ram.js';
+export { LADDER, ladder } from './ladder.js';
+export { BALLISTA, ballista, ballistaNock } from './ballista.js';
+export const SIEGE_KINDS = [trebuchet, elephant, croc, ram, ladder, ballista];
