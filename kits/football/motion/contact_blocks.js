@@ -112,17 +112,19 @@ const shedderClip = blockClip({
   keys: [
     { t: 0, ...giving, hips: [0, 0.83, -0.02], pelvis: [28, 0, 0] },
     // lockout: the hips sink, the arms straighten into him
-    { t: 0.14, hips: [0, 0.82, 0.0], pelvis: [18, 0, 0], back: [0, 0, 0], spine: [0, 0, 0], neck: [-8, 0, 0], handL: [0.22, 1.28, 0.66], handR: [-0.22, 1.28, 0.66] },
+    { t: 0.14, hips: [0, 0.82, 0.0], pelvis: [18, 0, 0], back: [0, 0, 0], spine: [0, 0, 0], neck: [-8, 0, 0], handL: [0.2, 1.3, 0.76], handR: [-0.2, 1.3, 0.76] },
     // load: wound to his right, gripping
-    { t: 0.26, hips: [-0.07, 0.8, -0.04], pelvis: [22, -24, -4], back: [4, -14, 0], neck: [-10, 18, 0], head: [-6, 12, 0], handL: [0.06, 1.2, 0.55], handR: [-0.38, 1.22, 0.42], gripL: 0.9, gripR: 0.9 },
+    { t: 0.26, hips: [-0.07, 0.8, -0.04], pelvis: [22, -24, -4], back: [4, -14, 0], neck: [-10, 18, 0], head: [-6, 12, 0], handL: [0.1, 1.14, 0.64], handR: [-0.3, 1.16, 0.62], gripL: 0.9, gripR: 0.9 },
+    { t: 0.33, handL: [0.34, 1.1, 0.46], handR: [-0.04, 1.14, 0.66], poleR: [-0.6, -0.6, -0.2] },
     // the throw: everything turns left, the right arm rips up and across, the left yanks him past
-    { t: 0.4, hips: [0.02, 0.83, 0.1], pelvis: [22, 30, 8], back: [6, 20, 4], spine: [2, 8, 0], neck: [-12, -22, 0], head: [-8, -16, 0],
-      handL: [0.6, 1.08, -0.02], handR: [0.3, 1.34, 0.5], poleL: [0.6, -0.5, -0.6], poleR: [-0.4, -0.8, 0] },
+    { t: 0.4, hips: [0.02, 0.83, 0.1], pelvis: [20, 38, 10], back: [6, 26, 6], spine: [2, 10, 0], neck: [-12, -22, 0], head: [-8, -16, 0],
+      handL: [0.66, 1.1, 0.06], handR: [0.34, 1.62, 0.44], poleL: [0.6, -0.5, -0.6], poleR: [-0.5, -0.5, -0.2] },
+    { t: 0.47, handL: [0.55, 0.98, 0.14], handR: [0.56, 1.46, 0.58] },
     // off the block, the hands come away into a run
     { t: 0.54, hips: [-0.1, 0.86, 0.46], pelvis: [30, 4, 0], back: [8, 0, 0], spine: [4, 0, 0], neck: [-20, 0, 0], head: [-14, 0, 0], handL: null, handR: null,
-      armL: [-30, 14, 0], armR: [55, 10, 10], elbowL: [80, 0], elbowR: [90, 0], gripL: 0.5, gripR: 0.5 },
-    { t: 0.7, hips: [-0.16, 0.9, 0.98], pelvis: [20, -6, 0], back: [6, 4, 0], armL: [50, 8, 10], armR: [-30, 14, 0], elbowL: [90, 0], elbowR: [80, 0] },
-    { t: 0.85, hips: [-0.18, 0.92, 1.46], pelvis: [14, 6, 0], back: [4, -4, 0], neck: [-10, 0, 0], head: [-8, 0, 0], armL: [-28, 12, 0], armR: [48, 8, 10], elbowL: [80, 0], elbowR: [92, 0] },
+      armL: [-45, 14, 0], armR: [75, 10, 10], elbowL: [85, 0], elbowR: [100, 0], gripL: 0.5, gripR: 0.5 },
+    { t: 0.7, hips: [-0.16, 0.9, 0.98], pelvis: [24, -6, 0], back: [8, 4, 0], armL: [68, 8, 10], armR: [-46, 14, 0], elbowL: [90, 0], elbowR: [80, 0] },
+    { t: 0.85, hips: [-0.18, 0.92, 1.46], pelvis: [20, 6, 0], back: [8, -4, 0], neck: [-14, 0, 0], head: [-10, 0, 0], armL: [-40, 12, 0], armR: [66, 8, 10], elbowL: [85, 0], elbowR: [100, 0] },
   ],
   feet: [
     footwork({ x: 0.2, z: 0.1, yaw: 8, pitch: -6 }, [{ t: [0.4, 0.56], x: -0.02, z: 0.78, yaw: 0, pitch: -8, lift: 0.14 }, { t: [0.62, 0.7], pitch: -45 }, { t: [0.7, 0.85], z: 1.4, pitch: -55, lift: 0.34 }]),
@@ -138,11 +140,11 @@ const shedClip = blockClip({
     { t: 0.14, hips: [0, 0.82, -0.08], pelvis: [24, 0, 0], back: [4, 0, 0], neck: [-24, 0, 0] },
     { t: 0.28, hips: [-0.04, 0.8, -0.02], pelvis: [36, 8, 4] },
     // ripped loose: the shoulders are dragged round and down, the arms grab at air
-    { t: 0.42, hips: [-0.34, 0.76, 0.04], pelvis: [40, -34, -16], back: [10, -10, -8], neck: [-20, 24, 6], head: [-12, 18, 0], palmL: null, palmR: null,
-      armL: [85, 30, 0], armR: [40, 75, 0], elbowL: [35, 0], elbowR: [30, 0], gripL: 0.15, gripR: 0.15 },
-    { t: 0.58, hips: [-0.72, 0.7, 0.14], pelvis: [46, -60, -10], back: [10, -8, -4], armL: [70, 45, 0], armR: [10, 80, 0] },
-    { t: 0.72, hips: [-0.96, 0.74, 0.18], pelvis: [36, -66, 6], back: [8, 4, 4], neck: [-22, 34, 0], head: [-14, 26, 0], armL: [30, 60, 0], armR: [20, 55, 0] },
-    { t: 0.85, hips: [-1.04, 0.8, 0.18], pelvis: [24, -62, 0], back: [6, 8, 0], spine: [2, 0, 0], armL: [24, 36, 0], armR: [26, 40, 0], elbowL: [55, 0], elbowR: [55, 0], gripL: 0.3, gripR: 0.3 },
+    { t: 0.42, hips: [-0.34, 0.76, 0.04], pelvis: [32, -34, -18], back: [8, -10, -8], neck: [-20, 24, 6], head: [-12, 18, 0], palmL: null, palmR: null,
+      armL: [80, 40, 0], armR: [30, 85, 0], elbowL: [35, 0], elbowR: [30, 0], gripL: 0.15, gripR: 0.15 },
+    { t: 0.58, hips: [-0.72, 0.7, 0.14], pelvis: [34, -60, -12], back: [8, -8, -4], armL: [55, 70, 0], armR: [10, 90, 0] },
+    { t: 0.72, hips: [-0.96, 0.74, 0.18], pelvis: [26, -66, 6], back: [8, 4, 4], neck: [-22, 34, 0], head: [-14, 26, 0], armL: [30, 75, 0], armR: [20, 65, 0] },
+    { t: 0.85, hips: [-1.04, 0.8, 0.18], pelvis: [18, -62, 0], back: [6, 8, 0], spine: [2, 0, 0], armL: [24, 36, 0], armR: [26, 40, 0], elbowL: [55, 0], elbowR: [55, 0], gripL: 0.3, gripR: 0.3 },
   ],
   feet: [
     footwork({ x: 0.22, z: 0.12, yaw: 10, pitch: -8 }, [{ t: [0.36, 0.56], x: -0.72, z: 0.46, yaw: -55, pitch: -6, lift: 0.14 }]),
