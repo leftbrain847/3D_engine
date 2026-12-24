@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BEAST, beastShape, poseWriter, createBeasts } from '../src/beast_rig.js';
-import { SIEGE_KINDS, TREBUCHET, trebuchet, trebuchetTrack, ELEPHANT, elephant, CROC, croc, SIEGE_MOVES } from '../kits/siege/index.js';
+import { SIEGE_KINDS, TREBUCHET, trebuchet, trebuchetTrack, ELEPHANT, elephant, CROC, croc, SIEGE_MOVES, SIEGE_SIZE } from '../kits/siege/index.js';
 import { driveBeasts } from '../src/beast_drive.js';
 import { assertNoAlloc, NO_ALLOC } from './no_alloc.mjs';
 
@@ -60,6 +60,7 @@ test('a croc swims with its back out, walks on its feet, and its jaws shut when 
 test('played from a sim: every move is a real act, and each blow lands on the sim\'s moment', () => {
   const herd = createBeasts(SIEGE_KINDS), d = driveBeasts(herd, SIEGE_MOVES);
   for (const [kind, M] of Object.entries(SIEGE_MOVES)) for (const m of Object.values(M)) for (const a of typeof m === 'string' ? [m] : [m.act, m.reload ?? m.act]) assert.ok(herd.kinds[kind].kind.acts[a], `${kind}: ${a}`);
+  for (const k of SIEGE_KINDS) assert.ok(SIEGE_SIZE[k.name] >= 1, k.name);
   let i = 0; for (const [kind, M] of Object.entries(SIEGE_MOVES)) for (const [act, m] of Object.entries(M)) if (typeof m === 'object') { d.begin(0); const P = act === 'shoot' ? 9 : 2.8, at = act === 'shoot' ? 0.6 : 0.5; d.put(++i, kind, 0, 0, 0, 0, 0, act, P * at + 1e-6, P, at); const b = d.of(i); assert.equal(b.action, m.act, kind); near(b.t, m.hit, 0.02, kind); }
 });
 

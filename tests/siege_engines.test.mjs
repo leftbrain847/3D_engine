@@ -32,11 +32,11 @@ function smooth(kind, limits, o) {
 }
 
 const MINE = [ram, ladder, ballista];
-test('budgets: near at most 6000 triangles, middle under half, far under a third of that and 500', () => {
+test('budgets: at most 7500 triangles near, 2600 in the middle, 500 far, each level under half the last', () => {
   for (const k of MINE) {
     assert.ok(SIEGE_KINDS.includes(k), `${k.name} is in the kit`);
     const n = [0, 1, 2].map((l) => beastShape(k, l).index.length / 3);
-    assert.ok(n[0] <= 6000 && n[1] < n[0] / 2 && n[2] < n[1] / 3 && n[2] < 500, `${k.name}: ${n}`);
+    assert.ok(n[0] <= 7500 && n[1] <= 2600 && n[2] <= 500 && n[1] < n[0] / 2 && n[2] < n[1] / 3, `${k.name}: ${n}`);
   }
 });
 
@@ -64,12 +64,14 @@ test('ram: the crew stand on the ground inside the shed, and the wreck ends stil
   const J = rig(ram); posed(ram, J, 'ready', 0);
   for (let i = 1; i <= 6; i++) { const p = anchor(ram, J, `crew_${i}`); assert.ok(p[1] === 0 && Math.abs(p[0]) < RAM.sill.x && Math.abs(p[0]) > RAM.log.r + 0.25 && Math.abs(p[2]) < RAM.length / 2); }
   const a = Float32Array.from(posed(ram, J, 'wreck', 2.2).p); posed(ram, J, 'wreck', 6); for (let i = 0; i < a.length; i++) near(J.p[i], a[i], 1e-4);
-  assert.ok(point(J, 'ridge', 0, RAM.ridge, 0)[1] < RAM.sill.y + 0.6, 'the roof is down');
+  assert.ok(point(J, 'roof_left', RAM.eave.x, RAM.eave.y, 0)[1] < 0.9 && point(J, 'roof_right', -RAM.eave.x, RAM.eave.y, 0)[1] > 1.2, 'one side of the roof down, the other still up');
+  assert.ok(point(J, 'ridge', 0, RAM.ridge, 0)[1] < RAM.ridge - 0.9, 'the ridge has dropped');
+  near(point(J, 'wheel_off', RAM.wheel.x, RAM.wheel.r, RAM.wheel.z)[1], 0.1, 0.02, 'the wheel lies flat on the ground');
 });
 
 test('ram: no act jumps', () => {
-  // swing: the log covers 1.4 m in under half a second and arrives fastest (about 7 m/s); wreck: the ridge beam falls 2 m in a second
-  smooth(ram, { ready: 0.01, swing: 0.16, roll: 0.02, wreck: 0.2 }, { roll: (t) => ({ dist: 3 * t }) });
+  // swing: the log covers 1.7 m in a third of a second and arrives fastest (about 10 m/s); wreck: beams and roof fall 2 m in a second
+  smooth(ram, { ready: 0.01, swing: 0.2, roll: 0.02, wreck: 0.2 }, { roll: (t) => ({ dist: 3 * t }) });
 });
 
 /** The lowest point of a kind's near shape in a pose (a kind whose parts each ride one joint). */
@@ -91,13 +93,21 @@ test('ladder: stood up, its top is as high and as far forward as the config says
 test('ladder: carried level, planted and swung up from behind, and dropped flat where it came from', () => {
   const J = rig(ladder);
   posed(ladder, J, 'carry', 0);
-  for (let i = 1; i <= 4; i++) { const p = anchor(ladder, J, `carry_${i}`); near(p[1], LADDER.carry.y, 0.02); assert.ok(p[2] < 0, 'behind the foot'); near(Math.abs(p[0]), LADDER.half, 1e-6); }
+  for (let i = 1; i <= 4; i++) { const p = anchor(ladder, J, `carry_${i}`); near(p[1], LADDER.carry.y, 0.1); // the poles sag between the hands
+    assert.ok(p[2] < 0, 'behind the foot'); near(Math.abs(p[0]), LADDER.half, 1e-6); }
   near(anchor(ladder, J, 'top')[1], LADDER.carry.y, 0.02, 'level');
   const was = anchor(ladder, J, 'top'); close(anchor(ladder, posed(ladder, J, 'raise', 0), 'top'), was, 0.02, 'raise starts as carried');
   for (let t = 0.5; t <= 2.4; t += 0.05) { const p = anchor(ladder, posed(ladder, J, 'raise', t), 'foot'); assert.ok(p[0] === 0 && p[2] === 0 && p[1] >= 0 && p[1] <= LADDER.lying + 1e-6, `foot planted: ${p}`); } // its axis is half a rail up while it lies
   for (let t = 0; t <= 2.4; t += 1 / 60) assert.ok(anchor(ladder, posed(ladder, J, 'raise', t), 'top')[2] < LADDER.reach + 0.02, 'never through the wall');
   posed(ladder, J, 'fall', ladder.acts.fall.seconds); const top = anchor(ladder, J, 'top'); near(top[1], LADDER.lying, 0.02); near(top[2], -LADDER.length, 0.02);
   for (const [act, a] of Object.entries(ladder.acts)) for (let t = 0; t <= a.seconds; t += 0.05) assert.ok(lowest(ladder, posed(ladder, J, act, t, { dist: t * 2 })) > -0.1, `${act} ${t.toFixed(2)} goes into the ground`);
+});
+
+test('ladder: it bends under its weight, and one rail snaps when it lands', () => {
+  const J = rig(ladder), mid = (act, t) => { posed(ladder, J, act, t); const m = point(J, 'flex_2', 0, LADDER.length / 2, 0), top = anchor(ladder, J, 'top'); return Math.hypot(m[1] - top[1] / 2, m[2] - top[2] / 2); };
+  assert.ok(mid('up', 0) > 0.05 && mid('up', 0) < 0.2, `a little: ${mid('up', 0)}`);
+  const gap = (t) => { posed(ladder, J, 'fall', t); const a = point(J, 'snap_low', -LADDER.half, LADDER.break.at, 0), b = point(J, 'snap_high', -LADDER.half, LADDER.break.at, 0), c = point(J, 'flex_2', -LADDER.half, LADDER.break.at, 0); return Math.min(Math.hypot(a[0] - c[0], a[2] - c[2]), Math.hypot(b[0] - c[0], b[2] - c[2])); };
+  assert.ok(gap(LADDER.landed - 0.05) < 0.02, 'whole until it lands'); assert.ok(gap(ladder.acts.fall.seconds) > 0.2, 'broken after');
 });
 
 test('ladder: no act jumps', () => {
@@ -108,7 +118,7 @@ test('ladder: no act jumps', () => {
 // where the string is tied: each arm's tip at rest, and the middle of the string on the slider as drawn
 const AT = { y: BALLISTA.string.y, tip: BALLISTA.spring.x + BALLISTA.arm.length, z: BALLISTA.spring.z, nock: ballistaNock(BALLISTA.arm.drawn) };
 const AIMS = [null, { pitch: 0.4, yaw: -0.45 }, { pitch: -0.2, yaw: 0.5 }];
-const SIDES = [['string_left', 'arm_left', 1], ['string_right', 'arm_right', -1]];
+const SIDES = [['string_left', 'arm_left', 1], ['string_right', 'arm_end', -1]];
 const span = (J, part) => { const a = point(J, part, 0, 0, 0), b = point(J, part, 0, 1, 0); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
 
 test('ballista: the string runs arm tip to slider to arm tip in every act, however it is aimed, and keeps its length', () => {
@@ -141,6 +151,14 @@ test('ballista: aim turns the bolt, the crew stand behind, and nothing sinks int
   close(along(null), [0, 0, 1], 1e-6, 'level and straight'); const d = along({ pitch: 0.3, yaw: 0.2 }); near(Math.asin(d[1]), 0.3, 1e-4); near(Math.atan2(d[0], d[2]), 0.2, 1e-4);
   posed(ballista, J, 'ready', 0); for (const n of ['crew_left', 'crew_right']) { const p = anchor(ballista, J, n); assert.ok(p[1] === 0 && p[2] < -1); }
   for (const [act, a] of Object.entries(ballista.acts)) for (let t = 0; t <= a.seconds; t += 0.05) assert.ok(lowest(ballista, posed(ballista, J, act, t)) > -0.08, `${act} ${t.toFixed(2)} goes into the ground`);
+});
+
+test('ballista: the wreck bursts one spring, snaps the other arm and drops a wheel flat', () => {
+  const J = rig(ballista), S = BALLISTA.arm.snap * BALLISTA.arm.length + BALLISTA.spring.x, gap = () => { const a = point(J, 'arm_right', -S, AT.y, AT.z), b = point(J, 'arm_end', -S - 0.4, AT.y, AT.z), c = point(J, 'arm_right', -S - 0.4, AT.y, AT.z); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0 ? Math.hypot(b[0] - c[0], b[1] - c[1], b[2] - c[2]) : 0; };
+  posed(ballista, J, 'ready', 0); assert.ok(gap() < 1e-4);
+  posed(ballista, J, 'wreck', ballista.acts.wreck.seconds); assert.ok(gap() > 0.25, 'the arm is snapped');
+  const a = point(J, 'burst', 0.49, 1.79, AT.z), b = point(J, 'bow', 0.49, 1.79, AT.z); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.3, 'the frame has come apart');
+  near(point(J, 'wheel_left', BALLISTA.wheel.x, BALLISTA.wheel.r, BALLISTA.wheel.z)[1], 0.1, 0.03, 'the wheel lies flat');
 });
 
 test('ballista: no act jumps', () => {
