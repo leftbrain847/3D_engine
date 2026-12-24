@@ -260,7 +260,7 @@ Every clip at once: `node scripts/motion_report.mjs`. Look at one: `tools/motion
 outfits and seven bodies) or `node scripts/motion_strip.mjs --action move --speed 4.6 --cams side,front --out /tmp/strips`.
 What it found on 2026-12-23: docs/MOTION_CHECK.md.
 
-I need football players to stop, plant, cut, backpedal fast or hold a ready base, a passer to throw from the platform he is on, a receiver to finish a catch, or eyes on the ball → `kits/football/motion/work.js`, `kits/football/gaze.js`
+I need football players to stop, plant, cut, backpedal fast or hold a ready base, a passer to throw from the platform he is on, a receiver to finish a catch, eyes on the ball, or feet that step round instead of dragging when they turn → `kits/football/motion/work.js`, `kits/football/gaze.js`, `kits/football/steps.js`
 ```js
 const lib2 = withFootballWork(lib, assets.skeleton, { bakeInto, keyedClip, mirrorKeyed });   // src/motion_bake.js, src/motion_author.js; baked at load, motions.gltf unchanged
 setAction(player, 'plant_l');                                 // a hard cut to his left off the right foot; plant_r; brake; each with a _carry (ball tucked)
@@ -268,6 +268,7 @@ setAction(player, 'backpedal_run', { speed: 4 });             // also ready, cho
 setAction(player, 'throw_set');                               // also throw_back, throw_run, throw_across, throw_open: the ball leaves within 0.15 s
 setAction(player, 'toe_tap_l');                               // the sideline on his left; toe_tap_r, catch_turn_l/r; qb_set, qb_slide_left/right, qb_step_up, qb_roll
 const gaze = createGaze(fig.skeleton); gaze.release(); player.update(dt); gaze.look(ball, dt);   // head and neck, within a neck's reach
+const steps = createQuickSteps(fig.skeleton, { twoBoneIK }); steps.release(); player.update(dt); steps.step(player.feet, dt);   // twoBoneIK: src/motion.js; release every frame; lying down he does not step
 ```
 Used by: nothing yet (fg next). Limits: authored, not captured; in place (the game moves the root); the carries tuck the ball lower than `carry` does, so draw it at the hand.
 

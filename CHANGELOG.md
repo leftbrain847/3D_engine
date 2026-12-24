@@ -9,6 +9,8 @@
 
 - Football movement (kits/football/motion/work.js, gaze.js): clips baked at load for stopping, planting and cutting, a fast backpedal, a ready base and
   pass-protection steps; throws from a set base, the back foot and the run, pocket movement, sideline toe taps and catches turned upfield; and a gaze that turns heads and necks to the ball over any clip. The baked motions.gltf set is unchanged.
+- Football quick steps (kits/football/steps.js): a foot the body has turned or slid away from picks up and steps instead of dragging; a straight run is
+  drawn as before.
 - Football tackles (kits/football/motion/contact_tackles.js): big hits from the front and the sides, a tackler dragged along from any side, a second
   man who rides the carrier down (`joinContact`) and one who lands on the pile (`pileContact`). Every earlier pair and call is unchanged.
 
