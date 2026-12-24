@@ -13,6 +13,7 @@
 // A kind is data plus two functions (kits hold them; nothing here knows what they are):
 //   { name, radius, joints: [{ name, parent, at: [x, y, z] }], acts: { idle: { seconds, loop, fade } }, anchors: { stone: { joint, at } },
 //     draw(pen, level),          // src/shape_pen.js; slot names are 'joint:tone'. And or instead, shapes: [near, middle, far] (src/beast_pack.js)
+//     shade: [near, middle]      // optional: baked soft shade for draw()'s corners, { n, data }
 //     prepare(),                 // optional: slow sums to do while loading
 //     pose(J, c) }               // c: { act, t (s), k (0..1 through it), speed, dist (m travelled), age (s), seed, vary }
 // Metres, y up, front at +z. All joints rest unturned; `at` is where a joint sits in the resting model.
@@ -22,7 +23,8 @@ import { unpackBeast } from './beast_pack.js';
 
 export const BEAST = {
   cap: 48, joints: 32,                       // most on the field at once; most joints in one kind
-  near: 24, middle: 62,                      // metres (times a kind's radius / 3) to the first and second change of detail
+  near: 38, middle: 80,                      // metres (times a kind's radius / 3) to the first and second change of detail
+  nearMost: 6,                               // at most this many at full detail at once; the rest take the middle level
   hysteresis: 0.08,                          // share of that distance to go back again, so nothing flickers between two
   fade: 0.25,                                // s: from one act to the next, unless the act says otherwise
   roughness: 0.42, metalness: 0.02,          // the plastic
@@ -31,13 +33,14 @@ export const BEAST = {
   // tones: colours a part can have. mix: how far from the side's own colour towards `to`. grain: drawn as wood. 'team' is the pure colour.
   tones: {
     team: { mix: 0, to: '#ffffff', rough: 0.42 },
-    wood: { mix: 0.88, to: '#8a6f4a', rough: 0.68, grain: true },
-    wood_pale: { mix: 0.88, to: '#ab8d60', rough: 0.68, grain: true },
-    wood_dark: { mix: 0.88, to: '#5a4530', rough: 0.7, grain: true },
+    wood: { mix: 0.96, to: '#8a6f4a', rough: 0.68, grain: true },
+    wood_pale: { mix: 0.96, to: '#ab8d60', rough: 0.68, grain: true },
+    wood_dark: { mix: 0.96, to: '#5a4530', rough: 0.7, grain: true },
     iron: { mix: 0.9, to: '#2b2d32', rough: 0.42 },
-    rope: { mix: 0.86, to: '#b7a37c', rough: 0.8 },
+    rope: { mix: 0.94, to: '#b7a37c', rough: 0.8 },
     stone: { mix: 0.74, to: '#c3beb2', rough: 0.7 },
-    hide: { mix: 0.76, to: '#b79a72', rough: 0.72 },
+    hide: { mix: 0.9, to: '#b79a72', rough: 0.72 },
+    bronze: { mix: 0.97, to: '#a87f38', rough: 0.36 },   // new tones go last: packed shapes hold a tone's number
   },
 };
 export const BEAST_TONES = Object.keys(BEAST.tones);
@@ -57,7 +60,10 @@ export function beastShape(kind, level = 0) {
     const c = G.p.length / 3; for (let i = 0; i < c; i++) { o.bone[(v + i) * 4] = j; o.weight[(v + i) * 4] = 255; o.tone[v + i] = t; o.shade[v + i] = Math.round(255 * Math.min(1, G.c[i * 3])); }
     for (let i = 0; i < G.i.length; i++) o.index[e++] = G.i[i] + v; v += c;
   }
-  const baked = kind.shade?.[level]; if (baked) { if (baked.length !== n) throw new Error(`${kind.name}: baked shade is for another shape (level ${level})`); for (let i = 0; i < n; i++) o.shade[i] = o.shade[i] * baked[i] / 255; }
+  const baked = kind.shade?.[level]; if (baked) { // { n, data }: 4 bits a corner, made for exactly this shape
+    if (baked.n !== n) throw new Error(`${kind.name}: baked shade is for another shape (level ${level}); run its baker again`);
+    const q = atob(baked.data); for (let i = 0; i < n; i++) o.shade[i] = o.shade[i] * ((q.charCodeAt(i >> 1) >> (i % 2 ? 4 : 0)) & 15) / 15;
+  }
   return own ? joinShapes(own, o) : o;
 }
 /** Two shapes as one. */
@@ -245,7 +251,7 @@ export function createBeasts(kinds, o = {}) {
     update(dt, camera = null) {
       if (camera) { camera.updateMatrixWorld(); M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(M); }
       for (const n in K) for (let l = 0; l < 3; l++) K[n].levels[l].geometry.instanceCount = 0;
-      const e = camera ? camera.matrixWorld.elements : null, zoom = camera ? camera.projectionMatrix.elements[5] / 2.4 : 1; // 2.4: a 45 degree lens
+      const e = camera ? camera.matrixWorld.elements : null, zoom = camera ? camera.projectionMatrix.elements[5] / 2.4 : 1; let close = 0; // 2.4: a 45 degree lens
       for (let i = 0; i < live.length; i++) {
         const b = live[i], k = K[b.kind], rad = k.kind.radius * b.scale; pose(b, dt);
         if (!b.shown) continue; let l = 0;
@@ -254,6 +260,7 @@ export function createBeasts(kinds, o = {}) {
           const ex = e[12] - b.x, ey = e[13] - b.y, ez = e[14] - b.z, d = Math.sqrt(ex * ex + ey * ey + ez * ez) / zoom * 3 / rad, h = BEAST.hysteresis;
           l = d > BEAST.middle * (b.level === 2 ? 1 - h : 1) ? 2 : d > BEAST.near * (b.level >= 1 ? 1 - h : 1) ? 1 : 0;
         }
+        if (camera && l === 0 && ++close > BEAST.nearMost) l = 1;
         b.level = l; const g = k.levels[l].geometry, w = g.attributes.aWho.array, c = g.instanceCount++; w[c * 2] = b.row; w[c * 2 + 1] = b.side;
       }
       for (const n in K) for (let l = 0; l < 3; l++) { const m = K[n].levels[l]; m.visible = m.geometry.instanceCount > 0; if (m.visible) m.geometry.attributes.aWho.needsUpdate = true; }

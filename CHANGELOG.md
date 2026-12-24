@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Football blocks (kits/football/motion/contact_blocks.js): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })`: a drive that travels, a
+  shed to either side, a pancake. Every earlier block call is unchanged.
+  To keep motions.bin under its phone budget, the two get-ups and the big-hit, drag, join and pile clips keep fewer keys: up to about 2 cm
+  off at a fingertip, 1.7 cm at a toe.
+
+- Football movement (kits/football/motion/work.js, gaze.js): clips baked at load for stopping, planting and cutting, a fast backpedal, a ready base and
+  pass-protection steps; throws from a set base, the back foot and the run, pocket movement, sideline toe taps and catches turned upfield; and a gaze that turns heads and necks to the ball over any clip. The baked motions.gltf set is unchanged.
+- Football tackles (kits/football/motion/contact_tackles.js): big hits from the front and the sides, a tackler dragged along from any side, a second
+  man who rides the carrier down (`joinContact`) and one who lands on the pile (`pileContact`). Every earlier pair and call is unchanged.
+
 - An arm in a sling (src/arm_sling.js): a cloth under the forearm tied behind the neck, on any outfit, and the arm held in it through any clip.
 
 - A tackle that fails (src/takedowns.js): `takedown_broken`, face to face: the two wrestle, he shoves the attacker off and both stay on their

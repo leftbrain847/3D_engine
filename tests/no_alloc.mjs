@@ -26,7 +26,11 @@ async function sampledBytes(session, fn, iters) {
   await session.post('HeapProfiler.startSampling', { samplingInterval: NO_ALLOC.samplingInterval, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
   for (let i = 0; i < iters; i++) fn(i);
   const { profile } = await session.post('HeapProfiler.stopSampling');
-  return profile.samples.reduce((a, s) => a + s.size, 0);
+  // The recorder's own memory doesn't count: its start and stop calls (post in node:inspector, made above) are on the record too,
+  // and now and then hold one block of 424,376 bytes, which over 40,000 calls read as 11 bytes a call (CI, 2026-12-23).
+  const own = new Set(), walk = (n, inside) => { const f = n.callFrame, mine = inside || (f.functionName === 'post' && f.url === 'node:inspector'); if (mine) own.add(n.id); for (const c of n.children) walk(c, mine); };
+  walk(profile.head, false);
+  return profile.samples.reduce((a, s) => (own.has(s.nodeId) ? a : a + s.size), 0);
 }
 
 /** Used heap once forced GCs stop finding anything to free. One gc() isn't enough: garbage held by a finished timer or
