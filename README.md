@@ -537,6 +537,13 @@ const at = placeAt(pc, t, { a: tacklerSimSpot, b: carrierSimSpot });            
 // when he gets up: restAt(pc, 'a', meta) -> root under his hips and 'down' | 'down_back'
 fallAction(angle);   // a hit with no partner clip: fall_back, fall_right, fall_left, fall_forward (away from the hit)
 ```
+More ways down (`motion/contact_tackles.js`): `{ hit: true }` is the big hit (knocked off his feet, back or across; from
+behind it stays the plain tackle). `pairedContact('drag', holder, carrier, { meta })` loops a tackler hanging on while the
+carrier drives on, from any side; play both clips at rate = his speed / `DRAG_SPEED`. A second man: `joinContact(pc, him,
+{ meta })` rides the carrier down with the first, clear of both (null: no clip on that side); `pileContact(pc, him, { meta,
+at })` lands across the carrier once he is down. Both give `{ action, delay, duration, contactAt, place(t), rest() }`: he
+runs until `delay`, then plays `action` at `place(t)`.
+
 The pairs (`kits/football/motion/contact.js` `CONTACT_PAIRS`): tackle_front (form tackle, the carrier driven onto his
 back), tackle_side_l / tackle_side_r (he goes down away from the hit), tackle_behind (dragged down forward),
 tackle_dive (a shoestring dive trips him), truck (the defender driven back onto his seat and his back), broken (a

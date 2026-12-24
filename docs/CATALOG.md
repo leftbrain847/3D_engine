@@ -272,6 +272,15 @@ Styles: `march`, `stroll` (hands behind the back), `tray_walk`, `tired`, `hurry`
 `tools/motion_gallery.html?action=march&outfit=officer`. A set of your own: `bakeInto(lib, skeleton, defs, actions)` (`src/motion_bake.js`) bakes clips in and closes their loops. Limits: generated, not captured; the game moves the root and
 turns it; a style has one natural speed (playback stretches from about 0.5 to 1.5 times it).
 
+## Football contact
+I need a tackle, a big hit, a man dragged by a runner, a gang tackle, a pile or two linemen locked up → `kits/football/contact.js` (clips: `motion/contact.js`, `motion/contact_tackles.js`)
+```js
+const pc = pairedContact('tackle', tackler, carrier, { speed, meta, hit: true });  // or 'truck' | 'broken' | 'block' | 'drag' (a loop)
+const at = placeAt(pc, t);                                                         // each root this frame; play pc.a.action, pc.b.action
+const second = joinContact(pc, him, { meta }) ?? pileContact(pc, him, { meta });   // { action, delay, duration, place(t), rest() }
+```
+Used by: fg. README: Football motion. Limits: football bodies and falls; one rider per side of a tackle, and none on a big hit (he can land on the pile).
+
 The older set → `src/locomotion.js` (`withLocomotion`): football's captured walk, jog and run with the shoulders settled.
 Hands swing across the belly and he leans like a ball carrier, so use the gaits above for anyone else; football keeps its own.
 
@@ -980,6 +989,7 @@ the real machine worked out once (`trebuchetThrow`), so `release` gives where, w
 `elephant` (cloth, girths, wooden tower): `idle`, `walk`, `charge` (planted feet from the ground covered: just `place()` it), `attack` (`ELEPHANT.attack.hit`), `trumpet`, `fall` (`ELEPHANT.fall.knees`, `.down`: shake
 and dust); anchors `driver`, `archer_1..4`, `tusks`, `trunk`, `flag`, `foot_1..4`. `croc`: `float`, `swim`, `lunge` (`CROC.lunge.bite`, `.back`: splash), `die` at the water's height, `walk` on the ground; anchors `jaws`, `nose`, `tail`.
 `ram` (config `RAM`): `ready`, `swing` (loop: a long draw back, one blow, the shed jolting on its wheels; the head is furthest forward `RAM.hit` s into it, `ramSwing` gives the rope angle), `roll`, `wreck` (one side snaps and its roof falls, a wheel comes off); anchors `head`, `crew_1`..`crew_6`. `ladder` (`LADDER`): `carry` (level, foot end forward, bobs with the ground covered), `raise` (foot planted at the origin, top swung up from behind to `LADDER.lean` degrees; put the origin `LADDER.reach` m out from a wall `LADDER.height` high), `up`, `fall` (clatters and snaps a rail); it bends in five lengths; anchors `foot`, `top`, `carry_1`..`carry_4`. `ballista` (`BALLISTA`): `ready`, `shoot` (send your bolt from the `bolt` anchor at `BALLISTA.release` s), `load` (`{ seconds }`), `empty`, `roll`, `wreck` (a spring frame bursts, an arm snaps, a wheel comes off); aim with `vary: { pitch, yaw }`; anchors `bolt`, `crew_left`, `crew_right`.
+`cannon` (`CANNON`): `ready`, `fire` (the ball leaves `CANNON.release` s in; it rolls back `CANNON.recoil` m by itself, so `place()` it once), `empty`, `load` (sponged, a ball in, rammed, run up), `roll`, `wreck`; aim with `vary: { pitch, yaw }`; anchors `muzzle`, `vent`, `breech`, and the crew's places `gunner`, `rammer`, `loader`, `trail`. `cannonBlast(fx, herd, gun)`, once as it fires, is its flame, smoke and dust through `createBeastFx`.
 A creature of your own: a recipe of soft-blended shapes in `tools/beast/`, sculpted, thinned, weighted, shaded and packed by `node tools/beast/build.mjs`. Soft shade for a machine drawn in code: list its `fixed` joints and run `node tools/beast/shade.mjs`.
 A kind of your own: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
 Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.

@@ -16,6 +16,9 @@
 // shoestring dive at his feet), 'truck' (the carrier runs the defender over: a is the defender), 'broken' (a broken
 // tackle: the carrier stumbles and runs on, a goes down), 'block' (two linemen locked up; o.winner: 'a' | 'b' shoves; o.drive: a drives b back, both moving; o.shed: 'l' | 'r', b
 // throws a off to b's left or right and runs past; o.pancake: a puts b on his back and finishes on top).
+// 'drag' (loops: a has him wrapped and hangs on while b drives on; both clips are drawn at DRAG_SPEED, so play both at
+// rate = b's speed / DRAG_SPEED). A tackle's o.hit is the big hit. joinContact(pc, c) and pileContact(pc, c) add a second
+// man to a tackle: riding the carrier down with the first, or landing on the pile once they are on the turf.
 // fallAction(angle) is the hit-reactive fall on its own, for a hit with no paired clip (a sack from the blind side).
 //
 // Angles: radians in the carrier's body frame (b's), from his facing toward his left: 0 the hit comes from straight
@@ -29,6 +32,23 @@ export const CONTACT = {
   behind: (125 * Math.PI) / 180,
   /** The pair a tackle plays for each side it comes from (CONTACT_PAIRS names; o.dive picks `dive`). */
   tackles: { front: 'tackle_front', left: 'tackle_side_l', right: 'tackle_side_r', behind: 'tackle_behind', dive: 'tackle_dive' },
+  /** The big hit (o.hit) for each side it comes from; from behind there is none (he is dragged down as ever). */
+  hits: { front: 'hit_front', left: 'hit_side_l', right: 'hit_side_r' },
+  /** Wrapped and dragging (kind 'drag', loops): the pair for each side the tackler hangs on from. */
+  drags: { front: 'drag_front', left: 'drag_side_l', right: 'drag_side_r', behind: 'drag_behind' },
+  /** The second man in on a tackle (joinContact), by that tackle's pair: the sides he can come from (radians on the
+   *  carrier, as every angle here) and the pair he plays. */
+  joins: {
+    tackle_front: [{ at: Math.PI / 2, pair: 'join_front_l' }, { at: -Math.PI / 2, pair: 'join_front_r' }],
+    tackle_behind: [{ at: Math.PI / 2, pair: 'join_behind_l' }, { at: -Math.PI / 2, pair: 'join_behind_r' }],
+    tackle_dive: [{ at: Math.PI / 2, pair: 'join_behind_l' }, { at: -Math.PI / 2, pair: 'join_behind_r' }],
+    tackle_side_l: [{ at: Math.PI, pair: 'join_side_l' }],
+    tackle_side_r: [{ at: Math.PI, pair: 'join_side_r' }],
+  },
+  /** He joins only from within this of one of those sides (radians). */
+  joinWithin: (80 * Math.PI) / 180,
+  /** A man landing on the pile (pileContact): his clip, how fast he runs at it (m/s) and the longest he runs first (s). */
+  pile: { action: 'pile_on', mps: 6.5, maxS: 0.6 },
   /** The other kinds' pairs. */
   pairs: { truck: 'truck', broken: 'broken', block: 'block', shove: 'block_shove', drive: 'block_drive', shedL: 'block_shed_l', shedR: 'block_shed_r', pancake: 'block_pancake' },
   /** The carrier's fall away from a hit, by the side it comes from (hit-reactive): an action in FOOTBALL_ACTIONS. */
@@ -42,7 +62,8 @@ export const CONTACT = {
   /** Momentum: after contact the pair skids on along b's heading, slowing with this time constant (s). */
   skid: 0.22,
   /** Which bodies the skid carries, by pair: 'both', 'b' (the carrier runs on; a stays down), 'none'. */
-  carry: { tackle_front: 'both', tackle_side_l: 'both', tackle_side_r: 'both', tackle_behind: 'both', tackle_dive: 'both', truck: 'b', broken: 'b', block: 'none', block_shove: 'none', block_drive: 'none', block_shed_l: 'none', block_shed_r: 'none', block_pancake: 'none' },
+  carry: { tackle_front: 'both', tackle_side_l: 'both', tackle_side_r: 'both', tackle_behind: 'both', tackle_dive: 'both', truck: 'b', broken: 'b', block: 'none', block_shove: 'none', block_drive: 'none', block_shed_l: 'none', block_shed_r: 'none', block_pancake: 'none',
+    hit_front: 'none', hit_side_l: 'both', hit_side_r: 'both', join_front_l: 'both', join_front_r: 'both', join_behind_l: 'both', join_behind_r: 'both', join_side_l: 'both', join_side_r: 'both' },
   /** A carried body whose clip records its own travel (motions.json clips[clip].travel: the stumble) moves by that
    *  instead of the skid, so its feet plant; past the clip's end it keeps the clip's last speed for this long (s). */
   travelCoast: 0.3,
@@ -95,7 +116,7 @@ export function alignedRoot(align, b) {
  * pancake (a puts b on his back), meta (motions.json, for the clip lengths), scale ({ a, b }: each body's overall
  * scale, bodies.js bodyOf; default 1: the pair's offset scales by the mean of the two, and each body's own travel and
  * rest by his own), cfg }.
- * lungeMps (a's own speed into the hit, for the lunge lead-in: CONTACT.lunge) }.
+ * hit (a big hit: he is knocked off his feet; from behind it is the plain tackle), lungeMps (a's own speed into the hit, for the lunge lead-in: CONTACT.lunge) }.
  * -> { pair, kind, side, angle, a: { action, x, z, heading, delay }, b: { action, x, z, heading, delay }, align,
  *      contactAt, duration, carry, speed, lead: { s, mps, gap }, start: { a, b } } where a and b are each player's place
  *      in the pair (b where he is). a.delay: when a's clip starts (the lunge's lead; before it he runs, see lead).
@@ -105,7 +126,8 @@ export function pairedContact(kind, a, b, o = {}) {
   let A = a, B = b, swap = false;
   if (kind === 'block' && o.winner === 'b') { A = b; B = a; swap = true; }
   const angle = o.angle ?? hitAngle(A, B), side = hitSide(angle, cfg);
-  const pair = kind === 'tackle' ? (o.dive ? cfg.tackles.dive : cfg.tackles[side])
+  const pair = kind === 'tackle' ? (o.dive ? cfg.tackles.dive : (o.hit && cfg.hits?.[side]) || cfg.tackles[side])
+    : kind === 'drag' ? cfg.drags[side]
     : kind === 'block' ? blockPair(o, cfg) : cfg.pairs[kind];
   const p = CONTACT_PAIRS[pair]; if (!p) throw new Error(`no contact pair for "${kind}" (${pair})`);
   const len = (clip) => { const c = o.meta?.clips?.[clip]; return c ? c.frames / c.fps : cfg.fallbackDuration; };
@@ -223,4 +245,57 @@ export function restAt(pc, who, meta, t = pc.duration) {
   if (!end) return { ...root, action: null };
   const k = pc.scale?.[who] ?? 1, x = end.hips[0] * k, z = end.hips[1] * k, c = Math.cos(root.heading), s = Math.sin(root.heading);
   return { x: root.x + c * x + s * z, z: root.z - s * x + c * z, heading: root.heading, action: end.lying === 'back' ? 'down_back' : end.lying ? 'down' : null };
+}
+
+/** What an extra man (c) plays in a contact, wherever he is placed: where he lies when it ends. */
+const extra = (clip, meta, k, last) => {
+  const end = meta?.clips?.[clip]?.end; if (!end) return { ...last, action: null };
+  const x = end.hips[0] * k, z = end.hips[1] * k, c = Math.cos(last.heading), s = Math.sin(last.heading);
+  return { x: last.x + c * x + s * z, z: last.z - s * x + c * z, heading: last.heading, action: end.lying === 'back' ? 'down_back' : end.lying ? 'down' : null };
+};
+const lenOf = (clip, meta, cfg) => { const c = meta?.clips?.[clip]; return c ? c.frames / c.fps : cfg.fallbackDuration; };
+
+/**
+ * A second man in on a tackle that has just begun (pc: pairedContact's answer for the first): he gets his arms round
+ * the carrier's chest from his own side and rides him down, clear of the first tackler. c: { x, z, heading }; o: { angle
+ * (his, on the carrier; default from the positions), meta, scale (his), lungeMps }. -> { action, delay (he runs to his
+ * place first), duration, contactAt, place(t, from) -> root, rest() -> as restAt } with t from the pair's start, or null:
+ * no clip for him there (the wrong side, a big hit).
+ */
+export function joinContact(pc, c, o = {}) {
+  const cfg = pc.cfg, sides = cfg.joins?.[pc.pair]; if (!sides) return null;
+  const angle = o.angle ?? hitAngle(c, pc.start.b), off = (j) => Math.abs(wrap(angle - j.at));
+  const j = sides.reduce((a, b) => (off(b) < off(a) ? b : a)); if (off(j) > cfg.joinWithin) return null;
+  const p = CONTACT_PAIRS[j.pair], k = o.scale ?? 1, m = (k + (pc.scale?.b ?? 1)) / 2;
+  const spot = alignedRoot({ x: p.align.x * m, z: p.align.z * m, yaw: p.align.yaw }, pc.b), start = { x: c.x, z: c.z, heading: c.heading ?? spot.heading };
+  // he is there when the carrier's fall begins, or as soon after as he can run
+  const gap = Math.hypot(spot.x - start.x, spot.z - start.z), fall = pc.b.delay ?? 0, delay = Math.max(fall, Math.min(cfg.lunge.maxS, gap / (o.lungeMps > 0 ? o.lungeMps : cfg.lunge.mps)));
+  const place = (t, from = start) => {
+    const u = delay > 0 ? Math.min(1, Math.max(0, t / delay)) : ease(t / cfg.warp), w = ease(t / cfg.warp), b = placeAt(pc, t).b, dx = b.x - pc.b.x, dz = b.z - pc.b.z;
+    return { x: from.x + (spot.x + dx - from.x) * u, z: from.z + (spot.z + dz - from.z) * u, heading: wrap(from.heading + wrap(spot.heading - from.heading) * w) };
+  };
+  const duration = delay + lenOf(p.a, o.meta, cfg);
+  return { pair: j.pair, action: pairAction(p.a, cfg), start, delay, duration, contactAt: delay + p.contact, place, rest: () => extra(p.a, o.meta, k, place(duration)) };
+}
+
+/**
+ * A man landing on the pile: he runs at it and drops across the carrier's chest where the tackle leaves him. c and o as
+ * joinContact; o.at: when he sets off (s since the pair began, default now, 0). t in place() is since he set off.
+ */
+export function pileContact(pc, c, o = {}) {
+  const cfg = pc.cfg, P = cfg.pile, k = o.scale ?? 1, at = o.at ?? 0, bk = pc.scale?.b ?? 1;
+  const endB = o.meta?.clips?.[CONTACT_PAIRS[pc.pair].b]?.end, mine = o.meta?.clips?.[P.action]?.end; if (!endB || !mine || pc.loop) return null;
+  const chestOf = (t) => { const b = placeAt(pc, t).b, [x, z] = endB.chest.map((v) => v * bk), cs = Math.cos(b.heading), s = Math.sin(b.heading); return { x: b.x + cs * x + s * z, z: b.z - s * x + cs * z }; };
+  const to = chestOf(pc.duration + 1), d = Math.hypot(to.x - c.x, to.z - c.z), [mx, mz] = mine.chest.map((v) => v * k);
+  const heading = d > 1e-6 ? Math.atan2(to.x - c.x, to.z - c.z) : (c.heading ?? 0), hx = Math.sin(heading), hz = Math.cos(heading);
+  // where he takes off, so that his chest comes down on the carrier's; he lands after the carrier has
+  const spot = { x: to.x - hz * mx - hx * mz, z: to.z + hx * mx - hz * mz, heading }, start = { x: c.x, z: c.z, heading: c.heading ?? heading }, land = 0.5;
+  const run = Math.hypot(spot.x - start.x, spot.z - start.z) / P.mps, wait = pc.duration * 0.6 - at - land;
+  const delay = Math.min(P.maxS, Math.max(run, wait, 0));
+  const place = (t, from = start) => {
+    const u = delay > 0 ? Math.min(1, Math.max(0, t / delay)) : ease(t / cfg.warp), w = ease(t / cfg.warp);
+    return { x: from.x + (spot.x - from.x) * u, z: from.z + (spot.z - from.z) * u, heading: wrap(from.heading + wrap(spot.heading - from.heading) * w) };
+  };
+  const duration = delay + lenOf(P.action, o.meta, cfg);
+  return { pair: 'pile', action: P.action, start, delay, duration, contactAt: delay + land, place, rest: () => extra(P.action, o.meta, k, place(duration)) };
 }
