@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BEAST_TONES, beastShape, poseWriter, blendPose, createBeasts } from '../src/beast_rig.js';
+import { BEAST, BEAST_TONES, beastShape, poseWriter, blendPose, createBeasts } from '../src/beast_rig.js';
 import { unpackBeast } from '../src/beast_pack.js';
 import { assertNoAlloc, NO_ALLOC } from './no_alloc.mjs';
 
@@ -57,4 +57,8 @@ test('an act blends in from the last one, and distance follows the ground covere
 test('update makes no garbage but boxed numbers', async () => {
   const herd = createBeasts([crane]), cam = camera(); for (let i = 0; i < 4; i++) herd.add('crane').act('lift');
   await assertNoAlloc(() => { for (const b of herd.live) if (b.t > 2) b.t = 0; herd.update(0.016, cam); }, 'herd.update', { floatWrites: 4 * 8 }, { ...NO_ALLOC, warmup: 6000, iters: 20000 });
+});
+
+test('no more than nearMost stand at full detail, however many are close', () => {
+  const herd = createBeasts([crane]); for (let i = 0; i < BEAST.nearMost + 3; i++) herd.add('crane').place(i - 4, 0, 14, 0); herd.update(0.016, camera()); assert.deepEqual(herd.kinds.crane.levels.map((m) => m.geometry.instanceCount), [BEAST.nearMost, 3, 0]);
 });
