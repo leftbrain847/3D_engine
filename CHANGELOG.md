@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Football gear builds in about half the time (kits/football/outfit.js): the garments asked for bone weights with a new list for every vertex, which
+  made gear.js look the names up again each time. Same geometry, byte for byte.
+
 - Football movement (kits/football/motion/work.js, gaze.js): clips baked at load for stopping, planting and cutting, a fast backpedal, a ready base and
   pass-protection steps, and a gaze that turns heads and necks to the ball over any clip. The baked motions.gltf set is unchanged.
 - Football tackles (kits/football/motion/contact_tackles.js): big hits from the front and the sides, a tackler dragged along from any side, a second
