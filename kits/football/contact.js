@@ -292,7 +292,7 @@ export function joinContact(pc, c, o = {}) {
  */
 export function pileContact(pc, c, o = {}) {
   const cfg = pc.cfg, P = cfg.pile, k = o.scale ?? 1, at = o.at ?? 0, bk = pc.scale?.b ?? 1;
-  const endB = o.meta?.clips?.[CONTACT_PAIRS[pc.pair].b]?.end, mine = o.meta?.clips?.[P.action]?.end; if (!endB?.lying || !mine || pc.loop) return null;   // nobody lands on a man who is still up
+  const endB = o.meta?.clips?.[CONTACT_PAIRS[pc.pair].b]?.end, mine = o.meta?.clips?.[P.action]?.end; if (!endB?.lying || !mine || pc.loop || pc.kind === 'block') return null;   // nobody lands on a man who is still up, or on a block
   const chestOf = (t) => { const b = placeAt(pc, t).b, [x, z] = (endB.chest ?? endB.hips).map((v) => v * bk), cs = Math.cos(b.heading), s = Math.sin(b.heading); return { x: b.x + cs * x + s * z, z: b.z - s * x + cs * z }; };
   const to = chestOf(pc.duration + 1), d = Math.hypot(to.x - c.x, to.z - c.z), [mx, mz] = (mine.chest ?? mine.hips).map((v) => v * k);
   const heading = d > 1e-6 ? Math.atan2(to.x - c.x, to.z - c.z) : (c.heading ?? 0), hx = Math.sin(heading), hz = Math.cos(heading);

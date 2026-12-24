@@ -8,7 +8,7 @@ import { createPoser } from '../src/motion_author.js';
 import { pairAt } from '../src/motion_contact_check.js';
 import { loadFigureAssets } from '../src/figures.js';
 import { footballClipDefs } from '../tools/football/motions.mjs';
-import { footballKit, CONTACT_PAIRS, pairedContact, placeAt, restAt } from '../kits/football/index.js';
+import { footballKit, CONTACT_PAIRS, pairedContact, pileContact, placeAt, restAt } from '../kits/football/index.js';
 import { BLOCKS } from '../kits/football/motion/contact_blocks.js';
 
 const meta = JSON.parse(await readFile(new URL('../kits/football/assets/players/motions.json', import.meta.url), 'utf8'));
@@ -91,4 +91,8 @@ test('the pancake: the man ends on his back, the blocker on top of him', () => {
   const pc = pairedContact('block', A, B, { pancake: true, meta });
   assert.equal(restAt(pc, 'b', meta).action, 'down_back');
   const r = restAt(pc, 'a', meta); assert.ok(Number.isFinite(r.x) && Number.isFinite(r.z) && r.action === 'down');
+});
+
+test('nobody lands on a pancake: the blocker is still on top of him', () => {
+  assert.equal(pileContact(pairedContact('block', A, B, { pancake: true, meta }), { x: 5, z: 3, heading: 0 }, { meta }), null);
 });
