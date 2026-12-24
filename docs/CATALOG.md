@@ -967,14 +967,20 @@ const far = createFarSwap({ near: 16, gone: 80 }); far.add(lamp, geo, material);
 Used by: uc. README: this entry. Limits: for upright, roughly round things (lamp posts, barrels, bins); one flat colour.
 
 ## Beasts and siege engines
-I need machines or animals with moving parts, many at once, any side's colour, in a draw per kind → `src/beast_rig.js` (packed sculpted shapes: `src/beast_pack.js`)
+I need machines or animals with moving parts, many at once, any side's colour, in a draw per kind → `src/beast_rig.js` + `kits/siege/` (packed sculpted shapes: `src/beast_pack.js`)
 ```js
-const herd = createBeasts([crane], { sides: ['#2f6fde', '#d8432f'] }); scene.add(herd.group);  // one material, one draw per kind and level
-const t = herd.add('crane', { side: 0 }); t.place(x, y, z, heading); t.act('lift');       // blends from what it was doing
+const herd = createBeasts(SIEGE_KINDS, { sides: ['#2f6fde', '#d8432f'] }); scene.add(herd.group);   // one material, one draw per kind and level
+const t = herd.add('trebuchet', { side: 0 }); t.place(x, y, z, heading); t.act('throw');       // blends from what it was doing
 herd.update(dt, camera);                                       // poses, detail levels, off-screen ones skipped
-herd.anchor(t, 'hook', out);                                   // a named point of it, now, in the world
+if (t.action === 'throw' && t.t >= trebuchetTrack().release.t) herd.anchor(t, 'stone', out);     // let your stone fly from here
 ```
-A kind: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
+`trebuchet`: `ready`, `throw`, `empty`, `load` (`{ seconds }`), `roll` (wheels follow the ground covered), `wreck`; anchors `stone`, `crew_left`, `crew_right`, `loader`. The throw is
+the real machine worked out once (`trebuchetThrow`), so `release` gives where, when and how fast the stone leaves.
+`elephant` (cloth, girths, wooden tower): `idle`, `walk`, `charge` (planted feet from the ground covered: just `place()` it), `attack` (`ELEPHANT.attack.hit`), `trumpet`, `fall` (`ELEPHANT.fall.knees`, `.down`: shake
+and dust); anchors `driver`, `archer_1..4`, `tusks`, `trunk`, `flag`, `foot_1..4`. `croc`: `float`, `swim`, `lunge` (`CROC.lunge.bite`, `.back`: splash), `die` at the water's height, `walk` on the ground; anchors `jaws`, `nose`, `tail`.
+`ram` (config `RAM`): `ready`, `swing` (loop: a long draw back, one blow, the shed jolting on its wheels; the head is furthest forward `RAM.hit` s into it, `ramSwing` gives the rope angle), `roll`, `wreck` (one side snaps and its roof falls, a wheel comes off); anchors `head`, `crew_1`..`crew_6`. `ladder` (`LADDER`): `carry` (level, foot end forward, bobs with the ground covered), `raise` (foot planted at the origin, top swung up from behind to `LADDER.lean` degrees; put the origin `LADDER.reach` m out from a wall `LADDER.height` high), `up`, `fall` (clatters and snaps a rail); it bends in five lengths; anchors `foot`, `top`, `carry_1`..`carry_4`. `ballista` (`BALLISTA`): `ready`, `shoot` (send your bolt from the `bolt` anchor at `BALLISTA.release` s), `load` (`{ seconds }`), `empty`, `roll`, `wreck` (a spring frame bursts, an arm snaps, a wheel comes off); aim with `vary: { pitch, yaw }`; anchors `bolt`, `crew_left`, `crew_right`.
+A creature of your own: a recipe of soft-blended shapes in `tools/beast/`, sculpted, thinned, weighted, shaded and packed by `node tools/beast/build.mjs`. Soft shade for a machine drawn in code: list its `fixed` joints and run `node tools/beast/shade.mjs`.
+A kind of your own: joints, `draw(pen, level)` with `shapePen` (or packed shapes), `pose(J, c)`; see the top of the file.
 Limits: 48 at once and 32 joints a kind (`BEAST`); joints are worked out on the page (about 1 µs each on a desktop core), so not for hundreds of soldiers.
 
 Played from a battle sim (`src/beast_drive.js`): give it each unit's place, act and how far into the blow it is; clips line up so blows and shots land when the sim says, throwers load again, the gone are let go.
@@ -982,6 +988,7 @@ Played from a battle sim (`src/beast_drive.js`): give it each unit's place, act 
 const drive = driveBeasts(herd, moves); drive.begin(dt);       // moves: { ox: { idle: 'graze', attack: { act: 'butt', hit: 0.6 }, fall: 'drop' } }
 drive.put(i, 'ox', side, x, y, z, heading, 'attack', actT, period, blowAt, speed); drive.end(); herd.update(dt, camera);
 ```
+The siege kinds' table is `SIEGE_MOVES` (kits/siege/moves.js): acts `idle`, `walk`, `run`, `attack`, `shoot`, `fall`. `SIEGE_SIZE` is how large to draw each so it reads on a phone.
 
 Battle effects for them (`src/beast_fx.js`): lit dust, leaning smoke, fire with embers, chunky stone and earth blocks and broken planks that bounce, roll and rest, scars on the ground, tall water splashes, arrows, boulders with one unbroken wisp and arrows left standing, in 6 draws.
 Particles are written once at birth and moved by the shader; `update` writes one number.
