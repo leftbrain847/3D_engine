@@ -283,6 +283,16 @@ Styles: `march`, `stroll` (hands behind the back), `tray_walk`, `tired`, `hurry`
 `tools/motion_gallery.html?action=march&outfit=officer`. A set of your own: `bakeInto(lib, skeleton, defs, actions)` (`src/motion_bake.js`) bakes clips in and closes their loops. Limits: generated, not captured; the game moves the root and
 turns it; a style has one natural speed (playback stretches from about 0.5 to 1.5 times it).
 
+## Football turf
+I need turf thrown up by a cut, snow or water kicked up by a stride, or a dent where a body lands → `kits/football/turf_fx.js`
+```js
+const fx = createTurfFx(THREE, { surface: 'grass' }); scene.add(fx.group);   // 'grass' | 'turf' (rubber crumb) | 'wet' | 'snow'
+fx.cut(x, z, { dx, dz, power }); fx.stride(x, z, { dx, dz, power }); fx.land(x, z, { dx, dz, power, dent });
+fx.update(dt); fx.setQuality(0.5);                                           // once a frame; 0 turns it off
+```
+Used by: fg (in progress). Limits: a flat field at y = 0; colours are unlit (`setLight` dims them for night). Numbers in `TURF_FX`. For battle-sized dust,
+stone and water use `src/beast_fx.js`.
+
 ## Football contact
 I need a tackle, a big hit, a man dragged by a runner, a gang tackle, a pile or two linemen locked up → `kits/football/contact.js` (clips: `motion/contact.js`, `motion/contact_tackles.js`)
 ```js
