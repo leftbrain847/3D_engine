@@ -54,7 +54,7 @@ test('nothing sinks into the ground, and the wrecked wheel lies flat', () => {
 test('the blast: flame and smoke at the mouth, thrown the way it points, dust on the ground', () => {
   const herd = createBeasts([cannon]), b = herd.add('cannon', { scale: 1.35 }), said = [], log = (what) => (x, y, z, p) => said.push({ what, x, y, z, ...p }); b.place(10, 3, 5, Math.PI / 2); b.act('fire', { at: CANNON.release }); herd.update(0);
   cannonBlast({ fire: log('fire'), smoke: log('smoke'), dust: log('dust') }, herd, b);
-  const mouth = herd.anchor(b, 'muzzle'); assert.deepEqual(said.map((s) => s.what), ['fire', 'smoke', 'smoke', 'smoke', 'dust']);
-  for (const s of said.slice(0, 3)) assert.ok(s.x > mouth[0] && Math.abs(s.z - mouth[2]) < 0.1, `${s.what} is in front of the mouth`);
-  assert.ok(said[1].dx > 3 && Math.abs(said[1].dz) < 0.01, 'thrown forward'); assert.ok(said[3].x < 10, 'the touch hole is at the back'); assert.equal(said[4].y, 3);
+  const mouth = herd.anchor(b, 'muzzle'), flames = said.filter((s) => s.what === 'fire'), smoke = said.filter((s) => s.what === 'smoke'), dust = said.filter((s) => s.what === 'dust'); assert.equal(flames.length, CANNON.blast.flame.length); assert.equal(smoke.length, 3); assert.equal(dust.length, 1);
+  for (const s of [...flames, smoke[0], smoke[1]]) assert.ok(s.x > mouth[0] && Math.abs(s.z - mouth[2]) < 0.1, `${s.what} is in front of the mouth`);
+  assert.ok(flames.at(-1).x - flames[0].x > 1.5, 'the flame reaches forward'); assert.ok(smoke[0].dx > 3 && Math.abs(smoke[0].dz) < 0.01, 'thrown forward'); assert.ok(smoke[2].x < 10, 'the touch hole is at the back'); assert.equal(dust[0].y, 3);
 });
