@@ -1,9 +1,8 @@
 // Blocking, paired (spread into contact.js CONTACT_KEYED / CONTACT_PAIRS): a sustained drive block (a loop that travels),
 // a shed (the defender throws the blocker off, to either side) and a pancake (the blocker drives a man onto his back
 // and finishes on top of him). a is the blocker, b the man across from him. The trunk and arms are keyed; the feet are
-// a footwork schedule (where and when each foot steps), so a planted foot holds its spot on the turf exactly; both are
-// written out as dense keys, the same data every other clip is. a's hands are solved onto b's chest plate at bake time.
-import { sampleTracks, keyTracks } from '../../../src/motion_author.js';
+// a footwork schedule (`feet`: where and when each foot steps), so a planted foot holds its spot on the turf exactly; the
+// bake writes both out as dense keys (src/motion_author.js withFeet), the same data every other clip is. a's hands are solved onto b's chest plate at bake time.
 import { plantedAnkle as plant } from './gait.js';
 
 export const BLOCKS = {
@@ -21,7 +20,6 @@ export const BLOCKS = {
 
 const mix = (a, b, k) => a + (b - a) * k;
 const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
-const round = (v) => (Array.isArray(v) ? v.map(round) : typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
 
 /** One foot through a one-shot: start { x, z, yaw, pitch }, then steps { t: [lift, land], x, z, yaw, pitch, lift } or
  *  pivots { t: [from, to], pitch } (the heel comes up, the contact point stays). -> t -> { foot, sole }. */
@@ -59,16 +57,8 @@ function driveFoot({ x, land, yaw, phase, dir, pitch }) {
   };
 }
 
-/** A clip from sparse body keys and two feet, written out as dense keys. */
-function blockClip({ name, duration, loop = false, speed, keys, feet }) {
-  const n = Math.round(duration * BLOCKS.rate), tracks = keyTracks(keys), out = [];
-  for (let k = 0; k <= n; k++) {
-    const t = (k / n) * duration, at = loop && k === n ? 0 : t, ch = sampleTracks(tracks, at, { loop, period: duration });
-    const [L, R] = feet.map((f) => f(at));
-    out.push({ t: Math.round(t * 1e5) / 1e5, ...Object.fromEntries(Object.entries({ legs: 1, ankleL: [0, 0], ankleR: [0, 0], ...ch, footL: L.foot, footR: R.foot, soleL: L.sole, soleR: R.sole }).map(([c, v]) => [c, round(v)])) });
-  }
-  return { name, duration, ...(loop ? { loop: true } : {}), ...(speed ? { speed } : {}), lag: false, keys: out };
-}
+/** A clip from sparse body keys and two feet (each t -> { foot, sole }). */
+const blockClip = ({ name, duration, loop, speed, keys, feet }) => ({ name, duration, ...(loop ? { loop: true } : {}), ...(speed ? { speed } : {}), lag: false, rate: BLOCKS.rate, keys, feet });
 
 // ---------------------------------------------------------------- the drive block
 

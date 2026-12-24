@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { loadFigureAssets } from '../../src/figures.js';
 import { clearedClip } from '../../src/motion_contact_check.js';
-import { createPoser, bakeClips, motionGltf, keyedClip, frameClips, pairedClip, mirrorKeyed, mirrorClip, alignLoops, footContacts } from '../../src/motion_author.js';
+import { createPoser, withFeet, bakeClips, motionGltf, keyedClip, frameClips, pairedClip, mirrorKeyed, mirrorClip, alignLoops, footContacts } from '../../src/motion_author.js';
 import { footballKit, footballMotionTable } from '../../kits/football/index.js';
 import { motionLibrary } from '../../src/motion.js';
 import { createClipMirror } from '../../src/motion_mirror.js';
@@ -38,7 +38,8 @@ export function relativeAlign(a, c) {
 
 /** Every clip definition of the set, ready to bake: a pair's initiator (CONTACT_PAIRS a) solved against its partner (b). */
 export function footballClipDefs() {
-  const keyed = KEYED_CLIPS.map((k) => (k.mirrorOf ? mirrorKeyed(KEYED_CLIPS.find((m) => m.name === k.mirrorOf), k.name) : k));
+  const written = KEYED_CLIPS.map((k) => (k.feet ? withFeet(k) : k));
+  const keyed = written.map((k) => (k.mirrorOf ? mirrorKeyed(written.find((m) => m.name === k.mirrorOf), k.name) : k));
   const base = [...GAIT_CLIPS, ...keyed.map((k) => keyedClip(k, { base: BASE_POSE, lag: OVERLAP })), ...captured.filter((d) => CAPTURED.includes(d.name))];
   const plain = [...base, ...Object.entries(MIRRORED_CLIPS).map(([name, src]) => mirrorClip(base.find((d) => d.name === src), name, contactPoser))];
   const by = Object.fromEntries(plain.map((d) => [d.name, d]));
