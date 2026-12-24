@@ -44,7 +44,7 @@ const BIT = 0, BLADE = 1, PUFF = 2, SCUFF = 0, DENT = 1;
 
 const BIT_VERT = /* glsl */`
 attribute vec4 aPos; attribute vec4 aVel; attribute vec4 aLook; attribute vec4 aTint;  // xyz birth | xyz life | size seed kind drag | rgb alpha
-uniform float uTime; uniform float uGravity; uniform float uRest; uniform float uStretch; uniform float uGrow;
+uniform float uTime; uniform float uGravity; uniform float uRest; uniform float uStretch; uniform float uGrow; uniform vec2 uSpin;
 varying vec2 vUv; varying vec4 vTint; varying vec2 vInfo;
 #include <fog_pars_vertex>
 void main() {
@@ -61,7 +61,7 @@ void main() {
     float rest = size * uRest, land = (aVel.y + sqrt(aVel.y * aVel.y + 2.0 * uGravity * max(p.y - rest, 0.0))) / uGravity, t = min(age, land);
     float go = aLook.w > 0.0 ? (1.0 - exp(-aLook.w * t)) / aLook.w : t;
     p.xz += aVel.xz * go; p.y = max(p.y + aVel.y * t - 0.5 * uGravity * t * t, rest);
-    float turn = seed * 6.2832 + mix(5.0, 16.0, fract(seed * 7.3)) * t, flip = 0.35 + 0.65 * abs(cos(turn * 0.7 + seed * 9.0));
+    float turn = seed * 6.2832 + mix(uSpin.x, uSpin.y, fract(seed * 7.3)) * t, flip = 0.35 + 0.65 * abs(cos(turn * 0.7 + seed * 9.0));
     q *= kind > 0.5 ? vec2(uStretch, 0.55) : vec2(1.0, 0.7 + 0.5 * fract(seed * 13.7)); q.y *= flip;
     float c = cos(turn), s = sin(turn);
     mvPosition = modelViewMatrix * vec4(p, 1.0); mvPosition.xy += vec2(c * q.x - s * q.y, s * q.x + c * q.y) * size;
@@ -156,7 +156,7 @@ export function createTurfFx(o = {}) {
   const C = TURF_FX, cap = { ...C.cap, ...o.cap }, big = o.size ?? 1, offset = { x: 0, z: 0 };
   const uTime = { value: 0 }, uLight = { value: o.light ?? 1 };
   const uniforms = {
-    bits: { uTime, uLight, uGravity: { value: C.gravity }, uRest: { value: C.bit.rest }, uStretch: { value: C.bit.bladeStretch }, uGrow: { value: C.puff.grow } },
+    bits: { uTime, uLight, uGravity: { value: C.gravity }, uRest: { value: C.bit.rest }, uStretch: { value: C.bit.bladeStretch }, uGrow: { value: C.puff.grow }, uSpin: { value: C.bit.spin } },
     marks: { uTime, uLight, uLift: { value: C.lift.marks }, uFade: { value: C.fadeFrom } },
   };
   const bits = ring(cap.bits, ['aPos', 'aVel', 'aLook', 'aTint']), marks = ring(cap.marks, ['aPos', 'aLook', 'aTint']);
@@ -173,6 +173,7 @@ export function createTurfFx(o = {}) {
 
   /** `n` bits and `puffs` puffs out of (x, z), thrown about the way (dx, dz). */
   function throwUp(P, x, z, dx, dz, power, n, puffs) {
+    if (!Number.isFinite(x + z + dx + dz)) return;
     const now = uTime.value, heading = Math.atan2(dx, dz), even = dx === 0 && dz === 0, strength = 0.55 + 0.45 * power, drift = P.drift ?? 0, l = Math.hypot(dx, dz) || 1;
     const gx = x - offset.x, gz = z - offset.z;
     for (let i = 0, m = Math.round(n * power * quality); i < m; i++) {
@@ -190,7 +191,7 @@ export function createTurfFx(o = {}) {
     }
   }
   function mark(kind, P, x, z, dx, dz, power) {
-    if (quality <= 0) return;
+    if (quality <= 0 || !Number.isFinite(x + z + dx + dz)) return;
     M[0] = x - offset.x; M[1] = z - offset.z; M[2] = uTime.value; M[3] = P.life;
     M[4] = at(P.length, power) / 2; M[5] = at(P.width, power) / 2; M[6] = Math.atan2(dx, dz); M[7] = kind + rnd() * 0.98;
     M[8] = tint.mark[0]; M[9] = tint.mark[1]; M[10] = tint.mark[2]; M[11] = S.markAlpha * (0.45 + 0.55 * power); marks.write(M, uTime.value + P.life);

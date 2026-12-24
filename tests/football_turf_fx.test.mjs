@@ -55,6 +55,7 @@ test('quality scales what is thrown; 0 adds nothing and hides what flies', () =>
 
 test('power 0 or no number at all is nothing, a dent only when asked, and a shift carries old and new together', () => {
   const fx = createTurfFx(); fx.cut(0, 0, { power: 0 }); fx.land(0, 0, { power: 0, dent: 1 }); fx.cut(0, 0, { power: NaN }); fx.land(0, 0, { power: NaN, dent: NaN });
+  fx.cut(NaN, 0); fx.stride(0, 0, { dx: NaN }); fx.land(0, Infinity, { dent: 1 });
   assert.equal(fx.bits.count + fx.marks.count, 0);
   fx.land(2, 2, { power: 1 }); assert.equal(fx.marks.count, 0); fx.land(2, 2, { power: 1, dent: 0.5 }); assert.equal(fx.marks.count, 1);
   fx.shift(0, -10); fx.cut(4, 4); const m = fx.marks.array;
