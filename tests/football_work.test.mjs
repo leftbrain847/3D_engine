@@ -90,13 +90,25 @@ const boneAt = (name, t, bone) => { poser.pose(ballDef(name).sample(t)); return 
 const THROWS = ['throw_set', 'throw_back', 'throw_run_arms', 'throw_across_arms', 'throw_open_arms'];
 const releaseOf = (name) => BALL_ACTIONS[name].events.release * ballDef(name).duration;
 
-test('every throw lets go early, the right hand above the shoulder and still coming forward', () => {
+test('every throw lets go at the hand\'s best speed forward, early, above the shoulder and going more forward than down', () => {
   for (const n of THROWS) {
-    const t = releaseOf(n);
+    const t = releaseOf(n), h = 1 / 120;
     assert.ok(t >= 0.1 && t < 0.15, `${n} releases at ${t}`);
-    const hand = boneAt(n, t, 'RightHand'), shoulder = boneAt(n, t, 'RightArm'), before = boneAt(n, t - 1 / 60, 'RightHand');
-    assert.ok(hand.y > shoulder.y, `${n}: hand ${hand.y} under the shoulder ${shoulder.y}`);
-    assert.ok(hand.z > before.z, `${n}: hand going back`);
+    const speed = (at) => boneAt(n, at + h, 'RightHand').sub(boneAt(n, at - h, 'RightHand')).divideScalar(2 * h);
+    let peak = 0; for (let u = h; u <= 0.25; u += 1 / 60) peak = Math.max(peak, speed(u).z);
+    const v = speed(t), over = boneAt(n, t, 'RightHand').y - boneAt(n, t, 'RightArm').y;
+    assert.ok(v.z >= 0.8 * peak, `${n}: ${v.z} m/s forward at release, peak ${peak}`);
+    assert.ok(v.z > -v.y, `${n}: ${-v.y} m/s down, ${v.z} forward`);
+    assert.ok(over >= 0.05, `${n}: hand ${over} m over the shoulder`);
+  }
+});
+
+test('every catch ends with the ball in the left arm, where carry holds it', () => {
+  for (const n of ['toe_tap_l', 'toe_tap_r', 'catch_turn_l', 'catch_turn_r']) {
+    assert.equal(BALL_ACTIONS[n].next, 'carry', n);
+    const end = ballDef(n).duration, hand = boneAt(n, end, 'LeftHand');
+    const off = Math.hypot(hand.x - HOLD.tuckL[0], hand.y - HOLD.tuckL[1], hand.z - HOLD.tuckL[2]);
+    assert.ok(off <= 0.15, `${n}: left hand ${off} m off the tuck`);
   }
 });
 
