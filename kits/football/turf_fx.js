@@ -159,10 +159,10 @@ export function createTurfFx(THREE, o = {}) {
 
   /** `n` bits and `puffs` puffs out of (x, z), thrown about the way (dx, dz). */
   function throwUp(P, x, z, dx, dz, power, n, puffs) {
-    const now = time.value, heading = Math.atan2(dx, dz), strength = 0.55 + 0.45 * power, drift = P.drift ?? 0, l = Math.hypot(dx, dz) || 1;
+    const now = time.value, heading = Math.atan2(dx, dz), even = dx === 0 && dz === 0, strength = 0.55 + 0.45 * power, drift = P.drift ?? 0, l = Math.hypot(dx, dz) || 1;
     const gx = x - group.position.x, gz = z - group.position.z;
     for (let i = 0, m = Math.round(n * power * quality); i < m; i++) {
-      const a = heading + (rnd() + rnd() - 1) * P.fan, v = between(P.speed) * strength, dirt = rnd() < S.dirtShare, c = dirt ? tint.dirt : tint.bit, shade = 0.8 + 0.4 * rnd(), life = between(C.bit.life);
+      const a = even ? rnd() * Math.PI * 2 : heading + (rnd() + rnd() - 1) * P.fan, v = between(P.speed) * strength, dirt = rnd() < S.dirtShare, c = dirt ? tint.dirt : tint.bit, shade = 0.8 + 0.4 * rnd(), life = between(C.bit.life);
       V[0] = gx + (rnd() - 0.5) * 2 * P.spread; V[1] = C.lift.bits; V[2] = gz + (rnd() - 0.5) * 2 * P.spread; V[3] = now;
       V[4] = Math.sin(a) * v + dx / l * drift; V[5] = between(P.up) * strength * S.up; V[6] = Math.cos(a) * v + dz / l * drift; V[7] = life;
       V[8] = between(S.size) * big; V[9] = rnd(); V[10] = !dirt && rnd() < S.blades ? BLADE : BIT; V[11] = S.drag;
@@ -199,7 +199,7 @@ export function createTurfFx(THREE, o = {}) {
       throwUp(C.stride, x, z, p.dx ?? 0, p.dz ?? 1, power, S.stride, S.puffs > 2 ? power : 0);
     },
     land(x, z, p = NONE) {
-      const power = clamp01(p.power ?? 1), dx = p.dx ?? 0, dz = p.dz ?? 0, dent = clamp01(p.dent ?? 0); if (power <= 0) return; // no direction: straight down
+      const power = clamp01(p.power ?? 1), dx = p.dx ?? 0, dz = p.dz ?? 0, dent = clamp01(p.dent ?? 0); if (power <= 0) return; // no direction: straight down, thrown evenly all round
       throwUp(C.land, x, z, dx, dz, power, S.land, S.puffs * 2 * power); if (dent > 0) mark(DENT, C.dent, x, z, dx, dz, dent);
     },
     setSurface,
