@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { CASTLE_SOLDIERS } from '../kits/castle/soldiers/index.js';
 import { readArmyData, checkArmyBudget } from '../src/army_data.js';
 
-const LIMITS = { bytes: 420 * 1024, foot: 0.03, sink: 0.03, lying: 0.65, limb: 0.35, step: 1.25 };
+const LIMITS = { bytes: 420 * 1024, foot: 0.03, sink: 0.03, lying: 0.65, limb: 0.35, step: 1.25, turned: 0.02 };
 const dir = new URL('../kits/castle/soldiers/assets/', import.meta.url);
 const file = readFileSync(new URL('army.bin', dir)), bin = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
 const json = JSON.parse(readFileSync(new URL('army.json', dir), 'utf8'));
@@ -117,5 +117,22 @@ test('castle soldiers: feet on the ground, the dead lie on it, a loosed arrow is
     const c = json.clips[name], at = (s) => army.pose(c.start + Math.round(s * json.fps), bone('arrow'))[7];
     assert.ok(at(c.events.strike - 0.1) > 0, `${name}: no arrow before the loose`);
     assert.equal(at(c.events.strike + 0.07), 0, `${name}: the arrow stays after the loose`);
+  }
+});
+
+test('castle soldiers: hands and faces are wound the way their normals look', () => {
+  const skin = new Set(['Head', 'LeftHand', 'RightHand'].map(bone));
+  for (const kind of Object.keys(json.kinds)) for (const level of [0, 1]) {
+    const { list, index } = verts(kind, level);
+    let all = 0, turned = 0;
+    for (let i = 0; i < index.length; i += 3) {
+      const t = [0, 1, 2].map((k) => list[index[i + k]]);
+      if (!t.every((v) => skin.has(v.b[0]) && v.w === 1)) continue;
+      const [a, b, c] = t.map((v) => v.p), u = b.map((x, k) => x - a[k]), w = c.map((x, k) => x - a[k]);
+      const face = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      all++;
+      if (face.reduce((s, x, k) => s + x * (t[0].n[k] + t[1].n[k] + t[2].n[k]), 0) < 0) turned++;
+    }
+    assert.ok(all > 0 && turned / all <= LIMITS.turned, `${kind} level ${level}: ${turned} of ${all} triangles turned`);
   }
 });

@@ -74,7 +74,9 @@ const at = (bone) => [[bone, 1]];
 export function spear(m, level, bone) {
   const s = at(bone), butt = -0.98, neck = 1.36, tip = 1.72, W = CASTLE_SOLDIERS.thick[level], r = 0.028 * G * W;
   if (level === 2) { loft(m, [ring([0, butt, 0], [0, 1, 0], r, r, { tone: T.wood, skin: s }), ring([0, neck, 0], [0, 1, 0], r, r, { tone: T.wood, skin: s }), ring([0, tip, 0], [0, 1, 0], 0.004, 0.004, { tone: T.blade, skin: s })], 3, { cap: [false, false] }); return; }
-  rod(m, [0, butt, 0], [0, neck, 0], r, r * 0.92, level ? 4 : 6, T.wood, s, { cap: [!level, false] });
+  // near, the shaft is waisted to the grip the fingers close on
+  if (!level) loft(m, [[butt, r], [-0.092, r], [-0.062, CASTLE_SOLDIERS.grip], [0.062, CASTLE_SOLDIERS.grip], [0.092, r], [neck, r * 0.92]].map(([y, a]) => ring([0, y, 0], [0, 1, 0], a, a, { tone: T.wood, skin: s })), 5, { cap: [true, false] });
+  else rod(m, [0, butt, 0], [0, neck, 0], r, r * 0.92, 4, T.wood, s, { cap: [false, false] });
   if (!level) rod(m, [0, neck - 0.09, 0], [0, neck + 0.02, 0], r * 1.35, r * 1.25, 6, T.hilt, s);
   const leaf = (y, a, b) => ring([0, y, 0], [0, 1, 0], a * G * (0.5 + W / 2), b * G * W, { tone: T.blade, skin: s, side: [1, 0, 0], e: 1.1, turn: 0 });
   loft(m, level ? [leaf(neck, 0.02, 0.02), leaf(neck + 0.12, 0.066, 0.022), leaf(tip, 0.002, 0.002)] : [leaf(neck, 0.022, 0.022), leaf(neck + 0.08, 0.06, 0.022), leaf(neck + 0.16, 0.064, 0.02), leaf(tip, 0.002, 0.002)], 4, { cap: [true, false] });
@@ -87,7 +89,7 @@ export function sword(m, level, bone) {
   loft(m, [flat(0.075, 0.042, 0.014), flat(0.66, 0.035, 0.012), flat(0.82, 0.002, 0.002)], 4, { cap: [false, false] });
   rod(m, [-0.125 * G, 0.075 * G, 0], [0.125 * G, 0.075 * G, 0], 0.022 * W, 0.022 * W, level ? 3 : 5, T.hilt, s);
   if (level) return;
-  rod(m, [0, -0.085 * G, 0], [0, 0.07 * G, 0], 0.019, 0.019, 6, T.belt, s, { cap: [false, false] });
+  rod(m, [0, -0.085 * G, 0], [0, 0.07 * G, 0], CASTLE_SOLDIERS.grip, CASTLE_SOLDIERS.grip, 5, T.belt, s, { cap: [false, false] });
   loft(m, [flat(-0.14, 0.014, 0.014, T.hilt), flat(-0.11, 0.036, 0.026, T.hilt), flat(-0.08, 0.018, 0.018, T.hilt)], 6);
 }
 
@@ -140,7 +142,7 @@ export function bow(m, level, bone, nock) {
   const zAt = (t) => BOW.tip * t * t + (Math.abs(t) > 0.8 ? 0.05 * ((Math.abs(t) - 0.8) / 0.2) : 0);
   const seg = level === 2 ? [-1, 0, 1] : level ? [-1, -0.5, 0, 0.5, 1] : [-1, -0.78, -0.45, -0.1, 0.1, 0.45, 0.78, 1];
   loft(m, seg.map((t) => {
-    const grip = Math.abs(t) < 0.1, r = (grip ? 0.031 : 0.029 - 0.014 * Math.abs(t)) * W;
+    const grip = Math.abs(t) <= 0.1, r = grip && !level ? CASTLE_SOLDIERS.grip / G : (grip ? 0.031 : 0.029 - 0.014 * Math.abs(t)) * W;
     // a D section: flat on the back, round toward the archer
     return ring([0, t * h, zAt(t)], [0, 1, 0], r * G, r * G * 0.85, { tone: grip ? T.belt : T.wood, skin: s, side: [1, 0, 0], e: 2.6, turn: 0 });
   }), level ? 3 : 5, { cap: [!level, !level] });
@@ -169,22 +171,18 @@ export function arrow(m, level, bone) {
   for (const side of [[1, 0, 0], [0, 1, 0]]) { const f = (z, w) => ring([0, 0, z], [0, 0, 1], w, 0.003, { tone: T.fletch, skin: s, side, turn: 0 }); loft(m, [f(0.03, 0.04), f(0.16, 0.014)], 3, { cap: [true, false] }); }
 }
 
-/** A conical helm with a nasal, or a kettle hat, over a head whose crown is at y `top` (body space), centred at (0, z). */
+/** A conical helm, or a kettle hat, over a head whose crown is at y `top` (body space), centred at (0, z). */
 export function hat(m, level, kind, bone, top, z) {
   const s = at(bone), k = CASTLE_SOLDIERS.big.head;
   const r = (dy, rx, rz, tone = T.helm, dz = 0) => ring([0, top + dy * k, z + dz * k], [0, 1, 0], rx * k, rz * k, { tone, skin: s, side: [1, 0, 0] });
   if (level === 2) return;
   if (kind === 'kettle') {
     const rings = level ? [r(-0.085, 0.19, 0.2, T.brim), r(-0.055, 0.115, 0.125), r(0.045, 0.02, 0.02)] : [r(-0.092, 0.192, 0.202, T.brim), r(-0.074, 0.188, 0.198, T.brim), r(-0.05, 0.122, 0.132), r(-0.05, 0.122, 0.132), r(0.012, 0.1, 0.108), r(0.048, 0.056, 0.06), r(0.058, 0.004, 0.004)];
-    loft(m, rings, level ? 6 : 14, { cap: [true, false] });
+    loft(m, rings, level ? 6 : 12, { cap: [true, false] });
     return;
   }
-  const rings = level ? [r(-0.085, 0.118, 0.126, T.brim), r(0, 0.092, 0.096), r(0.12, 0.004, 0.004)] : [r(-0.092, 0.121, 0.129, T.brim), r(-0.056, 0.119, 0.127, T.brim), r(-0.056, 0.112, 0.119), r(0.012, 0.092, 0.098), r(0.082, 0.047, 0.05), r(0.14, 0.004, 0.004)];
-  loft(m, rings, level ? 6 : 12, { cap: [true, false] });
-  if (level) return;
-  // the nasal: out of the band, down over the brow and along the nose
-  const n = (y, dz, w) => ({ c: [0, top + y * k, z + dz * k], u: [w * k, 0, 0], v: [0, 0, 0.011 * k], e: 3, turn: Math.PI / 4, tone: T.helm, skin: s });
-  loft(m, [n(-0.07, 0.117, 0.024), n(-0.112, 0.103, 0.018), n(-0.157, 0.11, 0.013)], 4);
+  const rings = level ? [r(-0.085, 0.108, 0.126, T.brim), r(0, 0.092, 0.096), r(0.12, 0.004, 0.004)] : [r(-0.092, 0.101, 0.119, T.brim), r(-0.056, 0.099, 0.117, T.brim), r(-0.056, 0.095, 0.112), r(0.012, 0.092, 0.098), r(0.082, 0.047, 0.05), r(0.14, 0.004, 0.004)];
+  loft(m, rings, level ? 6 : 10, { cap: [true, false] });
 }
 
 /** A quiver slung across the back, its arrows' feathers showing over the right shoulder. */

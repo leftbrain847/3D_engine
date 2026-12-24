@@ -40,7 +40,8 @@ export function normals(m) {
     const [a, b, c] = t.map((i) => m.verts[i].p), f = V3.cross(V3.sub(b, a), V3.sub(c, a));
     for (const i of t) n[i] = V3.add(n[i], f);
   }
-  return n.map(V3.norm);
+  // a piece cut from the engine's body brings the normals of its dense surface
+  return n.map((x, i) => m.verts[i].n ?? V3.norm(x));
 }
 
 /** Where separate lofts meet at a shoulder or an elbow, their normals are shared out, so the joint reads as one piece. */

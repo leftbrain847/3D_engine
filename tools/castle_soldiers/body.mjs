@@ -3,6 +3,7 @@
 // boots, closed fists round whatever they hold, a plain face with brow, nose and chin.
 import { CASTLE_SOLDIERS } from '../../kits/castle/soldiers/config.js';
 import { loft, ring, V3 } from './gear.js';
+import { HAND, HEADS } from './skin.mjs';
 
 const T = CASTLE_SOLDIERS.tone;
 const { add, sub, mul, norm } = V3;
@@ -11,10 +12,14 @@ const clamp = (x) => Math.min(1, Math.max(0, x)), ease = (x) => { x = clamp(x); 
 /** A ring lying flat: centre, half-width (x), half-depth (z). */
 const flat = (c, rx, rz, tone, skin, e = 2.3) => ({ c, u: [rx, 0, 0], v: [0, 0, rz], tone, skin, e });
 
-/** Where a fist's middle is in the neutral pose, and the hand's own direction: side 'Left' | 'Right', J: neutral joints. */
-export function fist(J, side) {
-  const w = J[`${side}Hand`], d = norm([0, -1, 0.14]);
-  return add(w, mul(d, 0.062));
+/** Where a fist's middle (the line its fingers close round) is in the neutral pose: side 'Left' | 'Right', J: neutral joints. */
+export function fist(J, side) { return add(J[`${side}Hand`], HAND[side].hold.centre); }
+
+/** A piece cut from the engine's body (skin.mjs) set on its joint and bound to that bone, with its own normals. */
+function set(m, piece, joint, bone) {
+  const base = m.verts.length;
+  for (const v of piece.verts) m.verts.push({ p: add(joint, v.p), b: [bone, bone], w: 1, tone: v.tone, n: v.n });
+  for (const t of piece.tris) m.tris.push(t.map((i) => i + base));
 }
 
 /** J: neutral joints by name; b: bone index by name; level 0 near, 1 middle, 2 far; kind 'spear' | 'sword' | 'archer'. */
@@ -44,14 +49,14 @@ export function body(m, J, b, level, kind) {
     loft(m, [tr(1.09, 0.17, 0.128, -0.012, T.belt), tr(1.15, 0.163, 0.124, -0.015, chestTone), tr(1.4, 0.235, 0.155, -0.02, chestTone), tr(1.52, 0.22, 0.122, -0.012, chestTone), tr(1.6, 0.08, 0.072, 0.005, chestTone)], 6, { cap: [false, true] });
     loft(m, [sk(0.66, 0.252, 0.186), sk(0.86, 0.222, 0.165), sk(1.09, 0.17, 0.128)], 6, { cap: [true, false] });
   } else {
-    loft(m, [tr(1.05, 0.155, 0.112, -0.012, T.tunic), tr(1.28, 0.2, 0.152, -0.016, chestTone), tr(1.42, 0.24, 0.164, -0.018, chestTone), tr(1.5, 0.232, 0.136, -0.018, chestTone), tr(1.56, 0.17, 0.1, -0.008, chestTone, 2.2), tr(1.605, 0.076, 0.07, 0.008, chestTone, 2)], 12, { cap: [false, true], ...quilt(0.1) });
+    loft(m, [tr(1.05, 0.155, 0.112, -0.012, T.tunic), tr(1.28, 0.2, 0.152, -0.016, chestTone), tr(1.42, 0.24, 0.164, -0.018, chestTone), tr(1.5, 0.232, 0.136, -0.018, chestTone), tr(1.56, 0.17, 0.1, -0.008, chestTone, 2.2), tr(1.605, 0.076, 0.07, 0.008, chestTone, 2)], 10, { cap: [false, true], ...quilt(0.1) });
     // the belt: a thick proud band and a square buckle
     const be = (y, g) => flat([0, y, -0.012], 0.162 + g, 0.124 + g, T.belt, torsoSkin, 2.4);
-    loft(m, [be(1.055, 0.018), be(1.126, 0.018), be(1.134, 0.002)], 12, { cap: [false, false] });
+    loft(m, [be(1.055, 0.018), be(1.126, 0.018), be(1.134, 0.002)], 10, { cap: [false, false] });
     const bk = (zz, w) => ({ c: [0, 1.092, zz], u: [w, 0, 0], v: [0, w * 0.85, 0], e: 6, turn: Math.PI / 4, tone: T.boss, skin: torsoSkin });
     loft(m, [bk(0.125, 0.048), bk(0.147, 0.038)], 4, { cap: [false, true] });
     // the skirt, pleated, with a thick hem and a shut underside
-    loft(m, [sk(0.71, 0.15, 0.11, T.belt), sk(0.655, 0.236, 0.176), sk(0.655, 0.256, 0.192), sk(0.71, 0.252, 0.189), sk(1.07, 0.164, 0.124)], 12, { cap: [true, false], ...quilt(0.09) });
+    loft(m, [sk(0.69, 0.2, 0.15, T.belt), sk(0.655, 0.256, 0.192), sk(0.71, 0.252, 0.189), sk(1.07, 0.164, 0.124)], 10, { cap: [true, false], ...quilt(0.09) });
     coif(m, b, J, kind);
   }
   for (const [S, sx] of [['Left', 1], ['Right', -1]]) {
@@ -62,14 +67,14 @@ export function body(m, J, b, level, kind) {
       loft(m, [flat([x, 0, 0.03], 0.085, 0.11, T.boot, one(ft)), flat([x * 0.95, 0.85, 0], 0.1, 0.1, T.hose, one(up))], 3, { cap: [false, false] });
     } else if (level === 1) {
       loft(m, [shin(0.085, 0.064, 0.07, T.boot), shin(0.4, 0.098, 0.102, T.boot), shin(knee[1], 0.078, 0.082, T.hose), shin(0.84, 0.108, 0.112, T.hose)], 5, { cap: [false, false] });
-      loft(m, [flat([x, sole, 0.04], 0.07, 0.15, T.boot, one(ft), 3), flat([x, sole + 0.13, 0.0], 0.064, 0.075, T.boot, one(ft), 2.4)], 5);
+      loft(m, [flat([x, sole, 0.04], 0.07, 0.15, T.boot, one(ft), 3), flat([x, sole + 0.13, 0.0], 0.064, 0.075, T.boot, one(ft), 2.4)], 4);
     } else {
       // thigh and shin in one, the boot's cuff turned over at the calf
       loft(m, [shin(0.78, 0.086, 0.09, T.hose), shin(knee[1], 0.078, 0.083, T.hose), shin(0.43, 0.083, 0.09, T.hose)], 6, { cap: [false, false] });
-      loft(m, [shin(0.458, 0.08, 0.086, T.boot), shin(0.455, 0.106, 0.11, T.boot), shin(0.405, 0.1, 0.104, T.boot), shin(0.32, 0.092, 0.101, T.boot, -0.008), shin(0.065, 0.07, 0.078, T.boot)], 6, { cap: [false, false] });
+      loft(m, [shin(0.458, 0.08, 0.086, T.boot), shin(0.455, 0.106, 0.11, T.boot), shin(0.405, 0.1, 0.104, T.boot), shin(0.065, 0.07, 0.078, T.boot)], 6, { cap: [false, false] });
       // the foot: heel to toe along z, flat under
       const f = (z, w, h) => ({ c: [x + sx * 0.012 * ease(z / 0.2), sole + h, z], u: [w, 0, 0], v: [0, h, 0], e: 3.2, tone: T.boot, skin: one(ft) });
-      loft(m, [f(-0.085, 0.045, 0.045), f(-0.045, 0.07, 0.066), f(0.11, 0.072, 0.048), f(0.2, 0.038, 0.024)], 6);
+      loft(m, [f(-0.085, 0.045, 0.045), f(-0.045, 0.07, 0.066), f(0.11, 0.072, 0.048), f(0.2, 0.038, 0.024)], 5);
     }
     // ---- arm: shoulder to wrist
     const arm = `${S}Arm`, fore = `${S}ForeArm`, hand = `${S}Hand`, sh = J[arm], el = J[fore], wr = J[hand];
@@ -85,52 +90,34 @@ export function body(m, J, b, level, kind) {
     if (level === 1) {
       loft(m, [ar(sh, d1, -0.04, 0.096, chestTone, top), ar(el, d2, 0, 0.07, chestTone, mix(arm, fore, 0.5)), ar(el, d2, 0.95, 0.05, T.tunic, one(fore))], 5, { cap: [true, false] });
     } else {
-      loft(m, [root, ar(sh, d1, -0.06, 0.098, chestTone, mix(`${S}Shoulder`, arm, 0.5)), ar(sh, d1, 0.24, 0.093, chestTone, one(arm)), ar(sh, d1, 0.72, 0.073, chestTone, one(arm)), ar(el, d2, 0, 0.069, chestTone, mix(arm, fore, 0.5)), ar(el, d2, 0.25, 0.075, chestTone, one(fore)), ar(el, d2, 0.55, 0.063, T.tunic, one(fore))], 6, { cap: [false, false] });
+      loft(m, [root, ar(sh, d1, -0.06, 0.098, chestTone, mix(`${S}Shoulder`, arm, 0.5)), ar(sh, d1, 0.72, 0.073, chestTone, one(arm)), ar(el, d2, 0, 0.069, chestTone, mix(arm, fore, 0.5)), ar(el, d2, 0.25, 0.075, chestTone, one(fore)), ar(el, d2, 0.55, 0.063, T.tunic, one(fore))], 6, { cap: [false, false] });
       // a gauntlet cuff
-      loft(m, [ar(el, d2, 0.55, 0.076, T.belt, one(fore)), ar(el, d2, 0.97, 0.054, T.belt, mix(fore, hand, 0.4))], 6, { cap: [true, false] });
+      loft(m, [ar(el, d2, 0.55, 0.076, T.belt, one(fore)), ar(el, d2, 0.97, 0.054, T.belt, mix(fore, hand, 0.4))], 6, { cap: [true, true] });
     }
-    // ---- fist: a closed hand whose grip runs along +z (the thumb's side), knuckles outward
+    // ---- the hand: real fingers round the grip (an archer's drawing hand rests half open); farther off, a mitten
+    if (level === 0) { set(m, HAND[S][kind === 'archer' && S === 'Right' ? 'loose' : 'hold'], wr, b[hand]); continue; }
     const c = fist(J, S), k = CASTLE_SOLDIERS.big.hand, one_ = one(hand);
-    const fr = (dz, rx, ry, dx = 0) => ({ c: [c[0] + dx * sx * k, c[1], c[2] + dz * k], u: [rx * k, 0, 0], v: [0, ry * k, 0], e: 2.4, tone: T.hand, skin: one_ });
-    if (level === 1) { loft(m, [fr(-0.052, 0.035, 0.048), fr(0.052, 0.035, 0.048)], 4); continue; }
-    loft(m, [fr(-0.058, 0.028, 0.038), fr(-0.038, 0.049, 0.06, 0.002), fr(0.028, 0.052, 0.062, 0.002), fr(0.05, 0.034, 0.046)], 7);
-    // the thumb, laid over the top of the grip
-    const th = (p, r) => ({ c: [c[0] + p[0] * sx * k, c[1] + p[1] * k, c[2] + p[2] * k], u: [r * k, 0, 0], v: [0, r * k * 0.9, 0], e: 2.4, tone: T.hand, skin: one_ });
-    loft(m, [th([0.012, 0.052, -0.012], 0.027), th([-0.036, 0.048, 0.04], 0.025), th([-0.055, 0.004, 0.06], 0.021), th([-0.032, -0.046, 0.066], 0.014)], 3, { cap: [false, true] });
+    const fr = (p, rx, ry) => ({ c: [c[0] + p[0] * sx * k, c[1] + p[1] * k, c[2] + p[2] * k], u: [rx * k, 0, 0], v: [0, ry * k, 0], e: 2.4, tone: T.hand, skin: one_ });
+    loft(m, [fr([0.006, 0.006, -0.048], 0.032, 0.044), fr([0.004, 0, 0.048], 0.034, 0.042)], 4);
+    loft(m, [fr([-0.018, 0.04, 0.02], 0.017, 0.017), fr([-0.036, -0.012, 0.062], 0.008, 0.008)], 3, { cap: [false, false] });
   }
   head(m, J, b, level);
 }
 
 /** The head's crown height and middle (for the hat). */
-export function crown(J) { return { top: J.Head[1] + 0.145 * CASTLE_SOLDIERS.big.head, z: 0.035 }; }
+export function crown(J) { return { top: J.Head[1] + 0.154 * CASTLE_SOLDIERS.big.head, z: 0.055 }; }
 
 function head(m, J, b, level) {
   const k = CASTLE_SOLDIERS.big.head, hj = J.Head[1], one = [[b.Head, 1]];
   if (level === 2) {
     // head and hat in one
-    const r = (y, rx, tone) => flat([0, hj + y * k, 0.03], rx * k, rx * k, tone, one, 2);
+    const r = (y, rx, tone) => flat([0, hj + y * k, 0.05], rx * k, rx * k, tone, one, 2);
     loft(m, [r(-0.09, 0.07, T.face), r(0.06, 0.128, T.helm), r(0.22, 0.012, T.helm)], 5, { cap: [false, false] });
     return;
   }
-  const z = 0.035;
-  const r = (y, rx, front, back, e = 2.2, tone = T.face, skin = one) => flat([0, hj + y * k, z + ((front - back) / 2) * k], rx * k, ((front + back) / 2) * k, tone, skin, e);
-  if (level === 1) {
-    loft(m, [flat([0, 1.53, -0.004], 0.15, 0.11, T.mail, [[b.Spine1, 1]]), r(-0.075, 0.06, 0.088, 0.04), r(0.0, 0.082, 0.096, 0.086), r(0.135, 0.04, 0.045, 0.05)], 5, { cap: [false, true] });
-    return;
-  }
-  // skull and face: chin, jaw, mouth, flat cheeks, eyes set back under a brow that stands out over them
-  loft(m, [r(-0.092, 0.046, 0.082, -0.01, 2.8), r(-0.07, 0.074, 0.098, 0.02, 3.4), r(-0.045, 0.075, 0.086, 0.05, 3), r(-0.012, 0.081, 0.097, 0.074, 3.2), r(0.012, 0.074, 0.064, 0.084), r(0.027, 0.078, 0.068, 0.088), r(0.033, 0.09, 0.112, 0.092, 3), r(0.075, 0.084, 0.091, 0.093), r(0.145, 0.02, 0.02, 0.03)], 10, { cap: [true, true] });
-  // the brow ridge: a bar standing out over both sockets
-  const bw = (x, y, zz, h) => ({ c: [x * k, hj + y * k, z + zz * k], u: [0, h * k, 0], v: [0, 0, h * k], e: 2, turn: 0, tone: T.face, skin: one });
-  loft(m, [bw(-0.07, 0.034, 0.08, 0.011), bw(0, 0.044, 0.112, 0.017), bw(0.07, 0.034, 0.08, 0.011)], 3);
-  // nose
-  const n = (y, w, d, zz) => ({ c: [0, hj + y * k, z + zz * k], u: [w * k, 0, 0], v: [0, 0, d * k], e: 2, turn: Math.PI / 2, tone: T.face, skin: one });
-  loft(m, [n(0.028, 0.013, 0.014, 0.09), n(-0.024, 0.026, 0.034, 0.094), n(-0.038, 0.017, 0.016, 0.088)], 4);
-  // eyes: two dark flecks in the sockets, so a face reads as a face
-  for (const x of [-0.033, 0.033]) {
-    const e = (zz, w, h) => ({ c: [x * k, hj + 0.01 * k, z + (zz - 0.006) * k], u: [w * k, 0, 0], v: [0, h * k, 0], e: 2, tone: T.eye, skin: one });
-    loft(m, [e(0.07, 0.016, 0.008), e(0.082, 0.009, 0.005)], 4, { cap: [false, false] });
-  }
+  // the mail round the neck of a middle figure (a near one has the coif)
+  if (level === 1) loft(m, [flat([0, 1.53, -0.004], 0.15, 0.11, T.mail, [[b.Spine1, 1]]), flat([0, hj + 0.075, -0.01], 0.085, 0.07, T.mail, one, 2)], 4, { cap: [false, false] });
+  set(m, HEADS[level], J.Head, b.Head);
 }
 
 /** The collar that shuts the neck: a mail coif (a padded one on an archer) from under the helm down over the shoulders,
@@ -138,14 +125,14 @@ function head(m, J, b, level) {
 function coif(m, b, J, kind) {
   const hj = J.Head[1], mailed = kind !== 'archer', tone = mailed ? T.mail : T.tunic, dark = mailed ? T.link : Math.round(T.tunic * T.fold);
   const r = (y, rx, rz, z, skin) => ({ c: [0, y, z], u: [rx, 0, 0], v: [0, 0, rz], e: 2.2, tone, skin });
-  const up = (p) => Math.min(1, Math.max(0, (0.03 - p[2]) / 0.06));
+  const up = (p) => Math.min(1, Math.max(0, (-0.03 - p[2]) / 0.03));
   loft(m, [
     r(1.522, 0.216, 0.158, -0.008, [[b.Spine1, 1]]), r(1.572, 0.168, 0.124, -0.002, [[b.Spine1, 1]]),
-    r(1.625, 0.102, 0.097, 0.01, [[b.Neck, 0.6], [b.Spine1, 0.4]]), r(hj - 0.032, 0.102, 0.084, 0.012, [[b.Head, 0.65], [b.Neck, 0.35]]),
-  ], 12, {
+    r(1.625, 0.102, 0.097, 0.01, [[b.Neck, 0.6], [b.Spine1, 0.4]]), r(hj - 0.045, 0.108, 0.105, 0.012, [[b.Head, 0.65], [b.Neck, 0.35]]),
+  ], 10, {
     cap: [false, false],
     // the back of the top edge climbs under the helm
-    points: (ring_, k, p) => (ring_.c[1] === hj - 0.032 ? [p[0], p[1] + 0.098 * up(p), p[2] - 0.022 * up(p)] : p),
+    points: (ring_, k, p) => (ring_.c[1] === hj - 0.045 ? [p[0] * (1 - 0.12 * up(p)), p[1] + 0.13 * up(p), p[2]] : p),
     tone: (ring_, k) => (k % 2 ? dark : ring_.tone),
   });
 }
