@@ -516,7 +516,8 @@ in `tools/football/capture/`; `python3 tools/football/players.py fetch-motions` 
 by hand as joint angles and body-space targets) and `kits/football/motion/gait.js` (gait cycles generated from the
 ground speed: the sprint over the captured run, burst, backpedal, QB drop, block steps, pass set), posed on the rig with
 IK by `src/motion_author.js`. `node tools/football/motions.mjs` bakes both into `assets/players/motions.gltf`; commit
-the three files. `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
+the three files. The heaviest and the newest clips keep fewer keys
+(`tools/football/clips.mjs`) so the file fits its phone budget. `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
 feet at sim speeds, captured clips' sources and measured speeds, the throw's release, lying poses on the turf, and that
 the committed files are exactly a fresh bake.
 
@@ -526,7 +527,9 @@ other so the hit lands. The game calls it when its sim says they meet:
 import { pairedContact, placeAt, restAt, fallAction } from './vendor/3d_engine/kits/football/index.js';
 const pc = pairedContact('tackle', tackler, carrier, { speed: sim.carrierSpeed, meta }); // tackler, carrier: { x, z, heading }
 // 'tackle' picks head-on, from his left, his right or behind by where the tackler is (or { angle }); { dive: true }: shoestring
-// 'truck' (a = the defender), 'broken' (the carrier stumbles and runs on), 'block' ({ winner: 'a' | 'b' } for the shove)
+// 'truck' (a = the defender), 'broken' (the carrier stumbles and runs on), 'block' ({ winner: 'a' | 'b' } for the shove;
+// { drive: true } a drives b back, both moving; { shed: 'l' | 'r' } b throws a off to b's left or right and runs past;
+// { pancake: true } a puts b on his back and finishes on top)
 setAction(tacklerMotion, pc.a.action); setAction(carrierMotion, pc.b.action);   // a after pc.a.delay s, b after pc.b.delay s
 // a tackle fired with the tackler short of his place: he lunges, running at pc.lead.mps for pc.lead.s (CONTACT.lunge; pass
 // { lungeMps } for his own speed) before his clip, so his steps cover the gap; with no gap the pair is as before
@@ -545,7 +548,8 @@ rest() }`: he runs until `delay`, then plays `action` from `from` s in, at `plac
 The pairs (`kits/football/motion/contact.js` `CONTACT_PAIRS`): tackle_front (form tackle, the carrier driven onto his
 back), tackle_side_l / tackle_side_r (he goes down away from the hit), tackle_behind (dragged down forward),
 tackle_dive (a shoestring dive trips him), truck (the defender driven back onto his seat and his back), broken (a
-stumble that recovers; he moves along the stumble's own travel), block (locked up, hands on the breastplate), block_shove. The tacklers' grabbing hands are solved against
+stumble that recovers; he moves along the stumble's own travel), block (locked up, hands on the breastplate), block_shove, block_drive (a loop; `placeAt` moves both along the
+blocker's facing at 1.2 m/s), block_shed_l / block_shed_r and block_pancake (`motion/contact_blocks.js`). The tacklers' grabbing hands are solved against
 the carrier's clip at bake time (`src/motion_author.js` `pairedClip`, on the body's surface) and the tackler is moved
 out of the carrier's body (`src/motion_contact_check.js` `clearedClip`), which also measures how far the bodies pass
 into each other, and `tests/football_contact.test.mjs` holds the bounds. Preview a pair:
