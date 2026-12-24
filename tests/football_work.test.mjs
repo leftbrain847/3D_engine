@@ -81,9 +81,7 @@ test('the backpedal run takes its speed in a longer stride, and the set steps ke
 // ---- ball work ----
 });
 
-import { createPoser } from '../src/motion_author.js';
 import { BALL_WORK, BALL_ACTIONS } from '../kits/football/motion/work_ball.js';
-import { OVERLAP } from '../kits/football/motion/keys.js';
 
 const poser = createPoser(assets.skeleton);
 const ballDef = (name) => { const k = BALL_WORK.find((c) => c.name === name || c.mirror === name); return keyedClip(k.name === name ? k : mirrorKeyed(k, name), { base: BASE_POSE, lag: OVERLAP }); };

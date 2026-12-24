@@ -240,6 +240,11 @@ export const BALL_ACTIONS = {
   throw_open_arms: { clip: 'throw_open_arms', once: true, events: at(throwOpenArms) },
   qb_set: { clip: 'qb_set', fade: 0.15, ik: CHEST },
   qb_hitch: { clip: 'qb_hitch', once: true, next: 'qb_set', fade: 0.1, ik: { ...CHEST, from: 0, to: 0 } },
+  // the pocket on the move, the ball in both hands: sliding across it, stepping up in it, and rolling out at a run
+  qb_slide_left: { blend: ['shuffle_left'], fade: 0.15, ik: CHEST },
+  qb_slide_right: { blend: ['shuffle_right'], fade: 0.15, ik: CHEST },
+  qb_step_up: { blend: ['walk', 'jog'], fade: 0.18, ik: CHEST },
+  qb_roll: { blend: RUNNING, fade: 0.2, ik: CHEST },
   toe_tap_l: { clip: 'toe_tap_l', ...tap },
   toe_tap_r: { clip: 'toe_tap_r', ...tap },
   catch_turn_l: { clip: 'catch_turn_l', ...turn },
