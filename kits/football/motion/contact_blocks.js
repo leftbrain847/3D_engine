@@ -190,10 +190,10 @@ const pancakedClip = blockClip({
   name: 'bk_pancaked', duration: 1.2,
   keys: [
     { t: 0, ...giving, hips: [0, 0.86, -0.02], ground: 0 },
-    { t: 0.14, hips: [0, 0.87, -0.06], pelvis: [8, 0, 0], back: [-4, 0, 0], neck: [0, 0, 0], handL: null, handR: null, armL: [60, 65, 0], armR: [60, 65, 0], elbowL: [50, 0], elbowR: [50, 0] },
+    { t: 0.14, hips: [0, 0.87, -0.06], pelvis: [8, 0, 0], back: [-4, 0, 0], neck: [0, 0, 0], handL: null, handR: null, armL: [30, 70, 0], armR: [30, 70, 0], elbowL: [50, 0], elbowR: [50, 0] },
     { t: 0.3, hips: [0, 0.85, -0.2], pelvis: [-10, 0, 0], back: [-10, 0, 0], spine: [-6, 0, 0], neck: [18, 0, 0], head: [10, 0, 0],
-      armL: [50, 85, 0], armR: [50, 85, 0], elbowL: [30, 0], elbowR: [30, 0], gripL: 0.1, gripR: 0.1 },
-    { t: 0.46, hips: [0, 0.68, -0.4], pelvis: [-30, 0, 0], legL: [30, -6, -8], legR: [30, -6, -8], neck: [28, 0, 0], head: [14, 0, 0], armL: [40, 95, 0], armR: [40, 95, 0] },
+      armL: [8, 92, 0], armR: [8, 92, 0], elbowL: [30, 0], elbowR: [30, 0], gripL: 0.1, gripR: 0.1 },
+    { t: 0.46, hips: [0, 0.68, -0.4], pelvis: [-30, 0, 0], legL: [30, -6, -8], legR: [30, -6, -8], neck: [28, 0, 0], head: [14, 0, 0], armL: [6, 100, 0], armR: [6, 100, 0] },
     { t: 0.62, hips: [0, 0.42, -0.58], pelvis: [-56, 0, 0], back: [-6, 0, 0], ground: 0 },
     // lands flat on his back
     { t: 0.76, hips: [0, 0.17, -0.72], pelvis: [-86, 0, 0], back: [0, 0, 0], spine: [0, 0, 0], neck: [20, 0, 0], head: [8, 0, 0], armL: [8, 80, 0], armR: [8, 80, 0],
