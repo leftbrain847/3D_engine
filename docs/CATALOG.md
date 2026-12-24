@@ -282,6 +282,15 @@ Styles: `march`, `stroll` (hands behind the back), `tray_walk`, `tired`, `hurry`
 `tools/motion_gallery.html?action=march&outfit=officer`. A set of your own: `bakeInto(lib, skeleton, defs, actions)` (`src/motion_bake.js`) bakes clips in and closes their loops. Limits: generated, not captured; the game moves the root and
 turns it; a style has one natural speed (playback stretches from about 0.5 to 1.5 times it).
 
+## Football contact
+I need a tackle, a big hit, a man dragged by a runner, a gang tackle, a pile or two linemen locked up → `kits/football/contact.js` (clips: `motion/contact.js`, `motion/contact_tackles.js`)
+```js
+const pc = pairedContact('tackle', tackler, carrier, { speed, meta, hit: true });  // or 'truck' | 'broken' | 'block' | 'drag' (a loop)
+const at = placeAt(pc, t);                                                         // each root this frame; play pc.a.action, pc.b.action
+const second = joinContact(pc, him, { meta }) ?? pileContact(pc, him, { meta });   // { action, delay, duration, place(t), rest() }
+```
+Used by: fg. README: Football motion. Limits: football bodies and falls; one rider per side of a tackle, and none on a big hit (he can land on the pile).
+
 The older set → `src/locomotion.js` (`withLocomotion`): football's captured walk, jog and run with the shoulders settled.
 Hands swing across the belly and he leans like a ball carrier, so use the gaits above for anyone else; football keeps its own.
 

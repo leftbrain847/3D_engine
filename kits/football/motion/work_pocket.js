@@ -3,10 +3,10 @@
 import { shuffleCycle } from './gait.js';
 
 /** How tall he slides: hip height (m) and the trunk's bend, neck and head (degrees). */
-export const POCKET_SLIDE = { speed: 1.5, period: 0.46, hips: 0.88, pelvis: 6, back: 3, spine: 0, neck: -4, head: -4 };
+export const POCKET_SLIDE = { speed: 1.6, period: 0.44, hips: 0.86, pelvis: 6, back: 3, spine: 0, neck: -4, head: -4 };
 const slide = (name, side, P = POCKET_SLIDE) => {
   const s = shuffleCycle(name, side, P.speed, { period: P.period });
-  return { ...s, sample: (t) => { const ch = s.sample(t); return { ...ch, hips: [ch.hips[0], ch.hips[1] - 0.86 + P.hips, 0], pelvis: [P.pelvis, 0, ch.pelvis[2]], back: [P.back, 0, 0], spine: [P.spine, 0, 0], neck: [P.neck, 0, 0], head: [P.head, 0, 0] }; } };
+  return { ...s, sample: (t) => { const ch = s.sample(t); return { ...ch, hips: [ch.hips[0], ch.hips[1] - 0.86 + P.hips, 0], soleL: [0, 8, 1], soleR: [0, -8, 1], pelvis: [P.pelvis, 0, ch.pelvis[2]], back: [P.back, 0, 0], spine: [P.spine, 0, 0], neck: [P.neck, 0, 0], head: [P.head, 0, 0] }; } };
 };
 export const POCKET_LOOPS = [slide('qb_slide_l', 1), slide('qb_slide_r', -1)];
 /** ik: the passer's chest hold (work_ball.js). */
