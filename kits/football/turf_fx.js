@@ -1,19 +1,23 @@
 // What a field gives up when football is played on it: bits of turf off a planted foot, a kick-up of snow or water, a
 // puff where a body lands, and the marks that stay: a scuff where he cut, a dent where he hit the ground.
 //
-//   const fx = createTurfFx(THREE, { surface: 'grass' }); scene.add(fx.group);
-//   fx.update(dt);                                             // once a frame
-//   fx.cut(x, z, { dx, dz, power });                           // a plant or a cut: (dx, dz) is where the turf is thrown, power 0-1
-//   fx.stride(x, z, { dx, dz, power });                        // a hard running step: a few bits (snow and water: more)
-//   fx.land(x, z, { dx, dz, power, dent });                    // a body hits the ground; dent: how deep a mark it leaves, 0-1
-//   fx.setSurface('snow'); fx.setSurface('grass', { bit: '#8b93a0' });   // colours over the surface's own
-//   fx.setQuality(0.5);                                        // share of new bits; 0: nothing new, and what flies is hidden (marks already there fade on their own; clear() drops them)
-//   fx.shift(dx, dz); fx.clear(); fx.dispose();                // the drawn world moved; a new field; the end
+//   const turf = createTurfFx({ surface: 'grass' });
+//   turf.update(dt);                                             // once a frame
+//   turf.cut(x, z, { dx, dz, power });                           // a plant or a cut: (dx, dz) is where the turf is thrown, power 0-1
+//   turf.stride(x, z, { dx, dz, power });                        // a hard running step: a few bits (snow and water: more)
+//   turf.land(x, z, { dx, dz, power, dent });                    // a body hits the ground; dent: how deep a mark it leaves, 0-1
+//   turf.setSurface('snow'); turf.setSurface('grass', { bit: '#8b93a0' });   // colours over the surface's own
+//   turf.setQuality(0.5);                                        // share of new bits; 0: nothing new, and what flies is hidden (marks already there fade on their own; clear() drops them)
+//   turf.shift(dx, dz); turf.clear();                            // the drawn world moved; a new field
 //
-// Two draws at most (what flies, what stays), none while there is nothing to show. Bits are written once, when they are
-// born, into ring buffers: the vertex shader works out the rest from time, so a quiet frame costs one uniform. The
-// oldest go first when a buffer is full. Metres, y up, the turf at y = 0. Its own dice (`seed`): the same calls, the
-// same picture. Imports nothing: the game passes THREE in. For battle-sized dust and debris use src/beast_fx.js.
+// Like the rest of this kit it is data and plain numbers: no three.js, nothing from src/. The game draws it with two
+// instanced quads (TURF_QUAD), one for `turf.bits` and one for `turf.marks`: each pool is one interleaved Float32Array of
+// vec4 fields (`fields`, four floats each) for a buffer uploaded over `range` when `version` changes, `count` instances,
+// shown while `visible`; the shaders are TURF_SHADERS (three.js ShaderMaterial chunks; fog on, transparent, no depth write) and
+// their numbers `turf.uniforms`; both meshes sit at `turf.offset`. docs/CATALOG.md has the binding.
+// Bits are written once, when they are born, into ring buffers: the vertex shader works out the rest from time, so a quiet
+// frame costs one uniform. The oldest go first when a buffer is full. Metres, y up, the turf at y = 0. Its own dice
+// (`seed`): the same calls, the same picture. For battle-sized dust and debris use src/beast_fx.js.
 
 /** Every number. Colours are sRGB hex; lengths m, times s, speeds m/s. */
 export const TURF_FX = {
@@ -115,80 +119,90 @@ void main() {
   #include <fog_fragment>
 }`;
 
-/** o: { surface, colors (over the surface's own), cap: { bits, marks }, seed, light (how bright its colours are drawn, 1),
- * size (bits drawn this many times their real size, so a far camera still sees them, 1) }. */
-export function createTurfFx(THREE, o = {}) {
-  const C = TURF_FX, cap = { ...C.cap, ...o.cap }, big = o.size ?? 1, time = { value: 0 }, light = { value: o.light ?? 1 };
-  const group = new THREE.Group(); group.name = 'turf_fx';
-  const pool = (name, n, fields, material, order) => {
-    const g = new THREE.InstancedBufferGeometry(), stride = fields.length * 4, array = new Float32Array(n * stride), buffer = new THREE.InstancedInterleavedBuffer(array, stride);
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    fields.forEach((f, i) => g.setAttribute(f, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
-    buffer.setUsage(THREE.DynamicDrawUsage); g.instanceCount = 0;
-    // one range object for good, so a spawn makes no garbage; only what was written since the last draw is uploaded
-    const range = { start: 0, count: 0 }; buffer.updateRanges.push(range); buffer.clearUpdateRanges = () => { range.count = 0; };
-    const mesh = new THREE.Mesh(g, material); mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order; mesh.visible = false; group.add(mesh);
-    return {
-      array, mesh, geometry: g, n, next: 0, end: 0,
-      write(v, until) {
-        const a = this.next * stride, b = a + stride; for (let i = 0; i < stride; i++) array[a + i] = v[i];
-        if (range.count === 0) { range.start = a; range.count = stride; } else { const e = Math.max(range.start + range.count, b); range.start = Math.min(range.start, a); range.count = e - range.start; }
-        buffer.needsUpdate = true; if (this.next + 1 > g.instanceCount) g.instanceCount = this.next + 1;
-        this.next = (this.next + 1) % n; if (until > this.end) this.end = until; mesh.visible = true;
-      },
-    };
+/** The shaders of the two draws. */
+export const TURF_SHADERS = { bits: { vertex: BIT_VERT, fragment: BIT_FRAG }, marks: { vertex: MARK_VERT, fragment: MARK_FRAG } };
+/** The quad every instance is drawn on: corners and triangles. */
+export const TURF_QUAD = { position: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], index: [0, 1, 2, 0, 2, 3] };
+
+/** '#rrggbb' (sRGB) as linear r, g, b, which is what the shaders take. */
+function linear(hex, out = [0, 0, 0]) {
+  const n = parseInt(hex.slice(1), 16);
+  for (let i = 0; i < 3; i++) { const c = ((n >> (16 - 8 * i)) & 255) / 255; out[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
+  return out;
+}
+
+/** A ring of `n` instances of vec4 `fields`. */
+function ring(n, fields) {
+  const stride = fields.length * 4, array = new Float32Array(n * stride), range = { start: 0, count: 0 };
+  return {
+    array, stride, fields, range, cap: n, count: 0, version: 0, visible: false, next: 0, end: 0,
+    write(v, until) {
+      const a = this.next * stride, b = a + stride; for (let i = 0; i < stride; i++) array[a + i] = v[i];
+      if (range.count === 0) { range.start = a; range.count = stride; } else { const e = Math.max(range.start + range.count, b); range.start = Math.min(range.start, a); range.count = e - range.start; }
+      this.version++; if (this.next + 1 > this.count) this.count = this.next + 1;
+      this.next = (this.next + 1) % n; if (until > this.end) this.end = until; this.visible = true;
+    },
+    /** The game has uploaded `range`. */
+    sent() { range.start = 0; range.count = 0; },
+    clear() { this.next = 0; this.end = 0; this.count = 0; this.visible = false; this.sent(); },
   };
-  const material = (name, vertexShader, fragmentShader, uniforms) => {
-    const m = new THREE.ShaderMaterial({ name, vertexShader, fragmentShader, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
-    m.uniforms = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { uTime: time, uLight: light }, uniforms); return m;
+}
+
+/**
+ * o: { surface, colors (over the surface's own), cap: { bits, marks }, seed, light (how bright its colours are drawn, 1),
+ * size (bits drawn this many times their real size, so a far camera still sees them, 1) }.
+ */
+export function createTurfFx(o = {}) {
+  const C = TURF_FX, cap = { ...C.cap, ...o.cap }, big = o.size ?? 1, offset = { x: 0, z: 0 };
+  const uTime = { value: 0 }, uLight = { value: o.light ?? 1 };
+  const uniforms = {
+    bits: { uTime, uLight, uGravity: { value: C.gravity }, uRest: { value: C.bit.rest }, uStretch: { value: C.bit.bladeStretch }, uGrow: { value: C.puff.grow } },
+    marks: { uTime, uLight, uLift: { value: C.lift.marks }, uFade: { value: C.fadeFrom } },
   };
-  const bitMat = material('turf_fx_bits', BIT_VERT, BIT_FRAG, { uGravity: { value: C.gravity }, uRest: { value: C.bit.rest }, uStretch: { value: C.bit.bladeStretch }, uGrow: { value: C.puff.grow } });
-  const markMat = material('turf_fx_marks', MARK_VERT, MARK_FRAG, { uLift: { value: C.lift.marks }, uFade: { value: C.fadeFrom } });
-  markMat.polygonOffset = true; markMat.polygonOffsetFactor = -3; markMat.polygonOffsetUnits = -3;
-  const bits = pool('turf_bits', cap.bits, ['aPos', 'aVel', 'aLook', 'aTint'], bitMat, 5), marks = pool('turf_marks', cap.marks, ['aPos', 'aLook', 'aTint'], markMat, 1);
+  const bits = ring(cap.bits, ['aPos', 'aVel', 'aLook', 'aTint']), marks = ring(cap.marks, ['aPos', 'aLook', 'aTint']);
 
   let dice = (o.seed ?? 1) >>> 0, quality = 1, surface, S;
   const rnd = () => { dice = (dice + 0x6d2b79f5) >>> 0; let t = dice; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const between = (r) => r[0] + (r[1] - r[0]) * rnd(), at = (r, k) => r[0] + (r[1] - r[0]) * k, clamp01 = (v) => (v > 0 ? Math.min(1, v) : 0);
-  const tint = { bit: new THREE.Color(), dirt: new THREE.Color(), puff: new THREE.Color(), mark: new THREE.Color() }, V = new Float32Array(16), M = new Float32Array(12), NONE = Object.freeze({});
+  const tint = { bit: [0, 0, 0], dirt: [0, 0, 0], puff: [0, 0, 0], mark: [0, 0, 0] }, V = new Float32Array(16), M = new Float32Array(12), NONE = Object.freeze({});
   function setSurface(name, colors) {
     const s = C.surfaces[name]; if (!s) throw new Error(`turf_fx: unknown surface ${name} (${Object.keys(C.surfaces).join(', ')})`);
-    surface = name; S = s; for (const k of Object.keys(tint)) tint[k].set(colors?.[k] ?? s[k]);
+    surface = name; S = s; for (const k of Object.keys(tint)) linear(colors?.[k] ?? s[k], tint[k]);
   }
   setSurface(o.surface ?? 'grass', o.colors);
 
   /** `n` bits and `puffs` puffs out of (x, z), thrown about the way (dx, dz). */
   function throwUp(P, x, z, dx, dz, power, n, puffs) {
-    const now = time.value, heading = Math.atan2(dx, dz), even = dx === 0 && dz === 0, strength = 0.55 + 0.45 * power, drift = P.drift ?? 0, l = Math.hypot(dx, dz) || 1;
-    const gx = x - group.position.x, gz = z - group.position.z;
+    const now = uTime.value, heading = Math.atan2(dx, dz), even = dx === 0 && dz === 0, strength = 0.55 + 0.45 * power, drift = P.drift ?? 0, l = Math.hypot(dx, dz) || 1;
+    const gx = x - offset.x, gz = z - offset.z;
     for (let i = 0, m = Math.round(n * power * quality); i < m; i++) {
       const a = even ? rnd() * Math.PI * 2 : heading + (rnd() + rnd() - 1) * P.fan, v = between(P.speed) * strength, dirt = rnd() < S.dirtShare, c = dirt ? tint.dirt : tint.bit, shade = 0.8 + 0.4 * rnd(), life = between(C.bit.life);
       V[0] = gx + (rnd() - 0.5) * 2 * P.spread; V[1] = C.lift.bits; V[2] = gz + (rnd() - 0.5) * 2 * P.spread; V[3] = now;
       V[4] = Math.sin(a) * v + dx / l * drift; V[5] = between(P.up) * strength * S.up; V[6] = Math.cos(a) * v + dz / l * drift; V[7] = life;
       V[8] = between(S.size) * big; V[9] = rnd(); V[10] = !dirt && rnd() < S.blades ? BLADE : BIT; V[11] = S.drag;
-      V[12] = c.r * shade; V[13] = c.g * shade; V[14] = c.b * shade; V[15] = 0.95; bits.write(V, now + life);
+      V[12] = c[0] * shade; V[13] = c[1] * shade; V[14] = c[2] * shade; V[15] = 0.95; bits.write(V, now + life);
     }
     for (let i = 0, m = Math.round(puffs * quality); i < m; i++) {
       const a = heading + (rnd() - 0.5) * 2 * P.fan, life = between(C.puff.life);
       V[0] = gx + (rnd() - 0.5) * 2 * P.spread; V[1] = 0.08; V[2] = gz + (rnd() - 0.5) * 2 * P.spread; V[3] = now;
       V[4] = Math.sin(a) * C.puff.out; V[5] = C.puff.up; V[6] = Math.cos(a) * C.puff.out; V[7] = life; V[8] = between(C.puff.size) * strength; V[9] = rnd(); V[10] = PUFF; V[11] = 0;
-      V[12] = tint.puff.r; V[13] = tint.puff.g; V[14] = tint.puff.b; V[15] = S.puffAlpha * power; bits.write(V, now + life);
+      V[12] = tint.puff[0]; V[13] = tint.puff[1]; V[14] = tint.puff[2]; V[15] = S.puffAlpha * power; bits.write(V, now + life);
     }
   }
   function mark(kind, P, x, z, dx, dz, power) {
     if (quality <= 0) return;
-    M[0] = x - group.position.x; M[1] = z - group.position.z; M[2] = time.value; M[3] = P.life;
+    M[0] = x - offset.x; M[1] = z - offset.z; M[2] = uTime.value; M[3] = P.life;
     M[4] = at(P.length, power) / 2; M[5] = at(P.width, power) / 2; M[6] = Math.atan2(dx, dz); M[7] = kind + rnd() * 0.98;
-    M[8] = tint.mark.r; M[9] = tint.mark.g; M[10] = tint.mark.b; M[11] = S.markAlpha * (0.45 + 0.55 * power); marks.write(M, time.value + P.life);
+    M[8] = tint.mark[0]; M[9] = tint.mark[1]; M[10] = tint.mark[2]; M[11] = S.markAlpha * (0.45 + 0.55 * power); marks.write(M, uTime.value + P.life);
   }
   return {
-    group,
+    bits, marks, uniforms, offset,
+    get time() { return uTime.value; },
     get surface() { return surface; },
     get quality() { return quality; },
     update(dt) {
-      time.value += dt;
-      if (bits.mesh.visible && time.value > bits.end) bits.mesh.visible = false;
-      if (marks.mesh.visible && time.value > marks.end) marks.mesh.visible = false;
+      uTime.value += dt;
+      for (const p of [bits, marks]) if (p.visible && uTime.value > p.end) p.visible = false;
     },
     cut(x, z, p = NONE) {
       const power = clamp01(p.power ?? 1), dx = p.dx ?? 0, dz = p.dz ?? 1; if (power <= 0) return;
@@ -203,10 +217,9 @@ export function createTurfFx(THREE, o = {}) {
       throwUp(C.land, x, z, dx, dz, power, S.land, S.puffs * 2 * power); if (dent > 0) mark(DENT, C.dent, x, z, dx, dz, dent);
     },
     setSurface,
-    setQuality(q) { quality = clamp01(q); if (quality <= 0) bits.mesh.visible = false; },
-    setLight(v) { light.value = v; },
-    shift(dx, dz) { group.position.x += dx; group.position.z += dz; },
-    clear() { for (const p of [bits, marks]) { p.next = 0; p.end = 0; p.geometry.instanceCount = 0; p.mesh.visible = false; } group.position.set(0, 0, 0); },
-    dispose() { group.removeFromParent(); bits.geometry.dispose(); marks.geometry.dispose(); bitMat.dispose(); markMat.dispose(); },
+    setQuality(q) { quality = clamp01(q); if (quality <= 0) bits.visible = false; },
+    setLight(v) { uLight.value = v; },
+    shift(dx, dz) { offset.x += dx; offset.z += dz; },
+    clear() { bits.clear(); marks.clear(); offset.x = 0; offset.z = 0; },
   };
 }

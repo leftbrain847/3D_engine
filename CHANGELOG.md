@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Football turf (kits/football/turf_fx.js): `createTurfFx(THREE)`: bits of turf, rubber, water or snow off a cut, a stride and a landing body, and the scuffs
+- Football turf (kits/football/turf_fx.js): `createTurfFx()`: bits of turf, rubber, water or snow off a cut, a stride and a landing body, and the scuffs
   and dents that stay. Two draws, fixed caps, a quality dial down to off.
 
 - Football blocks (kits/football/motion/contact_blocks.js): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })`: a drive that travels, a

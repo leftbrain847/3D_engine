@@ -286,10 +286,13 @@ turns it; a style has one natural speed (playback stretches from about 0.5 to 1.
 ## Football turf
 I need turf thrown up by a cut, snow or water kicked up by a stride, or a dent where a body lands → `kits/football/turf_fx.js`
 ```js
-const fx = createTurfFx(THREE, { surface: 'grass' }); scene.add(fx.group);   // 'grass' | 'turf' (rubber crumb) | 'wet' | 'snow'
-fx.cut(x, z, { dx, dz, power }); fx.stride(x, z, { dx, dz, power }); fx.land(x, z, { dx, dz, power, dent });
-fx.update(dt); fx.setQuality(0.5);                                           // once a frame; 0: nothing new (marks fade on their own; clear() drops them)
+const turf = createTurfFx({ surface: 'grass' });                              // 'grass' | 'turf' (rubber crumb) | 'wet' | 'snow'
+turf.cut(x, z, { dx, dz, power }); turf.stride(x, z, { dx, dz, power }); turf.land(x, z, { dx, dz, power, dent });
+turf.update(dt); turf.setQuality(0.5);                                        // once a frame; 0: nothing new (marks fade on their own; clear() drops them)
 ```
+Like the rest of the kit it holds no three.js: the game draws `turf.bits` and `turf.marks` as two instanced TURF_QUADs, each one
+`InstancedInterleavedBuffer` over `pool.array` (vec4 attributes `pool.fields`; upload `pool.range` when `pool.version` moves, then `pool.sent()`) with a
+`ShaderMaterial` from `TURF_SHADERS[k]`, `turf.uniforms[k]` and three's fog uniforms, at `turf.offset`.
 Used by: fg (in progress). Limits: a flat field at y = 0; colours are unlit (`setLight` dims them for night). Numbers in `TURF_FX`. For battle-sized dust,
 stone and water use `src/beast_fx.js`.
 
