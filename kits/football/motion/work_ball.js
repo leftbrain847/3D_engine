@@ -3,7 +3,6 @@
 // Every throw is right-handed and starts cocked: the game lets the ball go as the action starts, so the release is at RELEASE.
 import { HOLD } from './keys.js';
 import { plantedAnkle as plant, gaitParams, gaitPose } from './gait.js';
-import { FOOTBALL_ACTIONS } from '../motions.js';
 
 /** When every throw lets go (s). */
 export const RELEASE = 0.13;
@@ -58,11 +57,12 @@ const throwBack = {
     { t: RELEASE, hips: [-0.08, 0.91, -0.11], pelvis: [-9, 4, 3], back: [-9, 4, -2], spine: [-6, 4, -4], chest: [-3, 4, -4], neck: [8, -6, 4], head: [2, -8, 4],
       armR: [54, 96, -52], elbowR: [34, -20], wristR: [18, 0], gripR: 0.1, armL: [30, 30, -8], elbowL: [100, 0], clavR: [14, 10],
       footL: plant(0.17, 0.36, 18, 12, 0.3), soleL: [18, 12, 0.5] },
-    { t: 0.28, hips: [-0.09, 0.9, -0.13], pelvis: [-10, 10, 3], back: [-8, 8, -2], spine: [-5, 6, -3], chest: [-2, 6, -2], neck: [8, -10, 2], head: [4, -12, 2],
-      armR: [112, 36, -18], elbowR: [30, -40], wristR: [40, 0], armL: [20, 34, 0], elbowL: [80, 0],
+    { t: 0.2, armR: [70, 80, -48], elbowR: [20, -25] },
+    { t: 0.28, hips: [-0.09, 0.9, -0.13], pelvis: [-10, 4, 3], back: [-6, 2, -1], spine: [-3, 2, -2], chest: [0, 2, -1], neck: [8, -10, 2], head: [4, -12, 2],
+      armR: [70, 100, -55], elbowR: [14, -30], wristR: [34, 0], armL: [20, 34, 0], elbowL: [80, 0],
       footL: plant(0.18, 0.3, 12, 12, 0.24) },
-    { t: 0.48, hips: [-0.03, 0.9, -0.1], pelvis: [2, 8, 0], back: [0, 6, 0], spine: [0, 3, 0], chest: [0, 2, 0], neck: [-2, -8, 0], head: [-3, -8, 0],
-      armR: [94, 24, 0], elbowR: [36, -30], wristR: [30, 0], footL: plant(0.17, 0.12, 0, 12), soleL: [0, 12, 1], footR: plant(-0.17, -0.1, 0, -30) },
+    { t: 0.48, hips: [-0.03, 0.9, -0.1], pelvis: [2, 2, 0], back: [3, 0, 0], spine: [1, 0, 0], chest: [0, 0, 0], neck: [-2, -8, 0], head: [-3, -8, 0],
+      armR: [66, 46, -20], elbowR: [24, -20], wristR: [20, 0], footL: plant(0.17, 0.12, 0, 12), soleL: [0, 12, 1], footR: plant(-0.17, -0.1, 0, -30) },
     { t: 0.56, footR: plant(-0.17, -0.14, -20, -26, 0.05), soleR: [-20, -26, 0.8] },
     { t: 0.68, hips: [-0.04, 0.89, -0.17], pelvis: [6, 2, 0], back: [3, 2, 0], armR: [44, 14, 20], elbowR: [50, 0], wristR: [10, 0], armL: [14, 16, 6], elbowL: [50, 0],
       footR: plant(-0.19, -0.42, -14, -22), soleR: [-14, -22, 1] },
@@ -74,7 +74,7 @@ const throwBack = {
 
 // ---------------------------------------------------------------- throws on the move (upper body over the run)
 
-const armsEnd = { handL: null, handR: null, armR: RUN.armR, elbowR: RUN.elbowR, wristR: RUN.wristR, armL: RUN.armL, elbowL: RUN.elbowL, clavL: RUN.clavL, clavR: RUN.clavR,
+const armsEnd = { handL: null, handR: null, armR: [RUN.armR[0], 14, -6], elbowR: RUN.elbowR, wristR: RUN.wristR, armL: [RUN.armL[0], 14, -6], elbowL: RUN.elbowL, clavL: RUN.clavL, clavR: RUN.clavR,
   back: [1, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: RUN.neck, head: RUN.head, gripL: 0.45, gripR: 0.45 };
 
 // at the target ahead: shoulders opened to it, the arm over the top, trunk tall
@@ -124,23 +124,30 @@ const throwOpenArms = {
 
 // ---------------------------------------------------------------- in the pocket
 
-// waiting on the rush and the routes: tall, knees soft, the ball in both hands at the chest, the heels taking turns to
-// bounce (the toes never leave their spots), the eyes scanning
+// waiting on the rush and the routes: tall, knees soft, the ball between the two hands at the chest (elbows down), the
+// heels taking turns to bounce (the toes never leave their spots), the eyes scanning
+const BALL_AT = [0, 1.29, 0.34], HALF = 0.095; // the ball's middle, and each wrist's side of it
+const HANDS = (z = 0, y = 0) => ({ handL: [BALL_AT[0] + HALF, BALL_AT[1] + y, BALL_AT[2] + z], handR: [BALL_AT[0] - HALF, BALL_AT[1] + y, BALL_AT[2] + z] });
+const ELBOWS = [0.25, -1, -0.2];
 const SET_L = (lift) => ({ footL: plant(0.16, 0.1, lift, 12), soleL: [lift, 12, 1] });
 const SET_R = (lift) => ({ footR: plant(-0.17, -0.12, lift, -22), soleR: [lift, -22, 1] });
-const SET = { ...HOLD_BALL, pelvis: [7, -14, 0], back: [3, -4, 0], spine: [0, -2, 0], chest: [0, 0, 0], legL: [14, 4, 10], legR: [14, 4, 18], kneeL: 30, kneeR: 30 };
+const SET = { ...HANDS(), poleL: ELBOWS, poleR: [-ELBOWS[0], ELBOWS[1], ELBOWS[2]], gripL: 0.25, gripR: 0.35,
+  palmL: [0.05, 0.6, 0.8, -1, 0, 0, 1], palmR: [-0.05, 0.6, 0.8, 1, 0, 0, 1],
+  pelvis: [7, -12, 0], back: [3, -3, 0], spine: [0, -2, 0], chest: [0, 0, 0], legL: [14, 4, 10], legR: [14, 4, 18], kneeL: 30, kneeR: 30 };
+const DOWN_Y = 0.906, UP_Y = 0.934, HEEL = -16; // the bounce: a heel 5 cm up, the hips 3 cm
+const beat = (t, side, y, sway, extra) => ({ t, ...SET_L(side > 0 ? HEEL : -1), ...SET_R(side < 0 ? HEEL : -1), hips: [sway, y, -0.01], ...HANDS(0, y - 0.92), ...extra });
 const qbSet = {
   name: 'qb_set', duration: 1.2, loop: true,
   keys: [
-    { t: 0, ...SET, ...SET_L(-4), ...SET_R(-4), hips: [0, 0.918, -0.01], neck: [-4, 16, 0], head: [-4, 10, 0] },
-    { t: 0.15, ...SET_L(-26), ...SET_R(-4), hips: [-0.015, 0.93, -0.01] },
-    { t: 0.3, ...SET_L(-4), hips: [0, 0.916, -0.01], neck: [-4, 8, 0], head: [-5, -4, 0] },
-    { t: 0.45, ...SET_R(-28), hips: [0.015, 0.93, -0.01] },
-    { t: 0.6, ...SET_R(-4), hips: [0, 0.916, -0.01], neck: [-4, 4, 0], head: [-5, -12, 0] },
-    { t: 0.75, ...SET_L(-28), hips: [-0.015, 0.93, -0.01] },
-    { t: 0.9, ...SET_L(-4), hips: [0, 0.916, -0.01], neck: [-4, 12, 0], head: [-4, 8, 0] },
-    { t: 1.05, ...SET_R(-28), hips: [0.015, 0.93, -0.01] },
-    { t: 1.2, ...SET_R(-4), hips: [0, 0.918, -0.01], neck: [-4, 16, 0], head: [-4, 10, 0] },
+    { ...SET, ...beat(0, 0, DOWN_Y, 0, { neck: [-4, 16, 0], head: [-4, 10, 0] }) },
+    beat(0.15, 1, UP_Y, -0.015),
+    beat(0.3, 0, DOWN_Y, 0, { neck: [-4, 8, 0], head: [-5, -4, 0] }),
+    beat(0.45, -1, UP_Y, 0.015),
+    beat(0.6, 0, DOWN_Y, 0, { neck: [-4, 4, 0], head: [-5, -12, 0] }),
+    beat(0.75, 1, UP_Y, -0.015),
+    beat(0.9, 0, DOWN_Y, 0, { neck: [-4, 12, 0], head: [-4, 8, 0] }),
+    beat(1.05, -1, UP_Y, 0.015),
+    beat(1.2, 0, DOWN_Y, 0, { neck: [-4, 16, 0], head: [-4, 10, 0] }),
   ],
 };
 
@@ -148,42 +155,42 @@ const qbSet = {
 const qbHitch = {
   name: 'qb_hitch', duration: 0.45,
   keys: [
-    { t: 0, ...SET, ...SET_L(-4), ...SET_R(-4), hips: [0, 0.918, -0.01], neck: [-4, 14, 0], head: [-4, 10, 0] },
-    { t: 0.07, handL: [0.09, 1.25, 0.44], handR: [-0.1, 1.27, 0.4], hips: [0.02, 0.89, 0.02], pelvis: [10, -14, 0], ...SET_R(-24) },
-    { t: 0.13, handL: [0.09, 1.25, 0.47], handR: [-0.1, 1.27, 0.43], footR: plant(-0.14, -0.04, -18, -20, 0.08), soleR: [-18, -20, 0.8], hips: [0.03, 0.92, 0.03] },
-    { t: 0.19, ...{ footR: plant(-0.11, 0.0, 0, -18), soleR: [0, -18, 1] }, ...SET_L(-4), hips: [0.0, 0.915, 0.04], handL: [0.09, 1.25, 0.42], handR: [-0.1, 1.27, 0.4] },
-    { t: 0.26, footL: plant(0.17, 0.2, 6, 12, 0.09), soleL: [6, 12, 0.8], hips: [-0.03, 0.92, 0.05], handL: [0.09, 1.25, 0.45], handR: [-0.1, 1.29, 0.4] },
-    { t: 0.33, footL: plant(0.16, 0.1, 0, 12), soleL: [0, 12, 1], footR: plant(-0.11, 0.0, -10, -18), soleR: [-10, -18, 1], handL: [0.09, 1.25, 0.42], handR: [-0.1, 1.27, 0.39], hips: [-0.01, 0.89, 0.04], pelvis: [9, -14, 0] },
+    { t: 0, ...SET, ...SET_L(-1), ...SET_R(-1), hips: [0, DOWN_Y, -0.01], neck: [-4, 14, 0], head: [-4, 10, 0] },
+    { t: 0.07, ...HANDS(0.03, -0.03), hips: [0.02, 0.88, 0.02], pelvis: [10, -12, 0], ...SET_R(-24) },
+    { t: 0.13, ...HANDS(0.05, 0), footR: plant(-0.14, -0.04, -18, -20, 0.08), soleR: [-18, -20, 0.8], hips: [0.03, 0.925, 0.035] },
+    { t: 0.19, footR: plant(-0.11, 0.0, 0, -18), soleR: [0, -18, 1], ...SET_L(-1), ...HANDS(0.05, -0.01), hips: [0.0, 0.912, 0.045] },
+    { t: 0.26, footL: plant(0.17, 0.2, 6, 12, 0.09), soleL: [6, 12, 0.8], ...HANDS(0.06, 0.01), hips: [-0.03, 0.93, 0.055] },
+    { t: 0.33, footL: plant(0.16, 0.1, 0, 12), soleL: [0, 12, 1], footR: plant(-0.11, 0.0, -10, -18), soleR: [-10, -18, 1], ...HANDS(0.04, -0.03), hips: [-0.01, 0.88, 0.04], pelvis: [9, -12, 0] },
     { t: 0.39, footR: plant(-0.15, -0.07, -12, -20, 0.05), soleR: [-12, -20, 0.8] },
-    { t: 0.45, handL: HOLD_BALL.handL, handR: HOLD_BALL.handR, ...SET_L(-4), ...SET_R(-4), hips: [0, 0.918, -0.01], pelvis: [7, -14, 0] },
+    { t: 0.45, ...HANDS(), ...SET_L(-1), ...SET_R(-1), hips: [0, DOWN_Y, -0.01], pelvis: [7, -12, 0] },
   ],
 };
 
 // ---------------------------------------------------------------- catches
 
-// on the sideline to his left: both hands out past the line at the shoulders, the body hung out over it, the toes left
-// behind to tap in bounds, then the ball in and a step to catch himself
-const toes = (x, z, pitch, yaw, lift = 0) => [plant(x, z, pitch, yaw, lift), [pitch, yaw, 1]];
-const tapL = (t, x, z, pitch, yaw, lift) => { const [f, s] = toes(x, z, pitch, yaw, lift); return { footL: f, soleL: s, ...(t || {}) }; };
-const tapR = (x, z, pitch, yaw, lift) => { const [f, s] = toes(x, z, pitch, yaw, lift); return { footR: f, soleR: s }; };
+// on the sideline to his left: tall and stretched, the body one line leaning out over it, both hands at full reach at
+// helmet height with the eyes on the ball, both feet left behind on their toes and dragging; then the tuck and a stumble
+// out, back under his hips
+const toes = (S, x, z, pitch, yaw, lift = 0) => ({ [`foot${S}`]: plant(x, z, pitch, yaw, lift), [`sole${S}`]: [pitch, yaw, 1] });
+const REACH_L = [0.76, 1.72, 0.26], REACH_R = [0.62, 1.75, 0.36];
 const toeTap = {
-  name: 'toe_tap_l', mirror: 'toe_tap_r', duration: 0.95, events: { secure: 0.32 }, lag: { armL: 0, armR: 0, elbowL: 0, elbowR: 0 },
+  name: 'toe_tap_l', mirror: 'toe_tap_r', duration: 0.95, events: { secure: 0.32 }, lag: { neck: 0, head: 0, clavL: 0, clavR: 0, wristL: 0, wristR: 0 },
   keys: [
-    { t: 0, armL: [40, 24, -10], elbowL: [70, 0], armR: [44, 8, 10], elbowR: [80, 0], ...RUN, gripL: 0.3, gripR: 0.3, hips: [0, 0.92, 0], ...tapL(null, 0.1, 0.12, 0, 20), ...tapR(-0.22, -0.12, -25, 20) },
-    { t: 0.14, armL: [92, 72, -40], elbowL: [58, 0], armR: [52, -14, -18], elbowR: [98, 0], hips: [-0.02, 0.86, 0], pelvis: [10, 20, -10], back: [6, 12, -8], spine: [2, 10, -6], chest: [0, 8, -4], neck: [-8, 24, 4], head: [-8, 24, 4],
-      gripL: 0.05, gripR: 0.05, ankleL: [0, 0], ankleR: [0, 0],
-      ...tapL(null, -0.04, 0.1, -40, 40), ...tapR(-0.34, -0.14, -48, 30) },
-    { t: 0.3, armL: [124, 112, -60], elbowL: [30, 0], armR: [106, -24, -44], elbowR: [56, 0], wristL: [-12, 0], wristR: [-12, 0], hips: [0.08, 0.86, 0], pelvis: [8, 24, -26], back: [4, 14, -14], spine: [0, 10, -10], chest: [0, 8, -6], neck: [-6, 22, 10], head: [-6, 22, 10],
-      gripL: 0.3, gripR: 0.3, ...tapL(null, -0.12, 0.08, -50, 44), ...tapR(-0.42, -0.16, -52, 36) },
-    { t: 0.4, armL: [118, 108, -60], elbowL: [42, 0], armR: [96, -24, -44], elbowR: [70, 0], hips: [0.13, 0.84, 0], pelvis: [8, 24, -28], gripL: 0.6, gripR: 0.6 },
-    { t: 0.54, armL: [70, 70, -10], elbowL: [84, 0], armR: [46, 6, 0], elbowR: [86, 0], hips: [0.16, 0.8, 0.02], pelvis: [14, 24, -22],
-      ...tapL(null, -0.12, 0.08, -50, 44), ...tapR(-0.42, -0.16, -52, 36) },
-    { t: 0.63, ...tapL(null, 0.18, 0.16, 0, 40, 0.11), hips: [0.19, 0.82, 0.04] },
-    { t: 0.75, armL: [14, 18, 20], elbowL: [104, 0], armR: [28, 10, 20], elbowR: [70, 0], wristL: [6, 0], wristR: [6, 0], hips: [0.26, 0.83, 0.06], pelvis: [16, 28, -10], back: [9, 8, -4], spine: [4, 4, -2], chest: [0, 0, 0], neck: [-12, 6, 2], head: [-10, 6, 2],
-      ...tapL(null, 0.5, 0.2, 4, 50), gripL: 0.75 },
-    { t: 0.85, ...tapR(-0.02, -0.02, -20, 40, 0.16) },
-    { t: 0.95, armL: [12, 14, 24], elbowL: [108, 0], armR: [10, 14, 10], elbowR: [50, 0], hips: [0.26, 0.9, 0.1], pelvis: [10, 30, 0], back: [6, 4, 0], spine: [2, 0, 0], neck: [-8, -6, 0], head: [-8, -8, 0],
-      gripR: 0.3, ...tapR(0.14, 0.06, 0, 34) },
+    { t: 0, ...RUN, hips: [-0.06, 0.92, 0], handL: [0.24, 1.3, 0.34], handR: [0.0, 1.3, 0.38], poleL: [0.2, -1, -0.2], poleR: [-0.4, -0.9, 0], girdle: 1,
+      gripL: 0.3, gripR: 0.3, ankleL: [0, 0], ankleR: [0, 0], ...toes('L', -0.02, 0.14, -10, 30), ...toes('R', -0.34, -0.08, -30, 30) },
+    { t: 0.16, hips: [0.0, 0.95, 0], pelvis: [2, 10, -12], back: [0, 6, -4], spine: [-2, 4, -2], chest: [-2, 2, -2], neck: [-10, 22, 6], head: [-12, 22, 6],
+      handL: [0.56, 1.58, 0.34], handR: [0.34, 1.56, 0.46], armL: [77, 42, -30], armR: [42, -14, 0], gripL: 0.05, gripR: 0.05, ...toes('L', -0.14, 0.1, -42, 46, 0.012), ...toes('R', -0.42, -0.12, -48, 40, 0.012) },
+    { t: 0.32, hips: [0.15, 0.975, 0.02], pelvis: [0, 14, -26], back: [-4, 6, -8], spine: [-4, 4, -3], chest: [-2, 2, -2], neck: [-20, 30, 14], head: [-24, 34, 12],
+      handL: REACH_L, handR: REACH_R, armL: [110, 60, -30], armR: [60, -20, 0], poleL: [0.1, -1, -0.3], poleR: [0, -1, 0.1], gripL: 0.4, gripR: 0.4, ...toes('L', -0.2, 0.08, -52, 56, 0.012), ...toes('R', -0.46, -0.14, -54, 48, 0.012) },
+    { t: 0.46, armL: [110, 60, -30], armR: [60, -20, 0], hips: [0.17, 0.945, 0.02], pelvis: [2, 16, -27], handL: [0.73, 1.62, 0.26], handR: [0.6, 1.66, 0.36], gripL: 0.7, gripR: 0.7,
+      ...toes('L', -0.17, 0.08, -54, 56, 0.012), ...toes('R', -0.43, -0.14, -56, 48, 0.012) },
+    { t: 0.62, hips: [0.14, 0.86, 0.02], pelvis: [10, 22, -18], back: [2, 8, -4], spine: [0, 6, -2], chest: [0, 4, 0], neck: [-12, 14, 8], head: [-10, 14, 8],
+      handL: [0.54, 1.34, 0.36], handR: [0.38, 1.36, 0.46], poleL: HOLD.tuckPoleL, ...toes('L', -0.04, 0.12, -20, 46, 0.14) },
+    { t: 0.74, hips: [0.12, 0.84, 0.03], pelvis: [16, 24, -8], back: [8, 4, -2], spine: [3, 2, 0], chest: [0, 0, 0], neck: [-12, 4, 2], head: [-10, 4, 2],
+      handL: [0.23, 1.06, 0.37], handR: [0.1, 1.1, 0.45], gripL: 0.75, ...toes('L', 0.4, 0.16, 0, 36), ...toes('R', -0.43, -0.14, -50, 48, 0.012) },
+    { t: 0.84, ...toes('R', -0.2, -0.04, -14, 30, 0.12), hips: [0.09, 0.87, 0.03], handR: [0.0, 1.04, 0.42], armR: [10, 16, 10], elbowR: [64, 0] },
+    { t: 0.95, hips: [0.06, 0.91, 0.03], pelvis: [9, 18, 0], back: [5, 2, 0], spine: [2, 0, 0], neck: [-8, -4, 0], head: [-8, -4, 0],
+      handL: [0.2, 1.06, 0.3], handR: [-0.2, 0.96, 0.32], gripR: 0.3, ...toes('R', -0.02, -0.04, 0, 20) },
   ],
 };
 
@@ -193,9 +200,9 @@ const catchTurn = {
   name: 'catch_turn_l', mirror: 'catch_turn_r', duration: 0.75, events: { secure: 0.14 }, lag: { armL: 0.01, armR: 0.01, elbowL: 0.02, elbowR: 0.02 },
   keys: [
     { t: 0, hips: [0, 0.92, 0], pelvis: [10, 0, 0], back: [5, 0, 0], spine: [2, 0, 0], chest: [0, 0, 0], neck: [-8, 0, 0], head: [-6, 0, 0],
-      handL: [0.08, 1.36, 0.45], handR: [-0.08, 1.38, 0.45], poleL: [0.6, -0.6, -0.1], poleR: [-0.6, -0.6, -0.1], gripL: 0.05, gripR: 0.05, ankleL: [0, 0], ankleR: [0, 0],
+      handL: [0.135, 1.37, 0.45], handR: [-0.135, 1.37, 0.45], poleL: [0.6, -0.6, -0.1], poleR: [-0.6, -0.6, -0.1], gripL: 0.05, gripR: 0.05, ankleL: [0, 0], ankleR: [0, 0],
       footL: plant(0.16, 0.05, 0, 10), footR: plant(-0.16, -0.05, 0, -10), soleL: [0, 10, 1], soleR: [0, -10, 1], kneeL: 35, kneeR: 35 },
-    { t: 0.1, armR: [50, 14, 30], elbowR: [80, 0], hips: [0, 0.91, 0], back: [8, 0, 0], neck: [-14, 0, 0], head: [-10, 0, 0], handL: [0.08, 1.3, 0.42], handR: [-0.08, 1.32, 0.42], gripL: 0.55, gripR: 0.55 },
+    { t: 0.1, armR: [50, 14, 30], elbowR: [80, 0], hips: [0, 0.91, 0], back: [8, 0, 0], neck: [-14, 0, 0], head: [-10, 0, 0], handL: [0.125, 1.3, 0.42], handR: [-0.125, 1.31, 0.42], gripL: 0.55, gripR: 0.55 },
     { t: 0.2, neck: [-8, 16, 0], head: [-6, 22, 0], hips: [-0.04, 0.87, 0], footL: plant(0.16, 0.05, -16, 10), soleL: [-16, 10, 1] },
     { t: 0.3, hips: [-0.04, 0.85, 0.01], pelvis: [14, 6, 0], back: [8, 10, 0], spine: [3, 8, 0], chest: [0, 8, 0], neck: [-10, 34, 0], head: [-8, 38, 0],
       handL: [0.18, 1.1, 0.35], poleL: HOLD.tuckPoleL, handR: [-0.05, 1.15, 0.45], armR: [38, 16, 30], elbowR: [85, 0], gripL: 0.75, footL: plant(0.22, 0.09, -4, 40, 0.11), soleL: [-4, 40, 0.8] },
@@ -216,7 +223,7 @@ export const BALL_LOOPS = [];
 
 const at = (clip) => ({ release: RELEASE / clip.duration });
 const RUNNING = ['walk', 'jog', 'run', 'sprint'];
-const CHEST = FOOTBALL_ACTIONS.qb_drop.ik; // the ball at the chest in both hands
+const CHEST = { hand: 'both', at: BALL_AT, width: HALF, pole: ELBOWS }; // the passer's hands on the two sides of the ball
 const tap = { once: true, next: 'carry', fade: 0.08, events: { secure: toeTap.events.secure / toeTap.duration } };
 const turn = { once: true, next: 'carry', fade: 0.08, events: { secure: catchTurn.events.secure / catchTurn.duration } };
 
