@@ -7,7 +7,7 @@ import { createPoser } from '../../src/motion_author.js';
 import { rigMetrics } from '../../src/gaits.js';
 import { CASTLE_SOLDIERS } from '../../kits/castle/soldiers/config.js';
 import { createMesh, spear, sword, shield, bow, arrow, hat, quiver, BOW, V3 } from './gear.js';
-import { clips as makeClips, ACTIONS } from './poses.js';
+import { clips as makeClips, ACTIONS, POSES } from './poses.js';
 import { body, fist, crown } from './body.mjs';
 import { occlusion } from './ao.mjs';
 
@@ -65,6 +65,8 @@ export function place(v, frame, out = new THREE.Vector3()) {
   return out;
 }
 
+/** What sags once a man is down (the thighs stay with the trunk: the skirt rides them). */
+const LIMB = /Arm|Hand|(Left|Right)Leg|Foot/;
 const basis = (y, z) => { const Y = v3(y).normalize(), Z = v3(z).addScaledVector(Y, -v3(z).dot(Y)).normalize(), X = Y.clone().cross(Z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); };
 
 export async function bakeArmy() {
@@ -77,6 +79,19 @@ export async function bakeArmy() {
   const bare = createMesh(); body(bare, J, B, 0, 'spear'); { const c = crown(J); hat(bare, 0, 'kettle', B.Head, c.top, c.z); }
   const bareBow = createMesh(); body(bareBow, J, B, 0, 'archer'); { const c = crown(J); hat(bareBow, 0, 'kettle', B.Head, c.top, c.z); quiver(bareBow, 0, B.Spine1); }
   const fists = { R: v3(fist(J, 'Right')), L: v3(fist(J, 'Left')) };
+
+  /** Gravity on the limbs of a lying man: each joint comes down about the one above it (slack), and none goes under. */
+  function sag(f, slack, lie) {
+    const at = (n) => bindP[n].clone().applyQuaternion(f[B[n]].q).add(f[B[n]].p), up = new THREE.Vector3(0, 1, 0);
+    for (const side of ['Left', 'Right']) for (const chain of [['Arm', 'ForeArm', 'Hand'], ['UpLeg', 'Leg', 'Foot']]) for (const k of [0, 1]) {
+      const [from, to] = [`${side}${chain[k]}`, `${side}${chain[k + 1]}`], pivot = at(from), d = at(to).sub(pivot), len = d.length(), h = POSES.rest[chain[k + 1]];
+      const now = Math.asin(d.y / len), want = Math.asin(Math.min(1, Math.max(-1, (h - pivot.y) / len)));
+      const turn = (want - now) * (want > now ? Math.max(lie, slack) : slack);
+      const axis = d.clone().cross(up); if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0);
+      const q = new THREE.Quaternion().setFromAxisAngle(axis.normalize(), turn);
+      for (const n of chain.slice(k)) { const t = f[B[`${side}${n}`]]; t.q.premultiply(q); t.p.sub(pivot).applyQuaternion(q).add(pivot); }
+    }
+  }
 
   /** The skinning transforms of the pose the channels ask for. */
   function frameOf(ch) {
@@ -97,14 +112,24 @@ export async function bakeArmy() {
     };
     const wd = v3(ch.wpn).normalize(), up = v3(ch.shdUp).normalize();
     const R = grip('R', 'RightHand', wd), L = grip('L', 'LeftHand', up);
-    // the body rests on the ground when lying, and never sinks into it
-    let low = Infinity; const p = new THREE.Vector3();
-    for (const v of (ch.bow ? bareBow : bare).verts) low = Math.min(low, place(v, f, p).y);
+    // the body rests on the ground when lying, and never sinks into it; loose limbs no longer hold it up
+    let low = Infinity, trunk = Infinity; const p = new THREE.Vector3(), slack = Math.min(1, Math.max(0, ch.slack ?? 0));
+    for (const v of (ch.bow ? bareBow : bare).verts) { const y = place(v, f, p).y; low = Math.min(low, y); if (!LIMB.test(BONES[v.b[0]])) trunk = Math.min(trunk, y); }
+    low += (trunk - low) * slack;
     const lie = ch.lie ?? 0, dy = lie * (CASTLE_SOLDIERS.rest - low) + (1 - lie) * Math.max(0, -low - 0.02);
     for (const t of f) t.p.y += dy;
     R.y += dy; L.y += dy;
-    const hipsX = poser.bones.Hips.getWorldPosition(new THREE.Vector3());
-    const gear = (from, q, to, toQ) => ({ p: from.clone().lerp(to, drop), q: q.clone().slerp(toQ, drop), s: 1 });
+    if (ch.slack !== undefined) {
+      sag(f, slack, lie);
+      // whatever a sagging limb still pushes under the ground lifts him clear of it
+      let under = 0; for (const v of (ch.bow ? bareBow : bare).verts) under = Math.min(under, place(v, f, p).y + 0.022);
+      for (let i = 0; i < CASTLE_SOLDIERS.bones.length; i++) f[i].p.y -= under;
+      R.y -= under; L.y -= under;
+    }
+    // what is dropped lands where the fall ends, and stays there
+    const hipsX = ch.anchor ? new THREE.Vector3(ch.anchor[0], 0, ch.anchor[1]) : poser.bones.Hips.getWorldPosition(new THREE.Vector3());
+    // it drops as things do, slowly and then fast
+    const gear = (from, q, to, toQ) => ({ p: from.clone().lerp(to, drop).setY(from.y + (to.y - from.y) * drop * drop), q: q.clone().slerp(toQ, drop), s: 1 });
     // the weapon's roll: its thickness to the side, so the edge leads a stroke in front of him
     const ref = Math.abs(wd.x) > 0.8 ? [0, -0.6 * Math.sign(wd.x), 1] : [1, 0, 0];
     // where each lies once dropped: from the hips, and the way it points
@@ -126,13 +151,47 @@ export async function bakeArmy() {
     return f;
   }
 
-  const defs = makeClips(rigMetrics(poser)), frames = [], table = {};
+  /** Hold the hands and feet of a man knocked about to the body's pace: none whips past what it hangs from. */
+  function rein(f, prev, drop, bow) {
+    const at = (t, n) => bindP[n].clone().applyQuaternion(t[B[n]].q).add(t[B[n]].p);
+    const body = Math.max(...['Hips', 'Spine1', 'Head', 'LeftArm', 'RightArm'].map((n) => at(f, n).distanceTo(at(prev, n))));
+    const cap = Math.max(POSES.loose.floor, body * POSES.loose.ratio);
+    for (const side of ['Left', 'Right']) for (const chain of [['Arm', 'ForeArm', 'Hand'], ['UpLeg', 'Leg', 'Foot']]) {
+      const names = chain.map((n) => side + n), end = names[2], was = at(prev, end);
+      if (at(f, end).distanceTo(was) <= cap) continue;
+      // back toward how each joint sat on the one above it a frame ago, as far as it takes
+      const above = [side + (chain[2] === 'Hand' ? 'Shoulder' : ''), names[0], names[1]];
+      if (chain[2] === 'Foot') above[0] = 'Hips';
+      const local = (t, i) => t[B[above[i]]].q.clone().invert().multiply(t[B[names[i]]].q);
+      const now = names.map((_, i) => local(f, i)), then = names.map((_, i) => local(prev, i));
+      const hand = chain[2] === 'Hand', prop = hand && (side === 'Right' ? [B.prop_r] : [B.prop_l, B.string, B.arrow]);
+      const fistAt = () => fists[side[0]].clone().applyQuaternion(f[B[end]].q).add(f[B[end]].p), before = hand && fistAt();
+      const set = (u) => names.forEach((n, i) => {
+        const t = f[B[n]], up = f[B[above[i]]], joint = bindP[n].clone().applyQuaternion(up.q).add(up.p);
+        t.q.copy(up.q).multiply(then[i].clone().slerp(now[i], u));
+        t.p.copy(joint).sub(bindP[n].clone().applyQuaternion(t.q));
+      });
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 8; i++) { const u = (lo + hi) / 2; set(u); if (at(f, end).distanceTo(was) > cap) hi = u; else lo = u; }
+      set(lo);
+      // what the hand still holds goes with it
+      if (hand) { const by = fistAt().sub(before).multiplyScalar(1 - drop); for (const i of prop) f[i].p.add(by); }
+    }
+    let under = 0; const p = new THREE.Vector3();
+    for (const v of (bow ? bareBow : bare).verts) under = Math.min(under, place(v, f, p).y + 0.022);
+    if (under < 0) f.forEach((t) => { t.p.y -= under; });
+  }
+
+  const defs = makeClips(rigMetrics(poser)), frames = [], table = {}, standing = defs.hit.sample(0);
   for (const [name, d] of Object.entries(defs)) {
     const n = Math.round(d.duration * CASTLE_SOLDIERS.fps) + (d.loop ? 0 : 1), start = frames.length;
     for (let k = 0; k < n; k++) {
       const t = d.loop ? (k * d.duration) / n : Math.min(d.duration, k / CASTLE_SOLDIERS.fps);
       const ch = d.sample(t);
-      const f = frameOf(ch);
+      let f = frameOf(ch);
+      // a fall starts from the standing pose its targets hold, and lets go of it over its first frames
+      if (d.easeIn && k < d.easeIn) { const s = frameOf(standing), u = k / d.easeIn, w = u * u * (3 - 2 * u); f = f.map((x, i) => ({ q: s[i].q.clone().slerp(x.q, w), p: s[i].p.clone().lerp(x.p, w), s: x.s < 0.5 ? x.s : s[i].s + (x.s - s[i].s) * w })); }
+      if (k && (d.easeIn || name === 'hit')) rein(f, frames[start + k - 1], Math.min(1, Math.max(0, ch.drop ?? 0)), ch.bow);
       // one hemisphere from frame to frame, so a game may blend them straight
       if (k) f.forEach((x, i) => { const a = frames[start + k - 1][i].q; if (a.dot(x.q) < 0) x.q.set(-x.q.x, -x.q.y, -x.q.z, -x.q.w); });
       else f.forEach((x) => { if (x.q.w < 0) x.q.set(-x.q.x, -x.q.y, -x.q.z, -x.q.w); });
