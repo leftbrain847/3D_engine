@@ -18,23 +18,24 @@ const spin = (rate, on, o = {}) => {
   const fig = makeFigure(assets, { spec: { kind: 'character', values: {} }, outfit: null, team: teamCache(), device: 'phone', level: 1 });
   const motion = createMotion(fig, lib, { facing: false }), steps = createQuickSteps(fig.skeleton, { twoBoneIK });
   const toe = (s) => fig.skeleton.bones.find((b) => b.name === `${s}ToeBase`).getWorldPosition(new THREE.Vector3());
-  let dragged = 0, both = 0, stepped = 0, low = Infinity, was = null; const pose = [];
-  for (let k = 0; k < 90; k++) {
+  let dragged = 0, both = 0, stepped = 0, low = Infinity, was = null; const pose = [], feet = [];
+  for (let k = 0; k < (o.frames ?? 90); k++) {
     if (k === 5 && o.jump) fig.root.position.x += 4;
-    fig.root.rotation.y += rate / 60; if (o.speed) fig.root.position.z += o.speed / 60;
+    if (k >= (o.from ?? 0)) fig.root.rotation.y += rate / 60; if (o.speed) fig.root.position.z += o.speed / 60;
     if (on) steps.release();
-    motion.setAction(o.action ?? 'idle', { speed: o.speed ?? 0 }); motion.update(1 / 60);
+    const action = o.script ? o.script(k) : o.action ?? 'idle'; motion.setAction(action, { speed: o.speed ?? 0 }); motion.update(1 / 60);
     if (on) steps.step(motion.feet, 1 / 60);
     fig.root.updateMatrixWorld(true);
     const now = [toe('Left'), toe('Right')];
     low = Math.min(low, now[0].y, now[1].y);
     if (was) now.forEach((p, i) => { if (p.y < 0.045) dragged += Math.hypot(p.x - was[i].x, p.z - was[i].z); });
     was = now;
+    feet.push(['Left', 'Right'].map((s) => fig.skeleton.bones.find((b) => b.name === `${s}Foot`).getWorldPosition(new THREE.Vector3()).y));
     if (steps.stepping('left')) stepped++;
     if (steps.stepping('left') && steps.stepping('right')) both++;
     pose.push(fig.skeleton.bones.map((b) => b.quaternion.toArray()));
   }
-  return { dragged, both, stepped, low, pose };
+  return { dragged, both, stepped, low, pose, feet };
 };
 
 test('turning on the spot he steps round, a foot at a time: his feet drag less than half as far', () => {
@@ -52,6 +53,22 @@ test('running straight, or standing still, he is drawn bone for bone as before',
 
 test('lying, or falling, he does not step: every bone as before', () => {
   for (const action of ['down', 'fall_back', 'down_back']) assert.deepEqual(spin(0, true, { action }).pose, spin(0, false, { action }).pose, action);
+});
+
+test('back on his feet, or in a three-point stance, he steps round', () => {
+  const up = { frames: 360, from: 260, script: (k) => (k < 30 ? 'idle' : k < 90 ? 'down' : k < 95 ? 'get_up' : k < 250 ? null : 'idle') };
+  up.script = ((s) => { let last = 'idle'; return (k) => (last = s(k) ?? last); })(up.script);
+  for (const o of [up, { action: 'stance3', frames: 180 }]) { const off = spin(4, false, o), on = spin(4, true, o); assert.ok(on.dragged < 0.5 * off.dragged, `${o.action ?? 'after getting up'}: ${on.dragged} m against ${off.dragged}`); }
+});
+
+test('a step under way is never cut off: no foot drops faster than a step does', () => {
+  for (const action of ['block_drive', 'bull_rush', 'shuffle_left', 'stance3', 'down']) {
+    const o = { frames: 120, speed: 2, script: (k) => (k < 30 ? 'idle' : action) }, off = spin(5, false, o), on = spin(5, true, o);
+    for (const n of [0, 1]) for (let k = 1; k < on.feet.length; k++) {
+      const lift = (i) => on.feet[i][n] - off.feet[i][n];
+      assert.ok(Math.abs(lift(k) - lift(k - 1)) < 0.07, `${action}, frame ${k}: ${lift(k - 1)} to ${lift(k)}`);
+    }
+  }
 });
 
 test('put down somewhere else, he still steps round when he turns there', () => {

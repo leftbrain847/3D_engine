@@ -12,8 +12,8 @@ export const QUICK_STEPS = {
   stepS: 0.13, up: 0.09,
   /** How far the toes drop at the top of it (degrees). */
   toeDown: 14,
-  /** He steps only on his feet: his hip at least this share of his leg's length over that ankle (1 standing tall, 0 lying). */
-  upright: 0.6,
+  /** He steps only on his feet: his hip at least this share of his leg's length over that ankle (1 standing tall, 0.55 in a three-point stance, 0 lying). A foot let go while he is down steps once he is up. */
+  upright: 0.5,
   /** A second foot let go waits for the first to be this far (0..1) through its step. */
   apart: 0.6,
   /** With both feet planted, one this far (m) from where his clip has it steps before the motion has to let it go, the further one first. */
@@ -56,12 +56,12 @@ export function createQuickSteps(skeleton, { twoBoneIK }, cfg = QUICK_STEPS) {
         if (f.reason === 'jump') { f.needLift = false; l.due = false; l.u = 1; } // put somewhere else: he stands there, no foot owed a lift
         if (f.reason in cfg.reasons) { l.due = true; l.waitS = cfg.reasons[f.reason]; } else l.waitS -= dt;
         if (!f.needLift) l.due = false; // his clip lifted it, or he landed somewhere else altogether
-        if (l.due && l.waitS <= 0 && l.u >= 1 && (other.u >= 1 || other.u >= cfg.apart)) { l.u = 0; l.due = false; }
+        if (l.due && l.waitS <= 0 && l.u >= 1 && (other.u >= 1 || other.u >= cfg.apart) && stands(l)) { l.u = 0; l.due = false; }
         if (l.u >= 1) continue;
-        // on the ground there is no stepping: what the motion let go stays as his clip has it
-        if (!stands(l)) { l.u = 1; continue; }
+        const upright = stands(l); // (finds the leg's places too)
         l.u = Math.min(1, l.u + dt / cfg.stepS);
-        if (l.u >= 1) { f.needLift = false; continue; }
+        // landed: the motion may plant it again, but not if he went down meanwhile: it would only be let go and step again
+        if (l.u >= 1) { if (upright) f.needLift = false; else l.due = true; continue; }
         const [up, lo, ft] = l.bones, lift = stepHeight(l.u, cfg);
         l.was = l.bones.map((b, k) => (l.kept[k] ??= new Q()).copy(b.quaternion));
         ft.matrixWorld.decompose(pole, footQ, scale);
