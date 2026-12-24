@@ -20,9 +20,9 @@ export const CANNON = {
   },
   // the shot's look, through src/beast_fx.js: flame at the mouth, a fat pale cloud thrown forward, a puff at the touch hole, dust off the ground
   blast: {
-    flame: { size: 0.75, amount: 1.5 },
-    cloud: [{ ahead: 0.4, size: 0.75, amount: 0.7, push: 3.4 }, { ahead: 1.3, size: 1.1, amount: 0.8, push: 5.2 }],
-    vent: { size: 0.4, amount: 0.4 }, dust: { size: 0.75, amount: 0.8 }, color: '#e9e4d8',
+    flame: { size: 0.5, amount: 1.25 },
+    cloud: [{ ahead: 0.5, size: 0.6, amount: 0.7, push: 3.4 }, { ahead: 1.5, size: 0.85, amount: 0.8, push: 5.2 }],
+    vent: { size: 0.24, amount: 0.3 }, dust: { size: 0.75, amount: 0.8 }, color: '#e9e4d8',
   },
 };
 const C = CANNON, ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)), part = (k, a, b) => ease((k - a) / (b - a)), clamp = (v, [a, b]) => Math.min(b, Math.max(a, v));
@@ -71,15 +71,15 @@ const POSE = {
     J.turn(ID.trail, -0.24 * f, 0.4 * f, 0); J.move(ID.trail, 0, 0.02 * f, -0.12 * f);
     J.turn(ID.rammer, 0, -0.3 * b, 0); J.move(ID.rammer, -1.06 * b, -1.32 * b, 0.1 * b);
     J.turn(ID.wheel_left, 0, 0, Math.PI / 2 * o); J.move(ID.wheel_left, 0.85 * w, (0.1 - W.r) * o + 0.35 * Math.sin(w * Math.PI), 0.35 * w);
-    J.turn(ID.wheel_right, 0, 0, -0.16 * f); J.move(ID.wheel_right, -0.04 * f, 0, 0);
+    J.turn(ID.wheel_right, 0, 0, -0.36 * f); J.move(ID.wheel_right, -0.02 * f, -0.02 * f, 0);
   },
 };
 
 /** A spoked wheel with an iron tyre, on side s. */
 function spoked(pen, T, joint, s) {
   const { near, far, board } = T, x = s * W.x, seg = near ? 18 : far ? 8 : 12, turn = { seg, rz: -Math.PI / 2 }, r = W.r;
-  pen.turned(`${joint}:iron`, '#fff', x - 0.065, r, W.z, [[r - 0.04, 0], [r, 0.01], [r, 0.12], [r - 0.04, 0.13], ...(far ? [[r - 0.14, 0.13], [r - 0.14, 0], [r - 0.04, 0]] : [])], turn);
-  if (!far) pen.turned(`${joint}:wood`, '#fff', x - 0.055, r, W.z, [[r - 0.15, 0], [r - 0.03, 0], [r - 0.03, 0.11], [r - 0.15, 0.11], [r - 0.15, 0]], turn);
+  pen.turned(`${joint}:${far ? 'team' : 'iron'}`, '#fff', x - 0.065, r, W.z, [[r - 0.04, 0], [r, 0.01], [r, 0.12], [r - 0.04, 0.13], ...(far ? [[r - 0.14, 0.13], [r - 0.14, 0], [r - 0.04, 0]] : [])], turn);
+  if (!far) pen.turned(`${joint}:team`, '#fff', x - 0.055, r, W.z, [[r - 0.15, 0], [r - 0.03, 0], [r - 0.03, 0.11], [r - 0.15, 0.11], [r - 0.15, 0]], turn);
   const n = near ? 10 : far ? 4 : 8; for (let i = 0; i < (far ? n / 2 : n); i++) pen.turn(x, r, W.z, i * Math.PI * 2 / n, 0, 0, () => (far ? board(`${joint}:wood_pale`, 0, 0, 0, 0.08, 2 * r - 0.2, 0.12) : board(`${joint}:wood_pale`, 0, (r - 0.1) / 2, 0, 0.065, r - 0.12, 0.085, { b: 0.012, corners: false })));
   if (!far) pen.turned(`${joint}:wood_dark`, '#fff', x - s * 0.13, r, W.z, [[0, 0], [0.12, 0], [0.14, 0.13], [0.1, 0.25], [0, 0.25]], { seg: near ? 12 : 7, rz: -s * Math.PI / 2 });
   if (near) pen.turned(`${joint}:iron`, '#fff', x + s * 0.12, r, W.z, [[0.085, 0], [0.07, 0.05], [0, 0.065]], { seg: 9, rz: -s * Math.PI / 2 });
