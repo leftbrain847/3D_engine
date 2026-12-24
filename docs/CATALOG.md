@@ -268,7 +268,7 @@ setAction(player, 'backpedal_run', { speed: 4 });             // also ready, cho
 setAction(player, 'throw_set');                               // also throw_back, throw_run, throw_across, throw_open: the ball leaves within 0.15 s
 setAction(player, 'toe_tap_l');                               // the sideline on his left; toe_tap_r, catch_turn_l/r; qb_set, qb_slide_left/right, qb_step_up, qb_roll
 const gaze = createGaze(fig.skeleton); gaze.release(); player.update(dt); gaze.look(ball, dt);   // head and neck, within a neck's reach
-const steps = createQuickSteps(fig.skeleton, { twoBoneIK }); steps.release(); player.update(dt); steps.step(player.feet, dt);   // twoBoneIK: src/motion.js
+const steps = createQuickSteps(fig.skeleton, { twoBoneIK }); steps.release(); player.update(dt); steps.step(player.feet, dt);   // twoBoneIK: src/motion.js; release every frame; lying down he does not step
 ```
 Used by: nothing yet (fg next). Limits: authored, not captured; in place (the game moves the root); the carries tuck the ball lower than `carry` does, so draw it at the hand.
 

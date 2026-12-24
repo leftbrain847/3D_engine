@@ -20,6 +20,7 @@ const spin = (rate, on, o = {}) => {
   const toe = (s) => fig.skeleton.bones.find((b) => b.name === `${s}ToeBase`).getWorldPosition(new THREE.Vector3());
   let dragged = 0, both = 0, stepped = 0, low = Infinity, was = null; const pose = [];
   for (let k = 0; k < 90; k++) {
+    if (k === 5 && o.jump) fig.root.position.x += 4;
     fig.root.rotation.y += rate / 60; if (o.speed) fig.root.position.z += o.speed / 60;
     if (on) steps.release();
     motion.setAction(o.action ?? 'idle', { speed: o.speed ?? 0 }); motion.update(1 / 60);
@@ -47,6 +48,27 @@ test('turning on the spot he steps round, a foot at a time: his feet drag less t
 
 test('running straight, or standing still, he is drawn bone for bone as before', () => {
   for (const o of [{ action: 'run', speed: 5 }, { action: 'run', speed: 8 }, {}]) assert.deepEqual(spin(0, true, o).pose, spin(0, false, o).pose, JSON.stringify(o));
+});
+
+test('lying, or falling, he does not step: every bone as before', () => {
+  for (const action of ['down', 'fall_back', 'down_back']) assert.deepEqual(spin(0, true, { action }).pose, spin(0, false, { action }).pose, action);
+});
+
+test('put down somewhere else, he still steps round when he turns there', () => {
+  const off = spin(4, false, { jump: true }), on = spin(4, true, { jump: true });
+  assert.ok(on.stepped > 10 && on.dragged - off.dragged < -1, `${on.dragged} m against ${off.dragged}`);
+});
+
+test('at the top of a step the knee is bent forward, the toes hang below the heel\'s turn, and the other foot waits', () => {
+  const fig = makeFigure(assets, { spec: { kind: 'character', values: {} }, outfit: null, team: teamCache(), device: 'phone', level: 1 });
+  const motion = createMotion(fig, lib, { facing: false }), steps = createQuickSteps(fig.skeleton, { twoBoneIK }), at = (n) => fig.skeleton.bones.find((b) => b.name === n).getWorldPosition(new THREE.Vector3());
+  motion.setAction('idle', { speed: 0 }); motion.update(1 / 60); fig.root.updateMatrixWorld(true);
+  const flat = { knee: at('LeftLeg'), foot: at('LeftFoot'), toe: at('LeftToeBase') }, let_go = () => ({ planted: false, reason: 'slip', needLift: true }), feet = { left: let_go(), right: let_go() };
+  let top = null; for (let k = 0; k < 4; k++) { steps.release(); steps.step(feet, 1 / 60); feet.left.reason = feet.right.reason = null; fig.root.updateMatrixWorld(true); assert.ok(!steps.stepping('right')); }
+  top = { knee: at('LeftLeg'), foot: at('LeftFoot'), toe: at('LeftToeBase') };
+  assert.ok(top.foot.y > flat.foot.y + 0.06, 'up');
+  assert.ok(top.knee.z > flat.knee.z + 0.03, `the knee goes forward: ${flat.knee.z} to ${top.knee.z}`);
+  assert.ok(top.foot.y - top.toe.y > flat.foot.y - flat.toe.y + 0.015, 'toes dropped');
 });
 
 test('release puts back what the step changed', () => {
