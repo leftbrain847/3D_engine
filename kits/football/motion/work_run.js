@@ -71,11 +71,11 @@ const READY = {
 const ready = {
   name: 'ready', loop: true, duration: 1.6, contact: { left: [[0, 1]], right: [[0, 1]] },
   keys: [
-    { t: 0, ...READY, hips: [0.035, 0.862, -0.05], pelvis: [20, 2, 2] },
+    { t: 0, ...READY, hips: [0.052, 0.858, -0.05], pelvis: [20, 3, 3.5] },
     { t: 0.4, hips: [0, 0.878, -0.045], pelvis: [19, 0, 0], chest: [-3, 0, 0], armL: [33, 17, 12], armR: [28, 18, 12], head: [-12, 5, 0] },
-    { t: 0.8, hips: [-0.035, 0.86, -0.05], pelvis: [20, -2, -2], chest: [-2, 0, 0], armL: [30, 17, 12], armR: [30, 17, 12], elbowL: [66, 20], elbowR: [58, 20], head: [-11, 0, 0] },
+    { t: 0.8, hips: [-0.052, 0.858, -0.05], pelvis: [20, -3, -3.5], chest: [-2, 0, 0], armL: [30, 17, 12], armR: [30, 17, 12], elbowL: [66, 20], elbowR: [58, 20], head: [-11, 0, 0] },
     { t: 1.2, hips: [0, 0.877, -0.045], pelvis: [19, 0, 0], chest: [-3, 0, 0], armL: [28, 18, 12], armR: [33, 17, 12], head: [-12, -5, 0] },
-    { t: 1.6, ...READY, hips: [0.035, 0.862, -0.05], pelvis: [20, 2, 2] },
+    { t: 1.6, ...READY, hips: [0.052, 0.858, -0.05], pelvis: [20, 3, 3.5] },
   ],
 };
 
@@ -113,6 +113,10 @@ export const RUN_LOOPS = [gait('chop', CHOP, 1.2), gait('drive_out', DRIVE_OUT, 
 
 // the ball high and tight in the left arm (motions.js `tuck`)
 const tuck = { hand: 'left', at: HOLD.tuckL, pole: HOLD.tuckPoleL, from: 0, to: 0.05 };
+// the same hold for a trunk bent and dropped well below standing: the point is in body space, so it comes down with him
+const tuckAt = ({ at, pole = tuck.pole }) => ({ ...tuck, at, pole });
+// (leaning to his right the left shoulder comes over the ball, so that elbow has to go out to clear the ribs)
+const LOW_TUCK = { drive: { at: [0.11, 0.99, 0.34] }, cutL: { at: [0.14, 0.95, 0.3] }, cutR: { at: [0.02, 0.93, 0.34], pole: [0.85, -0.45, -0.1] } };
 const oneShot = (clip, next, fade) => ({ clip, once: true, next, fade });
 
 /** Their actions (FOOTBALL_ACTIONS' shape). */
@@ -121,10 +125,10 @@ export const RUN_ACTIONS = {
   brake_carry: { ...oneShot('brake', 'carry', 0.1), ik: tuck },
   plant_l: oneShot('plant_l', 'run', 0.08),
   plant_r: oneShot('plant_r', 'run', 0.08),
-  plant_l_carry: { ...oneShot('plant_l', 'carry', 0.08), ik: tuck },
-  plant_r_carry: { ...oneShot('plant_r', 'carry', 0.08), ik: tuck },
+  plant_l_carry: { ...oneShot('plant_l', 'carry', 0.08), ik: tuckAt(LOW_TUCK.cutL) },
+  plant_r_carry: { ...oneShot('plant_r', 'carry', 0.08), ik: tuckAt(LOW_TUCK.cutR) },
   chop: { blend: ['chop'], fade: 0.12, idleRate: 0.8 },
   drive_out: { blend: ['drive_out', 'burst'], fade: 0.12 },
-  drive_out_carry: { blend: ['drive_out', 'burst'], fade: 0.12, ik: tuck },
+  drive_out_carry: { blend: ['drive_out', 'burst'], fade: 0.12, ik: tuckAt(LOW_TUCK.drive) },
   ready: { clip: 'ready', fade: 0.25 },
 };
