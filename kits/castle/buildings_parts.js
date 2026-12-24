@@ -1,7 +1,7 @@
 // What the town's buildings are made of: walls that can stand or break, gabled roofs with rafters under them, doors, windows, rubble. All drawn with castlePen.
 // Metres, y up, front +z. Build steps: 0 foundation, 1 frame posts, 2 walls, 3 rafters, 4 roof, 5 details.
 export const STEP = { base: 0, frame: 1, walls: 2, rafters: 3, roof: 4, trim: 5 };
-// w, d: the footprint everything stays inside (from the centre: half each way). h: the highest point. tier: which triangle budget it keeps.
+// round: the radius a round one's scaffolding stands at (site.js). w, d: the footprint everything stays inside (from the centre: half each way). h: the highest point. tier: which triangle budget it keeps.
 export const BUILDINGS = {
   deep: 1.5, // foundations reach this far below ground, so a slope never shows a gap
   door: { w: 1.3, h: 2.5 }, // a soldier is 2.25 m tall
@@ -9,12 +9,12 @@ export const BUILDINGS = {
   budget: { small: [1500, 450, 80], house: [2600, 800, 120], big: [4500, 1300, 200] },
   poke: 0.4, // how far past its radius a corner of a roof or a fence may reach
   // the kinds: BUILDINGS.well -> { r, w, d, h, tier }. r: the circle the game gives it; w, d: the box it is drawn in; h: its highest point. A house is small or big by seed.
-  yurt: { r: 3.8, w: 8.4, d: 8.4, h: 7, tier: 'house' },
-  tent: { r: 2.2, w: 5, d: 5, h: 4.2, tier: 'small' },
-  pavilion: { r: 3.6, w: 6.6, d: 6.6, h: 6.4, tier: 'house' },
+  yurt: { round: 4, r: 3.8, w: 8.4, d: 8.4, h: 7, tier: 'house' },
+  tent: { round: 2.15, r: 2.2, w: 5, d: 5, h: 4.2, tier: 'small' },
+  pavilion: { round: 3.35, r: 3.6, w: 6.6, d: 6.6, h: 6.4, tier: 'house' },
   house: { r: 3.6, w: 7, d: 7.2, h: 10, tier: 'big' },
-  well: { r: 1.6, w: 3.6, d: 4, h: 3.8, tier: 'small' },
-  granary: { r: 3.4, w: 7.2, d: 7.6, h: 7.6, tier: 'big' },
+  well: { round: 1.75, r: 1.6, w: 3.6, d: 4, h: 3.8, tier: 'small' },
+  granary: { round: 3.35, r: 3.4, w: 7.2, d: 7.6, h: 7.6, tier: 'big' },
   market: { r: 4.2, w: 9, d: 8.4, h: 4, tier: 'big' },
   barracks: { r: 4.8, w: 9, d: 7.8, h: 7.6, tier: 'big' },
   range: { r: 4.8, w: 8.6, d: 9.4, h: 4.6, tier: 'big' },

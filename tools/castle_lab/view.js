@@ -14,6 +14,15 @@ export const scenes = {
   camp: (c) => (show(c, { x: 0, z: 0, rings: [ring(16, 'stakes')], buildings: [B('yurt', 0, 0, 0), B('tent', -7, 5, 0.6), B('tent', 7, 5, -0.5), B('tent', -8, -4, 1.2), B('barracks', 6, -8.5, 0.3, 0.5), B('well', 6, 0, 0)], town: {} }), { from: [16, 20, 40], to: [0, 1, 2], fov: 40 }),
   palisade: (c) => (show(c, { x: 0, z: 0, rings: [ring(20, 'stakes')], buildings: [B('yurt', 0, 0, 0), B('house', -9, 6, 0.6), B('house', 9, 6, -0.5), B('granary', -10, -5, 1.2), B('barracks', 6, -9, 0.3), B('market', -3, 11, 0.2), B('watchtower', 14.8, 14.8, 0)], town: { work: [{ kind: 'wall', ring: 0, to: 'palisade', done: 0.7 }] } }), { from: [22, 28, 56], to: [0, 1, 4], fov: 40 }),
   stone: (c) => { const segs = new Array(24).fill(100); segs[3] = 0; segs[4] = 40; show(c, { x: 0, z: 0, rings: [ring(28, 'stone', { segs })], buildings: [B('keep', 0, -5, 0), B('gatehouse', 0, 28, 0), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => B('tower', Math.sin((i - 0.5) * Math.PI / 4) * 29, Math.cos((i - 0.5) * Math.PI / 4) * 29, 0, i === 3 ? 0.5 : 1)), B('house', -15, 6, 0.6), B('house', 15, 8, -0.5), B('stables', -15, -8, 1.2), B('workshop', 15, -8, -1), B('well', -5, 12, 0), B('market', 7, 15, 0)], town: {} }); return { from, to, fov: 38 }; },
+  // everything that has scaffolding, half built: a stone ring going up, towers, the keep, the gatehouse
+  halfway: (c) => { show(c, { x: 0, z: 0, rings: [ring(28, 'none')], buildings: [B('keep', 0, -5, 0, 0.5), B('gatehouse', 0, 28, 0, 0.5), ...[1, 4, 5, 8].map((i) => B('tower', Math.sin((i - 0.5) * Math.PI / 4) * 29, Math.cos((i - 0.5) * Math.PI / 4) * 29, 0, 0.55)), B('watchtower', 17, 9, 0, 0.5), B('house', -15, 6, 0.6, 0.5), B('yurt', 0, 13, 0, 0.5), B('granary', -13, -9, 0, 0.5)], town: { work: [{ kind: 'wall', ring: 0, to: 'stone', done: 0.55 }] } }); return { from, to, fov: 38 }; },
+  halfnear: (c) => { show(c, { x: 0, z: 0, rings: [ring(28, 'none')], buildings: [B('tower', -13, 2, 0, 0.6), B('watchtower', -3, 6, 0, 0.55), B('gatehouse', 12, -2, 0, 0.5)], town: {} }); return { from: [8, 24, 48], to: [-1, 3, 0], fov: 40 }; },
+};
+/** The level 2 camp seen from 150 m: level 1 on the left, level 2 on the right, to compare. */
+scenes.camp150 = (ctx) => {
+  const lib = castleLibrary(ctx.THREE, ctx, kit.CASTLE_MAKERS), camp = [['yurt', 0, 0, 0, 1], ['tent', -7, 5, 0.6, 1], ['tent', 7, 5, -0.5, 2], ['tent', -8, -4, 1.2, 3], ['pavilion', -1, -10, 0, 1], ['barracks', 9, -8.5, 0.3, 1], ['well', 6, 1, 0, 1]];
+  [1, 2].forEach((level, i) => { for (const [make, x, z, ry, seed] of camp) ctx.add(lib.get({ make, o: { damage: 0, seed } }, level).geometry, x + (i ? 13 : -13), 0, z, ry); });
+  return { from: [0, 75, 130], to: [0, 0, 0], fov: 16 };
 };
 scenes.caravan = (ctx) => {
   const { THREE, scene, shapePen, mats, ground } = ctx; ground.geometry = new THREE.PlaneGeometry(600, 600, 200, 200).rotateX(-Math.PI / 2); const P = ground.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, hill(P.getX(i), P.getZ(i))); ground.geometry.computeVertexNormals();
