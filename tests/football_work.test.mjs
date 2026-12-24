@@ -39,3 +39,37 @@ test('every clip passes the motion checker', () => {
   const ck = createMotionChecker(assets.skeleton, { geometry: assets.meshes.body.geometry });
   for (const n of WORK_CLIP_NAMES) assert.deepEqual(ck.check(lib.clips[n], lib.table.clips[n]).fails, [], n);
 });
+
+// ---- ball work ----
+import { createPoser } from '../src/motion_author.js';
+import { BALL_WORK, BALL_ACTIONS } from '../kits/football/motion/work_ball.js';
+import { OVERLAP } from '../kits/football/motion/keys.js';
+
+const poser = createPoser(assets.skeleton);
+const ballDef = (name) => { const k = BALL_WORK.find((c) => c.name === name || c.mirror === name); return keyedClip(k.name === name ? k : mirrorKeyed(k, name), { base: BASE_POSE, lag: OVERLAP }); };
+/** Where a bone is (body space) t seconds into a ball clip. */
+const boneAt = (name, t, bone) => { poser.pose(ballDef(name).sample(t)); return poser.bones[bone].getWorldPosition(poser.bones[bone].position.clone()).clone(); };
+const THROWS = ['throw_set', 'throw_back', 'throw_run_arms', 'throw_across_arms', 'throw_open_arms'];
+const releaseOf = (name) => BALL_ACTIONS[name].events.release * ballDef(name).duration;
+
+test('every throw lets go early, the right hand above the shoulder and still coming forward', () => {
+  for (const n of THROWS) {
+    const t = releaseOf(n);
+    assert.ok(t >= 0.1 && t < 0.15, `${n} releases at ${t}`);
+    const hand = boneAt(n, t, 'RightHand'), shoulder = boneAt(n, t, 'RightArm'), before = boneAt(n, t - 1 / 60, 'RightHand');
+    assert.ok(hand.y > shoulder.y, `${n}: hand ${hand.y} under the shoulder ${shoulder.y}`);
+    assert.ok(hand.z > before.z, `${n}: hand going back`);
+  }
+});
+
+test('off the back foot his hips are behind where a set throw has them', () => {
+  assert.ok(boneAt('throw_back', releaseOf('throw_back'), 'Hips').z < boneAt('throw_set', releaseOf('throw_set'), 'Hips').z - 0.1);
+});
+
+test('the toe tap reaches out over the sideline, outside his own feet, and its mirror does the same the other way', () => {
+  for (const [name, side] of [['toe_tap_l', 1], ['toe_tap_r', -1]]) {
+    const t = BALL_ACTIONS[name].events.secure * ballDef(name).duration;
+    const feet = ['LeftToeBase', 'RightToeBase'].map((b) => side * boneAt(name, t, b).x);
+    for (const h of ['LeftHand', 'RightHand']) assert.ok(side * boneAt(name, t, h).x > Math.max(0, ...feet), `${name}: ${h} not outside his feet`);
+  }
+});
