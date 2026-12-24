@@ -5,8 +5,6 @@
 - Football blocks (kits/football/motion/contact_blocks.js): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })`: a drive that travels, a
   shed to either side, a pancake. Every earlier block call is unchanged.
 
-- Football motions: left/right mirrored clips are stored once and built on load (src/motion_mirror.js), so motions.bin is back under its phone budget. Clip names and the library calls are unchanged.
-
 - Football tackles (kits/football/motion/contact_tackles.js): big hits from the front and the sides, a tackler dragged along from any side, a second
   man who rides the carrier down (`joinContact`) and one who lands on the pile (`pileContact`). Every earlier pair and call is unchanged.
 

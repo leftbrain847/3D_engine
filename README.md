@@ -516,8 +516,8 @@ in `tools/football/capture/`; `python3 tools/football/players.py fetch-motions` 
 by hand as joint angles and body-space targets) and `kits/football/motion/gait.js` (gait cycles generated from the
 ground speed: the sprint over the captured run, burst, backpedal, QB drop, block steps, pass set), posed on the rig with
 IK by `src/motion_author.js`. `node tools/football/motions.mjs` bakes both into `assets/players/motions.gltf`; commit
-the three files. A left/right mirrored clip that builds from its other side within 5 mm is left out of the
-file (`mirrorOf` in motions.json) and built as the library loads (`src/motion_mirror.js`). `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
+the three files. The heaviest and the newest clips keep fewer keys
+(`tools/football/clips.mjs`) so the file fits its phone budget. `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
 feet at sim speeds, captured clips' sources and measured speeds, the throw's release, lying poses on the turf, and that
 the committed files are exactly a fresh bake.
 
