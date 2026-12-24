@@ -146,3 +146,12 @@ test('dispose frees every geometry, the material and the four textures', () => {
   land.dispose();
   assert.equal(freed, things.length); assert.equal(land.group.parent, null); assert.equal(land.group.children.length, 0);
 });
+
+test('sand painted cell by cell fades out over a few cells, and a small repaint matches a full one', () => {
+  const G = flat(), sand = new Float32Array(G.n * G.n), land = createLand(G, { sand }), at = (i, j) => land.textures.kind.image.data[(j * G.n + i) * 4];
+  for (let j = 20; j < 44; j++) for (let i = 20; i < 44; i++) sand[j * G.n + i] = 1;
+  const edge = (k) => (k - (G.n - 1) / 2) * G.cell; land.setKinds({ x0: edge(20), z0: edge(20), x1: edge(43), z1: edge(43) });
+  assert.equal(at(32, 32), 255); assert.equal(at(32, 20 - LAND.sandSoft - 1), 0); let was = -1; for (let j = 20 - LAND.sandSoft - 1; j <= 20 + LAND.sandSoft; j++) { assert.ok(at(32, j) >= was); assert.ok(at(32, j) - Math.max(was, 0) < 90, 'no step'); was = at(32, j); }
+  const small = land.textures.kind.image.data.slice(); land.setKinds(); assert.deepEqual(land.textures.kind.image.data, small);
+  const L = land.material.userData.uniforms.uLight.value; assert.deepEqual(L.toArray(), [LAND.relief, LAND.lip, LAND.foot, LAND.wetEdge]); land.dispose();
+});
