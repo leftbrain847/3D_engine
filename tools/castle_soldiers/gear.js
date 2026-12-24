@@ -74,9 +74,8 @@ const at = (bone) => [[bone, 1]];
 export function spear(m, level, bone) {
   const s = at(bone), butt = -0.98, neck = 1.36, tip = 1.72, W = CASTLE_SOLDIERS.thick[level], r = 0.028 * G * W;
   if (level === 2) { loft(m, [ring([0, butt, 0], [0, 1, 0], r, r, { tone: T.wood, skin: s }), ring([0, neck, 0], [0, 1, 0], r, r, { tone: T.wood, skin: s }), ring([0, tip, 0], [0, 1, 0], 0.004, 0.004, { tone: T.blade, skin: s })], 3, { cap: [false, false] }); return; }
-  // near, the shaft is waisted to the grip the fingers close on
-  if (!level) loft(m, [[butt, r], [-0.092, r], [-0.062, CASTLE_SOLDIERS.grip], [0.062, CASTLE_SOLDIERS.grip], [0.092, r], [neck, r * 0.92]].map(([y, a]) => ring([0, y, 0], [0, 1, 0], a, a, { tone: T.wood, skin: s })), 5, { cap: [true, false] });
-  else rod(m, [0, butt, 0], [0, neck, 0], r, r * 0.92, 4, T.wood, s, { cap: [false, false] });
+  // one thickness from butt to head: the hands open to it
+  rod(m, [0, butt, 0], [0, neck, 0], r, r * 0.92, level ? 4 : 5, T.wood, s, { cap: [!level, false] });
   if (!level) rod(m, [0, neck - 0.09, 0], [0, neck + 0.02, 0], r * 1.35, r * 1.25, 6, T.hilt, s);
   const leaf = (y, a, b) => ring([0, y, 0], [0, 1, 0], a * G * (0.5 + W / 2), b * G * W, { tone: T.blade, skin: s, side: [1, 0, 0], e: 1.1, turn: 0 });
   loft(m, level ? [leaf(neck, 0.02, 0.02), leaf(neck + 0.12, 0.066, 0.022), leaf(tip, 0.002, 0.002)] : [leaf(neck, 0.022, 0.022), leaf(neck + 0.08, 0.06, 0.022), leaf(neck + 0.16, 0.064, 0.02), leaf(tip, 0.002, 0.002)], 4, { cap: [true, false] });
@@ -142,7 +141,7 @@ export function bow(m, level, bone, nock) {
   const zAt = (t) => BOW.tip * t * t + (Math.abs(t) > 0.8 ? 0.05 * ((Math.abs(t) - 0.8) / 0.2) : 0);
   const seg = level === 2 ? [-1, 0, 1] : level ? [-1, -0.5, 0, 0.5, 1] : [-1, -0.78, -0.45, -0.1, 0.1, 0.45, 0.78, 1];
   loft(m, seg.map((t) => {
-    const grip = Math.abs(t) <= 0.1, r = grip && !level ? CASTLE_SOLDIERS.grip / G : (grip ? 0.031 : 0.029 - 0.014 * Math.abs(t)) * W;
+    const grip = Math.abs(t) <= 0.1, r = (grip ? 0.031 : 0.029 - 0.014 * Math.abs(t)) * W;
     // a D section: flat on the back, round toward the archer
     return ring([0, t * h, zAt(t)], [0, 1, 0], r * G, r * G * 0.85, { tone: grip ? T.belt : T.wood, skin: s, side: [1, 0, 0], e: 2.6, turn: 0 });
   }), level ? 3 : 5, { cap: [!level, !level] });

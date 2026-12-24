@@ -128,7 +128,8 @@ function lay(m, { rows, cols }) {
     // the diagonals mirror about the middle
     if (c < (n - 1) / 2) tris.push([a, b, e], [a, e, d]); else tris.push([a, b, d], [b, e, d]);
   }
-  const nrm = normalsOf({ verts, tris }); verts.forEach((v, i) => { v.n = nrm[i]; });
+  const nrm = normalsOf({ verts, tris }); // lit a little from above, as a face should be, so it is not lost under a bright helm
+  verts.forEach((v, i) => { v.n = V3.norm(V3.add(nrm[i], [0, F.lift, 0])); });
   return { verts, tris };
 }
 
