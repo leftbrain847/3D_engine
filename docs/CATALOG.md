@@ -18,7 +18,7 @@ People: [people and bodies](#people-and-bodies) · [faces](#faces) · [sewn clot
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
 [props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
-[ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [land and woods](#land-and-woods) · [game pickups and set pieces](#game-pickups-and-set-pieces)
+[ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [land and woods](#land-and-woods) · [water of any shape](#water-of-any-shape) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
 [picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
 [wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) ·
@@ -28,6 +28,7 @@ Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stic
 [rooms you walk into](#rooms-you-walk-into) ·
 [townspeople in period clothes](#townspeople-in-period-clothes) ·
 [far stand-ins](#far-stand-ins) · [beasts and siege engines](#beasts-and-siege-engines)
+Castle: [castles](#castles)
 Sports: [fields, stadiums, broadcast camera](#fields-stadiums-and-the-broadcast-camera)
 Frame: [budgets](#budgets-phone-memory) · [look](#look-the-finished-frame) · [specs and the studio](#specs-and-the-studio) · [kits](#kits)
 [Not in the engine yet](#not-in-the-engine-yet)
@@ -225,6 +226,17 @@ Files: `CAVALRY_FILES`. One kind, `cavalry`: the detailed horse at a walk and a 
 couched), two attacks, hit, two falls. Its own `createArmy` (another skeleton), same shaders. Up to 3,000 triangles near.
 Made by `node tools/castle_cavalry/bake.mjs` (rerun it after changing the soldier's body); sheets from
 `tools/castle_cavalry/preview.mjs`. Limits: attacks are made standing; no turning in place.
+
+I need townsfolk, a captain or a banner carrier for that army → `kits/castle/soldiers/people/index.js`
+```js
+const folk = createArmy(readArmyData(peopleJson, peopleBin), { max: 80, cfg: { triCaps: CASTLE_PEOPLE.officerCaps }, sides, scale: 1.25 });
+```
+Files: `PEOPLE_FILES`. Four kinds: `worker` and `woman` (idle, walk, carry, hammer with its `strike`, cheer, run, hit, two falls;
+no arms), `captain` (great helm and plume, cloak, the soldiers' sword strokes, a rallying cheer) and `banner` (a rippling flag
+that flows back at a run; a jab with the pole, a wave as its cheer). Numbers: `CASTLE_PEOPLE`. Made by
+`node tools/castle_people/bake.mjs` (rerun it after changing the soldier's body or motions); sheets from
+`tools/castle_people/preview.mjs`. Limits: the officers are over the soldiers' triangle caps (pass `officerCaps`); long cloth
+is not solved against the ground, so the woman's dress dips into it for a few frames as she goes down.
 
 ## Motion
 I need people to walk, run, sprint, stumble, fall and get up with planted feet → `src/motion.js`, `src/motion_state.js` + `kits/football/motions.js`
@@ -648,6 +660,23 @@ land.setHeights(rect); land.setKinds(rect);   // after digging or painting the g
 See it: `node tools/land_lab/shot.mjs game,cliff,woods --out <folder>`. Used by: castle_wars (built for it). Limits: one height per spot (no
 overhangs or caves); `height()` is for walkable ground, cliff faces are pushed in and out a little when drawn; first versions, looks still being worked on.
 
+## Water of any shape
+I need a lake, a winding river or a moat round any wall on open ground, with real depth and a shore → `src/shore_water.js`
+```js
+const water = createShoreWater(grid, [                       // the same grid as createLand; [] is fine
+  { kind: 'lake', level: -1.2, x: -92, z: 8 },               // floods what is joined to x,z under level
+  { kind: 'river', points: [{ x: 6, z: -126, level: -0.25, w: 7 }, { x: -86, z: -4, level: -1.2, w: 13 }] },
+  { kind: 'ring', x: 0, z: 0, r0: 32, r1: 42, level: 3.6 },  // or { kind: 'ring', points, w, level }
+], { seed: 3, renderer });
+scene.add(water.group);
+water.update(t);                                             // once a frame: one uniform
+water.isWater(x, z); water.depth(x, z); water.level(x, z);   // level is null on dry land
+water.setHeights({ x0, z0, x1, z1 }); water.setBodies(bodies);   // after digging grid.h (metres)
+```
+A river or moat also fills ground under its level up to 8 m past its width (`spill`).
+Used by: castle_wars (built for it). Limits: one level per lake or moat, no waterfalls, wakes or splashes; the ground mesh cuts the shore, so a coarse
+grid gives an angular one; `setHeights` floods and rebuilds the whole mesh (fine for a dig, not every frame).
+
 ## Game pickups and set pieces
 I need gems, dust or embers, a boomerang, a whip anchor and rope, a stepping stone that matches its collision slab →
 `src/gems.js`, `src/motes.js`, `src/boomerang.js`, `src/whip_rope.js`, `src/stepping_stone.js`
@@ -1013,6 +1042,53 @@ const s = withDefaults(migrate(spec)); const { ok, errors } = validate(s);   // 
 // http://localhost:8000/tools/studio.html?kind=town&preset=boomtown
 ```
 README: Specs, Studio, Town designer.
+
+## Castles
+I need castle walls, houses, towers and a keep in one team's muted colours, cheap enough for a phone → `kits/castle/` (`--kits=castle`)
+```js
+const tex = castleTexture(THREE), blue = castleMaterial(THREE, tex, '#2f6fde');   // one texture array, one shader for every side; blue.userData.setTeam(colour)
+const pen = castlePen(shapePen, { seed: 3, level: 1 }).step(0).block('stone', 0, 0, 0, 4, 5, 1.6);   // draw your own piece: level 0 near, 1 game distance, 2 far
+const mesh = new THREE.Mesh(builtTo(pen.geometry(THREE), 0.5), blue);   // half built: steps appear in order
+```
+A whole castle from its plain state (rings, buildings, work going on), kept in step for a few draws (`kits/castle/castle.js`, `kits/castle/plan.js`):
+```js
+const lib = castleLibrary(THREE, { shapePen });   // once, shared by every castle
+const view = castleView(THREE, lib, { material: blue, height: (x, z) => 0, full: { tower: 900 } }); scene.add(view.group);   // full: hit points of a whole building, by kind
+view.sync(castle); view.work(3); view.look(60); view.update(1 / 60); view.gate = 1;   // sync when the state changes; the rest every frame; blue.userData.time.value waves the flags
+```
+`castle`: `{ x, z, rings: [{ r, wall, gates, hp, hpMax, segs }], buildings: [{ kind, x, z, ry, done, hp }], town: { work, great } }`. Finished pieces are one mesh; what is being built, and gates, are their own.
+Works on three 0.160 and 0.187 (there, set `scene.environmentIntensity`; the material's own is ignored). A wall part at 0 is a breach in that place. `view.posts`: where archers stand. `castleView(..., { towers: 2 })` puts a round tower on every second corner of a stone ring by itself. A stone castle with keep, gatehouse and eight towers: 26,000 triangles at game distance.
+Walls round any ring or path, on sloping ground, as stakes, palisade or stone (`kits/castle/walls.js`):
+```js
+for (const p of ringLayout({ r: 28, gates: [0], kind: 'stone', height: (x, z) => 0 })) {}   // { piece: 'wall' | 'corner' | 'gate', x, y, z, ry, length, rise }
+const wall = castleWall(THREE, { shapePen }, { kind: 'stone', length: 20, rise: 0, level: 1, damage: 0, seed: 3 });   // userData.posts: where soldiers stand; damage 1 battered, 2 breached
+const { frame, leaves } = castleGate(THREE, { shapePen }, { kind: 'palisade', level: 1 });   // each leaf turns about y to leaf.open
+```
+A 20 m stone wall is under 3,500 / 900 / 140 triangles near, at game distance, far. `castleCorner` with `plain: true` is a join without a turret, for beside a tower.
+Towers, a gatehouse and a keep (`kits/castle/towers.js`, `kits/castle/gatehouse.js`, `kits/castle/keep.js`), all with `level`, `damage` and `seed`:
+```js
+const tower = castleTower(THREE, { shapePen }, { kind: 'round', level: 1 });   // 'watch' | 'round' | 'square'; userData.posts for archers, userData.marks.flag
+const g = castleGatehouse(THREE, { shapePen }, { level: 1 });   // { frame, bridge: { geometry, y, z, down, up }, portcullis: { geometry, x, y, z, lift }, chains }
+const keep = castleKeep(THREE, { shapePen }, { size: 1, level: 1 });   // size 2 is the great castle: about 24 x 20 m and over 40 m tall
+const { pole, cloth } = castleBanner(THREE, { shapePen }, { kind: 'pole', h: 3 });
+```
+At most, near / game distance / far: round tower 5,000 / 1,450 / 220 triangles; gatehouse 11,700 / 3,700 / 570; keep 7,600 / 2,600 / 420; great castle 24,000 / 8,000 / 1,200.
+The town inside: yurt, tent, pavilion, house, well, granary, market, barracks, range, stables, workshop, elephant_yard (`kits/castle/buildings.js`):
+```js
+const house = castleBuilding(THREE, { shapePen }, { kind: 'house', level: 1, damage: 0, seed: 2 });   // each inside a circle of BUILDINGS[kind].r; userData.marks: door, smoke, flag
+```
+900 to 3,400 triangles near, 400 to 1,300 at game distance, 62 to 200 far. `buildingSite` (`kits/castle/site.js`) is the scaffolding round one; `castleView` shows it by itself.
+A town on the move (`kits/castle/carts.js`): loads `yurt`, `tent`, `granary`, `goods`, `siege`, `empty`:
+```js
+const c = castleCart(THREE, { shapePen }, { load: 'yurt', level: 1 });   // { body, wheel, wheels: [{ x, y, z }], radius, hitch }: draw the wheel at each of wheels and roll it by distance / radius
+```
+2,200 / 600 / 110 triangles with wheels. Damage 2 is tipped over, wheels and all. A whole caravan in a few draws (`kits/castle/caravan.js`): rolling wheels, slopes, wrecks where carts are lost:
+```js
+const road = caravanView(THREE, { shapePen }, { material: blue, height: (x, z) => 0, full: { cart: 160, heart: 700 } }); scene.add(road.group);
+road.look(60); road.update([{ kind: 'yurt', x: 0, z: 0, h: 0, hp: 700, heart: true }], 1 / 60);   // every frame, with the carts as they are now
+```
+Every piece from `castleLibrary` gets contact shading baked in (`kits/castle/shade.js`); drawing one yourself, call `bakeShade(geometry)` once.
+Colours: `castleTones(team)`. Numbers: `CASTLE` (kits/castle/config.js). Look at pieces: `node tools/castle_lab/shot.mjs pieces all --level 0,1,2`.
 
 ## Kits
 I need my game's own content (vehicle kinds, interior kinds, verbs, colours, presets) → `src/content.js`
