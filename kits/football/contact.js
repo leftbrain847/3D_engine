@@ -17,7 +17,7 @@
 // tackle: the carrier stumbles and runs on, a goes down), 'block' (two linemen locked up; o.winner: 'a' | 'b' shoves; o.drive: a drives b back, both moving; o.shed: 'l' | 'r', b
 // throws a off to b's left or right and runs past; o.pancake: a puts b on his back and finishes on top).
 // 'drag' (loops: a has him wrapped and hangs on while b drives on; both clips are drawn at DRAG_SPEED, so play both at
-// rate = b's speed / DRAG_SPEED). A tackle's o.hit is the big hit. joinContact(pc, c) and pileContact(pc, c) add a second
+// rate = b's speed / DRAG_SPEED; the game moves b, and dragAt(pc, b) is a's root on him: placeAt holds still). A tackle's o.hit is the big hit. joinContact(pc, c) and pileContact(pc, c) add a second
 // man to a tackle: riding the carrier down with the first, or landing on the pile once they are on the turf.
 // fallAction(angle) is the hit-reactive fall on its own, for a hit with no paired clip (a sack from the blind side).
 //
@@ -47,8 +47,12 @@ export const CONTACT = {
   },
   /** He joins only from within this of one of those sides (radians). */
   joinWithin: (80 * Math.PI) / 180,
-  /** A man landing on the pile (pileContact): his clip, how fast he runs at it (m/s) and the longest he runs first (s). */
-  pile: { action: 'pile_on', mps: 6.5, maxS: 0.6 },
+  /** He may be this late to the carrier's fall (s): he runs in and picks his clip up that far in, in step with the fall.
+   *  Later than that his grab has passed: no join (he can land on the pile). */
+  joinLate: 0.16,
+  /** A man landing on the pile (pileContact): his clip, how fast he runs at it (m/s), the longest he runs first (s; from
+   *  further off there is no pile) and how far into the clip he lands (s). */
+  pile: { action: 'pile_on', mps: 6.5, maxS: 0.9, land: 0.5 },
   /** The other kinds' pairs. */
   pairs: { truck: 'truck', broken: 'broken', block: 'block', shove: 'block_shove', drive: 'block_drive', shedL: 'block_shed_l', shedR: 'block_shed_r', pancake: 'block_pancake' },
   /** The carrier's fall away from a hit, by the side it comes from (hit-reactive): an action in FOOTBALL_ACTIONS. */
@@ -247,6 +251,9 @@ export function restAt(pc, who, meta, t = pc.duration) {
   return { x: root.x + c * x + s * z, z: root.z - s * x + c * z, heading: root.heading, action: end.lying === 'back' ? 'down_back' : end.lying ? 'down' : null };
 }
 
+/** Where the man hanging on is this frame (kind 'drag'): in his place on the carrier's root, wherever the game has moved it. */
+export const dragAt = (pc, b) => alignedRoot(pc.align, b);
+
 /** What an extra man (c) plays in a contact, wherever he is placed: where he lies when it ends. */
 const extra = (clip, meta, k, last) => {
   const end = meta?.clips?.[clip]?.end; if (!end) return { ...last, action: null };
@@ -259,8 +266,8 @@ const lenOf = (clip, meta, cfg) => { const c = meta?.clips?.[clip]; return c ? c
  * A second man in on a tackle that has just begun (pc: pairedContact's answer for the first): he gets his arms round
  * the carrier's chest from his own side and rides him down, clear of the first tackler. c: { x, z, heading }; o: { angle
  * (his, on the carrier; default from the positions), meta, scale (his), lungeMps }. -> { action, delay (he runs to his
- * place first), duration, contactAt, place(t, from) -> root, rest() -> as restAt } with t from the pair's start, or null:
- * no clip for him there (the wrong side, a big hit).
+ * place first), from (start the clip this far in, s: he was late), duration, contactAt, place(t, from) -> root, rest() -> as restAt } with t from the pair's start, or null:
+ * no clip for him there (the wrong side, a big hit, too far off to be in time).
  */
 export function joinContact(pc, c, o = {}) {
   const cfg = pc.cfg, sides = cfg.joins?.[pc.pair]; if (!sides) return null;
@@ -268,14 +275,15 @@ export function joinContact(pc, c, o = {}) {
   const j = sides.reduce((a, b) => (off(b) < off(a) ? b : a)); if (off(j) > cfg.joinWithin) return null;
   const p = CONTACT_PAIRS[j.pair], k = o.scale ?? 1, m = (k + (pc.scale?.b ?? 1)) / 2;
   const spot = alignedRoot({ x: p.align.x * m, z: p.align.z * m, yaw: p.align.yaw }, pc.b), start = { x: c.x, z: c.z, heading: c.heading ?? spot.heading };
-  // he is there when the carrier's fall begins, or as soon after as he can run
-  const gap = Math.hypot(spot.x - start.x, spot.z - start.z), fall = pc.b.delay ?? 0, delay = Math.max(fall, Math.min(cfg.lunge.maxS, gap / (o.lungeMps > 0 ? o.lungeMps : cfg.lunge.mps)));
+  // in step with the carrier's fall (his clip was solved against it): he starts with it, or, arriving late, that far in
+  const gap = Math.hypot(spot.x - start.x, spot.z - start.z), fall = pc.b.delay ?? 0, delay = Math.max(fall, gap / (o.lungeMps > 0 ? o.lungeMps : cfg.lunge.mps));
+  const into = delay - fall; if (into > cfg.joinLate) return null;
   const place = (t, from = start) => {
     const u = delay > 0 ? Math.min(1, Math.max(0, t / delay)) : ease(t / cfg.warp), w = ease(t / cfg.warp), b = placeAt(pc, t).b, dx = b.x - pc.b.x, dz = b.z - pc.b.z;
     return { x: from.x + (spot.x + dx - from.x) * u, z: from.z + (spot.z + dz - from.z) * u, heading: wrap(from.heading + wrap(spot.heading - from.heading) * w) };
   };
-  const duration = delay + lenOf(p.a, o.meta, cfg);
-  return { pair: j.pair, action: pairAction(p.a, cfg), start, delay, duration, contactAt: delay + p.contact, place, rest: () => extra(p.a, o.meta, k, place(duration)) };
+  const duration = fall + lenOf(p.a, o.meta, cfg);
+  return { pair: j.pair, action: pairAction(p.a, cfg), start, delay, from: into, duration, contactAt: Math.max(delay, fall + p.contact), place, rest: () => extra(p.a, o.meta, k, place(duration)) };
 }
 
 /**
@@ -284,18 +292,19 @@ export function joinContact(pc, c, o = {}) {
  */
 export function pileContact(pc, c, o = {}) {
   const cfg = pc.cfg, P = cfg.pile, k = o.scale ?? 1, at = o.at ?? 0, bk = pc.scale?.b ?? 1;
-  const endB = o.meta?.clips?.[CONTACT_PAIRS[pc.pair].b]?.end, mine = o.meta?.clips?.[P.action]?.end; if (!endB || !mine || pc.loop) return null;
-  const chestOf = (t) => { const b = placeAt(pc, t).b, [x, z] = endB.chest.map((v) => v * bk), cs = Math.cos(b.heading), s = Math.sin(b.heading); return { x: b.x + cs * x + s * z, z: b.z - s * x + cs * z }; };
-  const to = chestOf(pc.duration + 1), d = Math.hypot(to.x - c.x, to.z - c.z), [mx, mz] = mine.chest.map((v) => v * k);
+  const endB = o.meta?.clips?.[CONTACT_PAIRS[pc.pair].b]?.end, mine = o.meta?.clips?.[P.action]?.end; if (!endB?.lying || !mine || pc.loop) return null;   // nobody lands on a man who is still up
+  const chestOf = (t) => { const b = placeAt(pc, t).b, [x, z] = (endB.chest ?? endB.hips).map((v) => v * bk), cs = Math.cos(b.heading), s = Math.sin(b.heading); return { x: b.x + cs * x + s * z, z: b.z - s * x + cs * z }; };
+  const to = chestOf(pc.duration + 1), d = Math.hypot(to.x - c.x, to.z - c.z), [mx, mz] = (mine.chest ?? mine.hips).map((v) => v * k);
   const heading = d > 1e-6 ? Math.atan2(to.x - c.x, to.z - c.z) : (c.heading ?? 0), hx = Math.sin(heading), hz = Math.cos(heading);
   // where he takes off, so that his chest comes down on the carrier's; he lands after the carrier has
-  const spot = { x: to.x - hz * mx - hx * mz, z: to.z + hx * mx - hz * mz, heading }, start = { x: c.x, z: c.z, heading: c.heading ?? heading }, land = 0.5;
+  const spot = { x: to.x - hz * mx - hx * mz, z: to.z + hx * mx - hz * mz, heading }, start = { x: c.x, z: c.z, heading: c.heading ?? heading }, land = P.land;
   const run = Math.hypot(spot.x - start.x, spot.z - start.z) / P.mps, wait = pc.duration * 0.6 - at - land;
-  const delay = Math.min(P.maxS, Math.max(run, wait, 0));
+  if (run > P.maxS) return null;
+  const delay = Math.max(run, wait, 0);
   const place = (t, from = start) => {
     const u = delay > 0 ? Math.min(1, Math.max(0, t / delay)) : ease(t / cfg.warp), w = ease(t / cfg.warp);
     return { x: from.x + (spot.x - from.x) * u, z: from.z + (spot.z - from.z) * u, heading: wrap(from.heading + wrap(spot.heading - from.heading) * w) };
   };
   const duration = delay + lenOf(P.action, o.meta, cfg);
-  return { pair: 'pile', action: P.action, start, delay, duration, contactAt: delay + land, place, rest: () => extra(P.action, o.meta, k, place(duration)) };
+  return { pair: 'pile', action: P.action, start, delay, from: 0, duration, contactAt: delay + land, place, rest: () => extra(P.action, o.meta, k, place(duration)) };
 }
