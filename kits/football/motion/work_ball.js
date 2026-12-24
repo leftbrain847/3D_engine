@@ -3,6 +3,7 @@
 // Every throw is right-handed and starts cocked: the game lets the ball go as the action starts, so the release is at RELEASE.
 import { HOLD } from './keys.js';
 import { plantedAnkle as plant, gaitParams, gaitPose } from './gait.js';
+import { POCKET_LOOPS, pocketActions } from './work_pocket.js';
 
 /** When every throw lets go (s). */
 export const RELEASE = 0.13;
@@ -219,7 +220,7 @@ const catchTurn = {
 /** Keyed one-shots and loops ({ name, duration, loop?, keys, mirror? }): `mirror` names the same clip left for right. */
 export const BALL_WORK = [throwSet, throwBack, throwRunArms, throwAcrossArms, throwOpenArms, qbSet, qbHitch, toeTap, catchTurn];
 /** Generated loops (gaitCycle(...) definitions). */
-export const BALL_LOOPS = [];
+export const BALL_LOOPS = [...POCKET_LOOPS];
 
 const at = (clip) => ({ release: RELEASE / clip.duration });
 const RUNNING = ['walk', 'jog', 'run', 'sprint'];
@@ -241,8 +242,7 @@ export const BALL_ACTIONS = {
   qb_set: { clip: 'qb_set', fade: 0.15, ik: CHEST },
   qb_hitch: { clip: 'qb_hitch', once: true, next: 'qb_set', fade: 0.1, ik: { ...CHEST, from: 0, to: 0 } },
   // the pocket on the move, the ball in both hands: sliding across it, stepping up in it, and rolling out at a run
-  qb_slide_left: { blend: ['shuffle_left'], fade: 0.15, ik: CHEST },
-  qb_slide_right: { blend: ['shuffle_right'], fade: 0.15, ik: CHEST },
+  ...pocketActions(CHEST),
   qb_step_up: { blend: ['walk', 'jog'], fade: 0.18, ik: CHEST },
   qb_roll: { blend: RUNNING, fade: 0.2, ik: CHEST },
   toe_tap_l: { clip: 'toe_tap_l', ...tap },
