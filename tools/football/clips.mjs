@@ -6,7 +6,8 @@ import { keyTracks, reduceKeys, sampleTracks } from '../../src/motion_author.js'
  *  finger may be further off than the body (its joints move millimetres). The hips' position keeps every key's 2 mm. */
 export const FINE_ENOUGH = { clips: /^(getup|getup_back|blown_|tk_hit|tk_drag|drag_carry|jn_|pile_on|bk_)/, body: 0.6, fingers: 8, finger: /Finger|Thumb/ };
 
-/** The clip with only the keys it needs (FINE_ENOUGH); durations and ends are exact. */
+/** The clip with only the keys it needs (FINE_ENOUGH). Its length is exact, and so are its ends, but for a finger that
+ *  never moves further than the tolerance: that one keeps a single key. */
 export function thinClip(clip, cfg = FINE_ENOUGH) {
   for (const t of clip.tracks) {
     if (!t.name.endsWith('.quaternion')) continue;

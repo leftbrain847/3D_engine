@@ -4,6 +4,8 @@
 
 - Football blocks (kits/football/motion/contact_blocks.js): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })`: a drive that travels, a
   shed to either side, a pancake. Every earlier block call is unchanged.
+  To keep motions.bin under its phone budget, the two get-ups and the big-hit, drag, join and pile clips keep fewer keys: up to about 2 cm
+  off at a fingertip, 1.7 cm at a toe.
 
 - Football tackles (kits/football/motion/contact_tackles.js): big hits from the front and the sides, a tackler dragged along from any side, a second
   man who rides the carrier down (`joinContact`) and one who lands on the pile (`pileContact`). Every earlier pair and call is unchanged.
