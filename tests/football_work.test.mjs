@@ -39,3 +39,34 @@ test('every clip passes the motion checker', () => {
   const ck = createMotionChecker(assets.skeleton, { geometry: assets.meshes.body.geometry });
   for (const n of WORK_CLIP_NAMES) assert.deepEqual(ck.check(lib.clips[n], lib.table.clips[n]).fails, [], n);
 });
+
+// run work
+const runKeys = (n) => FOOTBALL_WORK.keyed.find((k) => k.name === n);
+const sampled = (n, t) => keyedClip(n === 'plant_r' ? mirrorKeyed(runKeys('plant_l'), 'plant_r') : runKeys(n), { base: BASE_POSE }).sample(t);
+
+test('plant_l breaks to his left off a right foot planted wide, and plant_r is its mirror', () => {
+  const k = runKeys('plant_l');
+  const load = sampled('plant_l', 0.19), stride = sampled('plant_l', 0.43);
+  assert.ok(load.footR[0] <= -0.4, `outside foot ${load.footR[0]}`);
+  assert.ok(load.hips[1] < 0.8, `hips ${load.hips[1]}`);
+  assert.ok(load.pelvis[2] < 0 && load.back[2] < 0, 'leans to his left');
+  assert.ok(stride.hips[0] > 0.1 && stride.hips[0] > load.hips[0] + 0.2, 'the hips travel left');
+  for (let t = 0; t <= k.duration; t += 0.05) {
+    const l = sampled('plant_l', t), r = sampled('plant_r', t);
+    assert.ok(Math.abs(l.hips[0] + r.hips[0]) < 1e-9 && Math.abs(l.footR[0] + r.footL[0]) < 1e-9, `mirror at ${t.toFixed(2)}`);
+  }
+});
+
+test('brake drops the hips low and behind the planted feet', () => {
+  const ch = sampled('brake', 0.35);
+  assert.ok(ch.hips[1] < 0.84, `hips ${ch.hips[1]}`);
+  assert.ok(ch.hips[2] < (ch.footL[2] + ch.footR[2]) / 2 - 0.2, `hips ${ch.hips[2]} behind the feet`);
+});
+
+test('chop and ready hold a low base', () => {
+  const chop = FOOTBALL_WORK.loops.find((c) => c.name === 'chop');
+  for (let k = 0; k < 20; k++) {
+    assert.ok(chop.sample((k / 20) * chop.duration).hips[1] < 0.9);
+    assert.ok(sampled('ready', (k / 20) * 1.6).hips[1] < 0.9);
+  }
+});
