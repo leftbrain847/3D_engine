@@ -19,7 +19,7 @@ export const OUTFIT = {
     neck: { side: 0.078, front: 0.092, back: 0.072, squash: 0.95, shift: 0.0, below: 0.11 }, // the neck opening (radius by direction, m)
     // shoulder pads under the jersey: wide (past the shoulder joint), a flat top over the shoulders (above the arm joint),
     // a chest and back plate, the cloth draping straight down from them (never closer than `drape` to the skin)
-    pads: { wide: 0.12, side: 0.03, cap: -0.05, top: 0.085, bottom: 0.0, front: 0.045, back: 0.05, round: 0.05, exp: 3.8, drape: 0.024, curve: 1.6, reach: 0.22, tuck: 0.16, fall: 0.12 },
+    pads: { wide: 0.085, side: 0.016, cap: -0.04, top: 0.074, bottom: 0.0, front: 0.03, back: 0.03, round: 0.06, exp: 2.9, slope: 0.2, drape: 0.024, curve: 1.6, reach: 0.22, tuck: 0.16, fall: 0.2 },
     noPads: { wide: 0.035, side: 0.012, front: 0.015, back: 0.015, top: -0.05, cap: -0.12, round: 0.05 }, // a shirt with no pads (officials)
     smooth: 40,                // smoothing passes over the body of the jersey (the skin's detail doesn't show through)
     collarRise: 0.07,          // the jersey rises from the collar onto the pads over this much (m, along the cloth)
@@ -97,13 +97,14 @@ export function footballGarments(u = {}) {
       const t = Math.max(0, (y - hem) / (bottom - hem)), base = env[k](hem) + sg * P.drape, line = base + (atPad[k] - base) * t ** P.curve;
       return sg > 0 ? Math.max(line, env[k](y) + P.drape) : Math.min(line, env[k](y) - P.drape);
     };
-    return (ctx._pads = { ext, env, top, bottom, hem, round: P.round, exp: P.exp });
+    return (ctx._pads = { ext, env, top, bottom, hem, round: P.round, exp: P.exp, slope: P.slope || 0 });
   };
   // inside the pads' hull? (the top is flat over the shoulders with rounded edges; the neck passes through)
   const insideHull = (x, y, z, ctx) => {
-    const H = shape(ctx); if (y < H.hem - 0.02 || y > H.top) return false;
+    // the top slopes down from the neck to the shoulder's point (`slope`, m per m across), as pads do
+    const H = shape(ctx), top = H.top - H.slope * Math.abs(x); if (y < H.hem - 0.02 || y > top) return false;
     let x0 = H.ext('x0', y), x1 = H.ext('x1', y), z0 = H.ext('z0', y), z1 = H.ext('z1', y);
-    if (y > H.top - H.round) { const k = H.round - Math.sqrt(Math.max(0, H.round ** 2 - (y - (H.top - H.round)) ** 2)); x0 += k; x1 -= k; z0 += k * 0.7; z1 -= k * 0.7; }
+    if (y > top - H.round) { const k = H.round - Math.sqrt(Math.max(0, H.round ** 2 - (y - (top - H.round)) ** 2)); x0 += k; x1 -= k; z0 += k * 0.7; z1 -= k * 0.7; }
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2;
     return (Math.abs(x - cx) / hx) ** H.exp + (Math.abs(z - cz) / hz) ** H.exp < 1;
   };
@@ -343,7 +344,8 @@ export function footballPieces(T, u, fit, cells, detail, atlas) {
   }
   const h = u.helmet, parts = buildHelmet(THREE, h, fit, detail), paint = helmetPaint(h, fit, cells);
   const shell = T.paintedShellMaterial({ color: h.shell, finish: HELMET.finish[h.finish] || HELMET.finish.gloss, stripes: paint.stripes, decals: detail === 'near' ? paint.decals : [], atlas });
-  const mask = new THREE.MeshStandardMaterial({ color: h.facemask, roughness: 0.35, metalness: 0.2 });
+  // the mask's geometry carries its colours: the bars in the facemask colour, the shell's ear ports and vents dark
+  const mask = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.35, metalness: 0.2, side: THREE.DoubleSide });
   const strap = new THREE.MeshStandardMaterial({ color: '#efefef', roughness: 0.55, side: THREE.DoubleSide });
   const meshes = [{ geometry: parts.shell, material: shell, name: 'shell' }, { geometry: parts.mask, material: mask, name: 'mask' }, { geometry: parts.strap, material: strap, name: 'strap' }];
   if (parts.visor && u.visor) {

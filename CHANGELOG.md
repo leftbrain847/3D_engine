@@ -4,6 +4,10 @@
 
 - Free look (src/free_look.js): the player drags to turn and tilt, pinches or scrolls to zoom, and the camera orbits whatever shot a rig
   gives, so the rig still follows its subject. Moved here from football_game's watch mode.
+- Football helmet and pads (kits/football/helmet.js, outfit.js): the shell runs down past the ears as jaw flaps and to the nape instead of
+  curling under like a ball; the mask is a bar on the brow, bars from under the eyes to the chin, a frame down each flap and uprights (it was
+  a shelf at eye level); ear ports and crown vents ride the mask's draw. The shoulder pads are lower and narrower, slope from the neck to
+  the shoulder's point, and leave no shelf across the chest. Same uniform spec, same draws; a full field costs about 4% more triangles.
 
 - Football turf (kits/football/turf_fx.js): `createTurfFx()`: bits of turf, rubber, water or snow off a cut, a stride and a landing body, and the scuffs
   and dents that stay. Two draws, fixed caps, a quality dial down to off.
