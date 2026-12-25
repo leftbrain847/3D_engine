@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Football pants (kits/football/outfit.js): an elastic cuff (`OUTFIT.pants.cuff`): over its rise the cloth and the knee pad close down
+  onto the leg, so the hem grips the calf over the sock instead of standing open and ragged off the pad.
 - Football pants (kits/football/outfit.js): the cloth bridges only at the crotch (`OUTFIT.pants.bridge`), so the thighs read as two legs
   with a knee each instead of one ballooned shape; the thigh pad and seat ease are thinner, and the jersey drapes less over the pads' edge.
 - Free look (src/free_look.js): the player drags to turn and tilt, pinches or scrolls to zoom, and the camera orbits whatever shot a rig
