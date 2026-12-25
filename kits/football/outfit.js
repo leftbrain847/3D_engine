@@ -16,7 +16,7 @@ export const OUTFIT = {
     tuckSink: 0.8, tuckDepth: 0.025, // the tucked hem lies down on the skin inside the waistband (fraction of thick, over m)
     hemBelowHip: 0.03,         // jersey bottom, from the hip joint (tucked into the pants, which rise to waistAboveHip: kept
                                // short of the glutes, where coarse levels' hem would poke through the pants)
-    neck: { side: 0.078, front: 0.092, back: 0.072, squash: 0.95, shift: 0.0, below: 0.11 }, // the neck opening (radius by direction, m)
+    neck: { side: 0.078, front: 0.092, back: 0.072, squash: 0.95, shift: 0.0, below: 0.15, taper: 0.8, scoop: 0.5 }, // the neck opening (radius by direction, m): a funnel, full radius down to `below * (1 - taper)` under the neck, closed at `below`
     // shoulder pads under the jersey: wide (past the shoulder joint), a flat top over the shoulders (above the arm joint),
     // a chest and back plate, the cloth draping straight down from them (never closer than `drape` to the skin)
     pads: { wide: 0.085, side: 0.016, cap: -0.04, top: 0.074, bottom: 0.0, front: 0.03, back: 0.05, round: 0.06, exp: 2.9, slope: 0.2, drape: 0.008, curve: 1.6, reach: 0.22, tuck: 0.24, fall: 0.2 },
@@ -74,7 +74,10 @@ export function footballGarments(u = {}) {
   const neckOpen = (p, ctx) => {
     const n = ctx.j('Neck'), N = J.neck, dx = p.x - n.x, dz = p.z - (n.z + N.shift), th = Math.atan2(dx, dz);
     const R = N.side + (N.front - N.side) * Math.max(0, Math.cos(th)) ** 2 + (N.back - N.side) * Math.max(0, -Math.cos(th)) ** 2;
-    return Math.hypot(dx * N.squash, dz) - R; // > 0 outside the opening
+    // a funnel, not a cylinder: the opening narrows to nothing `below` the neck, so its edge crosses the chest at a slope
+    // (a cylinder's wall ran straight down the chest, and every dip in it, the cleft between the pecs, cut a slit)
+    const t = Math.min(1, Math.max(0, (p.y - (n.y - N.below)) / (N.below * N.taper)));
+    return Math.hypot(dx * N.squash, dz) - R * t ** N.scoop; // > 0 outside the opening
   };
   const collarDist = (p, ctx) => Math.max(neckOpen(p, ctx), ctx.j('Neck').y - J.neck.below - p.y);
   const hemY = (ctx) => ctx.j('Hips').y + J.hemBelowHip;
