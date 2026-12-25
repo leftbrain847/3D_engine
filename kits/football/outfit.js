@@ -19,7 +19,7 @@ export const OUTFIT = {
     neck: { side: 0.078, front: 0.092, back: 0.072, squash: 0.95, shift: 0.0, below: 0.11 }, // the neck opening (radius by direction, m)
     // shoulder pads under the jersey: wide (past the shoulder joint), a flat top over the shoulders (above the arm joint),
     // a chest and back plate, the cloth draping straight down from them (never closer than `drape` to the skin)
-    pads: { wide: 0.085, side: 0.016, cap: -0.04, top: 0.074, bottom: 0.0, front: 0.03, back: 0.05, round: 0.06, exp: 2.9, slope: 0.2, drape: 0.024, curve: 1.6, reach: 0.22, tuck: 0.16, fall: 0.2 },
+    pads: { wide: 0.085, side: 0.016, cap: -0.04, top: 0.074, bottom: 0.0, front: 0.03, back: 0.05, round: 0.06, exp: 2.9, slope: 0.2, drape: 0.008, curve: 1.6, reach: 0.22, tuck: 0.24, fall: 0.2 },
     noPads: { wide: 0.035, side: 0.012, front: 0.015, back: 0.015, top: -0.05, cap: -0.12, round: 0.05 }, // a shirt with no pads (officials)
     smooth: 40,                // smoothing passes over the body of the jersey (the skin's detail doesn't show through)
     collarRise: 0.07,          // the jersey rises from the collar onto the pads over this much (m, along the cloth)
@@ -31,9 +31,9 @@ export const OUTFIT = {
     bridge: 0.012, hollow: 0.05, // the cloth spans hollows (up to `hollow` deep, m) to within `bridge` of the trunk's convex envelope
     collarBand: 0.016, yokeBand: 0.11, stripeWidth: 0.018, stripeGap: 0.012, stripeFromHem: 0.022,
   },
-  pants: { waistAboveHip: 0.075, belowKnee: 0.07, thick: 0.01, thighPad: 0.013, smooth: 0.35, thighSpan: [0.28, 0.74], kneePad: 0.02, hipPad: 0.008, crotchSmooth: 24, over: 0.004, belt: 0.018, stripeWidth: 0.016,
+  pants: { waistAboveHip: 0.075, belowKnee: 0.07, thick: 0.01, thighPad: 0.008, smooth: 0.08, thighSpan: [0.28, 0.74], kneePad: 0.02, hipPad: 0.008, crotchSmooth: 24, bridge: { wide: [0.11, 0.04], down: [0.2, 0.12] }, over: 0.004, belt: 0.018, stripeWidth: 0.016,
     // the seat: the cloth stands off the glutes (m, most at the fullest point) and bridges the cleft instead of following it
-    seat: { ease: 0.02, cleft: 0.03, cleftWidth: 0.06, top: 0.06, bottom: -0.2, back: [0.0, 0.07], smooth: 0.8 } },
+    seat: { ease: 0.012, cleft: 0.03, cleftWidth: 0.06, top: 0.06, bottom: -0.2, back: [0.0, 0.07], smooth: 0.8 } },
   socks: { overlap: 0.035, aboveAnkle: 0.03, thick: 0.004, stripeWidth: 0.02, stripeTop: 0.05 },
   cleats: { collar: 0.055, toeBox: [0.044, 0.03], thick: 0.009, sole: 0.014, soleBand: 0.016, sections: 16, around: 20, exp: 2.4, laces: [0.3, 0.7], laceWidth: 0.6,
             studs: [[0.08, -0.7], [0.08, 0.7], [0.2, 0], [0.62, -0.8], [0.62, 0.8], [0.78, -0.6], [0.78, 0.6], [0.9, 0]], studSize: [0.007, 0.011] },
@@ -190,7 +190,7 @@ export function footballGarments(u = {}) {
     coords: (p, ctx) => { const s = side(p), a = ctx.around(p, `${s}UpLeg`, `${s}Leg`, [s === 'Left' ? 1 : -1, 0, 0]); return [a * O.prints.legRadius, ctx.j('Hips').y + PA.waistAboveHip - p.y, Math.cos(a)]; },
     // the crotch bridged like cloth, not pinched into the skin
     // the front of the waist and the crotch smoothed like stretched cloth (no ledge under a belly, no pinch)
-    smooth: { passes: PA.crotchSmooth, mask: (p, ctx) => Math.max(PA.smooth, sm(0.2, 0.08, Math.abs(p.x)) * sm(ctx.j('Hips').y - 0.34, ctx.j('Hips').y - 0.22, p.y) * (p.z > ctx.j('Hips').z - 0.04 || Math.abs(p.x) < 0.06 ? 1 : 0.3), PA.seat.smooth * sm(ctx.j('Hips').z - PA.seat.back[0], ctx.j('Hips').z - PA.seat.back[1], p.z) * sm(ctx.j('Hips').y + PA.seat.bottom, ctx.j('Hips').y + PA.seat.bottom * 0.4, p.y) * sm(ctx.j('Hips').y + PA.seat.top, ctx.j('Hips').y, p.y)) },
+    smooth: { passes: PA.crotchSmooth, mask: (p, ctx) => Math.max(PA.smooth, sm(PA.bridge.wide[0], PA.bridge.wide[1], Math.abs(p.x)) * sm(ctx.j('Hips').y - PA.bridge.down[0], ctx.j('Hips').y - PA.bridge.down[1], p.y) * (p.z > ctx.j('Hips').z - 0.04 || Math.abs(p.x) < 0.06 ? 1 : 0.3), PA.seat.smooth * sm(ctx.j('Hips').z - PA.seat.back[0], ctx.j('Hips').z - PA.seat.back[1], p.z) * sm(ctx.j('Hips').y + PA.seat.bottom, ctx.j('Hips').y + PA.seat.bottom * 0.4, p.y) * sm(ctx.j('Hips').y + PA.seat.top, ctx.j('Hips').y, p.y)) },
   };
   const ankleY = (ctx) => (ctx.j('LeftFoot').y + ctx.j('RightFoot').y) / 2;
   const C = O.cleats;
