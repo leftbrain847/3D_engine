@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Football helmet (kits/football/helmet.js): the shell has relief (`HELMET.relief`: a raised crown panel, a step along each side, a low
+  flap round each ear port), bumpers at the brow and nape (`HELMET.bumpers`), clips where the mask's bars meet the shell (`HELMET.clips`),
+  larger crown vents, and it is narrower (`HELMET.pad` x 0.031 -> 0.021: the shell itself, inside and out), with smaller jaw flaps.
 - Football jersey back collar (kits/football/outfit.js): round the back the neck opening closes a few centimetres under the neck
   (`OUTFIT.jersey.neck.belowBack`, `backTurn`), so the collar runs high and nearly straight across the base of the neck instead of
   repeating the front's V. Down the spine the cloth is set straight back onto the pads (`OUTFIT.jersey.spine`): the furrow's two
