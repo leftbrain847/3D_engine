@@ -25,10 +25,19 @@ export const HELMET = {
   // the jaw flaps sweeping forward below that to `jaw` radians at the bottom. `corner`: how square the brow's corners
   // are; `sweep`: how the flap's front edge runs (under 1: it drops from the temple, then reaches forward along the jaw)
   open: { brow: 0.04, eye: -0.012, wide: 0.94, jaw: 0.4, corner: 3.2, sweep: 0.62 },
+  // the shell is not one smooth ball (J, 2026-12-25, from photos: "the shape is still too smooth. Look where these
+  // ridges are located"): a raised panel down the middle of the crown (`half` wide, `rise` proud, ending `front` /
+  // `back` metres above centre at the brow and the nape), and on each side a step running from the temple back and
+  // down past the ear to the rear rim: the shell below that line sits `step` further in, so the upper shell overhangs it,
+  // easing back out to the full shell `deep` below the line
+  relief: { crown: { half: 0.024, rise: 0.008, soft: 0.02, front: 0.06, back: -0.02 },
+            side: { from: 0.8, to: 2.95, y: [-0.002, -0.05], step: 0.009, soft: 0.012, deep: 0.05 } },
+  // pads proud of the shell: [azimuth centre, half width (rad), from, to (m above the rim: the opening's brow at the front, the bottom edge at the back), how proud]
+  bumpers: { front: [0, 0.3, 0.004, 0.03, 0.006], back: [Math.PI, 0.34, 0.003, 0.024, 0.005], color: '#e6e7ea' },
   trimColor: '#0c0c0e',
-  earHole: { az: 1.5, y: -0.03, r: 0.011, out: 0.0015 },   // a dark port over each ear
+  earHole: { az: 1.5, y: -0.03, r: 0.011, tall: 0.015, out: 0.0015 },   // a dark port over each ear
   vents: [[0.062, 0.3, 0.02, 0.005], [0.062, -0.25, 0.02, 0.005]],  // slots in the crown: [across, along (rad from the top, + forward), length, width]
-  segments: { near: [56, 15, 8], far: [18, 6, 3] },   // round, down to the opening's side, down the flaps
+  segments: { near: [96, 26, 10], far: [18, 6, 3] },   // round, down to the opening's side, down the flaps
   mask: {
     radius: 0.0046, segments: { near: [28, 6], far: [10, 3] },
     // a bar: [height, how far its middle stands ahead of centre]; its ends are seated on the shell (`seat`)
@@ -72,8 +81,24 @@ export function helmetOpeningAt(az) {
 /** Radii of the shell (outer) for a head fit. */
 export function helmetRadii(fit) { const [w, h, d] = fit.size, P = HELMET.pad; return [w / 2 + P[0], h * 0.5 + P[1] - HELMET.lift, d / 2 + P[2]]; }
 
+const step01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** How far (m) the shell stands out of its smooth form at azimuth az, polar angle pol: the crown panel, the side step. */
+export function helmetRelief(R, az, pol) {
+  const L = HELMET.relief; if (!L) return 0;
+  const y = pol <= Math.PI / 2 ? R[1] * Math.cos(pol) : -HELMET.below.depth * (pol - Math.PI / 2) / (Math.PI / 2);
+  const x = Math.abs(R[0] * Math.sin(Math.min(pol, Math.PI / 2)) * Math.sin(az)), C = L.crown, S = L.side, a = foldAz(az);
+  const end = Math.cos(az) >= 0 ? C.front : C.back;
+  let d = C.rise * (1 - step01(C.half, C.half + C.soft, x)) * step01(end, end + 2 * C.soft, y);
+  if (a > S.from && a < S.to) {
+    const t = (a - S.from) / (S.to - S.from), line = S.y[0] + (S.y[1] - S.y[0]) * t;
+    d -= S.step * step01(0, 0.12, t) * step01(0, 0.1, 1 - t) * (1 - step01(line - S.soft, line, y)) * step01(line - S.deep, line - S.deep / 2, y);
+  }
+  return d;
+}
+
 /** A point on the shell's outer surface at azimuth az (0 front, +pi/2 the left side) and polar angle pol (0 top). */
-function shellPoint(R, az, pol, k = 1) {
+function shellPoint(R, az, pol, k0 = 1) {
+  const k = k0 * (1 + helmetRelief(R, az, pol) * 2 / (R[0] + R[2]));
   const B = HELMET.below, flare = 1 + 0.05 * Math.max(0, -Math.cos(az)) * Math.max(0, pol - 1.7);
   if (pol <= Math.PI / 2) { const s = Math.sin(pol); return [R[0] * s * Math.sin(az) * k, R[1] * Math.cos(pol) * k, R[2] * s * Math.cos(az) * k]; }
   const t = (pol - Math.PI / 2) / (Math.PI / 2), J = B.taper, a = foldAz(az), w = Math.min(1, Math.max(0, (J.to - a) / (J.to - J.from))), ws = w * w * (3 - 2 * w);
@@ -182,11 +207,25 @@ export function buildHelmet(THREE, helmet = {}, fit, detail = 'near') {
   };
   const dots = detail === 'near' ? 14 : 6;
   for (const sd of [1, -1]) {
-    trim.push(patch(sd * E.az, helmetPolAt(R, E.y), E.r, E.r, dots));
+    trim.push(patch(sd * E.az, helmetPolAt(R, E.y), E.r, E.tall ?? E.r, dots));
     if (detail === 'near') for (const [x, along, len, wid] of HELMET.vents) { const pol = Math.hypot(x / R[0], along), az = Math.atan2(sd * x / R[0], along); trim.push(patch(az, pol, wid, len, 8)); }
   }
   // the trim rides the mask's draw (one draw fewer per player): each carries its own colour
-  const mask = tinted(THREE, [[merge(THREE, bars), helmet.facemask || '#ffffff'], [merge(THREE, trim), HELMET.trimColor]]);
+  // the bumpers: a pad over the brow and one at the nape, each a slab standing proud of the shell
+  const pads = [];
+  if (HELMET.bumpers && detail === 'near') for (const [key, base] of [['front', (az) => helmetOpeningAt(az)?.[1] ?? O.brow], ['back', (az) => helmetEdgeAt(az)]]) {
+    const [c, half, y0, y1, out] = HELMET.bumpers[key], nu3 = 8, nv3 = 2, pos = [], idx = [];
+    for (let r = 0; r <= nv3; r++) for (let q = 0; q <= nu3; q++) {
+      const az = c - half + (2 * half * q) / nu3, y = base(az) + y0 + ((y1 - y0) * r) / nv3, rim = r === 0 || r === nv3 || q === 0 || q === nu3;
+      const p = onShell(az, helmetPolAt(R, y), rim ? 0 : out); pos.push(p.x, p.y, p.z);
+    }
+    // a ring just inside the rim at full height, so the pad has square shoulders, not a pillow's
+    for (let r = 0; r < nv3; r++) for (let q = 0; q < nu3; q++) { const a = r * (nu3 + 1) + q, b = a + 1, d = a + nu3 + 1, e = d + 1; if (key === 'front') idx.push(a, b, d, b, e, d); else idx.push(a, d, b, b, d, e); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pads.push(g.toNonIndexed());
+  }
+  const tints = [[merge(THREE, bars), helmet.facemask || '#ffffff'], [merge(THREE, trim), HELMET.trimColor]];
+  if (pads.length) tints.push([merge(THREE, pads.map((g) => { g.computeVertexNormals(); return g; })), HELMET.bumpers.color]);
+  const mask = tinted(THREE, tints);
   const parts = { shell, mask, strap };
   if (helmet.visor) {
     // a curved sheet behind the mask from the brow bar down to the first bar under the eyes
