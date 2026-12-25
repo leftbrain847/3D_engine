@@ -31,7 +31,7 @@ export const OUTFIT = {
     bridge: 0.012, hollow: 0.05, // the cloth spans hollows (up to `hollow` deep, m) to within `bridge` of the trunk's convex envelope
     collarBand: 0.016, yokeBand: 0.11, stripeWidth: 0.018, stripeGap: 0.012, stripeFromHem: 0.022,
   },
-  pants: { waistAboveHip: 0.075, belowKnee: 0.07, thick: 0.01, thighPad: 0.008, smooth: 0.08, thighSpan: [0.28, 0.74], kneePad: 0.02, hipPad: 0.008, crotchSmooth: 24, bridge: { wide: [0.11, 0.04], down: [0.2, 0.12] }, over: 0.004, belt: 0.018, stripeWidth: 0.016,
+  pants: { waistAboveHip: 0.075, belowKnee: 0.07, thick: 0.01, thighPad: 0.008, smooth: 0.08, thighSpan: [0.28, 0.74], kneePad: 0.02, cuff: { rise: 0.04, thick: 0.007 }, hipPad: 0.008, crotchSmooth: 24, bridge: { wide: [0.11, 0.04], down: [0.2, 0.12] }, over: 0.004, belt: 0.018, stripeWidth: 0.016,
     // the seat: the cloth stands off the glutes (m, most at the fullest point) and bridges the cleft instead of following it
     seat: { ease: 0.012, cleft: 0.03, cleftWidth: 0.06, top: 0.06, bottom: -0.2, back: [0.0, 0.07], smooth: 0.8 } },
   socks: { overlap: 0.035, aboveAnkle: 0.03, thick: 0.004, stripeWidth: 0.02, stripeTop: 0.05 },
@@ -185,7 +185,10 @@ export function footballGarments(u = {}) {
       const seat = (SE.ease + SE.cleft * sm(SE.cleftWidth, 0, Math.abs(p.x))) * sm(hz - SE.back[0], hz - SE.back[1], p.z) * sm(hy + SE.bottom, hy + SE.bottom * 0.4, p.y) * sm(hy + SE.top, hy + SE.top * 0.3, p.y);
       // over the tuck the waistband hugs the jersey (the jersey's thickness plus `over`), no lip standing off it
       const tw = sm(H.hem - 0.03, H.hem + 0.008, p.y) * (1 - crotch);
-      return PA.thick * (1 - tw) + Math.max(thigh + knee + hip + seat, tuck);
+      // the elastic cuff below the knee: over its `rise` the cloth and the knee pad close down onto the leg, so the hem
+      // grips the calf instead of standing open off the pad
+      const cuff = sm(0, PA.cuff.rise, p.y - (kneeY(ctx) - PA.belowKnee));
+      return PA.cuff.thick + cuff * (PA.thick * (1 - tw) + Math.max(thigh + knee + hip + seat, tuck) - PA.cuff.thick);
     },
     coords: (p, ctx) => { const s = side(p), a = ctx.around(p, `${s}UpLeg`, `${s}Leg`, [s === 'Left' ? 1 : -1, 0, 0]); return [a * O.prints.legRadius, ctx.j('Hips').y + PA.waistAboveHip - p.y, Math.cos(a)]; },
     // the crotch bridged like cloth, not pinched into the skin
