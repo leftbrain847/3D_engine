@@ -9,7 +9,7 @@
 
 /** The helmet's shape and its mask bars, in metres from the helmet's centre (+y up, +z the face) unless said. */
 export const HELMET = {
-  pad: [0.031, 0.028, 0.032],      // shell clearance over the head (m), x, y (top), z
+  pad: [0.021, 0.028, 0.032],      // shell clearance over the head (m), x, y (top), z
   lift: 0.004, back: -0.012,       // shell centre over the head's centre
   thick: 0.012,                    // shell wall (m)
   // below its middle the shell runs down like a wall, not a ball: it reaches `depth` below centre at polar angle pi,
@@ -17,14 +17,14 @@ export const HELMET = {
   // below the widest line the shell narrows toward the jaw: by `jaw` of its radius (at `depth`) on the flaps and under
   // the ears, easing to `back` round the nape (between `from` and `to` radians of azimuth); `exp` shapes the curve
   // (over 1: it starts down like a wall and turns in lower)
-  below: { depth: 0.17, taper: { jaw: 0.5, back: 0.14, from: 1.0, to: 2.3, exp: 1.6 } },
+  below: { depth: 0.17, taper: { jaw: 0.45, back: 0.14, from: 1.0, to: 2.3, exp: 1.6 } },
   // the bottom edge by azimuth (radians, 0 = front) as a height (J, 2026-12-25, from photos: "it goes down by the lower jaw/cheek and then rises up around the neck"):
   // a jaw flap hanging in front of each ear (its tip rounded up at the front), a short steep step up behind it, then a nearly level rim under the ear and round the neck
   edge: [[0, -0.104], [0.44, -0.108], [0.64, -0.127], [1.06, -0.126], [1.36, -0.09], [1.6, -0.084], [2.2, -0.07], [3.15, -0.066]],
   // the face opening, cut out of the shell: its brow over the eyes, widest (`wide`, radians each side) at `eye` height,
   // the jaw flaps sweeping forward below that to `jaw` radians at the bottom. `corner`: how square the brow's corners
   // are; `sweep`: how the flap's front edge runs (under 1: it drops from the temple, then reaches forward along the jaw)
-  open: { brow: 0.04, eye: -0.012, wide: 0.94, jaw: 0.4, corner: 3.2, sweep: 0.62 },
+  open: { brow: 0.04, eye: -0.012, wide: 0.94, jaw: 0.45, corner: 3.2, sweep: 0.62 },
   // the shell is not one smooth ball (J, 2026-12-25, from photos: "the shape is still too smooth. Look where these
   // ridges are located"): a raised panel down the middle of the crown (`half` wide, `rise` proud, ending `front` /
   // `back` metres above centre at the brow and the nape), and on each side a step running from the temple back and
