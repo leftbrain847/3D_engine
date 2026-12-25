@@ -39,7 +39,7 @@ export const HELMET = {
   bumpers: { front: [0, 0.3, 0.004, 0.03, 0.006], back: [Math.PI, 0.34, 0.003, 0.024, 0.005] },
   trimColor: '#0c0c0e',
   earHole: { az: 1.5, y: -0.03, r: 0.012, tall: 0.017, out: 0.0015 },   // a dark port over each ear
-  vents: [[0.05, 0.42, 0.026, 0.006], [0.05, -0.2, 0.03, 0.006], [0.1, 0.05, 0.022, 0.0055]],  // slots in the crown: [across, along (rad from the top, + forward), length, width]
+  vents: [[0.05, 0.42, 0.026, 0.006], [0.05, -0.2, 0.03, 0.006]],  // slots in the crown: [across, along (rad from the top, + forward), length, width]
   segments: { near: [96, 26, 10], far: [18, 6, 3] },   // round, down to the opening's side, down the flaps
   mask: {
     radius: 0.0046, segments: { near: [28, 6], far: [10, 3] },
