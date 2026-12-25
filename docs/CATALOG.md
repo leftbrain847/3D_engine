@@ -21,7 +21,7 @@ World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildi
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [land and woods](#land-and-woods) · [water of any shape](#water-of-any-shape) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
 [picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
-[wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) ·
+[wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) · [free look](#free-look-over-any-shot) ·
 [guns, shots and loud sounds](#guns-shots-and-loud-sounds) ·
 [stealth you can read](#stealth-you-can-read) ·
 [evening light and the edge of town](#evening-light-and-the-edge-of-town) ·
@@ -898,6 +898,18 @@ const { pos, look } = rig.update(dt); camera.position.copy(pos); camera.lookAt(l
 Used by: lot preview.
 
 ---
+
+
+## Free look over any shot
+I need the player to turn, tilt and zoom the view while a camera rig keeps following its subject (watching a play, a replay, a cutscene) → `src/free_look.js`
+```js
+const look = freeLookHands(canvas, { enabled: () => watching });   // drag turns and tilts, pinch or wheel zooms, a double tap resets
+const shot = look.shot(rig.update(dt));                           // the rig's { pos, look, fov }, as the player has turned it
+camera.position.set(shot.pos.x, shot.pos.y, shot.pos.z); camera.lookAt(shot.look.x, shot.look.y, shot.look.z);
+```
+Pure steps for your own controls: `freeLookShot(shot, state)`, `freeLookDrag`, `freeLookTurn`, `freeLookZoom`, `freeLookWheel`, `freeLookMoved`; `look.key(event)` takes arrows, + − and 0.
+Used by: fg (watch mode and the 3D replay; built there first, moved here). README: module table. Limits: it orbits the
+shot's look point and never pans it; the camera never goes under `FREE_LOOK.minHeightM`, so it is for open ground, not rooms (use the wall cutaway there).
 
 ## Guns, shots and loud sounds
 I need someone to carry, aim and fire a rifle or pistol, a tap that shoots, and the bang → `src/gun_moves.js`, `src/held_gun.js`,
