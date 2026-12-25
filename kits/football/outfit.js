@@ -19,7 +19,7 @@ export const OUTFIT = {
     neck: { side: 0.078, front: 0.092, back: 0.072, squash: 0.95, shift: 0.0, below: 0.11 }, // the neck opening (radius by direction, m)
     // shoulder pads under the jersey: wide (past the shoulder joint), a flat top over the shoulders (above the arm joint),
     // a chest and back plate, the cloth draping straight down from them (never closer than `drape` to the skin)
-    pads: { wide: 0.085, side: 0.016, cap: -0.04, top: 0.074, bottom: 0.0, front: 0.03, back: 0.03, round: 0.06, exp: 2.9, slope: 0.2, drape: 0.024, curve: 1.6, reach: 0.22, tuck: 0.16, fall: 0.2 },
+    pads: { wide: 0.085, side: 0.016, cap: -0.04, top: 0.074, bottom: 0.0, front: 0.03, back: 0.05, round: 0.06, exp: 2.9, slope: 0.2, drape: 0.024, curve: 1.6, reach: 0.22, tuck: 0.16, fall: 0.2 },
     noPads: { wide: 0.035, side: 0.012, front: 0.015, back: 0.015, top: -0.05, cap: -0.12, round: 0.05 }, // a shirt with no pads (officials)
     smooth: 40,                // smoothing passes over the body of the jersey (the skin's detail doesn't show through)
     collarRise: 0.07,          // the jersey rises from the collar onto the pads over this much (m, along the cloth)
