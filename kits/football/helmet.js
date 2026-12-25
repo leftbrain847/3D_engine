@@ -15,25 +15,29 @@ export const HELMET = {
   // below its middle the shell runs down like a wall, not a ball: it reaches `depth` below centre at polar angle pi,
   // drawing in by `taper` of its radius on the way (so it covers the jaw and the nape instead of curling under the ears)
   below: { depth: 0.17, taper: 0.2 },
-  // the shell's lower edge by azimuth (radians, 0 = front) as a height: the brow over the eyes, then the front of the
-  // jaw flap dropping to the jaw line, round under the ear, and up a little to the nape
-  edge: [[0, 0.04], [0.46, 0.04], [0.6, 0.012], [0.74, -0.062], [0.9, -0.108], [1.9, -0.112], [2.5, -0.094], [3.15, -0.086]],
+  // the bottom edge by azimuth (radians, 0 = front) as a height: the jaw flaps lowest, rising a little to the nape
+  edge: [[0, -0.116], [1.3, -0.116], [2.2, -0.098], [3.15, -0.09]],
+  // the face opening, cut out of the shell: its brow over the eyes, widest (`wide`, radians each side) at `eye` height,
+  // the jaw flaps sweeping forward below that to `jaw` radians at the bottom. `corner`: how square the brow's corners
+  // are; `sweep`: how the flap's front edge runs (under 1: it drops from the temple, then reaches forward along the jaw)
+  open: { brow: 0.04, eye: -0.012, wide: 0.86, jaw: 0.44, corner: 3.2, sweep: 0.5 },
+  cheek: 0.2,                      // the flaps tuck in toward the cheeks by this share of the shell's radius at the bottom
   trimColor: '#0c0c0e',
   earHole: { az: 1.5, y: -0.03, r: 0.011, out: 0.0015 },   // a dark port over each ear
   vents: [[0.062, 0.3, 0.02, 0.005], [0.062, -0.25, 0.02, 0.005]],  // slots in the crown: [across, along (rad from the top, + forward), length, width]
-  segments: { near: [64, 22], far: [20, 9] },
+  segments: { near: [56, 15, 8], far: [18, 6, 3] },   // round, down to the opening's side, down the flaps
   mask: {
     radius: 0.0046, segments: { near: [28, 6], far: [10, 3] },
     // a bar: [height, how far its middle stands ahead of centre, half width at the flaps, how far ahead of centre it meets them]
-    brow: [0.036, 0.163, 0.078, 0.128],                     // every mask: the bar seated on the brow of the shell
-    '2bar': [[-0.04, 0.182, 0.094, 0.1], [-0.1, 0.168, 0.09, 0.088]],
-    '3bar': [[-0.032, 0.182, 0.094, 0.102], [-0.068, 0.181, 0.094, 0.096], [-0.104, 0.166, 0.09, 0.088]],
-    cage: [[-0.028, 0.182, 0.094, 0.102], [-0.056, 0.183, 0.094, 0.098], [-0.082, 0.177, 0.093, 0.092], [-0.108, 0.163, 0.09, 0.086]],
+    brow: [0.036, 0.163, 0.086, 0.118],                     // every mask: the bar seated on the brow of the shell
+    '2bar': [[-0.04, 0.18, 0.082, 0.104], [-0.106, 0.166, 0.07, 0.1]],
+    '3bar': [[-0.034, 0.18, 0.084, 0.104], [-0.07, 0.18, 0.078, 0.104], [-0.108, 0.166, 0.07, 0.1]],
+    cage: [[-0.03, 0.18, 0.085, 0.104], [-0.058, 0.181, 0.08, 0.104], [-0.084, 0.176, 0.075, 0.103], [-0.11, 0.164, 0.07, 0.1]],
     // uprights, as metres across from the middle; each runs from the first bar under the eyes to the bottom bar
     uprights: { '2bar': [0], '3bar': [0], cage: [0, -0.036, 0.036] },
     round: 0.86,                                             // how square the bars turn the corner (1: a half ellipse)
   },
-  strap: { cup: [0.038, 0.03, 0.026], under: 0.004, ahead: 0.016, tilt: -0.35, width: 0.013, snaps: [[-0.05, 1.0, 0.012], [-0.088, 0.92, -0.006]] },
+  strap: { cup: [0.046, 0.034, 0.04], under: 0.006, ahead: 0.014, width: 0.013, snaps: [[-0.05, 1.05, 0.012], [-0.092, 0.85, -0.006]] },
   visor: { inset: 0.006, az: 0.92 },
   finish: { matte: { roughness: 0.62, metalness: 0, clearcoat: 0 }, gloss: { roughness: 0.25, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 },
             metallic: { roughness: 0.22, metalness: 0.65, clearcoat: 1, clearcoatRoughness: 0.1 } },
@@ -43,11 +47,22 @@ export const HELMET = {
 /** The polar angle (0 top) at which the shell of radii R is at height y. */
 export function helmetPolAt(R, y) { return y >= 0 ? Math.acos(Math.min(1, y / R[1])) : Math.PI / 2 * (1 + Math.min(1, -y / HELMET.below.depth)); }
 
-/** The lower edge's height at azimuth az. */
+const foldAz = (az) => Math.abs(((az + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+/** The bottom edge's height at azimuth az. */
 export function helmetEdgeAt(az) {
-  const a = Math.abs(((az + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI); const E = HELMET.edge;
+  const a = foldAz(az), E = HELMET.edge;
   for (let k = 1; k < E.length; k++) if (a <= E[k][0]) { const t = (a - E[k - 1][0]) / (E[k][0] - E[k - 1][0]); const s = t * t * (3 - 2 * t); return E[k - 1][1] + (E[k][1] - E[k - 1][1]) * s; }
   return E[E.length - 1][1];
+}
+/**
+ * The face opening at azimuth az: the heights between which there is no shell, [low, high], or null where the shell is
+ * whole (round the sides and back). In front of the jaw (inside `jaw`) it is open to the bottom edge.
+ */
+export function helmetOpeningAt(az) {
+  const a = foldAz(az), O = HELMET.open; if (a >= O.wide) return null;
+  const high = O.eye + (O.brow - O.eye) * (1 - (a / O.wide) ** O.corner) ** (1 / O.corner);
+  if (a <= O.jaw) return [helmetEdgeAt(az), high];
+  return [O.eye - (O.eye - helmetEdgeAt(az)) * (1 - (a - O.jaw) / (O.wide - O.jaw)) ** O.sweep, high];
 }
 /** Radii of the shell (outer) for a head fit. */
 export function helmetRadii(fit) { const [w, h, d] = fit.size, P = HELMET.pad; return [w / 2 + P[0], h * 0.5 + P[1] - HELMET.lift, d / 2 + P[2]]; }
@@ -56,7 +71,7 @@ export function helmetRadii(fit) { const [w, h, d] = fit.size, P = HELMET.pad; r
 function shellPoint(R, az, pol, k = 1) {
   const B = HELMET.below, flare = 1 + 0.05 * Math.max(0, -Math.cos(az)) * Math.max(0, pol - 1.7);
   if (pol <= Math.PI / 2) { const s = Math.sin(pol); return [R[0] * s * Math.sin(az) * k, R[1] * Math.cos(pol) * k, R[2] * s * Math.cos(az) * k]; }
-  const t = (pol - Math.PI / 2) / (Math.PI / 2), rad = (1 - B.taper * t * t) * k * flare;
+  const t = (pol - Math.PI / 2) / (Math.PI / 2), front = Math.max(0, Math.cos(az)), rad = (1 - B.taper * t * t - HELMET.cheek * t * front) * k * flare;
   return [R[0] * Math.sin(az) * rad, -B.depth * t, R[2] * Math.cos(az) * rad];
 }
 
@@ -67,30 +82,51 @@ function barPoint(THREE, [y, front, half, side], u) {
 }
 
 export function buildHelmet(THREE, helmet = {}, fit, detail = 'near') {
-  const R = helmetRadii(fit), [nu, nv] = HELMET.segments[detail] || HELMET.segments.near, T = HELMET.thick;
+  const R = helmetRadii(fit), [nu, nvU, nvL] = HELMET.segments[detail] || HELMET.segments.near, T = HELMET.thick, O = HELMET.open;
   const kIn = 1 - T / Math.min(...R);
-  // outer, inner and the rim between them, as one indexed grid: rows 0..nv outer (top to edge), then inner back up
-  const pos = [], hel = [], idx = [];
-  const rows = [];
-  for (let r = 0; r <= 2 * nv + 1; r++) {
-    const row = [];
-    for (let c = 0; c <= nu; c++) {
-      const az = (c / nu) * 2 * Math.PI - Math.PI, e = helmetPolAt(R, helmetEdgeAt(az));
-      let pol, k;
-      if (r <= nv) { pol = (r / nv) * e; k = 1; } else { pol = ((2 * nv + 1 - r) / nv) * e; k = kIn; }
-      const p = shellPoint(R, az, Math.max(1e-4, pol), k);
-      row.push(pos.length / 3); pos.push(...p); hel.push(p[0], p[1], az, r <= nv ? 0 : 1);
+  // columns round the head, with one on each corner of the face opening so its edges are clean lines
+  const azs = []; for (let c = 0; c <= nu; c++) azs.push((c / nu) * 2 * Math.PI - Math.PI);
+  for (const a of [O.wide, O.jaw, -O.wide, -O.jaw]) { let k = 0; for (let c = 1; c < azs.length; c++) if (Math.abs(azs[c] - a) < Math.abs(azs[k] - a)) k = c; azs[k] = a; }
+  // two bands, each a wall with an outer face, an inner face and the rims between: the crown down to the opening's top
+  // (or to eye height round the sides and back), and from there (or the flap's front edge) down to the bottom edge
+  const pos = [], nor = [], hel = [], idx = [];
+  // the surface's own normal (so the two bands shade as one shell where they meet)
+  const normalAt = (az, pol, k) => {
+    const e = 1e-3, a = shellPoint(R, az, pol + e, 1), b = shellPoint(R, az, Math.max(1e-4, pol - e), 1), c = shellPoint(R, az + e, pol, 1), d = shellPoint(R, az - e, pol, 1);
+    const u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - d[0], c[1] - d[1], c[2] - d[2]];
+    let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n);
+    if (l < 1e-12) n = [0, 1, 0]; else n = n.map((x) => x / l);
+    const p = shellPoint(R, az, pol, 1); if (n[0] * p[0] + n[1] * Math.max(p[1], 0) + n[2] * p[2] < 0) n = n.map((x) => -x);
+    return n.map((x) => x * k);
+  };
+  // rimTop / rimBot: where the band's own edge shows (an edge of the opening or the bottom), so needs its rim
+  const band = (nv, yTop, yBot, keep, rimTop, rimBot) => {
+    const rows = [];
+    for (let r = 0; r <= 2 * nv + 1; r++) {
+      const row = [];
+      for (const az of azs) {
+        const a = yTop(az) === null ? 1e-4 : helmetPolAt(R, yTop(az)), b = helmetPolAt(R, yBot(az)), out = r <= nv, f = (out ? r : 2 * nv + 1 - r) / nv;
+        const pol = Math.max(1e-4, a + (b - a) * f), p = shellPoint(R, az, pol, out ? 1 : kIn);
+        row.push(pos.length / 3); pos.push(...p); nor.push(...normalAt(az, pol, out ? 1 : -1)); hel.push(p[0], p[1], az, out ? 0 : 1);
+      }
+      rows.push(row);
     }
-    rows.push(row);
-  }
-  for (let r = 0; r < rows.length - 1; r++) for (let c = 0; c < nu; c++) {
-    const a = rows[r][c], b = rows[r][c + 1], d = rows[r + 1][c], e = rows[r + 1][c + 1];
-    idx.push(a, d, b, b, d, e);
-  }
+    rows.push(rows[0]);
+    for (let r = 0; r < rows.length - 1; r++) for (let c = 0; c < azs.length - 1; c++) {
+      const mid = (azs[c] + azs[c + 1]) / 2;
+      if (!keep(mid) || (r === nv && !rimBot(mid)) || (r === 2 * nv + 1 && !rimTop(mid))) continue;
+      const a = rows[r][c], b = rows[r][c + 1], d = rows[r + 1][c], e = rows[r + 1][c + 1];
+      idx.push(a, d, b, b, d, e);
+    }
+  };
+  const split = (az) => helmetOpeningAt(az), open = (az) => foldAz(az) < O.wide;
+  band(nvU, () => null, (az) => (split(az) ? split(az)[1] : O.eye), () => true, () => false, open);
+  band(nvL, (az) => (split(az) ? split(az)[0] : O.eye), (az) => helmetEdgeAt(az), (az) => foldAz(az) > O.jaw, open, () => true);
   const shell = new THREE.BufferGeometry();
   shell.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   shell.setAttribute('hel', new THREE.Float32BufferAttribute(hel, 4));
-  shell.setIndex(idx); shell.computeVertexNormals();
+  shell.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  shell.setIndex(idx);
   // the mask: a bar seated on the brow, bars across the face from under the eyes to the chin, a frame down each jaw
   // flap joining their ends, and uprights down the middle
   const M = HELMET.mask, style = M[helmet.mask] && helmet.mask !== 'brow' ? helmet.mask : '3bar', [tu, tr] = M.segments[detail] || M.segments.near;
@@ -108,8 +144,9 @@ export function buildHelmet(THREE, helmet = {}, fit, detail = 'near') {
   // up to snaps on the jaw guards
   const S = HELMET.strap, chin = fit.chin ? new THREE.Vector3(fit.chin[0] - fit.center[0], fit.chin[1] - fit.center[1] - HELMET.lift, fit.chin[2] - fit.center[2] - HELMET.back) : new THREE.Vector3(0, -R[1] * 1.0, R[2] * 0.6);
   const cupC = chin.clone().add(new THREE.Vector3(0, -S.under, S.ahead)), headC = new THREE.Vector3(0, chin.y * 0.4, 0);
-  const cup = new THREE.SphereGeometry(1, detail === 'near' ? 16 : 8, detail === 'near' ? 10 : 5, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.18, Math.PI * 0.62);
-  cup.scale(S.cup[0], S.cup[1], S.cup[2]); cup.rotateY(-Math.PI / 2); cup.rotateX(S.tilt); cup.translate(cupC.x, cupC.y, cupC.z - S.cup[2] * 0.55);
+  // a hard cup under and in front of the chin: the lower front of an ellipsoid, open at the top and the back
+  const cup = new THREE.SphereGeometry(1, detail === 'near' ? 16 : 8, detail === 'near' ? 8 : 4, Math.PI * 0.08, Math.PI * 0.84, Math.PI * 0.5, Math.PI * 0.44);
+  cup.scale(S.cup[0], S.cup[1], S.cup[2]); cup.translate(cupC.x, cupC.y + S.cup[1] * 0.55, cupC.z - S.cup[2] * 0.75);
   const straps = [cup];
   for (const sd of [1, -1]) for (const [y, az, lift] of S.snaps) {
     const snap = facePoint(helmetPolAt(R, y), sd * az).multiplyScalar(0.985);

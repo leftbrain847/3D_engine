@@ -3,12 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { HELMET, buildHelmet, helmetRadii, helmetEdgeAt, helmetPolAt } from '../kits/football/helmet.js';
+import { HELMET, buildHelmet, helmetRadii, helmetEdgeAt, helmetOpeningAt, helmetPolAt } from '../kits/football/helmet.js';
 
 // a head as headFit measures the shipped body: centre, size, chin (metres)
 const fit = { center: [0, 1.803, 0.064], size: [0.184, 0.25, 0.235], chin: [0, 1.68, 0.121] };
 const local = { eyeY: 0.006, noseZ: 0.181 - fit.center[2] - HELMET.back, chinY: fit.chin[1] - fit.center[1] - HELMET.lift };
 const box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
+// the vertices a face uses (a grid keeps a few it never draws, where a band has no height)
+const drawn = (g) => { const all = verts(g), I = g.index.array, seen = new Set(I); return all.filter((_, i) => seen.has(i)); };
 const verts = (g) => { const P = g.attributes.position, out = []; for (let i = 0; i < P.count; i++) out.push([P.getX(i), P.getY(i), P.getZ(i)]); return out; };
 
 test('the shell covers the jaw and the nape, leaves the face open, and stays near the head', () => {
@@ -16,9 +18,9 @@ test('the shell covers the jaw and the nape, leaves the face open, and stays nea
   // down the sides to the jaw line, not curling in under the ears
   assert.ok(b.min.y < local.chinY + 0.035, `the flaps stop ${b.min.y.toFixed(3)} against a chin at ${local.chinY.toFixed(3)}`);
   assert.ok(helmetEdgeAt(Math.PI) < -0.06, 'the back comes down to the nape');
-  assert.ok(helmetEdgeAt(0) > local.eyeY + 0.02, 'the brow sits over the eyes');
+  assert.ok(helmetOpeningAt(0)[1] > local.eyeY + 0.02, 'the brow sits over the eyes');
   // the face opening: no shell in front of the face between the brow and the chin
-  const inFace = verts(shell).filter(([x, y, z]) => Math.abs(x) < 0.05 && z > 0.08 && y < helmetEdgeAt(0) - 0.012 && y > local.chinY);
+  const inFace = drawn(shell).filter(([x, y, z]) => Math.abs(x) < 0.03 && z > 0.08 && y < helmetOpeningAt(0)[1] - 0.012 && y > local.chinY);
   assert.equal(inFace.length, 0);
   // the wall below the middle keeps most of its width (a ball would be down to 70% at this depth)
   const low = verts(shell).filter(([, y]) => y < -0.08).reduce((m, [x]) => Math.max(m, Math.abs(x)), 0);
@@ -26,6 +28,29 @@ test('the shell covers the jaw and the nape, leaves the face open, and stays nea
   // not a bobblehead: within 5 cm of the head on every side
   for (const k of [0, 1, 2]) assert.ok(R[k] - fit.size[k] / 2 < 0.05);
   assert.ok(Math.abs(helmetPolAt(R, 0) - Math.PI / 2) < 1e-9);
+});
+
+test('the jaw flaps sweep forward along the jaw and tuck in to the cheeks; the opening is widest at the eyes', () => {
+  const O = HELMET.open, { shell } = buildHelmet(THREE, {}, fit), R = helmetRadii(fit), V = verts(shell);
+  assert.ok(O.wide > O.jaw + 0.3, 'wider at the eyes than at the jaw');
+  // halfway between: open at eye height, shell (the flap) lower down
+  const mid = helmetOpeningAt((O.wide + O.jaw) / 2);
+  assert.ok(mid[1] > local.eyeY && mid[0] < local.eyeY - 0.03 && mid[0] > helmetEdgeAt(0.6) + 0.01, `open from ${mid[0].toFixed(3)} to ${mid[1].toFixed(3)}`);
+  assert.equal(helmetOpeningAt(O.wide + 0.05), null);
+  assert.equal(helmetOpeningAt(Math.PI), null);
+  assert.deepEqual(helmetOpeningAt(-0.6), helmetOpeningAt(0.6));
+  // the flap's tip: low, well forward of the ear, and inside the shell's full width (tucked to the cheek)
+  const tip = drawn(shell).filter(([, y, z]) => y < -0.09 && z > 0.09);
+  assert.ok(tip.length > 0, 'a flap reaches forward beside the mouth');
+  assert.ok(Math.max(...tip.map(([x]) => Math.abs(x))) < R[0] * 0.75, 'tucked in');
+  // nothing of the shell at eye height across the front
+  assert.equal(drawn(shell).filter(([x, y, z]) => z > 0.1 && Math.abs(y - local.eyeY) < 0.01 && Math.abs(x) < 0.07).length, 0);
+  // one surface: every normal is unit length and the outer face's point away from the head
+  const N = shell.attributes.normal, H = shell.attributes.hel;
+  for (let i = 0; i < N.count; i++) {
+    const n = [N.getX(i), N.getY(i), N.getZ(i)]; assert.ok(Math.abs(Math.hypot(...n) - 1) < 1e-3);
+    if (H.getW(i) === 0 && V[i][1] > -0.1) assert.ok(n[0] * V[i][0] + n[1] * Math.max(0, V[i][1]) + n[2] * V[i][2] > 0);
+  }
 });
 
 test('every mask runs from the brow to the chin, ahead of the face, on the flaps', () => {
