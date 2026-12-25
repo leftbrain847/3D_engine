@@ -21,7 +21,7 @@ World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildi
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [land and woods](#land-and-woods) · [water of any shape](#water-of-any-shape) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
 [picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
-[wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) ·
+[wall cutaway](#wall-cutaway-camera-pull-in-wall-collision) · [dollhouse camera](#dollhouse-camera) · [free look](#free-look-over-any-shot) ·
 [guns, shots and loud sounds](#guns-shots-and-loud-sounds) ·
 [stealth you can read](#stealth-you-can-read) ·
 [evening light and the edge of town](#evening-light-and-the-edge-of-town) ·
@@ -260,6 +260,18 @@ Every clip at once: `node scripts/motion_report.mjs`. Look at one: `tools/motion
 outfits and seven bodies) or `node scripts/motion_strip.mjs --action move --speed 4.6 --cams side,front --out /tmp/strips`.
 What it found on 2026-12-23: docs/MOTION_CHECK.md.
 
+I need football players to stop, plant, cut, backpedal fast or hold a ready base, a passer to throw from the platform he is on, a receiver to finish a catch, eyes on the ball, or feet that step round instead of dragging when they turn → `kits/football/motion/work.js`, `kits/football/gaze.js`, `kits/football/steps.js`
+```js
+const lib2 = withFootballWork(lib, assets.skeleton, { bakeInto, keyedClip, mirrorKeyed });   // src/motion_bake.js, src/motion_author.js; baked at load, motions.gltf unchanged
+setAction(player, 'plant_l');                                 // a hard cut to his left off the right foot; plant_r; brake; each with a _carry (ball tucked)
+setAction(player, 'backpedal_run', { speed: 4 });             // also ready, chop_feet, drive_out, set_slide_left/right, set_step_up
+setAction(player, 'throw_set');                               // also throw_back, throw_run, throw_across, throw_open: the ball leaves within 0.15 s
+setAction(player, 'toe_tap_l');                               // the sideline on his left; toe_tap_r, catch_turn_l/r; qb_set, qb_slide_left/right, qb_step_up, qb_roll
+const gaze = createGaze(fig.skeleton); gaze.release(); player.update(dt); gaze.look(ball, dt);   // head and neck, within a neck's reach
+const steps = createQuickSteps(fig.skeleton, { twoBoneIK }); steps.release(); player.update(dt); steps.step(player.feet, dt);   // twoBoneIK: src/motion.js; release every frame; lying down he does not step
+```
+Used by: nothing yet (fg next). Limits: authored, not captured; in place (the game moves the root); the carries tuck the ball lower than `carry` does, so draw it at the hand.
+
 ## Locomotion for anyone
 I need people to stand, walk, jog, run and sprint like people → `src/gaits.js`; each role with its own walk → `src/gait_styles.js`
 ```js
@@ -270,6 +282,37 @@ setAction(player, walkFor('waiter'), { speed, phase: personPhase(id) });        
 Styles: `march`, `stroll` (hands behind the back), `tray_walk`, `tired`, `hurry`, `old`, `drunk`, `limp`, `sneak`. Look:
 `tools/motion_gallery.html?action=march&outfit=officer`. A set of your own: `bakeInto(lib, skeleton, defs, actions)` (`src/motion_bake.js`) bakes clips in and closes their loops. Limits: generated, not captured; the game moves the root and
 turns it; a style has one natural speed (playback stretches from about 0.5 to 1.5 times it).
+
+## Football turf
+I need turf thrown up by a cut, snow or water kicked up by a stride, or a dent where a body lands → `kits/football/turf_fx.js`
+```js
+const turf = createTurfFx({ surface: 'grass' });                              // 'grass' | 'turf' (rubber crumb) | 'wet' | 'snow'
+turf.cut(x, z, { dx, dz, power }); turf.stride(x, z, { dx, dz, power }); turf.land(x, z, { dx, dz, power, dent });
+turf.update(dt); turf.setQuality(0.5);                                        // once a frame; 0: nothing new (marks fade on their own; clear() drops them)
+```
+Like the rest of the kit it holds no three.js: the game draws the two pools, `turf.bits` and `turf.marks`, itself:
+```js
+// once per pool k: an InstancedBufferGeometry of TURF_QUAD, vec4 attributes pool.fields over one InstancedInterleavedBuffer(pool.array, pool.stride)
+const m = new THREE.ShaderMaterial({ vertexShader: TURF_SHADERS[k].vertex, fragmentShader: TURF_SHADERS[k].fragment, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+m.uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...turf.uniforms[k] };   // spread, never merge: a copied uTime stands still
+mesh.frustumCulled = false; mesh.renderOrder = k === 'marks' ? 1 : 5;                        // its bounds are one quad's; polygonOffset on the marks
+// every frame after turf.update(dt), a clear() and a shift() included:
+mesh.visible = pool.visible; geometry.instanceCount = pool.count; mesh.position.set(turf.offset.x, 0, turf.offset.z);
+if (pool.version !== sent) { sent = pool.version; buffer.addUpdateRange(pool.range.start, pool.range.count); buffer.needsUpdate = true; pool.sent(); }
+```
+football_game's `src/client/game/next/turf_mesh.ts` is this, whole.
+Used by: fg (in progress). Limits: a flat field at y = 0; colours are unlit (`setLight` dims them for night). Numbers in `TURF_FX`. For battle-sized dust,
+stone and water use `src/beast_fx.js`.
+
+## Football contact
+I need a tackle, a big hit, a man dragged by a runner, a gang tackle, a pile or two linemen locked up → `kits/football/contact.js` (clips: `motion/contact.js`, `motion/contact_tackles.js`)
+```js
+const pc = pairedContact('tackle', tackler, carrier, { speed, meta, hit: true });  // or 'truck' | 'broken' | 'block' | 'drag' (a loop)
+const at = placeAt(pc, t);                                                         // each root this frame; play pc.a.action, pc.b.action
+const second = joinContact(pc, him, { meta }) ?? pileContact(pc, him, { meta });   // { action, delay, duration, place(t), rest() }
+```
+Paired blocks (hands inside, planted feet): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })` in `kits/football/contact.js`, clips in `kits/football/motion/contact_blocks.js` (sustained drive that travels, shed to either side, pancake). README: Football motion, Contact.
+Used by: fg. README: Football motion. Limits: football bodies and falls; one rider per side of a tackle, and none on a big hit (he can land on the pile).
 
 The older set → `src/locomotion.js` (`withLocomotion`): football's captured walk, jog and run with the shoulders settled.
 Hands swing across the belly and he leans like a ball carrier, so use the gaits above for anyone else; football keeps its own.
@@ -855,6 +898,18 @@ const { pos, look } = rig.update(dt); camera.position.copy(pos); camera.lookAt(l
 Used by: lot preview.
 
 ---
+
+
+## Free look over any shot
+I need the player to turn, tilt and zoom the view while a camera rig keeps following its subject (watching a play, a replay, a cutscene) → `src/free_look.js`
+```js
+const look = freeLookHands(canvas, { enabled: () => watching });   // drag turns and tilts, pinch or wheel zooms, a double tap resets
+const shot = look.shot(rig.update(dt));                           // the rig's { pos, look, fov }, as the player has turned it
+camera.position.set(shot.pos.x, shot.pos.y, shot.pos.z); camera.lookAt(shot.look.x, shot.look.y, shot.look.z);
+```
+Pure steps for your own controls: `freeLookShot(shot, state)`, `freeLookDrag`, `freeLookTurn`, `freeLookZoom`, `freeLookWheel`, `freeLookMoved`; `look.key(event)` takes arrows, + − and 0.
+Used by: fg (watch mode and the 3D replay; built there first, moved here). README: module table. Limits: it orbits the
+shot's look point and never pans it; the camera never goes under `FREE_LOOK.minHeightM`, so it is for open ground, not rooms (use the wall cutaway there).
 
 ## Guns, shots and loud sounds
 I need someone to carry, aim and fire a rifle or pistol, a tap that shoots, and the bang → `src/gun_moves.js`, `src/held_gun.js`,

@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- Football helmet (kits/football/helmet.js): the shell has relief (`HELMET.relief`: a raised crown panel, a step along each side, a low
+  flap round each ear port), bumpers at the brow and nape (`HELMET.bumpers`), clips where the mask's bars meet the shell (`HELMET.clips`),
+  larger crown vents, and it is narrower (`HELMET.pad` x 0.031 -> 0.021: the shell itself, inside and out), with smaller jaw flaps.
+- Football jersey back collar (kits/football/outfit.js): round the back the neck opening closes a few centimetres under the neck
+  (`OUTFIT.jersey.neck.belowBack`, `backTurn`), so the collar runs high and nearly straight across the base of the neck instead of
+  repeating the front's V. Down the spine the cloth is set straight back onto the pads (`OUTFIT.jersey.spine`): the furrow's two
+  walls no longer cross and cut a slit in the nameplate.
+- Football pants (kits/football/outfit.js): an elastic cuff (`OUTFIT.pants.cuff`): over its rise the cloth and the knee pad close down
+  onto the leg, so the hem grips the calf over the sock instead of standing open and ragged off the pad.
+- Football jersey neckline (kits/football/outfit.js): the neck opening is a funnel (`OUTFIT.jersey.neck.taper`, `scoop`), not a cylinder,
+  so the collar is one even rounded band; the cleft between the pecs no longer cuts slivers at the throat, and the groove down the spine
+  no longer cuts a slit through the nameplate.
+- Football pants (kits/football/outfit.js): the cloth bridges only at the crotch (`OUTFIT.pants.bridge`), so the thighs read as two legs
+  with a knee each instead of one ballooned shape; the thigh pad and seat ease are thinner, and the jersey drapes less over the pads' edge.
+- Free look (src/free_look.js): the player drags to turn and tilt, pinches or scrolls to zoom, and the camera orbits whatever shot a rig
+  gives, so the rig still follows its subject. Moved here from football_game's watch mode.
+- Football helmet and pads (kits/football/helmet.js, outfit.js): the shell narrows below its widest line to the jaw (`below.taper`), its bottom edge slopes from the nape down to jaw flaps that reach forward beside the mouth, the face opening is cut out (widest at the eyes), and each mask bar is seated on the shell at the opening's edge (`mask.seat`) while staying wide across the face, instead of
+  curling under like a ball; the mask is a bar on the brow, bars from under the eyes to the chin, a frame down each flap and uprights (it was
+  a shelf at eye level); ear ports and crown vents ride the mask's draw. The shoulder pads are lower and narrower, slope from the neck to
+  the shoulder's point, and leave no shelf across the chest. Same uniform spec, same draws; a full field costs about 4% more triangles.
+
+- Football turf (kits/football/turf_fx.js): `createTurfFx()`: bits of turf, rubber, water or snow off a cut, a stride and a landing body, and the scuffs
+  and dents that stay. Two draws, fixed caps, a quality dial down to off.
+
+- Football blocks (kits/football/motion/contact_blocks.js): `pairedContact('block', a, b, { drive | shed: 'l' | 'r' | pancake })`: a drive that travels, a
+  shed to either side, a pancake. Every earlier block call is unchanged.
+  To keep motions.bin under its phone budget, the two get-ups and the big-hit, drag, join and pile clips keep fewer keys: up to about 2 cm
+  off at a fingertip, 1.7 cm at a toe.
+
+- Football movement (kits/football/motion/work.js, gaze.js): clips baked at load for stopping, planting and cutting, a fast backpedal, a ready base and
+  pass-protection steps; throws from a set base, the back foot and the run, pocket movement, sideline toe taps and catches turned upfield; and a gaze that turns heads and necks to the ball over any clip. The baked motions.gltf set is unchanged.
+- Football quick steps (kits/football/steps.js): a foot the body has turned or slid away from picks up and steps instead of dragging; a straight run is
+  drawn as before.
+- Football tackles (kits/football/motion/contact_tackles.js): big hits from the front and the sides, a tackler dragged along from any side, a second
+  man who rides the carrier down (`joinContact`) and one who lands on the pile (`pileContact`). Every earlier pair and call is unchanged.
+
 - An arm in a sling (src/arm_sling.js): a cloth under the forearm tied behind the neck, on any outfit, and the arm held in it through any clip.
 
 - A tackle that fails (src/takedowns.js): `takedown_broken`, face to face: the two wrestle, he shoves the attacker off and both stay on their
