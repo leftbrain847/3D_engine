@@ -18,8 +18,9 @@ export const HELMET = {
   // the ears, easing to `back` round the nape (between `from` and `to` radians of azimuth); `exp` shapes the curve
   // (over 1: it starts down like a wall and turns in lower)
   below: { depth: 0.17, taper: { jaw: 0.5, back: 0.14, from: 1.0, to: 2.3, exp: 1.6 } },
-  // the bottom edge by azimuth (radians, 0 = front) as a height: the jaw flaps lowest (their tips rounded up at the front), rising under the ears to the nape
-  edge: [[0, -0.1], [0.4, -0.104], [0.62, -0.127], [0.95, -0.125], [1.55, -0.1], [2.3, -0.082], [3.15, -0.078]],
+  // the bottom edge by azimuth (radians, 0 = front) as a height (J, 2026-12-25, from photos: "it goes down by the lower jaw/cheek and then rises up around the neck"):
+  // a jaw flap hanging in front of each ear (its tip rounded up at the front), a short steep step up behind it, then a nearly level rim under the ear and round the neck
+  edge: [[0, -0.108], [0.4, -0.114], [0.6, -0.138], [1.08, -0.137], [1.38, -0.09], [1.6, -0.084], [2.2, -0.07], [3.15, -0.066]],
   // the face opening, cut out of the shell: its brow over the eyes, widest (`wide`, radians each side) at `eye` height,
   // the jaw flaps sweeping forward below that to `jaw` radians at the bottom. `corner`: how square the brow's corners
   // are; `sweep`: how the flap's front edge runs (under 1: it drops from the temple, then reaches forward along the jaw)
