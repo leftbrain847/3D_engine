@@ -20,7 +20,7 @@ export const CANNON = {
   },
   // the shot's look, through src/beast_fx.js: flame at the mouth, a fat pale cloud thrown forward, a puff at the touch hole, dust off the ground
   blast: {
-    flame: { size: 0.5, amount: 1.25 },
+    flame: [{ ahead: 0.15, size: 0.42, amount: 1 }, { ahead: 0.6, size: 0.5, amount: 1 }, { ahead: 1.1, size: 0.38, amount: 0.75 }, { ahead: 1.55, size: 0.24, amount: 0.5 }],   // a row of them: a tongue along the barrel's line
     cloud: [{ ahead: 0.5, size: 0.6, amount: 0.7, push: 3.4 }, { ahead: 1.5, size: 0.85, amount: 0.8, push: 5.2 }],
     vent: { size: 0.24, amount: 0.3 }, dust: { size: 0.75, amount: 0.8 }, color: '#e9e4d8',
   },
@@ -142,7 +142,7 @@ const M = [0, 0, 0], N = [0, 0, 0], V = [0, 0, 0], SAY = { size: 1, amount: 1, d
 export function cannonBlast(fx, herd, b) {
   const B = C.blast, s = b.scale; herd.anchor(b, 'muzzle', M); herd.anchor(b, 'breech', N); herd.anchor(b, 'vent', V);
   const x = M[0] - N[0], y = M[1] - N[1], z = M[2] - N[2], l = Math.sqrt(x * x + y * y + z * z) || 1, ux = x / l, uy = y / l, uz = z / l, say = (P, push) => { SAY.size = P.size * s; SAY.amount = P.amount; SAY.dx = ux * push; SAY.dz = uz * push; SAY.groundY = b.y; return SAY; };
-  fx.fire(M[0] + ux * 0.4 * s, M[1] + uy * 0.4 * s - 0.2 * s, M[2] + uz * 0.4 * s, say(B.flame, 0));
+  for (const P of B.flame) fx.fire(M[0] + ux * P.ahead * s, M[1] + uy * P.ahead * s - 0.1 * s, M[2] + uz * P.ahead * s, say(P, 0));
   for (const P of B.cloud) fx.smoke(M[0] + ux * P.ahead * s, M[1] + uy * P.ahead * s - 0.3 * s, M[2] + uz * P.ahead * s, say(P, P.push));
   fx.smoke(V[0], V[1], V[2], say(B.vent, 0)); SAY.color = undefined; fx.dust(M[0], b.y, M[2], say(B.dust, 1.5)); SAY.color = B.color;
 }
