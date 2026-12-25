@@ -31,7 +31,7 @@ export const HELMET = {
   // down past the ear to the rear rim: the shell below that line sits `step` further in, so the upper shell overhangs it,
   // easing back out to the full shell `deep` below the line
   relief: { crown: { half: 0.015, rise: 0.005, soft: 0.016, front: 0.06, back: -0.02 },
-            ear: { r: 0.036, rise: 0.007, soft: 0.007 },
+            ear: { r: 0.026, rise: 0.006, soft: 0.006 },
             side: { from: 0.8, to: 2.95, y: [-0.002, -0.05], step: 0.009, soft: 0.012, deep: 0.05 } },
   // pads proud of the shell: [azimuth centre, half width (rad), from, to (m above the rim: the opening's brow at the front, the bottom edge at the back), how proud]
   // a clip where the mask meets the shell: at the brow bar's ends and on each jaw flap; [width round, height, how proud] (m)
