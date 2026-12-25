@@ -16,12 +16,13 @@ export const OUTFIT = {
     tuckSink: 0.8, tuckDepth: 0.025, // the tucked hem lies down on the skin inside the waistband (fraction of thick, over m)
     hemBelowHip: 0.03,         // jersey bottom, from the hip joint (tucked into the pants, which rise to waistAboveHip: kept
                                // short of the glutes, where coarse levels' hem would poke through the pants)
-    neck: { side: 0.078, front: 0.092, back: 0.072, squash: 0.95, shift: 0.0, below: 0.15, taper: 0.8, scoop: 0.5 }, // the neck opening (radius by direction, m): a funnel, full radius down to `below * (1 - taper)` under the neck, closed at `below`
+    neck: { side: 0.078, front: 0.092, back: 0.072, squash: 0.95, shift: 0.0, below: 0.15, taper: 0.8, scoop: 0.5, belowBack: 0.04, backTurn: 1.5 }, // the neck opening (radius by direction, m): a funnel, full radius down to `below * (1 - taper)` under the neck, closed at `below`
     // shoulder pads under the jersey: wide (past the shoulder joint), a flat top over the shoulders (above the arm joint),
     // a chest and back plate, the cloth draping straight down from them (never closer than `drape` to the skin)
     pads: { wide: 0.085, side: 0.016, cap: -0.04, top: 0.074, bottom: 0.0, front: 0.03, back: 0.05, round: 0.06, exp: 2.9, slope: 0.2, drape: 0.008, curve: 1.6, reach: 0.22, tuck: 0.24, fall: 0.2 },
     noPads: { wide: 0.035, side: 0.012, front: 0.015, back: 0.015, top: -0.05, cap: -0.12, round: 0.05 }, // a shirt with no pads (officials)
     smooth: 40,                // smoothing passes over the body of the jersey (the skin's detail doesn't show through)
+    spine: { half: 0.07, keep: 0.6 }, // down the spine (within `half` of the midline) the cloth is set straight back onto the pads; a furrow wall's point travels at most `keep` of its way to the midline
     collarRise: 0.07,          // the jersey rises from the collar onto the pads over this much (m, along the cloth)
     ride: 0.95,                // how much the padded part of the jersey rides the chest bone rather than the skin under it
     rideInboard: 0.07,         // ... fading out over this much (m) inboard of the shoulder joint
@@ -76,10 +77,21 @@ export function footballGarments(u = {}) {
     const R = N.side + (N.front - N.side) * Math.max(0, Math.cos(th)) ** 2 + (N.back - N.side) * Math.max(0, -Math.cos(th)) ** 2;
     // a funnel, not a cylinder: the opening narrows to nothing `below` the neck, so its edge crosses the chest at a slope
     // (a cylinder's wall ran straight down the chest, and every dip in it, the cleft between the pecs, cut a slit)
-    const t = Math.min(1, Math.max(0, (p.y - (n.y - N.below)) / (N.below * N.taper)));
+    // round the back the funnel closes much sooner (`belowBack`): the collar runs high and nearly straight across the
+    // base of the neck (J, 2026-12-25, from photos: "match the photos - specifically the back collar"; it was the
+    // front's V again); `backTurn` shapes how soon the sides give way to it
+    const bk = Math.max(0, -Math.cos(th)) ** (N.backTurn ?? 1), below = N.below + ((N.belowBack ?? N.below) - N.below) * bk * bk * (3 - 2 * bk);
+    const t = Math.min(1, Math.max(0, (p.y - (n.y - below)) / (below * N.taper)));
     return Math.hypot(dx * N.squash, dz) - R * t ** N.scoop; // > 0 outside the opening
   };
-  const collarDist = (p, ctx) => Math.max(neckOpen(p, ctx), ctx.j('Neck').y - J.neck.below - p.y);
+  const collarDist = (p, ctx) => neckOpen(p, ctx);
+  // how far a point is below the back collar's line (0 round the front and sides): the jersey's rise onto the pads goes
+  // by this at the back, not by the distance from the neck's axis, which the furrow down the spine is nearer to than
+  // the muscle each side of it (the cloth stayed down in it: a dark slit through the nameplate)
+  const backDrop = (p, ctx) => {
+    const n = ctx.j('Neck'), N = J.neck, th = Math.atan2(p.x - n.x, p.z - (n.z + N.shift)), bk = Math.max(0, -Math.cos(th)) ** (N.backTurn ?? 1);
+    return bk * bk * (3 - 2 * bk) * (n.y - (N.belowBack ?? N.below) - p.y);
+  };
   const hemY = (ctx) => ctx.j('Hips').y + J.hemBelowHip;
   // the pads and the jersey hung on them: per figure, a boxy section by height. At the pads it is pad-wide and deep;
   // below, the cloth drapes straight from the pad's edge to the hem, never closer than `drape` to the skin (the body's
@@ -116,13 +128,25 @@ export function footballGarments(u = {}) {
     const inside = (t) => insideHull(p.x + n.x * t, p.y + n.y * t, p.z + n.z * t, ctx);
     let t = 0; while (t < J.pads.reach && inside(t)) t += 0.006;
     if (t > 0) { let lo = t - 0.006, hi = t; for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (inside(m)) lo = m; else hi = m; } t = hi; } // the hull's surface, not a step
+    // down the spine the skin's normals lean in toward each other (the furrow's two walls): pushed their full way the
+    // two sides cross and the cloth turns inside out there (a slit in the nameplate). A wall's point stops short of
+    // the midline; `settle` then sets it straight back onto the hull.
+    const lean = -n.x * Math.sign(p.x);
+    if (n.z < 0 && lean > 0.05 && p.y > shape(ctx).bottom && Math.abs(p.x) < J.spine.half) t = Math.min(t, (J.spine.keep * Math.abs(p.x)) / lean);
     // below the plates the stretch cloth falls back onto the body within `fall` (a tight jersey, not a tent to the hem)
     const H = shape(ctx); return t * sm(H.bottom - J.pads.fall, H.bottom, p.y) * sm(H.hem + J.pads.tuck * 0.3, H.hem + J.pads.tuck, p.y);
   };
   // stretch cloth spans hollows instead of following them (a navel, the dip under the chest, the small of the back):
   // a cloth point a little inside the trunk's convex envelope (within `hollow` of it) is set out onto it, less `bridge`
   const settle = (q, ctx) => {
-    const H = shape(ctx); if (q.y < H.hem || q.y > H.bottom) return;
+    const H = shape(ctx);
+    // the upper back near the spine: a point still inside the pads' hull goes straight back onto it (eased off toward the collar, as the rise is)
+    if (q.y > H.bottom && Math.abs(q.x) < J.spine.half && q.z < (H.ext('z1', q.y) + H.ext('z0', q.y)) / 2 && insideHull(q.x, q.y, q.z, ctx)) {
+      let lo = 0, hi = J.pads.reach; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (insideHull(q.x, q.y, q.z - m, ctx)) lo = m; else hi = m; }
+      q.z -= hi * sm(0, J.collarRise, Math.max(0, collarDist(q, ctx), backDrop(q, ctx))) * sm(J.spine.half, J.spine.half * 0.6, Math.abs(q.x));
+      return;
+    }
+    if (q.y < H.hem || q.y > H.bottom) return;
     const k = sm(H.hem, H.hem + 0.04, q.y), lim = J.thick - J.bridge, D = J.hollow;
     const out = (v, edge, sg) => { const gap = sg * (edge - v) + lim; return gap > 0 && gap < D ? v + sg * gap * k * (1 - sm(D * 0.6, D, gap)) : v; };
     q.z = q.z > (H.env.z1(q.y) + H.env.z0(q.y)) / 2 ? out(q.z, H.env.z1(q.y), 1) : out(q.z, H.env.z0(q.y), -1);
@@ -130,7 +154,7 @@ export function footballGarments(u = {}) {
   };
   const padded = (p, n, ctx, w, e) => {
     const a = Math.min(1, 2 * (w(ARM('Left')) + w(ARM('Right'))));
-    const ease = sm(0, J.collarRise, Math.max(0, collarDist(p, ctx))); // the jersey rises off the neck over the pads' collar (by position, so jersey and sleeve agree on their seam)
+    const ease = sm(0, J.collarRise, Math.max(0, collarDist(p, ctx), backDrop(p, ctx))); // the jersey rises off the neck over the pads' collar (by position, so jersey and sleeve agree on their seam)
     // tucked: inside the waistband the hidden hem lies down on the skin (by `tuckSink` of its thickness, over `tuckDepth`
     // below the band's top), so the pants hug the jersey above it and coarse levels' hem can't poke through
     const band = ctx.j('Hips').y + OUTFIT.pants.waistAboveHip, sink = J.tuckSink * sm(band, band - J.tuckDepth, p.y) * (1 - a);
