@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Football jersey back collar (kits/football/outfit.js): round the back the neck opening closes a few centimetres under the neck
+  (`OUTFIT.jersey.neck.belowBack`, `backTurn`), so the collar runs high and nearly straight across the base of the neck instead of
+  repeating the front's V. Down the spine the cloth is set straight back onto the pads (`OUTFIT.jersey.spine`): the furrow's two
+  walls no longer cross and cut a slit in the nameplate.
 - Football pants (kits/football/outfit.js): an elastic cuff (`OUTFIT.pants.cuff`): over its rise the cloth and the knee pad close down
   onto the leg, so the hem grips the calf over the sock instead of standing open and ragged off the pad.
 - Football jersey neckline (kits/football/outfit.js): the neck opening is a funnel (`OUTFIT.jersey.neck.taper`, `scoop`), not a cylinder,
