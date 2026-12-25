@@ -30,8 +30,8 @@ test('the shell covers the jaw and the nape, leaves the face open, and stays nea
   assert.ok(Math.abs(helmetPolAt(R, 0) - Math.PI / 2) < 1e-9);
 });
 
-test('the jaw flaps sweep forward along the jaw and tuck in to the cheeks; the opening is widest at the eyes', () => {
-  const O = HELMET.open, { shell } = buildHelmet(THREE, {}, fit), R = helmetRadii(fit), V = verts(shell);
+test('the shell narrows to the jaw, its bottom edge slopes down to forward flaps, the opening is widest at the eyes', () => {
+  const O = HELMET.open, { shell } = buildHelmet(THREE, {}, fit), R = helmetRadii(fit), V = drawn(shell);
   assert.ok(O.wide > O.jaw + 0.3, 'wider at the eyes than at the jaw');
   // halfway between: open at eye height, shell (the flap) lower down
   const mid = helmetOpeningAt((O.wide + O.jaw) / 2);
@@ -39,17 +39,28 @@ test('the jaw flaps sweep forward along the jaw and tuck in to the cheeks; the o
   assert.equal(helmetOpeningAt(O.wide + 0.05), null);
   assert.equal(helmetOpeningAt(Math.PI), null);
   assert.deepEqual(helmetOpeningAt(-0.6), helmetOpeningAt(0.6));
-  // the flap's tip: low, well forward of the ear, and inside the shell's full width (tucked to the cheek)
-  const tip = drawn(shell).filter(([, y, z]) => y < -0.09 && z > 0.09);
-  assert.ok(tip.length > 0, 'a flap reaches forward beside the mouth');
-  assert.ok(Math.max(...tip.map(([x]) => Math.abs(x))) < R[0] * 0.75, 'tucked in');
+  // the bottom edge: lowest on the flaps (near the chin), higher under the ears, highest at the nape (J, 2026-12-25:
+  // "the bottom shape is all wrong": it was one flat cut)
+  const flap = helmetEdgeAt(0.75), ear = helmetEdgeAt(1.55), nape = helmetEdgeAt(Math.PI);
+  assert.ok(flap < ear - 0.015 && ear < nape - 0.01, `flap ${flap}, ear ${ear}, nape ${nape}`);
+  assert.ok(Math.abs(flap - local.chinY) < 0.012, 'the flaps reach the chin line');
+  // the flaps tuck against the jaw (J: "they don't tuck against the jaw at all"): at their bottom the shell is no
+  // wider than the head plus a pad, well inside its width at the temples, and still clear of the jaw itself
+  const low = V.filter(([, y, z]) => y < flap + 0.012 && z > 0), wide = Math.max(...low.map(([x]) => Math.abs(x)));
+  assert.ok(low.length > 0 && wide < fit.size[0] / 2 + 0.012 && wide < R[0] * 0.82, `flap half width ${wide.toFixed(3)} (head ${fit.size[0] / 2}, shell ${R[0].toFixed(3)})`);
+  assert.ok(wide > fit.size[0] / 2 - 0.02, 'not into the jaw');
+  // their tips are forward of the ears, beside the mouth
+  assert.ok(Math.max(...low.map(([, , z]) => z)) > 0.07, 'a flap reaches forward beside the mouth');
+  // the nape narrows less than the jaw
+  const back = V.filter(([, y, z]) => y < nape + 0.01 && z < -0.05);
+  assert.ok(Math.max(...back.map(([, , z]) => -z)) > R[2] * 0.86, 'the back stays full');
   // nothing of the shell at eye height across the front
-  assert.equal(drawn(shell).filter(([x, y, z]) => z > 0.1 && Math.abs(y - local.eyeY) < 0.01 && Math.abs(x) < 0.07).length, 0);
+  assert.equal(V.filter(([x, y, z]) => z > 0.1 && Math.abs(y - local.eyeY) < 0.01 && Math.abs(x) < 0.07).length, 0);
   // one surface: every normal is unit length and the outer face's point away from the head
-  const N = shell.attributes.normal, H = shell.attributes.hel;
+  const N = shell.attributes.normal, H = shell.attributes.hel, all = verts(shell);
   for (let i = 0; i < N.count; i++) {
     const n = [N.getX(i), N.getY(i), N.getZ(i)]; assert.ok(Math.abs(Math.hypot(...n) - 1) < 1e-3);
-    if (H.getW(i) === 0 && V[i][1] > -0.1) assert.ok(n[0] * V[i][0] + n[1] * Math.max(0, V[i][1]) + n[2] * V[i][2] > 0);
+    if (H.getW(i) === 0 && all[i][1] > -0.1) assert.ok(n[0] * all[i][0] + n[1] * Math.max(0, all[i][1]) + n[2] * all[i][2] > 0);
   }
 });
 
@@ -63,6 +74,9 @@ test('every mask runs from the brow to the chin, ahead of the face, on the flaps
     assert.ok(Math.max(...zs) > local.noseZ + 0.03, `${style}: clear of the nose`);
     assert.ok(Math.max(...zs) < local.noseZ + 0.08, `${style}: not a shelf`);
     assert.ok(Math.max(...xs) < R[0], `${style}: no wider than the shell`);
+    // each bar's ends come in to the shell: the lowest bar's reach a flap, inside the mask's own width
+    const lowBar = HELMET.mask[style][HELMET.mask[style].length - 1][0], ends = bars.filter(([, y, z]) => Math.abs(y - lowBar) < 0.006 && z < 0.1);
+    assert.ok(ends.length > 0 && Math.max(...ends.map(([x]) => Math.abs(x))) < HELMET.mask.wide + 0.006, `${style}: seated on the flaps`);
     // the eyes look out between the brow bar and the first bar under them
     const gap = HELMET.mask.brow[0] - HELMET.mask[style][0][0];
     assert.ok(gap > 0.05 && HELMET.mask[style][0][0] < local.eyeY - 0.02, `${style}: an eye slot of ${gap.toFixed(3)}`);
