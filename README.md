@@ -17,6 +17,7 @@ The engine holds mechanisms; a game or era supplies its content (vehicle kinds, 
 | `src/scene_pass.js` | `ScenePass`: the composer's MSAA scene draw, with optional still-frame accumulation (sub-pixel-jittered frames averaged while nothing moves; `LOOK.still`). On in the close-up lab, opt-in for portraits (`PORTRAIT.still`, `opts.still`). |
 | `src/camera.js` | Camera rig: `behind` (raised chase), `vehicle` (the chase further back and higher, for driving or riding), `pov` (their eyes), `explore` (bodiless). Keeps the player's angle; optional wall clamp. |
 | `src/dollhouse_camera.js` | The dollhouse camera for building and watching a lot: `createDollhouseRig(cfg)` orbits a focus on the ground (pan with the finger, rotate, tilt and zoom limits, bounds, follow, easing, `state` for saves), wall-cutaway aware (`setWalls('up')` keeps it above `DOLLHOUSE.wallsUp.pitch` to look over walls; `rig.eye` feeds `lotWallCuts`); `createDollhouseGestures` (one finger or left mouse pans, right/middle mouse rotates and tilts, two fingers pinch, twist and pan; tap and long press), `bindPointer(el, gestures, { tap, long })` and `dollhouseKeys`. Pure maths apart from `bindPointer`; same drag / pinch / update surface as `createRig`. |
+| `src/free_look.js` | A free look laid over any camera's shot: `freeLookHands(element, { enabled, onChange, skip, onTap })` reads a drag (turn and tilt), a pinch or the wheel (zoom), a double tap (reset) and keys, and `look.shot(shot)` orbits the shot's own look point, so the rig still follows its subject. Home hands the shot back untouched. The maths is pure (`freeLookShot`, `freeLookDrag`, `freeLookTurn`, `freeLookZoom`, `freeLookWheel`; limits in `FREE_LOOK`). Tests: tests/free_look.test.mjs. |
 | `src/broadcast.js` | Broadcast cameras for a field game (pure maths, no three.js): `createBroadcast({ variant, field, stadium })` and `update({ focus, keep, zoom, dir, aspect }, dt)` -> `{ pos, look, fov }`. Variants `sideline` (a rail on a platform in the stands, dolly and zoom lens), `endzone`, `behind` (all-22 / skycam: the field runs up the screen) and `auto` (behind in portrait, sideline in landscape). Dead zone, critically damped springs, fov eased in log space; the moving cameras dolly back when the lens is at its widest. |
 | `src/stick.js` | A floating analog stick for touch: `createStick()` (start / move / end in px, `value()` shaped by a dead zone and a response curve, `view()` to draw it) and `stickToWorld(value, cameraYaw)` (a camera-relative ground direction and a speed factor). Pure, no DOM. |
 | `src/pick.js` | Taps to meaning: a person (column pick), or a spot on the ground. |
@@ -516,7 +517,8 @@ in `tools/football/capture/`; `python3 tools/football/players.py fetch-motions` 
 by hand as joint angles and body-space targets) and `kits/football/motion/gait.js` (gait cycles generated from the
 ground speed: the sprint over the captured run, burst, backpedal, QB drop, block steps, pass set), posed on the rig with
 IK by `src/motion_author.js`. `node tools/football/motions.mjs` bakes both into `assets/players/motions.gltf`; commit
-the three files. `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
+the three files. The heaviest and the newest clips keep fewer keys
+(`tools/football/clips.mjs`) so the file fits its phone budget. `tests/football_authored_motion.test.mjs` checks joint limits, knees and elbows, closed loops, planted
 feet at sim speeds, captured clips' sources and measured speeds, the throw's release, lying poses on the turf, and that
 the committed files are exactly a fresh bake.
 
@@ -526,7 +528,9 @@ other so the hit lands. The game calls it when its sim says they meet:
 import { pairedContact, placeAt, restAt, fallAction } from './vendor/3d_engine/kits/football/index.js';
 const pc = pairedContact('tackle', tackler, carrier, { speed: sim.carrierSpeed, meta }); // tackler, carrier: { x, z, heading }
 // 'tackle' picks head-on, from his left, his right or behind by where the tackler is (or { angle }); { dive: true }: shoestring
-// 'truck' (a = the defender), 'broken' (the carrier stumbles and runs on), 'block' ({ winner: 'a' | 'b' } for the shove)
+// 'truck' (a = the defender), 'broken' (the carrier stumbles and runs on), 'block' ({ winner: 'a' | 'b' } for the shove;
+// { drive: true } a drives b back, both moving; { shed: 'l' | 'r' } b throws a off to b's left or right and runs past;
+// { pancake: true } a puts b on his back and finishes on top)
 setAction(tacklerMotion, pc.a.action); setAction(carrierMotion, pc.b.action);   // a after pc.a.delay s, b after pc.b.delay s
 // a tackle fired with the tackler short of his place: he lunges, running at pc.lead.mps for pc.lead.s (CONTACT.lunge; pass
 // { lungeMps } for his own speed) before his clip, so his steps cover the gap; with no gap the pair is as before
@@ -545,7 +549,8 @@ rest() }`: he runs until `delay`, then plays `action` from `from` s in, at `plac
 The pairs (`kits/football/motion/contact.js` `CONTACT_PAIRS`): tackle_front (form tackle, the carrier driven onto his
 back), tackle_side_l / tackle_side_r (he goes down away from the hit), tackle_behind (dragged down forward),
 tackle_dive (a shoestring dive trips him), truck (the defender driven back onto his seat and his back), broken (a
-stumble that recovers; he moves along the stumble's own travel), block (locked up, hands on the breastplate), block_shove. The tacklers' grabbing hands are solved against
+stumble that recovers; he moves along the stumble's own travel), block (locked up, hands on the breastplate), block_shove, block_drive (a loop; `placeAt` moves both along the
+blocker's facing at 1.2 m/s), block_shed_l / block_shed_r and block_pancake (`motion/contact_blocks.js`). The tacklers' grabbing hands are solved against
 the carrier's clip at bake time (`src/motion_author.js` `pairedClip`, on the body's surface) and the tackler is moved
 out of the carrier's body (`src/motion_contact_check.js` `clearedClip`), which also measures how far the bodies pass
 into each other, and `tests/football_contact.test.mjs` holds the bounds. Preview a pair:

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createLand, LAND } from '../src/land.js';
+import { bakeGround } from '../src/land_ground.js';
 import { sampleGround } from '../tools/land_lab/ground.js';
 import { assertNoAlloc } from './no_alloc.mjs';
 
@@ -154,4 +155,12 @@ test('sand painted cell by cell fades out over a few cells, and a small repaint 
   assert.equal(at(32, 32), 255); assert.equal(at(32, 20 - LAND.sandSoft - 1), 0); let was = -1; for (let j = 20 - LAND.sandSoft - 1; j <= 20 + LAND.sandSoft; j++) { assert.ok(at(32, j) >= was); assert.ok(at(32, j) - Math.max(was, 0) < 90, 'no step'); was = at(32, j); }
   const small = land.textures.kind.image.data.slice(); land.setKinds(); assert.deepEqual(land.textures.kind.image.data, small);
   const L = land.material.userData.uniforms.uLight.value; assert.deepEqual(L.toArray(), [LAND.relief, LAND.lip, LAND.foot, LAND.wetEdge]); land.dispose();
+});
+
+test('hills: the crest stands out, the foot sinks, flat ground is neither, and a one-channel picture still bakes', () => {
+  const G = flat(), mid = (G.n - 1) / 2; for (let j = 0; j < G.n; j++) for (let i = 0; i < G.n; i++) G.h[j * G.n + i] = 4 * Math.exp(-((i - mid) ** 2 + (j - mid) ** 2) / 60);
+  const land = createLand(G), at = (i, j) => land.textures.shore.image.data[(j * G.n + i) * 2 + 1];
+  assert.ok(at(mid, mid) > 190, 'crest'); assert.ok(at(mid + 11, mid) < 120, 'foot'); assert.ok(Math.abs(at(2, 2) - 127) <= 2, 'flat ground'); assert.ok(land.textures.shore.image.data.every((v, k) => k % 2 === 0 || v > 0), '0 means not known');
+  const one = { ...land.textures, shore: { image: { data: new Uint8Array(G.n * G.n) } } }; bakeGround(one, G, LAND, 0, 0, G.n - 1, G.n - 1);
+  for (let k = 0; k < G.n * G.n; k++) assert.equal(one.shore.image.data[k], land.textures.shore.image.data[k * 2]); land.dispose();
 });

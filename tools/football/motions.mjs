@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { loadFigureAssets } from '../../src/figures.js';
 import { clearedClip } from '../../src/motion_contact_check.js';
+import { FINE_ENOUGH, thinClip, withFeet } from './clips.mjs';
 import { createPoser, bakeClips, motionGltf, keyedClip, frameClips, pairedClip, mirrorKeyed, mirrorClip, alignLoops, footContacts } from '../../src/motion_author.js';
 import { footballKit } from '../../kits/football/index.js';
 import { GAIT_CLIPS, KEYED_CLIPS, CAPTURED, MIRRORED_CLIPS, BASE_POSE, OVERLAP, CONTACT_PAIRS, ALIGN, NO_CONTACT, SOLO_CONTACT } from '../../kits/football/motion/index.js';
@@ -35,7 +36,8 @@ export function relativeAlign(a, c) {
 
 /** Every clip definition of the set, ready to bake: a pair's initiator (CONTACT_PAIRS a) solved against its partner (b). */
 export function footballClipDefs() {
-  const keyed = KEYED_CLIPS.map((k) => (k.mirrorOf ? mirrorKeyed(KEYED_CLIPS.find((m) => m.name === k.mirrorOf), k.name) : k));
+  const written = KEYED_CLIPS.map((k) => (k.feet ? withFeet(k) : k));
+  const keyed = written.map((k) => (k.mirrorOf ? mirrorKeyed(written.find((m) => m.name === k.mirrorOf), k.name) : k));
   const base = [...GAIT_CLIPS, ...keyed.map((k) => keyedClip(k, { base: BASE_POSE, lag: OVERLAP })), ...captured.filter((d) => CAPTURED.includes(d.name))];
   const plain = [...base, ...Object.entries(MIRRORED_CLIPS).map(([name, src]) => mirrorClip(base.find((d) => d.name === src), name, contactPoser))];
   const by = Object.fromEntries(plain.map((d) => [d.name, d]));
@@ -62,6 +64,8 @@ export async function bakeFootballMotions(o = {}) {
   const { clips, meta } = bakeClips(defs, poser);
   // when each foot is down (fractions of the clip): src/motion.js plants feet by these windows
   for (const d of defs) if (!NO_CONTACT.includes(d.name)) meta.clips[d.name].contact = footContacts(d, poser);
+  // the newer contact clips and the get-ups keep fewer keys (clips.mjs), so the file fits its phone budget
+  for (const n of Object.keys(clips)) if (FINE_ENOUGH.clips.test(n)) clips[n] = thinClip(clips[n]);
   const { json, bin } = motionGltf(clips, poser);
   // where each contact clip leaves the body: the hips over the turf (body space) and which way up he lies, so a game can
   // move the root under him before he gets up (src/motion_contact.js restAt)

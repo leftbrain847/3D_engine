@@ -77,6 +77,89 @@ test('the backpedal run takes its speed in a longer stride, and the set steps ke
   assert.equal(quick.speed, 4.2);
   assert.ok(quick.speed * quick.duration > slow.speed * slow.duration, 'longer stride');
   for (const n of ['set_slide_left', 'set_slide_right', 'set_step_up']) assert.equal(FOOTBALL_WORK.actions[n].ik.hand, 'both', n);
+
+// ---- ball work ----
+});
+
+import { BALL_WORK, BALL_LOOPS, BALL_ACTIONS } from '../kits/football/motion/work_ball.js';
+
+const poser = createPoser(assets.skeleton);
+const ballDef = (name) => { const k = BALL_WORK.find((c) => c.name === name || c.mirror === name); return keyedClip(k.name === name ? k : mirrorKeyed(k, name), { base: BASE_POSE, lag: OVERLAP }); };
+/** Where a bone is (body space) t seconds into a ball clip. */
+const boneAt = (name, t, bone) => { poser.pose(ballDef(name).sample(t)); return poser.bones[bone].getWorldPosition(poser.bones[bone].position.clone()).clone(); };
+const THROWS = ['throw_set', 'throw_back', 'throw_run_arms', 'throw_across_arms', 'throw_open_arms'];
+const releaseOf = (name) => BALL_ACTIONS[name].events.release * ballDef(name).duration;
+
+test('every throw lets go at the hand\'s best speed forward, early, above the shoulder and going more forward than down', () => {
+  for (const n of THROWS) {
+    const t = releaseOf(n), h = 1 / 120;
+    assert.ok(t >= 0.1 && t < 0.15, `${n} releases at ${t}`);
+    const speed = (at) => boneAt(n, at + h, 'RightHand').sub(boneAt(n, at - h, 'RightHand')).divideScalar(2 * h);
+    let peak = 0; for (let u = h; u <= 0.25; u += 1 / 60) peak = Math.max(peak, speed(u).z);
+    const v = speed(t), over = boneAt(n, t, 'RightHand').y - boneAt(n, t, 'RightArm').y;
+    assert.ok(v.z >= 0.8 * peak, `${n}: ${v.z} m/s forward at release, peak ${peak}`);
+    assert.ok(v.z > -v.y, `${n}: ${-v.y} m/s down, ${v.z} forward`);
+    assert.ok(over >= 0.05, `${n}: hand ${over} m over the shoulder`);
+  }
+});
+
+test('every catch ends with the ball in the left arm, where carry holds it', () => {
+  for (const n of ['toe_tap_l', 'toe_tap_r', 'catch_turn_l', 'catch_turn_r']) {
+    assert.equal(BALL_ACTIONS[n].next, 'carry', n);
+    const end = ballDef(n).duration, hand = boneAt(n, end, 'LeftHand');
+    const off = Math.hypot(hand.x - HOLD.tuckL[0], hand.y - HOLD.tuckL[1], hand.z - HOLD.tuckL[2]);
+    assert.ok(off <= 0.15, `${n}: left hand ${off} m off the tuck`);
+  }
+});
+
+test('off the back foot his hips are behind where a set throw has them', () => {
+  assert.ok(boneAt('throw_back', releaseOf('throw_back'), 'Hips').z < boneAt('throw_set', releaseOf('throw_set'), 'Hips').z - 0.1);
+});
+
+test('the toe tap reaches out over the sideline, outside his own feet, and its mirror does the same the other way', () => {
+  for (const [name, side] of [['toe_tap_l', 1], ['toe_tap_r', -1]]) {
+    const t = BALL_ACTIONS[name].events.secure * ballDef(name).duration;
+    const feet = ['LeftToeBase', 'RightToeBase'].map((b) => side * boneAt(name, t, b).x);
+    for (const h of ['LeftHand', 'RightHand']) assert.ok(side * boneAt(name, t, h).x > Math.max(0, ...feet), `${name}: ${h} not outside his feet`);
+  }
+});
+
+test('the toe tap is a full stretch at helmet height and brings him back under his own root', () => {
+  for (const [name, side] of [['toe_tap_l', 1], ['toe_tap_r', -1]]) {
+    const t = BALL_ACTIONS[name].events.secure * ballDef(name).duration, head = boneAt(name, t, 'Head');
+    for (const h of ['LeftHand', 'RightHand']) { const p = boneAt(name, t, h); assert.ok(p.y > head.y && side * p.x > 0.5, `${name}: ${h} at ${p.x}, ${p.y}`); }
+    const end = boneAt(name, ballDef(name).duration, 'Hips');
+    assert.ok(Math.hypot(end.x, end.z) <= 0.1, `${name} ends ${Math.hypot(end.x, end.z)} m off the root`);
+  }
+});
+
+test('a toe tap keeps the ball between both hands until its tuck mark, and by then it is on its way down', () => {
+  for (const n of ['toe_tap_l', 'toe_tap_r']) {
+    const { secure, tuck } = BALL_ACTIONS[n].events, d = ballDef(n).duration, apart = (t) => boneAt(n, t, 'LeftHand').distanceTo(boneAt(n, t, 'RightHand'));
+    for (let t = secure * d; t <= tuck * d; t += 1 / 60) assert.ok(apart(t) < 0.3, `${n}: hands ${apart(t)} m apart at ${t}`);
+    assert.ok(boneAt(n, tuck * d, 'LeftHand').y < boneAt(n, secure * d, 'LeftHand').y - 0.3, n);
+    assert.ok(apart(d) > 0.3, `${n}: the right hand comes off at the end`);
+  }
+});
+
+test('sliding the pocket he stays upright, taller than a defender shuffling, with the ball in both hands', () => {
+  for (const c of BALL_LOOPS) for (let k = 0; k < 12; k++) {
+    const ch = c.sample((k / 12) * c.duration);
+    assert.ok(ch.hips[1] > 0.82 && ch.pelvis[0] + ch.back[0] + ch.spine[0] < 12, `${c.name}: hips ${ch.hips[1]}`);
+  }
+  for (const n of ['qb_slide_left', 'qb_slide_right', 'qb_step_up', 'qb_roll']) assert.equal(BALL_ACTIONS[n].ik.hand, 'both', n);
+});
+
+test('off the back foot the finishing hand stays on its own side of the face', () => {
+  for (let t = releaseOf('throw_back'); t <= 0.6; t += 1 / 30) assert.ok(boneAt('throw_back', t, 'RightHand').x < boneAt('throw_back', t, 'Head').x - 0.08, `at ${t}`);
+});
+
+test('the passer holds the ball between his hands, level, one on each side', () => {
+  for (const [n, t] of [['qb_set', 0], ['qb_set', 0.45], ['qb_hitch', 0.2]]) {
+    const l = boneAt(n, t, 'LeftHand'), r = boneAt(n, t, 'RightHand');
+    assert.ok(l.x - r.x > 0.15 && l.x - r.x < 0.23 && Math.abs(l.y - r.y) < 0.03, `${n}: ${l.x - r.x} apart, ${l.y - r.y} off level`);
+  }
+  assert.equal(BALL_ACTIONS.qb_set.ik.width, BALL_ACTIONS.qb_hitch.ik.width);
 });
 
 test('every contact window of the run work is where footContacts finds that foot down', () => {
