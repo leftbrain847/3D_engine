@@ -9,7 +9,7 @@
 
 /** The helmet's shape and its mask bars, in metres from the helmet's centre (+y up, +z the face) unless said. */
 export const HELMET = {
-  pad: [0.021, 0.028, 0.032],      // shell clearance over the head (m), x, y (top), z
+  pad: [0.036, 0.024, 0.034], dome: 0.82,     // shell clearance over the head (m), x, y (top), z
   lift: 0.004, back: -0.012,       // shell centre over the head's centre
   thick: 0.012,                    // shell wall (m)
   // below its middle the shell runs down like a wall, not a ball: it reaches `depth` below centre at polar angle pi,
@@ -17,20 +17,20 @@ export const HELMET = {
   // below the widest line the shell narrows toward the jaw: by `jaw` of its radius (at `depth`) on the flaps and under
   // the ears, easing to `back` round the nape (between `from` and `to` radians of azimuth); `exp` shapes the curve
   // (over 1: it starts down like a wall and turns in lower)
-  below: { depth: 0.17, taper: { jaw: 0.45, back: 0.14, from: 1.0, to: 2.3, exp: 1.6 } },
+  below: { depth: 0.17, taper: { jaw: 0.55, back: 0.14, from: 0.9, to: 1.7, exp: 1.0 } },
   // the bottom edge by azimuth (radians, 0 = front) as a height (J, 2026-12-25, from photos: "it goes down by the lower jaw/cheek and then rises up around the neck"):
   // a jaw flap hanging in front of each ear (its tip rounded up at the front), a short steep step up behind it, then a nearly level rim under the ear and round the neck
   edge: [[0, -0.104], [0.44, -0.108], [0.64, -0.127], [1.06, -0.126], [1.36, -0.09], [1.6, -0.084], [2.2, -0.07], [3.15, -0.066]],
   // the face opening, cut out of the shell: its brow over the eyes, widest (`wide`, radians each side) at `eye` height,
   // the jaw flaps sweeping forward below that to `jaw` radians at the bottom. `corner`: how square the brow's corners
   // are; `sweep`: how the flap's front edge runs (under 1: it drops from the temple, then reaches forward along the jaw)
-  open: { brow: 0.04, eye: -0.012, wide: 0.94, jaw: 0.45, corner: 3.2, sweep: 0.62 },
+  open: { brow: 0.034, eye: -0.012, wide: 0.78, jaw: 0.46, corner: 3.2, sweep: 0.62 },
   // the shell is not one smooth ball (J, 2026-12-25, from photos: "the shape is still too smooth. Look where these
   // ridges are located"): a raised panel down the middle of the crown (`half` wide, `rise` proud, ending `front` /
   // `back` metres above centre at the brow and the nape), and on each side a step running from the temple back and
   // down past the ear to the rear rim: the shell below that line sits `step` further in, so the upper shell overhangs it,
   // easing back out to the full shell `deep` below the line
-  relief: { crown: { half: 0.015, rise: 0.005, soft: 0.016, front: 0.06, back: -0.02 },
+  relief: { crown: { half: 0.015, rise: 0.003, soft: 0.016, front: 0.06, back: -0.02 },
             ear: { r: 0.03, rise: 0.0045, soft: 0.012 },
             side: { from: 0.8, to: 2.95, y: [-0.002, -0.05], step: 0.009, soft: 0.012, deep: 0.05 } },
   // pads proud of the shell: [azimuth centre, half width (rad), from, to (m above the rim: the opening's brow at the front, the bottom edge at the back), how proud]
@@ -44,7 +44,7 @@ export const HELMET = {
   mask: {
     radius: 0.0046, segments: { near: [28, 6], far: [10, 3] },
     // a bar: [height, how far its middle stands ahead of centre]; its ends are seated on the shell (`seat`)
-    brow: [0.036, 0.163],                     // every mask: the bar seated on the brow of the shell
+    brow: [0.03, 0.163],                     // every mask: the bar seated on the brow of the shell
     '2bar': [[-0.04, 0.176], [-0.106, 0.164]],
     '3bar': [[-0.034, 0.176], [-0.07, 0.176], [-0.108, 0.164]],
     cage: [[-0.03, 0.176], [-0.058, 0.177], [-0.084, 0.173], [-0.11, 0.163]],
@@ -105,7 +105,7 @@ export function helmetRelief(R, az, pol) {
 function shellPoint(R, az, pol, k0 = 1) {
   const k = k0 * (1 + helmetRelief(R, az, pol) * 2 / (R[0] + R[2]));
   const B = HELMET.below, flare = 1 + 0.05 * Math.max(0, -Math.cos(az)) * Math.max(0, pol - 1.7);
-  if (pol <= Math.PI / 2) { const s = Math.sin(pol); return [R[0] * s * Math.sin(az) * k, R[1] * Math.cos(pol) * k, R[2] * s * Math.cos(az) * k]; }
+  if (pol <= Math.PI / 2) { const s = Math.sin(pol) ** (HELMET.dome ?? 1); return [R[0] * s * Math.sin(az) * k, R[1] * Math.cos(pol) * k, R[2] * s * Math.cos(az) * k]; }
   const t = (pol - Math.PI / 2) / (Math.PI / 2), J = B.taper, a = foldAz(az), w = Math.min(1, Math.max(0, (J.to - a) / (J.to - J.from))), ws = w * w * (3 - 2 * w);
   const rad = (1 - (J.back + (J.jaw - J.back) * ws) * t ** J.exp) * k * flare;
   return [R[0] * Math.sin(az) * rad, -B.depth * t, R[2] * Math.cos(az) * rad];
