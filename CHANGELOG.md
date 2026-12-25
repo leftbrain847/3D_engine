@@ -11,7 +11,7 @@
   with a knee each instead of one ballooned shape; the thigh pad and seat ease are thinner, and the jersey drapes less over the pads' edge.
 - Free look (src/free_look.js): the player drags to turn and tilt, pinches or scrolls to zoom, and the camera orbits whatever shot a rig
   gives, so the rig still follows its subject. Moved here from football_game's watch mode.
-- Football helmet and pads (kits/football/helmet.js, outfit.js): the shell runs down to the nape and to jaw flaps that sweep forward along the jaw and tuck to the cheeks (the face opening is cut out, widest at the eyes) instead of
+- Football helmet and pads (kits/football/helmet.js, outfit.js): the shell narrows below its widest line to the jaw (`below.taper`), its bottom edge slopes from the nape down to jaw flaps that reach forward beside the mouth, the face opening is cut out (widest at the eyes), and each mask bar is seated on the shell at the opening's edge (`mask.seat`) while staying wide across the face, instead of
   curling under like a ball; the mask is a bar on the brow, bars from under the eyes to the chin, a frame down each flap and uprights (it was
   a shelf at eye level); ear ports and crown vents ride the mask's draw. The shoulder pads are lower and narrower, slope from the neck to
   the shoulder's point, and leave no shelf across the chest. Same uniform spec, same draws; a full field costs about 4% more triangles.
