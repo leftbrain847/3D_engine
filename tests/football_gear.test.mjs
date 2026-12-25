@@ -7,11 +7,11 @@ import { readFile, readdir } from 'node:fs/promises';
 import * as THREE from 'three';
 import { controlValue } from '../src/character_spec.js';
 import { CHARACTER_CONTROLS } from '../src/character_controls.js';
-import { loadFigureAssets, makeFigure, teamCache, bodyFor, gearFor } from '../src/figures.js';
-import { GEAR, garmentShell, gearContext, restJoints, pickLod, mergeShells, BLOCK_DIGITS } from '../src/gear.js';
+import { loadFigureAssets, makeFigure, teamCache, bodyFor, gearFor, FIGURES } from '../src/figures.js';
+import { GEAR, garmentShell, gearContext, restJoints, pickLod, mergeShells, BLOCK_DIGITS, bodyProfile, bodyMeasures } from '../src/gear.js';
 import {
   footballKit, footballOutfit, footballPrints, footballAtlas, validateUniform, validatePlayer, withUniformDefaults, DEFAULT_UNIFORM,
-  BODY_TYPES, POSITION_BODY, BODY_MORPH_CONTROLS, bodySpec, stripeBands, OUTFIT,
+  BODY_TYPES, POSITION_BODY, BODY_MORPH_CONTROLS, bodySpec, bodyOf, stripeBands, OUTFIT,
 } from '../kits/football/index.js';
 
 const read = async (u) => { const b = await readFile(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -138,4 +138,20 @@ test('jersey numbers: an unknown font falls back to block digits instead of thro
   // a known font still draws text
   const serif = footballAtlas({ ...u, jersey: { ...u.jersey, number: { ...u.jersey.number, font: 'serif' } } }, []);
   serif[0].draw(ctx, 0, 0, 96, 160, T); assert.equal(calls.text, 1);
+});
+
+test('the garments ask for bone weights with the same few lists every time (gear.js keeps a list by the list itself)', async () => {
+  const assets = await assetsP, { spec } = bodyOf({ heightIn: 76, weightLb: 290, position: 'DT' });
+  const lists = new Set(), names = new Set();
+  // every garment of the full kit, sewn over a real body, with each list asked for noted on the way
+  const garments = footballOutfit(withUniformDefaults({}), { number: 5 }).garments.map((gm) => {
+    const field = gm.field && ((p, ctx, i) => gm.field(p, { ...ctx, w: (j, bones) => { lists.add(bones); names.add(bones.join()); return ctx.w(j, bones); } }, i));
+    return field ? { ...gm, field } : gm;
+  });
+  const body = bodyFor(assets, spec), geo = body.geos.body_lod2, boneIndex = Object.fromEntries(assets.skeleton.bones.map((b, i) => [b.name, i]));
+  const ctx = { ...body.ctx, profile: bodyProfile(body.geos.body, boneIndex, FIGURES.limbs), measures: bodyMeasures(body.geos.body, body.joints, { boneIndex, arms: FIGURES.limbs }) };
+  for (const gm of garments) if (!gm.loft) garmentShell(geo, gm, ctx, { boneIndex });
+  assert.ok(names.size >= 4, `arms and legs asked for: ${[...names]}`);
+  assert.equal(lists.size, names.size, 'one list per set of bones, not one per vertex');
+  for (const l of lists) assert.ok(Object.isFrozen(l), 'shared, so never changed');
 });

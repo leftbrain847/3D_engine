@@ -30,6 +30,8 @@
   shed to either side, a pancake. Every earlier block call is unchanged.
   To keep motions.bin under its phone budget, the two get-ups and the big-hit, drag, join and pile clips keep fewer keys: up to about 2 cm
   off at a fingertip, 1.7 cm at a toe.
+- Football gear builds in about half the time (kits/football/outfit.js): the garments asked for bone weights with a new list for every vertex, which
+  made gear.js look the names up again each time. Same geometry, byte for byte.
 
 - Football movement (kits/football/motion/work.js, gaze.js): clips baked at load for stopping, planting and cutting, a fast backpedal, a ready base and
   pass-protection steps; throws from a set base, the back foot and the run, pocket movement, sideline toe taps and catches turned upfield; and a gaze that turns heads and necks to the ball over any clip. The baked motions.gltf set is unchanged.
