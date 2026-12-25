@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Free look (src/free_look.js): the player drags to turn and tilt, pinches or scrolls to zoom, and the camera orbits whatever shot a rig
+  gives, so the rig still follows its subject. Moved here from football_game's watch mode.
+
 - Football turf (kits/football/turf_fx.js): `createTurfFx()`: bits of turf, rubber, water or snow off a cut, a stride and a landing body, and the scuffs
   and dents that stay. Two draws, fixed caps, a quality dial down to off.
 
