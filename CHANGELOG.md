@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Aviation kit (kits/aviation/): a toy plane with an open cockpit, working dials and moving control surfaces, an airfield, painted sky,
+  clouds, balloons, rings to fly through, and a flight camera (cockpit, behind, above). Built for flight_simulator.
 - Football helmet (kits/football/helmet.js): the shell has relief (`HELMET.relief`: a raised crown panel, a step along each side, a low
   flap round each ear port), bumpers at the brow and nape (`HELMET.bumpers`), clips where the mask's bars meet the shell (`HELMET.clips`),
   larger crown vents, and it is narrower (`HELMET.pad` x 0.031 -> 0.021: the shell itself, inside and out), with smaller jaw flaps.
