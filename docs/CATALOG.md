@@ -17,7 +17,7 @@ People: [people and bodies](#people-and-bodies) · [faces](#faces) · [sewn clot
 [casual clothes and underwear](#casual-clothes-and-underwear) · [outfit swaps](#outfit-swaps) · [crowds](#crowds) · [armies](#armies) · [streaming detail](#streaming-detail) ·
 [motion](#motion) · [locomotion for anyone](#locomotion-for-anyone) · [street moves](#street-moves) · [takedowns](#takedowns) · [cloth that swings](#cloth-that-swings) · [portraits](#portraits)
 World: [towns and walls](#towns-and-walls) · [walk grid](#walk-grid) · [buildings](#buildings) · [rooms built like rooms](#rooms-built-like-rooms) · [stairs](#stairs-and-more-than-one-floor) · [interiors](#interiors) ·
-[props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) ·
+[props](#props-1924) · [furniture](#furniture) · [lots you build on](#lots-you-build-on) · [vehicles](#vehicles) · [planes, airfields and sky](#planes-airfields-and-sky) ·
 [ladders](#ladders) · [fireplace and flame](#fireplace-and-flame) · [liquid](#liquid) · [land and woods](#land-and-woods) · [water of any shape](#water-of-any-shape) · [game pickups and set pieces](#game-pickups-and-set-pieces)
 Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stick](#the-stick-and-the-pad) ·
 [picking](#picking) · [verbs](#things-with-verbs) · [cameras](#cameras) · [camera views](#camera-views) ·
@@ -660,6 +660,20 @@ h.update(dt, car.speed);                                          // idle / walk
 Used by: wb (physics; its own copy of the meshes). README: Vehicles. Limits: the truck mesh is ~30k triangles (spoked
 wheels), so keep few near the camera on a phone; a saddled horse (`tack: 'saddle'`) gives a `seat` anchor for a rider,
 but there is no seated-rider pose for figures yet; the horse is low-poly (Quaternius) with walk, trot and idle only.
+
+## Planes, airfields and sky
+I need a plane to fly or look at, an airfield, clouds, balloons, rings to fly through, or a camera for something that flies → `kits/aviation/` (`--kits=aviation`)
+```js
+const plane = toyPlane({ body: '#2f6fde' }); scene.add(plane.group);   // faces +z; on its wheels PLANE.gear above the ground
+plane.update(dt, { rpm: 1, aileron: 0, elevator: 0, rudder: 0 });       // -1..1: right, nose up and right are positive
+plane.inside(true); plane.dash({ speed, alt, pitch, roll, heading, rpm });   // first person: no pilot, dials that read (km/h, m, radians)
+const field = airfield({ at: { x: 0, y: 6, z: 0 }, paint: '#2f6fde' }); scene.add(field.group); field.update(t);   // runway along z; field.solids to crash into
+const sky = paintedSky(); scene.add(sky.mesh); const clouds = toyClouds({ seed: 3 }); scene.add(clouds.group); sky.update(camera); clouds.update(dt, camera);
+scene.add(toyBalloon()); scene.add(skyRing()); throughRing(from, to, centre, heading);   // true when that step went through
+const cam = createFlightCamera(); cam.set('cockpit'); const v = cam.update(dt, { x, y, z, f, u, speed }, floorY);   // 'cockpit' | 'behind' | 'above' -> { pos, look, up, fov }
+```
+Used by: flight_simulator (built for it). Numbers in `kits/aviation/config.js`. Limits: one plane shape (about 11,000 triangles, one detail level, so keep
+full planes few); no flight physics here (the game's sim owns them); clouds are solid from inside; the runway needs level ground.
 
 ## Ladders
 I need climbing onto a roof and back → `src/ladders.js`
