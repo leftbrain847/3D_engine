@@ -1,8 +1,6 @@
 // The engine's own stadium and field, standing in the city: hazed, lit by its floodlights after dark, with the glow lamps leave in damp air.
-//   const S = farStadium(air, { fieldSpec, renderer }); scene.add(S.group);
+//   const S = farStadium(air, { engine: { buildStadium, buildField }, fieldSpec, renderer }); scene.add(S.group);   // engine: the engine's own builders (a kit never imports the engine)
 import * as THREE from 'three';
-import { buildStadium } from '../../src/stadiums.js';
-import { buildField } from '../../src/fields.js';
 import { SKYLINE } from './config.js';
 import { hazed, SKY_GLSL, HAZE_GLSL } from './sky.js';
 
@@ -16,8 +14,9 @@ export function glows(list, air, strength) {
   const mesh = new THREE.Mesh(g, m); mesh.name = 'skyline_glows'; mesh.frustumCulled = false; mesh.renderOrder = 5; return mesh;
 }
 
-export function farStadium(air, { fieldSpec, renderer = null, device = 'phone', S = SKYLINE } = {}) {
-  const C = S.stadium, group = new THREE.Group(); group.name = 'skyline_stadium'; group.position.set(C.at[0], 0.8, C.at[1]); group.rotation.y = C.turn * Math.PI / 180;
+export function farStadium(air, { engine, fieldSpec, renderer = null, device = 'phone', S = SKYLINE } = {}) {
+  if (!engine?.buildStadium || !engine.buildField) throw new Error('skyline: pass engine: { buildStadium, buildField } from the engine\'s index.js');
+  const { buildStadium, buildField } = engine, C = S.stadium, group = new THREE.Group(); group.name = 'skyline_stadium'; group.position.set(C.at[0], 0.8, C.at[1]); group.rotation.y = C.turn * Math.PI / 180;
   const field = fieldSpec ? buildField(fieldSpec, { device, renderer }) : null, bowl = buildStadium(C.spec, { field: field?.plan, device }); if (field) group.add(field.group); group.add(bowl.group);
   const r = bowl.plan.back + 40, seen = new Set(), own = []; group.updateMatrixWorld(true);
   // the engine shares its plain stadium materials between stadiums, so these are copies

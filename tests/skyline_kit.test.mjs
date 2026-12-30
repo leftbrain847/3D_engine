@@ -1,6 +1,8 @@
 // The skyline kit: the light of an hour, a city that is the same every time and leaves the stadium room, and shaders that build without a screen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { buildStadium } from '../src/stadiums.js';
+import { buildField } from '../src/fields.js';
 import { SKYLINE, DAYLIGHT, CLOCK, daylightAt, sunAt, hourOf, hourFor, planCity, createAir, buildCity, farStadium } from '../kits/skyline/index.js';
 
 test('every hour has a light, and it never jumps', () => {
@@ -24,5 +26,5 @@ test('the city is the same every time, has an outline, and keeps clear of the st
 });
 test('the city is one draw and its streets another; the stadium leaves shared materials alone', () => {
   const air = createAir(); air.set(daylightAt('dusk')); const city = buildCity(planCity(), air); assert.equal(city.group.children.length, 2); assert.equal(city.towers.count, city.plan.boxes.length); assert.equal(city.towers.geometry.index.count, 30);
-  const s = farStadium(air); s.set(daylightAt('dusk')); let seen = 0; s.group.traverse((o) => { if (o.isMesh && /^far_stadium/.test(o.material.name)) { seen++; assert.ok(o.material.customProgramCacheKey().includes('pit')); } }); assert.ok(seen >= 3, `${seen} copied materials`); s.dispose(); city.dispose(); air.dispose();
+  const s = farStadium(air, { engine: { buildStadium, buildField } }); s.set(daylightAt('dusk')); let seen = 0; s.group.traverse((o) => { if (o.isMesh && /^far_stadium/.test(o.material.name)) { seen++; assert.ok(o.material.customProgramCacheKey().includes('pit')); } }); assert.ok(seen >= 3, `${seen} copied materials`); s.dispose(); city.dispose(); air.dispose();
 });

@@ -969,7 +969,7 @@ screen; the dressing is one merged mesh (move a piece by rebuilding).
 ## A city from a high window
 I need a skyline with a lit stadium behind a window, right for the hour of the day → `kits/skyline/` (`--kits=football,skyline`)
 ```js
-const view = createSkylineView({ renderer, device: 'phone', fieldSpec });   // fieldSpec: the football kit's pro_field.json; leave it out for a bare pitch
+const view = createSkylineView({ engine: { buildStadium, buildField }, renderer, device: 'phone', fieldSpec });   // fieldSpec: the football kit's pro_field.json; leave it out for a bare pitch
 view.frame({ left: -0.5, right: 0.5, up: 0.5, down: 0.7 });               // what the window shows, as slopes from the eye
 view.light(daylightAt(18.9));                                             // an hour (hourOf(date) gives one), or 'dusk' 'night' 'dawn' 'morning' 'day' 'golden'
 scene.add(view.backdrop()); view.step(1); view.update(t);                 // each frame: one pass of the picture until it is up to date (view.ready)
@@ -981,7 +981,7 @@ outside shifts as you move); looks along -z only; a made-up city; no phone timin
 ## The front office
 I need a real office behind a menu: a glass corner over the city, a column, oak floor, a desk with play sheets → `kits/office/` (`--kits=football,skyline,office`)
 ```js
-const office = createOffice({ renderer, device: 'phone', fieldSpec }); renderer.setPixelRatio(Math.min(devicePixelRatio, OFFICE.dpr.phone));
+const office = createOffice({ engine: { buildStadium, buildField }, renderer, device: 'phone', fieldSpec }); renderer.setPixelRatio(Math.min(devicePixelRatio, OFFICE.dpr.phone));
 office.resize(w, h); office.setTime(18.9);         // an hour, a Date or 'dusk'; call it often, it redraws only when the light has moved on
 office.update(dt); renderer.render(office.scene, office.camera);   // show a still until office.ready
 office.lean(x, y); office.still(true);                   // a tilt or a finger, -1..1; still() for people who ask for less motion
