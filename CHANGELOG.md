@@ -6,6 +6,8 @@
   picture once per change of light.
 - Office kit (kits/office/): the front office, a glass corner over that city with a column, oak floor, walnut desk and play sheets, framed for
   a phone's menu or a wide screen. Built for football_game's home screen. Both are in the asset lab (`?item=skyline`, `?item=office`).
+- Office kit: a television (`office.hangTv()`, `tvPicture(canvas)`, `tvFrame()`; `OFFICE.tv`): a thin panel on a ceiling pole over the right-hand
+  glass. It plays any canvas or video; the picture lights the room and shows in the glass, the floor and the desk. Off until asked for.
 - Aviation kit (kits/aviation/): a toy plane with an open cockpit, working dials and moving control surfaces, an airfield, painted sky,
   clouds, balloons, rings to fly through, and a flight camera (cockpit, behind, above). Built for flight_simulator.
 - Football helmet (kits/football/helmet.js): the shell has relief (`HELMET.relief`: a raised crown panel, a step along each side, a low

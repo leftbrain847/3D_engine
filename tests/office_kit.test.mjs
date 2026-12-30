@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { OFFICE, officeShapes, lightRoom, lightAt, officeLens, applyLens, eyeAt, officeLight, roomMatrix } from '../kits/office/index.js';
+import { OFFICE, officeShapes, lightRoom, lightAt, officeLens, applyLens, eyeAt, officeLight, roomMatrix, tvShapes, lightTvBit } from '../kits/office/index.js';
+import { tvInverse } from '../kits/office/tv.js';
 import { halfSphere, lightRoomBit } from '../kits/office/bake.js';
 import { daylightAt } from '../kits/skyline/index.js';
 
@@ -35,4 +36,15 @@ test('the lens keeps posts upright and the corner in the middle on any screen', 
 test('the eye only drifts', () => { for (let t = 0; t < 200; t += 0.5) { const e = eyeAt(t, [1, -1]); assert.ok(Math.hypot(e[0] - OFFICE.eye[0], e[1] - OFFICE.eye[1], e[2] - OFFICE.eye[2]) < 0.35); } });
 test('the hour lights the room: sun in the afternoon only, lamps after dark', () => {
   assert.equal(officeLight(daylightAt(8)).sun, 0); assert.ok(officeLight(daylightAt(15)).sun > 3); assert.equal(officeLight(daylightAt('night')).sun, 0); assert.ok(officeLight(daylightAt('night')).lamp[0] > officeLight(daylightAt('day')).lamp[0] * 2); assert.ok(officeLight(daylightAt('day')).sky[2] > officeLight(daylightAt('night')).sky[2] * 5);
+});
+test('the television hangs clear of the glass, the column and the ceiling, wholly in view, and faces the eye', () => {
+  const T = tvShapes(), box = (g) => new THREE.Box3().setFromBufferAttribute(g.attributes.position), b = box(T.parts.body), col = box(S.parts.column); assert.ok(b.min.x > 0.03 && b.min.z > 0.03, 'in front of the glass'); assert.ok(b.max.y < OFFICE.height && b.min.y > OFFICE.desk.height + 0.8); assert.ok(!b.intersectsBox(col), 'clear of the column');
+  assert.ok(Math.abs(box(T.parts.pole).max.y - OFFICE.height) < 0.01, 'the pole reaches the ceiling'); assert.ok(Math.abs(T.w / T.h - 16 / 9) < 1e-6);
+  for (const [w, h] of [[430, 932], [932, 430], [820, 1180]]) { const cam = applyLens(new THREE.PerspectiveCamera(), officeLens(w, h), w, h); cam.position.set(...OFFICE.eye); cam.updateMatrixWorld(true); const p = T.parts.body.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M).project(cam); assert.ok(Math.abs(v.x) < 1 && Math.abs(v.y) < 1, `${w}x${h}`); } }
+  const eye = new THREE.Vector3(...OFFICE.eye).applyMatrix4(tvInverse(T)); assert.ok(eye.z > 1, 'the eye is in front of the picture');
+});
+test('the screen lights what it faces, and nothing behind it', () => {
+  const s = officeShapes(), T = tvShapes(); for (const g of Object.values(s.parts)) g.setAttribute('aTv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); let r, it = lightTvBit(T, s, few); do r = it.next(); while (!r.done);
+  const inv = tvInverse(T), v = new THREE.Vector3(); let most = 0; for (const [k, g] of Object.entries(s.parts)) { const p = g.attributes.position, a = g.attributes.aTv.array; for (let i = 0; i < p.count; i++) { assert.ok(a[i] >= 0 && a[i] < 1, k); most = Math.max(most, a[i]); if (a[i] > 0) assert.ok(v.fromBufferAttribute(p, i).applyMatrix4(M).applyMatrix4(inv).z > -0.05, `${k} is lit from behind the screen`); } }
+  assert.ok(most > 0.02); for (const g of [...Object.values(T.parts), T.screen]) assert.equal(g.attributes.aLight.count, g.attributes.position.count);
 });
