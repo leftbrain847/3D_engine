@@ -19,6 +19,8 @@ export const ASSET_LAB = {
     occupied_town: { title: 'Occupied town: sandbags, checkpoint, sentry box, flag, wire' },
     street_props: { title: 'Street props (street_1924 kit)' },
     street_vehicles: { title: '1924 vehicles and horses (street_1924 kit)' },
+    skyline: { title: 'Skyline from a high window (skyline kit)' },
+    office: { title: 'Front office, by the hour (office kit)' },
   },
   bench: { warmup: 60, frames: 240 }, // frames skipped, then frames measured
   budget: { target: 1000 / 60, floor: 1000 / 30, tol: 1.05 }, // ms per frame: J's 60 fps target and 30 fps floor (iPhone 14 Plus)

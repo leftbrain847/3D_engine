@@ -25,6 +25,7 @@ Play: [moving people](#moving-people-tap-to-go-and-crowd-avoidance) · [the stic
 [guns, shots and loud sounds](#guns-shots-and-loud-sounds) ·
 [stealth you can read](#stealth-you-can-read) ·
 [evening light and the edge of town](#evening-light-and-the-edge-of-town) ·
+[a city from a high window](#a-city-from-a-high-window) · [the front office](#the-front-office) ·
 [rooms you walk into](#rooms-you-walk-into) ·
 [townspeople in period clothes](#townspeople-in-period-clothes) ·
 [far stand-ins](#far-stand-ins) · [beasts and siege engines](#beasts-and-siege-engines)
@@ -964,6 +965,30 @@ const yard = buildStreetDressing({ posters, drapes, strings, cannons, bags }, RE
 ```
 Used by: uc. README: this entry. Limits: one sky preset (dusk); leaf cards use alpha test, so keep crowns to a few dozen on
 screen; the dressing is one merged mesh (move a piece by rebuilding).
+
+## A city from a high window
+I need a skyline with a lit stadium behind a window, right for the hour of the day → `kits/skyline/` (`--kits=football,skyline`)
+```js
+const view = createSkylineView({ renderer, device: 'phone', fieldSpec });   // fieldSpec: the football kit's pro_field.json; leave it out for a bare pitch
+view.frame({ left: -0.5, right: 0.5, up: 0.5, down: 0.7 });               // what the window shows, as slopes from the eye
+view.light(daylightAt(18.9));                                             // an hour (hourOf(date) gives one), or 'dusk' 'night' 'dawn' 'morning' 'day' 'golden'
+scene.add(view.backdrop()); view.step(1); view.update(t);                 // each frame: one pass of the picture until it is up to date (view.ready)
+```
+The city is drawn to a picture once per change of light and shown as one draw, so its 15,000 boxes (150,000 triangles) and the stadium are drawn only while the picture is being made, 12 times on a phone. `planCity` (pure) is the
+town, `daylightAt` (pure) the light. Used by: the office kit. Limits: for a view from inside something, not a city to fly or walk through (nothing
+outside shifts as you move); looks along -z only; a made-up city; no phone timing yet.
+
+## The front office
+I need a real office behind a menu: a glass corner over the city, a column, oak floor, a desk with play sheets → `kits/office/` (`--kits=football,skyline,office`)
+```js
+const office = createOffice({ renderer, device: 'phone', fieldSpec }); renderer.setPixelRatio(Math.min(devicePixelRatio, OFFICE.dpr.phone));
+office.resize(w, h); office.setTime(18.9);         // an hour, a Date or 'dusk'; call it often, it redraws only when the light has moved on
+office.update(dt); renderer.render(office.scene, office.camera);   // show a still until office.ready
+office.lean(x, y); office.still(true);                   // a tilt or a finger, -1..1; still() for people who ask for less motion
+```
+It brings its own scene and camera. Upright, the room fills the top 45 % and floor runs on under the menu; sideways it fills the frame. About 20 draws and
+40,000 triangles; its light is worked out at load in 12 ms slices. It switches the renderer's shadow map on. Used by: nobody yet (football_game next).
+Limits: this one view (the two walls behind you are bare); the kept reflections are right for a drift of about 20 cm; no phone timing yet.
 
 ## A short film inside the game
 I need a cutscene: a few camera cuts in slow motion, then back to play → `src/cutscene.js`
