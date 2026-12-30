@@ -130,3 +130,11 @@ test('vendor copies only the kits a game names, records them, and a left-out kit
     assert.deepEqual(checkVendor(s.out).problems, allBut('1924', 'football').map((k) => `kit not in VERSION.json kits: ${k}`));
   } finally { rmSync(s.base, { recursive: true, force: true }); }
 });
+
+test('every kit still links once vendored: the engine loses its src/ folder in a game, so no import may lean on it', () => {
+  const missing = []; for (const k of KITS) for (const f of readdirSync(join(root, 'kits', k), { recursive: true }).filter((f) => /\.m?js$/.test(f))) {
+    const file = join('kits', k, f), text = readFileSync(join(root, file), 'utf8');
+    for (const [, to] of text.matchAll(/^\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"](\.[^'"]+)['"]/gm)) { const at = join(file, '..', to); if (!existsSync(at.startsWith('kits/') ? join(root, at) : join(root, 'src', at))) missing.push(`${file} -> ${to}`); }
+  }
+  assert.deepEqual(missing, []);
+});

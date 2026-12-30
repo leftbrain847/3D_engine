@@ -1,5 +1,5 @@
 // The front office: a glass corner high over a city, a column, oak boards, a walnut desk with play sheets, lit by the hour of the day.
-//   const office = createOffice({ renderer, device: 'phone', fieldSpec }); scene = office.scene;
+//   const office = createOffice({ engine: { buildStadium, buildField }, renderer, device: 'phone', fieldSpec }); scene = office.scene;
 //   office.resize(w, h);                       // frames it for the screen (office.camera)
 //   office.setTime(new Date());                // or an hour (18.9), or 'dusk'; call it when you like, it redraws only when the light has moved on
 //   office.update(dt); renderer.render(office.scene, office.camera);   // or a composer (src/look.js)
@@ -24,7 +24,7 @@ export function officeLight(L, C = OFFICE.light) {
   return { sky: sky.map((v, i) => (v + glow[i]) * C.inside), city: ground.map((v) => v * C.inside), lamp, sun: front * L.sunS * C.sun, sunColor: L.sunColor, lampFace: linear(C.lamp).map((v) => v * (0.25 + 9 * L.room)) };
 }
 
-export function createOffice({ renderer, device = 'phone', fieldSpec = null, passes, C = OFFICE, view = createSkylineView({ renderer, device, fieldSpec, passes }), perFrame = 1 } = {}) {
+export function createOffice({ engine, renderer, device = 'phone', fieldSpec = null, passes, C = OFFICE, view = createSkylineView({ engine, renderer, device, fieldSpec, passes }), perFrame = 1 } = {}) {
   renderer.shadowMap.enabled = true; // the sun through the posts; its map is drawn once per change of light
   const scene = new THREE.Scene(), room = new THREE.Group(), camera = new THREE.PerspectiveCamera(), U = officeUniforms(), M = roomMatrix(C), shapes = officeShapes(C); room.name = 'office_room'; M.decompose(room.position, room.quaternion, room.scale); scene.add(room);
   for (const g of Object.values(shapes.parts)) g.setAttribute('aTv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); // nothing from the television until it hangs

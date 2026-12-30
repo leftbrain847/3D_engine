@@ -1,7 +1,7 @@
 // The view from a high window. The world outside is drawn once for each change of light, many passes averaged so every edge and window is
 // clean, and kept as a picture. What moves with the camera is only which part of it you see, which is right for things half a kilometre off
 // and costs one texture read a pixel, so a phone can show a whole city.
-//   const view = createSkylineView({ renderer, device: 'phone', fieldSpec });
+//   const view = createSkylineView({ engine: { buildStadium, buildField }, renderer, device: 'phone', fieldSpec });
 //   view.frame({ left, right, down, up });      // how far you can see from the eye, as slopes (x / -z, y / -z)
 //   view.light(daylightAt(18.9));               // starts a new picture
 //   view.step(4);                               // draws up to 4 of its passes; true once the picture is up to date
@@ -15,8 +15,8 @@ import { farStadium, glows } from './stadium_far.js';
 
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
-export function createSkylineView({ renderer, device = 'phone', fieldSpec = null, S = SKYLINE, passes = S.view.passes[device], px = S.view.px[device] } = {}) {
-  const V = S.view, scene = new THREE.Scene(), air = createAir(S), city = buildCity(planCity(S), air, S), bowl = farStadium(air, { fieldSpec, renderer, device, S }); scene.add(air.dome, city.group, bowl.group);
+export function createSkylineView({ engine, renderer, device = 'phone', fieldSpec = null, S = SKYLINE, passes = S.view.passes[device], px = S.view.px[device] } = {}) {
+  const V = S.view, scene = new THREE.Scene(), air = createAir(S), city = buildCity(planCity(S), air, S), bowl = farStadium(air, { engine, fieldSpec, renderer, device, S }); scene.add(air.dome, city.group, bowl.group);
   const beacon = new THREE.Color(S.lamps.beacon), red = glows(city.plan.beacons.map((b) => ({ ...b, r: 16, color: [beacon.r * 1.1, beacon.g * 1.1, beacon.b * 1.1] })), air, air.town.uLamps); scene.add(red);
   const sun = new THREE.DirectionalLight(0xffffff, 1), sky = new THREE.HemisphereLight(0xffffff, 0x222222, 1), reach = 1000; scene.add(sun, sun.target, sky); sun.castShadow = true; sun.shadow.mapSize.setScalar(V.shadow[device]); sun.shadow.autoUpdate = false;
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 10, far: 5200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 1.2; sun.target.position.set(0, 0, -820);
