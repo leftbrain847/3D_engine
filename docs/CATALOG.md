@@ -985,6 +985,8 @@ const office = createOffice({ renderer, device: 'phone', fieldSpec }); renderer.
 office.resize(w, h); office.setTime(18.9);         // an hour, a Date or 'dusk'; call it often, it redraws only when the light has moved on
 office.update(dt); renderer.render(office.scene, office.camera);   // show a still until office.ready
 office.lean(x, y); office.still(true);                   // a tilt or a finger, -1..1; still() for people who ask for less motion
+office.hangTv(); office.tvPicture(canvas);              // the television on the right-hand glass; hangTv(false) takes it down, tvPicture(null) darkens it
+office.tvFrame();                                        // straight after each drawing of that canvas (a WebGL canvas is empty a frame later)
 ```
 It brings its own scene and camera. Upright, the room fills the top 45 % and floor runs on under the menu; sideways it fills the frame. About 20 draws and
 40,000 triangles; its light is worked out at load in 12 ms slices. It switches the renderer's shadow map on. Used by: nobody yet (football_game next).

@@ -10,10 +10,15 @@ const hitBox = (o, d, b, far) => { let t0 = 1e-4, t1 = far; for (let i = 0; i < 
 /** Directions over a half sphere, thick towards the middle as light on a matt surface counts. */
 export function halfSphere(n) { const out = []; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, a = i * 2.399963, r = Math.sqrt(u); out.push([r * Math.cos(a), Math.sqrt(1 - u), r * Math.sin(a)]); } return out; }
 
+/** A test for one place: is the way along d (a unit vector) blocked within `far` metres by the column or the desk? */
+export function shaded(o, shapes) {
+  const e = shapes.desk.inverse.elements, od = [e[0] * o[0] + e[8] * o[2] + e[12], o[1], e[2] * o[0] + e[10] * o[2] + e[14]], near = Math.hypot(od[0], od[2]) < 5;
+  return (d, far) => { for (const b of shapes.solids) if (hitBox(o, d, b, far)) return true; if (near) { const dd = [e[0] * d[0] + e[8] * d[2], d[1], e[2] * d[0] + e[10] * d[2]]; for (const b of shapes.desk.solids) if (hitBox(od, dd, b, far)) return true; } return false; };
+}
+
 export function lightAt(p, n, shapes, dirs, C = OFFICE) {
   const S = C.size, H = C.height, G = C.glass, o = [Math.min(S - 0.004, Math.max(0.004, p[0] + n[0] * 0.016)), Math.min(H - 0.004, Math.max(0.004, p[1] + n[1] * 0.016)), Math.min(S - 0.004, Math.max(0.004, p[2] + n[2] * 0.016))];
-  const e = shapes.desk.inverse.elements, od = [e[0] * o[0] + e[8] * o[2] + e[12], o[1], e[2] * o[0] + e[10] * o[2] + e[14]], near = Math.hypot(od[0], od[2]) < 5;
-  const blocked = (d, far) => { for (const b of shapes.solids) if (hitBox(o, d, b, far)) return true; if (near) { const dd = [e[0] * d[0] + e[8] * d[2], d[1], e[2] * d[0] + e[10] * d[2]]; for (const b of shapes.desk.solids) if (hitBox(od, dd, b, far)) return true; } return false; };
+  const blocked = shaded(o, shapes);
   const up = Math.abs(n[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0], tx = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]], l = Math.hypot(...tx); tx[0] /= l; tx[1] /= l; tx[2] /= l; const tz = [n[1] * tx[2] - n[2] * tx[1], n[2] * tx[0] - n[0] * tx[2], n[0] * tx[1] - n[1] * tx[0]];
   let sky = 0, city = 0, lamp = 0, open = 0; const clear = 1 - G.frame[0] / G.bay - 0.04;
   for (const q of dirs) {
